@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "popup_notify": true,
+  "detect_speeding": true,
+  "detect_wrong_way": true,
+  "detect_parking": true,
+  "detect_congestion": true,
+  "speed_limit_kmh": 100.0,
+  "parking_limit": 300.0,
+  "congestion_threshold": 40,
+  "trigger_cooldown": 60.0
+}

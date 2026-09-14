@@ -1,0 +1,28 @@
+import uvicorn
+import os
+import sys
+import asyncio
+
+# [CRITICAL] FORCE WINDOWS PROACTOR EVENT LOOP
+# This MUST run before any async loop starts.
+# Solves "NotImplementedError" in subprocess on Windows.
+if sys.platform == 'win32':
+    asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+    print("INFO: Enforced WindowsProactorEventLoopPolicy (Entry Script)")
+
+if __name__ == "__main__":
+    # Ensure backend root is in PYTHONPATH
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    
+    print("INFO: Starting MetaWebSystem Backend via Custom Runner...")
+    
+    # Run Uvicorn Programmatically
+    # We use loop="asyncio" to respect the policy we just set.
+    uvicorn.run(
+        "app.main:app", 
+        host="0.0.0.0", 
+        port=8002,
+        reload=True, 
+        log_level="info",
+        loop="asyncio" 
+    )

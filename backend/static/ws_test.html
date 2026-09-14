@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>WS Connection Test</title>
+    <style>
+        body {
+            background: #111;
+            color: #0f0;
+            font-family: monospace;
+            padding: 20px;
+        }
+
+        #log {
+            border: 1px solid #333;
+            padding: 10px;
+            height: 300px;
+            overflow: auto;
+        }
+
+        .success {
+            color: #0f0;
+        }
+
+        .error {
+            color: #f00;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>WebSocket Diagnostics</h2>
+    <div>Target: <input type="text" id="wsUrl" value="ws://127.0.0.1:8000/ws-echo" style="width:300px;"> <button
+            onclick="connect()">Connect</button></div>
+    <br>
+    <div id="log"></div>
+
+    <script>
+        let ws;
+        function log(msg, type = 'normal') {
+            const div = document.createElement('div');
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            if (type === 'error') div.className = 'error';
+            if (type === 'success') div.className = 'success';
+            document.getElementById('log').prepend(div);
+        }
+
+        function connect() {
+            if (ws) ws.close();
+            const url = document.getElementById('wsUrl').value;
+            log(`Connecting to ${url}...`);
+
+            try {
+                ws = new WebSocket(url);
+
+                ws.onopen = () => {
+                    log('CONNECTED! Backend is reachable.', 'success');
+                    ws.send('Hello from Test Page');
+                };
+
+                ws.onmessage = (evt) => {
+                    log(`Received: ${evt.data.substring(0, 50)}...`, 'normal');
+                };
+
+                ws.onerror = (e) => {
+                    log('Connection ERROR. Check console.', 'error');
+                };
+
+                ws.onclose = (e) => {
+                    log(`Closed (Code: ${e.code})`, 'error');
+                };
+            } catch (e) {
+                log(`Init Error: ${e.message}`, 'error');
+            }
+        }
+
+        // Auto connect
+        window.onload = connect;
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,36 @@
+# Local environments and secrets
+.venv/
+venv/
+**/.env
+**/.env.*
+!**/.env.example
+
+# Python caches and local tooling
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Frontend dependencies and builds
+frontend/node_modules/
+frontend/dist/
+
+# Runtime uploads, generated media, and logs
+backend/uploads/
+backend/static/uploads/
+backend/static/videos/generated/
+backend/app/static/events/
+backend/app/static/videos/generated/
+*.log
+
+# Local model weights and checkpoints
+*.pt
+*.pth
+*.onnx
+
+# Editor and OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

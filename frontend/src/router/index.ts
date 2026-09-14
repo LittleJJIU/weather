@@ -1,0 +1,44 @@
+import { createRouter, createWebHistory } from 'vue-router';
+import TaskList from '../components/TaskList.vue';
+import TaskDetail from '../components/TaskDetail.vue';
+import SimToDetect from '../components/SimToDetect.vue';
+import RealToSim from '../components/RealToSim.vue';
+import Monitor from '../components/Monitor.vue';
+import Simulation from '../components/Simulation.vue';
+// DigitalTwin removed
+import DataCenter from '../components/DataCenter.vue';
+import Dashboard from '../components/Dashboard.vue';
+import SystemSettings from '../components/SystemSettings.vue';
+import Login from '../views/Login.vue';
+
+const routes = [
+  { path: '/login', component: Login, meta: { public: true } },
+  { path: '/', component: Dashboard },
+  { path: '/monitor', component: Monitor },
+  { path: '/simulation', component: Simulation },
+  { path: '/data-center', component: DataCenter },
+  { path: '/tasks', component: TaskList },
+  { path: '/sim-to-detect', component: SimToDetect },
+  { path: '/real-to-sim', component: RealToSim },
+  { path: '/settings', component: SystemSettings },
+  { path: '/tasks/:id', component: TaskDetail, props: true }
+];
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+});
+
+// Global Guard to stop Monitor when leaving the page
+// Global Guard
+router.beforeEach((to, from, next) => {
+  const token = localStorage.getItem('token');
+  // Check if route requires auth (all routes except those with meta.public=true)
+  if (!to.meta.public && !token) {
+    next('/login');
+  } else {
+    next();
+  }
+});
+
+export default router;
