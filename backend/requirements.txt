@@ -14,3 +14,10 @@ websockets>=10.0
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 bcrypt==4.0.1
+
+# Computer vision and the local backend/models/best.pt runtime.
+# Install the appropriate torch/torchvision build first (see ../setup.md).
+numpy==1.26.4
+opencv-python==4.11.0.86
+PyYAML==6.0.3
+ultralytics==8.4.156

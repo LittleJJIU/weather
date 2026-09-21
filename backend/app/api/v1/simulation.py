@@ -203,7 +203,7 @@ def detect_simulation_video(record_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail="Could not extract frames from video")
 
     # 4. 调用推理服务器
-    inference_url = os.getenv("INFERENCE_SERVER_URL", "http://localhost:8000")
+    inference_url = os.getenv("INFERENCE_SERVER_URL", "http://127.0.0.1:8000")
     all_detections = []
     annotated_image = None
     last_annotated = None

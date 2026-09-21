@@ -8,7 +8,7 @@ PE-MONODINO 3D Detection SDK
     from monodino_sdk import MonoDINOClient
 
     # 初始化客户端（只需一次）
-    client = MonoDINOClient("http://localhost:8000")
+    client = MonoDINOClient("http://127.0.0.1:8003")
 
     # ---- 检测单张图片 ----
     result = client.detect_image("test.png")
@@ -57,10 +57,10 @@ def _normalize_detections(detections: list) -> list:
 class MonoDINOClient:
     """PE-MONODINO 3D检测 API 客户端"""
 
-    def __init__(self, api_url: str = "http://localhost:8000"):
+    def __init__(self, api_url: str = "http://127.0.0.1:8003"):
         """
         Args:
-            api_url: API 服务地址，例如 "http://localhost:8000"
+            api_url: API 服务地址，例如 "http://127.0.0.1:8003"
         """
         self.api_url = api_url.rstrip("/")
 
@@ -245,21 +245,21 @@ class MonoDINOClient:
 
 _default_client = None
 
-def _get_client(api_url="http://localhost:8000"):
+def _get_client(api_url="http://127.0.0.1:8003"):
     global _default_client
     if _default_client is None or _default_client.api_url != api_url:
         _default_client = MonoDINOClient(api_url)
     return _default_client
 
-def detect_image(image_path, threshold=0.2, calib=None, api_url="http://localhost:8000"):
+def detect_image(image_path, threshold=0.2, calib=None, api_url="http://127.0.0.1:8003"):
     """便捷函数：检测单张图片"""
     return _get_client(api_url).detect_image(image_path, threshold, calib)
 
-def detect_video(video_path, frame_interval=5, threshold=0.2, max_frames=-1, calib=None, api_url="http://localhost:8000"):
+def detect_video(video_path, frame_interval=5, threshold=0.2, max_frames=-1, calib=None, api_url="http://127.0.0.1:8003"):
     """便捷函数：检测视频"""
     return _get_client(api_url).detect_video(video_path, frame_interval, threshold, max_frames, calib)
 
-def detect_numpy(image_bgr, threshold=0.2, calib=None, api_url="http://localhost:8000"):
+def detect_numpy(image_bgr, threshold=0.2, calib=None, api_url="http://127.0.0.1:8003"):
     """便捷函数：检测numpy数组图片"""
     return _get_client(api_url).detect_numpy(image_bgr, threshold, calib)
 
@@ -271,7 +271,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="PE-MONODINO SDK 测试")
     parser.add_argument("--image", help="测试图片路径")
     parser.add_argument("--video", help="测试视频路径")
-    parser.add_argument("--api", default="http://localhost:8000", help="API地址")
+    parser.add_argument("--api", default="http://127.0.0.1:8003", help="API地址")
     parser.add_argument("--threshold", type=float, default=0.2)
     parser.add_argument("--frame_interval", type=int, default=5)
     args = parser.parse_args()

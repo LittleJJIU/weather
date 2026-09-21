@@ -9,7 +9,7 @@
     python3 tools/annotate_video.py \
         --input ../frontend/public/videos/sunny_2_MVI_39051.mp4 \
         --output ../frontend/public/videos/sunny_2_annotated.mp4 \
-        --server http://localhost:8000 \
+        --server http://127.0.0.1:8000 \
         --conf 0.5
 
     # 批量标注所有视频:
@@ -235,8 +235,8 @@ def main():
     parser = argparse.ArgumentParser(description="离线视频标注工具")
     parser.add_argument("--input", "-i", help="输入视频路径")
     parser.add_argument("--output", "-o", help="输出视频路径（默认: {name}_annotated.mp4）")
-    parser.add_argument("--server", "-s", default="http://localhost:8000",
-                        help="推理服务器地址（默认: http://localhost:8000）")
+    parser.add_argument("--server", "-s", default="http://127.0.0.1:8000",
+                        help="推理服务器地址（默认: http://127.0.0.1:8000）")
     parser.add_argument("--conf", type=float, default=0.5, help="置信度阈值（默认: 0.5）")
     parser.add_argument("--skip", type=int, default=3,
                         help="每 N 帧推理一次，中间帧复用结果（默认: 3）")

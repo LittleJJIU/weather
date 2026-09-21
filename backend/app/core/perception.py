@@ -2,7 +2,7 @@
 感知引擎 (Perception Engine)
 ============================
 通过 HTTP 调用远端推理服务器完成目标检测。
-远端服务器地址通过环境变量 INFERENCE_SERVER_URL 配置（默认 http://localhost:8001）。
+远端服务器地址通过环境变量 INFERENCE_SERVER_URL 配置（默认 http://127.0.0.1:8000）。
 
 这样模型可以运行在任何机器（本地 / 远端 GPU 服务器），主服务无需加载模型权重。
 """
@@ -15,16 +15,16 @@ import requests
 from typing import List, Dict, Generator
 from app.core.rules import rule_engine
 
-# ── 2D 夜间检测服务（原有逻辑，保持不变）────────────────────────────────────
-INFERENCE_SERVER_URL = os.getenv("INFERENCE_SERVER_URL", "http://localhost:8000")
+# ── 2D/分割推理服务──────────────────────────────────────────────────────────
+INFERENCE_SERVER_URL = os.getenv("INFERENCE_SERVER_URL", "http://127.0.0.1:8000")
 INFERENCE_TIMEOUT = float(os.getenv("INFERENCE_TIMEOUT", "5.0"))
 
 # ── 3D MonoDINO 检测服务────────────────────────────────────────────────────
-MONODINO_SERVER_URL = os.getenv("MONODINO_SERVER_URL", "http://localhost:8003")
+MONODINO_SERVER_URL = os.getenv("MONODINO_SERVER_URL", "http://127.0.0.1:8003")
 
-# ── 远端模型的输入尺寸（用于将检测框坐标归一化到 640×360）─────────────────
-# 远端推理服务通常会对输入图像做 letterbox 或 resize 以匹配模型输入尺寸。
-# 因此远端返回的检测框坐标可能不在 640×360 空间内，需要反向矫正。
+# ── 旧推理服务兼容参数──────────────────────────────────────────────────────
+# 新版协议会返回 coordinate_space=image_pixels 和原图尺寸，无需猜测模型内部
+# 的 letterbox 尺寸。仅当连接旧服务时，才使用以下参数修正坐标。
 #   MODEL_INPUT_W / MODEL_INPUT_H : 远端模型的输入分辨率（如 YOLO 通常为 640×640）
 #   MODEL_LETTERBOX             : 远端是否使用 letterbox（保持宽高比+填充），默认 true
 # 若远端不 resize（输出坐标 = 输入分辨率），将 MODEL_INPUT_W/H 设为 640/360 即可
@@ -142,6 +142,7 @@ class PerceptionEngine:
         self._timeout = INFERENCE_TIMEOUT
         self._server_available = None  # None = 未检测，True/False = 检测结果
         self._model_info = "Remote (not connected)"
+        self._server_error = ""
 
         # 兼容旧代码的属性
         self._model_loaded = False
@@ -154,15 +155,23 @@ class PerceptionEngine:
         """检查推理服务器是否可用"""
         try:
             resp = requests.get(f"{self._server_url}/health", timeout=2.0)
-            if resp.status_code == 200:
-                data = resp.json()
+            data = resp.json()
+            status = data.get("status", "unknown")
+            if resp.status_code == 200 and status in {"ok", "not_loaded", "loading"}:
                 self._model_info = data.get("model", "Remote")
                 self._server_available = True
                 self._model_loaded = True
+                self._server_error = ""
                 print(f"[Perception] Inference server connected: {self._model_info}")
                 return True
+            self._server_error = data.get("detail") or (
+                f"Inference service is not ready: status={status}, "
+                f"model_path={data.get('model_path', 'unknown')}"
+            )
+            print(f"[Perception] {self._server_error}")
         except Exception as e:
-            print(f"[Perception] Inference server not reachable ({self._server_url}): {e}")
+            self._server_error = f"Inference server not reachable ({self._server_url}): {e}"
+            print(f"[Perception] {self._server_error}")
 
         self._server_available = False
         return False
@@ -202,8 +211,9 @@ class PerceptionEngine:
                              video_path: str = "") -> Dict:
         """
         发送帧到推理服务器，返回检测结果。
-        model_type: "2d" → 原有夜间检测逻辑（默认）
-                    "3d" → MonoDINO 3D 检测逻辑
+        model_type: "2d" / "detection" → YOLO 2D 检测（默认）
+                    "segmentation"      → 分割服务（沿用统一结果结构）
+                    "3d"                → MonoDINO 3D 检测逻辑
         video_path: 当前视频路径，用于查找对应相机内参（3D模式使用）
         """
         if not run_inference:
@@ -215,7 +225,7 @@ class PerceptionEngine:
         return self._process_frame_2d(image_bytes)
 
     def _process_frame_2d(self, image_bytes: bytes) -> Dict:
-        """原有 2D 夜间检测逻辑，保持完全不变"""
+        """调用统一二维推理服务并兼容新旧两版响应。"""
         self._ensure_server_checked()
 
         if not self._server_available:
@@ -229,7 +239,7 @@ class PerceptionEngine:
                     "detections": [],
                     "timestamp": time.time(),
                     "model": "Unavailable",
-                    "error": f"Inference server not reachable: {self._server_url}"
+                    "error": self._server_error or f"Inference server not reachable: {self._server_url}"
                 }
 
         try:
@@ -238,29 +248,55 @@ class PerceptionEngine:
                 files={"file": ("frame.jpg", image_bytes, "image/jpeg")},
                 timeout=self._timeout,
             )
-            resp.raise_for_status()
+            if not resp.ok:
+                try:
+                    detail = resp.json().get("detail", resp.text)
+                except ValueError:
+                    detail = resp.text
+                raise RuntimeError(f"Inference service returned {resp.status_code}: {detail}")
             data = resp.json().get("data", resp.json())
+
+            coordinate_space = data.get("coordinate_space")
+            image_meta = data.get("image") or {}
+            source_width = int(image_meta.get("width") or MODEL_INPUT_W)
+            source_height = int(image_meta.get("height") or MODEL_INPUT_H)
 
             detections = []
             for d in data.get("detections", []):
                 box = d.get("bbox", d.get("box", [0, 0, 0, 0]))
                 label = d.get("class_name", d.get("label", "unknown"))
-                score = float(d.get("score", 0.0))
+                score = float(d.get("score", d.get("conf", 0.0)))
                 if score < CONF_THRESHOLD:
                     continue
-                # 将远端模型输出的坐标归一化到 640×360 显示空间
-                normalized_box = normalize_bbox(
-                    box, MODEL_INPUT_W, MODEL_INPUT_H, 640, 360, MODEL_LETTERBOX
-                )
-                detections.append({
+                if coordinate_space == "image_pixels":
+                    # Ultralytics 已把框映射回提交图片的像素坐标。
+                    normalized_box = normalize_bbox(
+                        box, source_width, source_height, 640, 360, False
+                    )
+                else:
+                    # 兼容未携带坐标元数据的旧推理服务。
+                    normalized_box = normalize_bbox(
+                        box, MODEL_INPUT_W, MODEL_INPUT_H, 640, 360, MODEL_LETTERBOX
+                    )
+
+                detection = {
                     "box": normalized_box, "label": label, "score": score,
                     "bbox": normalized_box, "class": label, "conf": score,
-                })
+                    "class_id": d.get("class_id"),
+                    "class_name": label,
+                }
+                # 任务特定字段为可选扩展；跟踪和规则引擎只依赖公共字段。
+                for optional_field in ("segmentation", "bbox_2d", "bbox_3d", "alpha"):
+                    if optional_field in d:
+                        detection[optional_field] = d[optional_field]
+                detections.append(detection)
 
             return {
                 "detections": detections,
                 "timestamp": time.time(),
                 "model": data.get("model", self._model_info),
+                "task": data.get("task", "detection"),
+                "schema_version": data.get("schema_version", "legacy"),
                 "inference_ms": data.get("inference_ms"),
             }
 

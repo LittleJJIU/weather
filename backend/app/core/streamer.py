@@ -683,6 +683,10 @@ class StreamManager:
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         else:
             cap = cv2.VideoCapture(video_path)
+        # 手机拍摄的 MOV/MP4 常以元数据记录 90/270 度方向。OpenCV 在部分
+        # Windows 环境默认不应用该元数据，导致画面侧倒且检测坐标失配。
+        if cap.isOpened() and hasattr(cv2, "CAP_PROP_ORIENTATION_AUTO"):
+            cap.set(cv2.CAP_PROP_ORIENTATION_AUTO, 1)
         return cap if cap.isOpened() else None
 
     def _start_device_stream(self, dev: dict):
@@ -751,7 +755,10 @@ class StreamManager:
         print(f"[StreamWorker] Started: {cam_id} (model: {model_type}, src: {src_label})")
 
         local_perception = PerceptionEngine()
-        tracker = SimpleTracker(max_lost=150)
+        # 只短暂容忍漏检。旧值 150 在默认 8 FPS 下会让已经消失的框
+        # 停留近 19 秒；默认 3 帧约为 0.4 秒。
+        tracker_max_lost = max(0, int(os.getenv("TRACK_MAX_LOST_FRAMES", "3")))
+        tracker = SimpleTracker(max_lost=tracker_max_lost)
         rule_engine = AnomalyDetector(device_id=cam_id)
         inf_worker = InferenceWorker(local_perception, model_type=model_type, video_path=video_path)
         inf_worker.start()
@@ -1005,7 +1012,7 @@ class StreamManager:
                 ws_events.extend(demo_alerts)
             else:
                 broadcast_stats = {
-                    "count": len(final_detections),
+                    "count": int(g_stats['current_count']),
                     "speed": f"{int(g_stats['avg_speed'])} km/h",
                     "violations": g_stats['violations'],
                     "today_flow": int(g_stats['today_flow']),
@@ -1018,9 +1025,12 @@ class StreamManager:
                 "cam_id": cam_id,
                 "cam_name": self.stream_info.get(cam_id, {}).get("name", cam_id),
                 "model_type": model_type,
+                "frame_id": frame_count,
                 "timestamp": time.time(),
                 "detections": final_detections,
                 "image": f"data:image/jpeg;base64,{b64_img}",
+                "image_width": int(display_frame.shape[1]),
+                "image_height": int(display_frame.shape[0]),
                 "latest_events": ws_events,
                 "stats": broadcast_stats,
             }

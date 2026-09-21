@@ -16,8 +16,22 @@
                     </div>
                 </div>
 
-                <!-- Mode: Camera -->
-                <video v-if="curSourceMode==='cam'" :src="camSource" ref="videoRef" class="main-video" autoplay loop muted playsinline :key="camSource"></video>
+                <!-- Mode: Camera. The backend sends an image and detections from
+                     the same frame, which keeps the overlay perfectly aligned. -->
+                <template v-if="curSourceMode==='cam'">
+                    <img
+                        v-if="liveFrame"
+                        :src="liveFrame"
+                        ref="streamImageRef"
+                        class="main-video"
+                        alt="实时监控画面"
+                        @load="redrawCameraDetections"
+                    />
+                    <div v-else class="stream-placeholder">
+                        <div class="hex-loader"></div>
+                        <span>等待实时视频流...</span>
+                    </div>
+                </template>
                 
                 <!-- Mode: Upload -->
                 <div v-else class="upload-zone" @click="triggerFileSelect" @drop.prevent="handleDrop" @dragover.prevent>
@@ -42,7 +56,7 @@
                              </div>
                         </div>
                         <!-- Player for playable -->
-                        <video v-else :src="uploadedVideoUrl" class="main-video" controls autoplay loop playsinline></video>
+                        <video v-else :src="uploadedVideoUrl" ref="uploadVideoRef" class="main-video" controls autoplay loop playsinline></video>
                     </template>
                 </div>
                 
@@ -55,7 +69,7 @@
                 <!-- Detection Toggle -->
                 <div class="det-ctrl">
                     <button class="det-btn" :class="{active: isDetecting}" @click="toggleDetection">
-                        {{ isDetecting ? '⏹ 停止检测' : '▶ 实时检测' }}
+                        {{ detectionButtonText }}
                     </button>
                     <span v-if="isDetecting" class="det-fps">{{ detFps }} fps</span>
                 </div>
@@ -176,7 +190,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, onUnmounted } from 'vue';
+import { ref, onMounted, computed, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import axios from 'axios';
 
@@ -188,29 +202,13 @@ const camId = computed(() => {
     return Array.isArray(c) ? c[0] : (c || '');
 });
 
-// 从数据库读取设备信息，获取真实 video_path
-const camSource = ref('');
-async function loadCamSource() {
-    try {
-        const resp = await axios.get('/api/v1/devices/');
-        const devices: any[] = resp.data || [];
-        const id = camId.value;
-        // 优先匹配 cam_id，找不到就取第一个
-        const dev = devices.find(d => d.id === id) || devices[0];
-        if (dev?.video_path) {
-            const filename = dev.video_path.split(/[/\\]/).pop();
-            camSource.value = `/videos/${filename}`;
-        } else if (devices.length > 0) {
-            // 按设备顺序 fallback 到 demo 文件
-            const idx = devices.indexOf(dev) + 1;
-            camSource.value = `/videos/demo${(idx % 4) || 4}.mov`;
-        }
-    } catch (e) {
-        console.error('[Monitor] Failed to load device:', e);
-    }
-}
-
-const videoRef = ref<HTMLVideoElement | null>(null);
+const streamImageRef = ref<HTMLImageElement | null>(null);
+const uploadVideoRef = ref<HTMLVideoElement | null>(null);
+const liveFrame = ref('');
+const liveDetections = ref<any[]>([]);
+const liveFrameWidth = ref(640);
+const liveFrameHeight = ref(360);
+const activeStreamCamId = ref('');
 const stats = ref({ count: 0, speed: 0, level: 'Free' });
 
 const curSourceMode = ref('cam');
@@ -274,10 +272,13 @@ function addLog(msg: string, type = 'info') {
 
 // --- WebSocket 连接（消费 stream_manager 广播）---
 let ws: WebSocket | null = null;
+let wsReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let componentDisposed = false;
 
 function setupWebSocket() {
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const host = window.location.hostname;
+    // 保留当前端口，开发环境下才能命中 Vite 的 /ws 代理。
+    const host = window.location.host;
     const clientId = 'monitor_' + Math.random().toString(36).substring(7);
     const wsUrl = `${proto}://${host}/ws/${clientId}`;
 
@@ -295,8 +296,22 @@ function setupWebSocket() {
             const data = JSON.parse(event.data);
             if (data.type !== 'frame_update') return;
 
-            // 若 camId 有指定，只处理对应摄像头；否则接受所有
+            // 路由指定摄像头时严格匹配；未指定时锁定第一路流，避免
+            // 多路摄像头画面交替覆盖。
             if (camId.value && data.cam_id !== camId.value) return;
+            if (!camId.value) {
+                if (!activeStreamCamId.value) activeStreamCamId.value = data.cam_id;
+                if (data.cam_id !== activeStreamCamId.value) return;
+            }
+
+            // 图像与 detections 属于同一个后端帧，不再由浏览器重复截图推理。
+            if (typeof data.image === 'string' && data.image) {
+                liveFrameWidth.value = Number(data.image_width) || 640;
+                liveFrameHeight.value = Number(data.image_height) || 360;
+                liveDetections.value = Array.isArray(data.detections) ? data.detections : [];
+                liveFrame.value = data.image;
+                if (isDetecting.value) detFrameCount++;
+            }
 
             const s = data.stats || {};
 
@@ -325,8 +340,9 @@ function setupWebSocket() {
     };
 
     ws.onclose = () => {
+        if (componentDisposed) return;
         addLog('连接断开，3s 后重试...', 'err');
-        setTimeout(setupWebSocket, 3000);
+        wsReconnectTimer = setTimeout(setupWebSocket, 3000);
     };
 }
 
@@ -354,24 +370,31 @@ const loadVideo = (file: File) => {
 // ── 实时检测 ──────────────────────────────────────────────
 const detCanvas = ref<HTMLCanvasElement | null>(null);
 const isDetecting = ref(false);
+const detectionButtonText = computed(() => {
+    if (curSourceMode.value === 'cam') {
+        return isDetecting.value ? '隐藏检测框' : '显示检测框';
+    }
+    return isDetecting.value ? '⏹ 停止检测' : '▶ 实时检测';
+});
 const detFps = ref(0);
 let detTimer: ReturnType<typeof setInterval> | null = null;
 let detFrameCount = 0;
 let detFpsTimer: ReturnType<typeof setInterval> | null = null;
+let detectInFlight = false;
 
 function toggleDetection() {
     isDetecting.value ? stopDetection() : startDetection();
 }
 
 function startDetection() {
+    if (isDetecting.value) return;
     isDetecting.value = true;
     detFrameCount = 0;
-    // 每 500ms 检测一帧（约 2fps，避免推理服务器过载）
-    detTimer = setInterval(runDetectFrame, 500);
     detFpsTimer = setInterval(() => {
-        detFps.value = detFrameCount * 2;
+        detFps.value = detFrameCount;
         detFrameCount = 0;
     }, 1000);
+    configureDetectionSource();
     addLog('实时检测已启动', 'ok');
 }
 
@@ -379,6 +402,7 @@ function stopDetection() {
     isDetecting.value = false;
     if (detTimer) { clearInterval(detTimer); detTimer = null; }
     if (detFpsTimer) { clearInterval(detFpsTimer); detFpsTimer = null; }
+    detFps.value = 0;
     // 清空 canvas
     const canvas = detCanvas.value;
     if (canvas) {
@@ -388,19 +412,60 @@ function stopDetection() {
     addLog('实时检测已停止', 'info');
 }
 
+function configureDetectionSource() {
+    if (detTimer) { clearInterval(detTimer); detTimer = null; }
+    clearDetectionCanvas();
+    if (!isDetecting.value) return;
+
+    if (curSourceMode.value === 'upload') {
+        // 上传视频仍需浏览器截帧；禁止请求重叠，并将上限提升到约 4 FPS。
+        void runDetectFrame();
+        detTimer = setInterval(runDetectFrame, 250);
+    } else {
+        redrawCameraDetections();
+    }
+}
+
+function clearDetectionCanvas() {
+    const canvas = detCanvas.value;
+    if (!canvas) return;
+    canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function sizeCanvasToElement(canvas: HTMLCanvasElement, element: HTMLElement) {
+    const rect = element.getBoundingClientRect();
+    const width = Math.max(1, Math.round(rect.width));
+    const height = Math.max(1, Math.round(rect.height));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+}
+
+function redrawCameraDetections() {
+    const canvas = detCanvas.value;
+    const image = streamImageRef.value;
+    if (!canvas || !image) return;
+    sizeCanvasToElement(canvas, image);
+    if (!isDetecting.value) {
+        clearDetectionCanvas();
+        return;
+    }
+    drawDetections(
+        canvas,
+        liveDetections.value,
+        liveFrameWidth.value,
+        liveFrameHeight.value,
+    );
+}
+
 async function runDetectFrame() {
-    // 获取当前视频元素
-    const video = videoRef.value as HTMLVideoElement | null
-        ?? document.querySelector('.video-box video') as HTMLVideoElement | null;
-    if (!video || video.readyState < 2) return;
+    if (detectInFlight || curSourceMode.value !== 'upload') return;
+    const video = uploadVideoRef.value;
+    if (!video || video.readyState < 2 || video.paused || video.ended) return;
 
     const canvas = detCanvas.value;
     if (!canvas) return;
 
-    // 同步 canvas 尺寸到视频显示尺寸
-    const rect = video.getBoundingClientRect();
-    canvas.width = rect.width;
-    canvas.height = rect.height;
+    sizeCanvasToElement(canvas, video);
 
     // 截完整原始帧发给推理服务器（坐标基于原始分辨率）
     const tmp = document.createElement('canvas');
@@ -410,6 +475,7 @@ async function runDetectFrame() {
     tctx.drawImage(video, 0, 0, tmp.width, tmp.height);
     const base64 = tmp.toDataURL('image/jpeg', 0.7).split(',')[1];
 
+    detectInFlight = true;
     try {
         const res = await axios.post('/api/v1/detect/frame', {
             image: base64,
@@ -418,7 +484,7 @@ async function runDetectFrame() {
         });
 
         const { detections, anomaly } = res.data;
-        drawDetections(canvas, detections, video);
+        drawDetections(canvas, detections, tmp.width, tmp.height);
         detFrameCount++;
 
         if (anomaly) {
@@ -426,21 +492,24 @@ async function runDetectFrame() {
         }
     } catch (e) {
         // 推理服务器不可达时静默跳过，不打断检测循环
+    } finally {
+        detectInFlight = false;
     }
 }
 
 function drawDetections(
     canvas: HTMLCanvasElement,
     detections: any[],
-    video: HTMLVideoElement,
+    sourceWidth: number,
+    sourceHeight: number,
 ) {
     const ctx = canvas.getContext('2d')!;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!detections.length) return;
 
-    // 计算 object-fit:contain 下视频实际渲染区域
-    const vw = video.videoWidth || canvas.width;
-    const vh = video.videoHeight || canvas.height;
+    // 计算 object-fit:contain 下画面的实际渲染区域。
+    const vw = sourceWidth || canvas.width;
+    const vh = sourceHeight || canvas.height;
     const cw = canvas.width;
     const ch = canvas.height;
 
@@ -454,7 +523,9 @@ function drawDetections(
     ctx.font = '12px monospace';
 
     for (const det of detections) {
-        const [x1, y1, x2, y2] = det.bbox;
+        const box = det.bbox ?? det.box;
+        if (!Array.isArray(box) || box.length !== 4) continue;
+        const [x1, y1, x2, y2] = box;
         const cx1 = offsetX + x1 * scale;
         const cy1 = offsetY + y1 * scale;
         const cw2 = (x2 - x1) * scale;
@@ -463,7 +534,9 @@ function drawDetections(
         ctx.strokeStyle = '#00eaff';
         ctx.strokeRect(cx1, cy1, cw2, ch2);
 
-        const label = `${det.class_name} ${(det.score * 100).toFixed(0)}%`;
+        const className = det.class_name ?? det.class ?? det.label ?? 'object';
+        const score = Number(det.score ?? det.conf ?? 0);
+        const label = `${className} ${(score * 100).toFixed(0)}%`;
         const tw = ctx.measureText(label).width;
         ctx.fillStyle = 'rgba(0,234,255,0.75)';
         ctx.fillRect(cx1, cy1 - 16, tw + 6, 16);
@@ -472,9 +545,19 @@ function drawDetections(
     }
 }
 
+watch(curSourceMode, configureDetectionSource);
+
+onMounted(() => {
+    setupWebSocket();
+    startDetection();
+});
+
 onUnmounted(() => {
+    componentDisposed = true;
     stopDetection();
+    if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
     if (ws) ws.close();
+    if (uploadedVideoUrl.value) URL.revokeObjectURL(uploadedVideoUrl.value);
 });
 </script>
 
@@ -648,6 +731,13 @@ onUnmounted(() => {
     object-fit: contain; 
     background: #000; 
     z-index: 1; /* Ensure above background */
+}
+
+.stream-placeholder {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; color: #38bdf8; font-size: 13px; letter-spacing: 1px;
+    background: rgba(0, 10, 28, 0.75);
 }
 
 /* FILE CARD STYLE (AVI Placeholder) */

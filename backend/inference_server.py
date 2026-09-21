@@ -1,121 +1,114 @@
-"""
-远端推理服务器 (Inference Server)
-==================================
-独立运行的 FastAPI 服务，暴露目标检测接口。
-可部署在本地或远端 GPU 服务器，主服务通过 HTTP 调用它。
+"""Standalone YOLO inference service used by the main FastAPI backend.
 
-启动方式:
-    python inference_server.py
-    # 或指定端口/主机:
-    python inference_server.py --host 0.0.0.0 --port 8001
-
-接口:
-    GET  /health          - 健康检查，返回模型状态
-    POST /detect          - 检测：接受图片，返回检测结果 JSON
-    POST /detect/annotated - 检测：返回结果 + 标注后图片 base64
+The service loads ``backend/models/best.pt`` by default. Its response keeps
+the legacy ``box``/``label``/``score`` aliases while publishing a versioned,
+task-aware contract for future segmentation and 3D providers.
 """
 
 import argparse
 import base64
 import binascii
-import time
 import os
-import sys
-import numpy as np
-import cv2
+import time
+from pathlib import Path
+from typing import Callable, Dict
 
-from fastapi import FastAPI, UploadFile, File, HTTPException
+import cv2
+import numpy as np
+import torch
+import uvicorn
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, HTTPException, Response as FastAPIResponse, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-import uvicorn
 
-app = FastAPI(title="CV Inference Server", version="1.0")
+from app.inference.base import InferenceProvider
+from app.inference.yolo import YoloProvider
 
+
+BACKEND_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = BACKEND_ROOT.parent
+DEFAULT_MODEL_PATH = BACKEND_ROOT / "models" / "best.pt"
+DEFAULT_CLASSES_PATH = BACKEND_ROOT / "models" / "classes.yaml"
+
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
+# Keep Ultralytics settings/cache inside the backend instead of creating a
+# top-level ``Ultralytics`` directory when the user's global config location
+# is unavailable. Ultralytics checks whether the parent exists before it
+# creates its own subdirectory, so create our default root up front.
+if "YOLO_CONFIG_DIR" not in os.environ:
+    ultralytics_config_root = BACKEND_ROOT / ".ultralytics"
+    ultralytics_config_root.mkdir(parents=True, exist_ok=True)
+    os.environ["YOLO_CONFIG_DIR"] = str(ultralytics_config_root)
+
+CONF_THRESHOLD = float(os.getenv("INFERENCE_CONF_THRESHOLD", "0.25"))
+INFERENCE_IOU = float(os.getenv("INFERENCE_IOU", "0.7"))
+INFERENCE_IMAGE_SIZE = int(os.getenv("INFERENCE_IMAGE_SIZE", "1280"))
+INFERENCE_MAX_DETECTIONS = int(os.getenv("INFERENCE_MAX_DETECTIONS", "300"))
+
+
+def _default_device() -> str:
+    configured = os.getenv("INFERENCE_DEVICE")
+    if configured:
+        return configured
+    return "0" if torch.cuda.is_available() else "cpu"
+
+
+def _configured_path(name: str, default: Path) -> Path:
+    value = os.getenv(name)
+    if not value:
+        return default.resolve()
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path
+    return path.resolve()
+
+
+_providers: Dict[str, InferenceProvider] = {}
+
+
+def _build_detection_provider() -> YoloProvider:
+    provider_name = os.getenv("INFERENCE_PROVIDER", "yolo").lower()
+    if provider_name != "yolo":
+        raise RuntimeError(
+            f"Unsupported INFERENCE_PROVIDER={provider_name!r}; available: yolo"
+        )
+    return YoloProvider(
+        model_path=_configured_path("INFERENCE_MODEL_PATH", DEFAULT_MODEL_PATH),
+        classes_path=_configured_path("INFERENCE_CLASSES_PATH", DEFAULT_CLASSES_PATH),
+        device=_default_device(),
+        image_size=INFERENCE_IMAGE_SIZE,
+        iou=INFERENCE_IOU,
+        max_detections=INFERENCE_MAX_DETECTIONS,
+    )
+
+
+# Add future segmentation/3D adapters here without changing the HTTP schema.
+PROVIDER_FACTORIES: Dict[str, Callable[[], InferenceProvider]] = {
+    "detection": _build_detection_provider,
+}
+
+
+def get_provider(task: str = "detection") -> InferenceProvider:
+    """Return the lazily created provider registered for a task."""
+    factory = PROVIDER_FACTORIES.get(task)
+    if factory is None:
+        available = ", ".join(sorted(PROVIDER_FACTORIES))
+        raise KeyError(f"Unsupported inference task {task!r}; available: {available}")
+    if task not in _providers:
+        _providers[task] = factory()
+    return _providers[task]
+
+
+app = FastAPI(title="Traffic Inference Service", version="2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# --- 模型加载 (延迟加载) ---
-_model = None
-_model_type = "none"
-_device_name = "cpu"
-
-
-def get_model():
-    """获取或初始化检测模型（懒加载）"""
-    global _model, _model_type, _device_name
-
-    if _model is not None:
-        return _model
-
-    import torch
-    _device_name = "cuda" if torch.cuda.is_available() else "cpu"
-
-    # 优先尝试加载自定义模型权重（放在 inference_server.py 同目录下）
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    custom_weights = os.path.join(script_dir, "custom_model.pt")
-
-    if os.path.exists(custom_weights):
-        try:
-            # 尝试用 ultralytics YOLO 加载
-            from ultralytics import YOLO
-            _model = YOLO(custom_weights)
-            _model_type = f"Custom({os.path.basename(custom_weights)})"
-            print(f"[InferenceServer] Loaded custom model: {custom_weights} on {_device_name}")
-            return _model
-        except Exception as e:
-            print(f"[InferenceServer] Failed to load custom model: {e}")
-
-    # 回退：Torchvision Faster R-CNN（标准 COCO 模型，不需要额外权重）
-    try:
-        import torchvision
-        from torchvision.models.detection import (
-            fasterrcnn_resnet50_fpn,
-            FasterRCNN_ResNet50_FPN_Weights,
-        )
-
-        print(f"[InferenceServer] Loading Faster R-CNN on {_device_name}...")
-        weights = FasterRCNN_ResNet50_FPN_Weights.DEFAULT
-        _model = fasterrcnn_resnet50_fpn(weights=weights)
-        _model.to(_device_name)
-        _model.eval()
-        _model_type = f"FasterRCNN-ResNet50 ({_device_name})"
-        print("[InferenceServer] Faster R-CNN loaded.")
-        return _model
-    except Exception as e:
-        print(f"[InferenceServer] Failed to load Faster R-CNN: {e}")
-
-    # 最后回退：YOLO nano（会自动下载）
-    try:
-        from ultralytics import YOLO
-        _model = YOLO("yolov8n.pt")
-        _model_type = f"YOLOv8n ({_device_name})"
-        print("[InferenceServer] YOLOv8n loaded as fallback.")
-        return _model
-    except Exception as e:
-        raise RuntimeError(f"No model available: {e}")
-
-
-COCO_LABELS = [
-    '__background__', 'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus',
-    'train', 'truck', 'boat', 'traffic light', 'fire hydrant', 'N/A', 'stop sign',
-    'parking meter', 'bench', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow',
-    'elephant', 'bear', 'zebra', 'giraffe', 'N/A', 'backpack', 'umbrella', 'N/A', 'N/A',
-    'handbag', 'tie', 'suitcase', 'frisbee', 'skis', 'snowboard', 'sports ball',
-    'kite', 'baseball bat', 'baseball glove', 'skateboard', 'surfboard', 'tennis racket',
-    'bottle', 'N/A', 'wine glass', 'cup', 'fork', 'knife', 'spoon', 'bowl',
-    'banana', 'apple', 'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza',
-    'donut', 'cake', 'chair', 'couch', 'potted plant', 'bed', 'N/A', 'dining table',
-    'N/A', 'N/A', 'toilet', 'N/A', 'tv', 'laptop', 'mouse', 'remote', 'keyboard',
-    'cell phone', 'microwave', 'oven', 'toaster', 'sink', 'refrigerator', 'N/A', 'book',
-    'clock', 'vase', 'scissors', 'teddy bear', 'hair drier', 'toothbrush'
-]
-
-CONF_THRESHOLD = float(os.getenv("INFERENCE_CONF_THRESHOLD", "0.45"))
 
 
 class Base64DetectRequest(BaseModel):
@@ -125,110 +118,59 @@ class Base64DetectRequest(BaseModel):
     confidence_threshold: float = Field(CONF_THRESHOLD, ge=0.0, le=1.0)
 
 
-def _run_fasterrcnn(model, frame: np.ndarray, conf: float):
-    """Faster R-CNN 推理"""
-    import torch
-    import torchvision
-
-    img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    img_tensor = torchvision.transforms.functional.to_tensor(img_rgb).to(_device_name)
-
-    with torch.no_grad():
-        predictions = model([img_tensor])
-
-    pred = predictions[0]
-    boxes = pred['boxes'].cpu().numpy()
-    labels_arr = pred['labels'].cpu().numpy()
-    scores_arr = pred['scores'].cpu().numpy()
-
-    detections = []
-    for box, label, score in zip(boxes, labels_arr, scores_arr):
-        if score >= conf:
-            x1, y1, x2, y2 = box.astype(int).tolist()
-            class_name = COCO_LABELS[label] if label < len(COCO_LABELS) else str(label)
-            detections.append({
-                "box": [x1, y1, x2, y2],
-                "label": class_name,
-                "score": float(score),
-            })
-    return detections
-
-
-def _run_yolo(model, frame: np.ndarray, conf: float):
-    """YOLO 推理"""
-    results = model(frame, verbose=False, conf=conf)
-    detections = []
-    for res in results:
-        for box in res.boxes:
-            x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
-            score = float(box.conf[0])
-            cls = int(box.cls[0])
-            label = model.names[cls]
-            detections.append({
-                "box": [x1, y1, x2, y2],
-                "label": label,
-                "score": score,
-            })
-    return detections
-
-
-def _detect(image_bytes: bytes, conf: float = CONF_THRESHOLD):
-    """核心检测逻辑，返回 (detections, frame)"""
-    nparr = np.frombuffer(image_bytes, np.uint8)
-    frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+def _decode_image(image_bytes: bytes) -> np.ndarray:
+    frame = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
     if frame is None:
         raise ValueError("Invalid image data")
-
-    model = get_model()
-
-    # 判断模型类型
-    try:
-        # Torchvision model 的 __class__ 不包含 'YOLO'
-        if hasattr(model, 'predict') and hasattr(model, 'names'):
-            detections = _run_yolo(model, frame, conf)
-        else:
-            detections = _run_fasterrcnn(model, frame, conf)
-    except Exception as e:
-        raise RuntimeError(f"Inference failed: {e}")
-
-    return detections, frame
-
-
-def _build_detection_response(detections: list, elapsed: float | None = None) -> dict:
-    """Return both the current flat payload and the legacy ``data`` wrapper."""
-    payload = {
-        "detections": detections,
-        "model": _model_type,
-        "timestamp": time.time(),
-        "count": len(detections),
-    }
-    if elapsed is not None:
-        payload["inference_ms"] = round(elapsed * 1000, 1)
-
-    return {**payload, "data": payload.copy()}
+    return frame
 
 
 def _decode_base64_image(image: str) -> bytes:
-    """Decode plain base64 or a data-URL image."""
     encoded = image.strip()
     if encoded.startswith("data:"):
         try:
             encoded = encoded.split(",", 1)[1]
         except IndexError as exc:
             raise ValueError("Invalid image data URL") from exc
-
     try:
         return base64.b64decode(encoded, validate=True)
     except (ValueError, binascii.Error) as exc:
         raise ValueError("Invalid base64 image data") from exc
 
 
+def _infer(image_bytes: bytes, confidence: float, task: str = "detection"):
+    frame = _decode_image(image_bytes)
+    started_at = time.perf_counter()
+    output = get_provider(task).predict(frame, confidence)
+    inference_ms = round((time.perf_counter() - started_at) * 1000, 1)
+    return output, frame, inference_ms
+
+
+def _build_response(output, inference_ms: float) -> dict:
+    payload = {
+        "schema_version": "1.0",
+        "task": output.task,
+        "detections": output.detections,
+        "model": output.model,
+        "timestamp": time.time(),
+        "count": len(output.detections),
+        "inference_ms": inference_ms,
+        "coordinate_space": "image_pixels",
+        "image": {
+            "width": output.image_width,
+            "height": output.image_height,
+        },
+        **output.extra,
+    }
+    # Existing callers are split between top-level and ``data`` payloads.
+    return {**payload, "data": payload.copy()}
+
+
 def _annotate_frame(frame: np.ndarray, detections: list) -> np.ndarray:
-    """Draw detections on a copy of a BGR frame."""
     annotated = frame.copy()
     for detection in detections:
-        x1, y1, x2, y2 = detection["box"]
-        label = detection["label"]
+        x1, y1, x2, y2 = map(int, detection["bbox"])
+        label = detection["class_name"]
         score = detection["score"]
         color = (0, 255, 100)
         cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
@@ -257,120 +199,131 @@ def _annotate_frame(frame: np.ndarray, detections: list) -> np.ndarray:
 
 
 @app.get("/health")
-def health():
-    """健康检查"""
-    model_ready = _model is not None
+def health(response: FastAPIResponse):
+    """Report configuration without loading the model into GPU memory."""
+    provider_health = get_provider("detection").health()
+    model_exists = provider_health["model_exists"]
+    status = "ok" if provider_health["loaded"] else (
+            "not_loaded" if model_exists else "missing_model"
+        )
+    if status == "missing_model":
+        response.status_code = 503
     return {
-        "status": "ok" if model_ready else "loading",
-        "model": _model_type if model_ready else "not_loaded",
-        "device": _device_name,
+        "status": status,
+        "model": f"YOLO({Path(provider_health['model_path']).stem})",
+        "schema_version": "1.0",
+        "available_tasks": sorted(PROVIDER_FACTORIES),
         "conf_threshold": CONF_THRESHOLD,
+        **provider_health,
     }
+
+
+@app.post("/v1/infer/{task}")
+async def infer_task(task: str, file: UploadFile = File(...), conf: float = CONF_THRESHOLD):
+    """Versioned task endpoint shared by current and future providers."""
+    try:
+        output, _, inference_ms = _infer(await file.read(), conf, task=task)
+        return _build_response(output, inference_ms)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @app.post("/detect/upload")
 @app.post("/detect")
 async def detect(file: UploadFile = File(...), conf: float = CONF_THRESHOLD):
-    """
-    接受图片文件，返回检测结果列表。
-
-    Returns:
-        {
-            "detections": [{"box": [x1,y1,x2,y2], "label": str, "score": float}, ...],
-            "model": str,
-            "timestamp": float,
-            "count": int
-        }
-    """
+    """Run 2D detection; old and versioned endpoint names share one contract."""
     try:
-        image_bytes = await file.read()
-        t0 = time.time()
-        detections, _ = _detect(image_bytes, conf)
-        elapsed = time.time() - t0
-
-        return _build_detection_response(detections, elapsed)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        output, _, inference_ms = _infer(await file.read(), conf)
+        return _build_response(output, inference_ms)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @app.post("/detect/base64")
 def detect_base64(request: Base64DetectRequest):
-    """Accept the legacy JSON/base64 request format used by ``detect/frame``."""
     try:
         image_bytes = _decode_base64_image(request.image)
-        t0 = time.time()
-        detections, _ = _detect(image_bytes, request.confidence_threshold)
-        return _build_detection_response(detections, time.time() - t0)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        output, _, inference_ms = _infer(image_bytes, request.confidence_threshold)
+        return _build_response(output, inference_ms)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @app.post("/detect/annotated")
 async def detect_annotated(file: UploadFile = File(...), conf: float = CONF_THRESHOLD):
-    """
-    接受图片文件，返回检测结果 + 标注后图片（base64 JPEG）。
-
-    Returns:
-        {
-            "detections": [...],
-            "annotated_image": "data:image/jpeg;base64,...",
-            "model": str,
-            "timestamp": float,
-            "count": int
-        }
-    """
     try:
-        image_bytes = await file.read()
-        detections, frame = _detect(image_bytes, conf)
-
-        annotated = _annotate_frame(frame, detections)
-
-        _, buffer = cv2.imencode('.jpg', annotated, [cv2.IMWRITE_JPEG_QUALITY, 80])
-        b64 = base64.b64encode(buffer).decode('utf-8')
-
-        return {
-            "detections": detections,
-            "annotated_image": f"data:image/jpeg;base64,{b64}",
-            "model": _model_type,
-            "timestamp": time.time(),
-            "count": len(detections),
-        }
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        output, frame, inference_ms = _infer(await file.read(), conf)
+        annotated = _annotate_frame(frame, output.detections)
+        encoded, buffer = cv2.imencode(
+            ".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 80]
+        )
+        if not encoded:
+            raise RuntimeError("Failed to encode annotated image")
+        response = _build_response(output, inference_ms)
+        response["annotated_image"] = (
+            "data:image/jpeg;base64," + base64.b64encode(buffer).decode("utf-8")
+        )
+        return response
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @app.post("/detect/visualize")
 async def detect_visualize(file: UploadFile = File(...), conf: float = CONF_THRESHOLD):
-    """Return a raw annotated JPEG for compatibility with older callers."""
     try:
-        image_bytes = await file.read()
-        detections, frame = _detect(image_bytes, conf)
-        annotated = _annotate_frame(frame, detections)
+        output, frame, _ = _infer(await file.read(), conf)
+        annotated = _annotate_frame(frame, output.detections)
         encoded, buffer = cv2.imencode(
             ".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 80]
         )
         if not encoded:
             raise RuntimeError("Failed to encode annotated image")
         return Response(content=buffer.tobytes(), media_type="image/jpeg")
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="CV Inference Server")
-    parser.add_argument("--host", default="0.0.0.0", help="Host to bind (default: 0.0.0.0)")
-    parser.add_argument("--port", type=int, default=8001, help="Port (default: 8001)")
-    parser.add_argument("--reload", action="store_true", help="Enable hot reload (dev only)")
+    parser = argparse.ArgumentParser(description="Traffic YOLO inference service")
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--reload", action="store_true", help="Development only")
+    parser.add_argument("--model", help="Override backend/models/best.pt")
+    parser.add_argument("--classes", help="Override backend/models/classes.yaml")
+    parser.add_argument("--device", help="Ultralytics device, for example 0 or cpu")
     args = parser.parse_args()
 
+    if args.model:
+        os.environ["INFERENCE_MODEL_PATH"] = args.model
+    if args.classes:
+        os.environ["INFERENCE_CLASSES_PATH"] = args.classes
+    if args.device:
+        os.environ["INFERENCE_DEVICE"] = args.device
+
     print(f"[InferenceServer] Starting on {args.host}:{args.port}")
-    print(f"[InferenceServer] Will load model on first request (lazy loading)")
+    model_path = _configured_path("INFERENCE_MODEL_PATH", DEFAULT_MODEL_PATH)
+    print(f"[InferenceServer] Model: {model_path}")
+    print("[InferenceServer] Model loading is lazy (first inference request)")
     uvicorn.run(app, host=args.host, port=args.port, reload=args.reload)

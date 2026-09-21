@@ -44,8 +44,6 @@ class SimController(BaseController):
 
     def __init__(self, config: Dict = None):
         super().__init__(config)
-        from app.core.detection import AIInference
-        self.detector = AIInference()
         # Factory Configs
         self.weather = config.get("weather", "Sunny")
         self.time_of_day = config.get("time_of_day", "Day")
