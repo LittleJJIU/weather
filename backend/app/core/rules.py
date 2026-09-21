@@ -21,6 +21,18 @@ anomaly_config = {
     "trigger_cooldown": 5.0,
 }
 
+# Only moving road users participate in vehicle speed/parking/congestion rules.
+# Static classes such as traffic signs and lights remain visible in inference
+# results but must not inflate traffic statistics or trigger vehicle events.
+TRAFFIC_ACTOR_CLASSES = {
+    "car", "bus", "truck", "micromobility", "bicycle", "motorcycle"
+}
+
+
+def _is_traffic_actor(detection: Dict) -> bool:
+    class_name = detection.get("class", detection.get("class_name", detection.get("label", "")))
+    return str(class_name).strip().lower() in TRAFFIC_ACTOR_CLASSES
+
 class AnomalyDetector:
     """
     Stateful Rule Engine for traffic anomaly detection.
@@ -47,6 +59,7 @@ class AnomalyDetector:
         # Debounce: { track_id+event_type: last_trigger_time }
         self.cooldowns = {}
         self.trigger_cooldown = 5.0
+        self.current_vehicle_count = 0
 
         # Violation counters
         self.stats_counters = {
@@ -75,6 +88,8 @@ class AnomalyDetector:
         Process a list of detections for a single frame.
         detections item: { 'track_id': int, 'bbox': [x1, y1, x2, y2], 'class': str }
         """
+        detections = [detection for detection in detections if _is_traffic_actor(detection)]
+
         # Check global config — if disabled, still update stats but skip rule checks
         if not anomaly_config.get("enabled", True):
             # Still track objects for stats, but skip rule checks
@@ -83,6 +98,7 @@ class AnomalyDetector:
                 tid = det.get('track_id')
                 if tid is not None:
                     current_ids.add(tid)
+            self.current_vehicle_count = len(current_ids)
             self._update_stats(current_ids, detections, timestamp)
             return []
 
@@ -129,6 +145,8 @@ class AnomalyDetector:
             self.tracks[tid]['history'] = [p for p in self.tracks[tid]['history'] if timestamp - p[0] < 5.0]
             
             current_ids.add(tid)
+
+        self.current_vehicle_count = len(current_ids)
             
         # 2. Calculate Scene Stats
         avg_sys_speed = np.mean([self._calculate_speed(tid) * self.pixels_to_kmh for tid in current_ids]) if current_ids else 0
@@ -530,6 +548,7 @@ class AnomalyDetector:
             self.stats_counters = {"违规变道": 0, "逆行": 0, "超速": 0, "拥堵预警": 0}
             
         return {
+            "current_count": self.current_vehicle_count,
             "violations": self.stats_counters,
             "today_flow": flow,
             "avg_speed": speed if speed > 1 else 0, # Filter noise

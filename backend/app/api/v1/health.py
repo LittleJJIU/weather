@@ -5,8 +5,8 @@ router = APIRouter()
 
 @router.get("/health")
 def health():
-    inference_url = os.getenv("INFERENCE_SERVER_URL", "http://localhost:8000")
-    monodino_url = os.getenv("MONODINO_SERVER_URL", "http://localhost:8003")
+    inference_url = os.getenv("INFERENCE_SERVER_URL", "http://127.0.0.1:8000")
+    monodino_url = os.getenv("MONODINO_SERVER_URL", "http://127.0.0.1:8003")
     return {
         "status": "ok",
         "inference_url": inference_url,

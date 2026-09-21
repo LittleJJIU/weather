@@ -1,11 +1,11 @@
 """
 实时帧检测代理接口
 =================
-原有逻辑：前端把 base64 帧 POST 过来，转发给推理服务器，
+二维逻辑：前端把 base64 帧 POST 过来，转发给统一 YOLO 推理服务，
          返回检测结果，根据规则触发异常事件写库。
 
 新增逻辑：支持 model_type 参数
-  - model_type="2d"（默认）→ 原有逻辑完全不变，转发给旧推理服务器
+  - model_type="2d"（默认）→ 转发给统一 YOLO 推理服务
   - model_type="3d"        → 使用 MonoDINO SDK 进行3D检测，
                              返回格式与2D兼容，同时附带 bbox_3d 字段
 
@@ -33,8 +33,8 @@ from app.models.models import Event, SourceVideo
 
 router = APIRouter()
 
-# ── 原有配置（保持不变）──────────────────────────────────────────────────────
-INFERENCE_URL   = os.getenv("INFERENCE_SERVER_URL", "http://localhost:8000")
+# ── 推理服务配置──────────────────────────────────────────────────────────────
+INFERENCE_URL   = os.getenv("INFERENCE_SERVER_URL", "http://127.0.0.1:8000")
 CROWD_THRESHOLD = 5      # 同帧检测到超过 N 个目标视为拥挤
 CONF_THRESHOLD  = 0.4    # 最低置信度
 
@@ -49,7 +49,7 @@ def _get_monodino_client():
     if _monodino_client is None:
         try:
             from monodino_sdk import MonoDINOClient
-            url = os.getenv("MONODINO_SERVER_URL", "http://localhost:8003")
+            url = os.getenv("MONODINO_SERVER_URL", "http://127.0.0.1:8003")
             _monodino_client = MonoDINOClient(url)
         except ImportError:
             print("[detect] monodino_sdk not found，3D模式不可用")
@@ -83,7 +83,7 @@ class FrameRequest(BaseModel):
     image: str                              # base64 编码的 JPEG（原有字段）
     cam_id: Optional[str] = "default"
     confidence_threshold: Optional[float] = CONF_THRESHOLD
-    model_type: Optional[str] = "2d"        # "2d" 或 "3d"，默认 2d
+    model_type: Optional[str] = "2d"        # "2d"、未来的 "segmentation" 或 "3d"
     video_path: Optional[str] = ""          # 当前视频路径，用于查找相机内参（3D模式）
 
 
@@ -115,7 +115,7 @@ class VideoDetectResponse(BaseModel):
 def detect_frame(req: FrameRequest, db: Session = Depends(get_db)):
     """
     接收前端截帧（base64），返回检测结果，触发异常事件写库。
-    model_type="2d"（默认）→ 原有逻辑，转发旧推理服务器
+    model_type="2d"（默认）→ 转发统一 YOLO 推理服务
     model_type="3d"        → MonoDINO SDK 3D检测
     """
     if req.model_type == "3d":
@@ -125,7 +125,7 @@ def detect_frame(req: FrameRequest, db: Session = Depends(get_db)):
             video_path=req.video_path,
         )
     else:
-        # ── 2D 分支：原有逻辑完全不变 ─────────────────────────────────────
+        # ── 2D 分支：统一 YOLO 推理服务 ────────────────────────────────────
         detections = _detect_frame_2d(req.image, req.confidence_threshold)
 
     # 异常判断（两个分支共用，逻辑不变）
@@ -141,7 +141,7 @@ def detect_frame(req: FrameRequest, db: Session = Depends(get_db)):
 
 
 def _detect_frame_2d(image_b64: str, conf: float) -> list:
-    """原有2D检测逻辑，一行未改"""
+    """调用二维推理服务；服务同时保留旧响应包装以兼容此代理。"""
     try:
         resp = requests.post(
             f"{INFERENCE_URL}/detect/base64",

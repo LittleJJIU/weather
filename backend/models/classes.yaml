@@ -1,0 +1,14 @@
+names:
+  0: person
+  1: micromobility
+  2: car
+  3: traffic sign
+  4: traffic light
+  5: bus
+  6: truck
+
+inference_defaults:
+  imgsz: 1280
+  conf: 0.25
+  iou: 0.7
+  max_det: 300

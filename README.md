@@ -11,6 +11,7 @@ weather/
 ├── backend/                   FastAPI 主服务、推理服务和数据库脚本
 │   ├── app/main.py            FastAPI 应用入口
 │   ├── inference_server.py    二维目标检测服务
+│   ├── models/                YOLO 运行时权重、类别表和校验值
 │   ├── run_server.py          主后端启动脚本
 │   ├── create_db.py           创建 MySQL 数据库
 │   ├── init_admin.py          创建默认管理员
@@ -111,14 +112,16 @@ E:\Miniconda3\envs\weather\python.exe
 
 在 VS Code/Cursor 中按 `Ctrl+Shift+P`，执行 `Python: Select Interpreter`，选择上述解释器。
 
-## 5. 安装后端基础依赖
+## 5. 安装 PyTorch 和后端依赖
+
+推理服务使用 `backend/models/best.pt`。先安装适合当前机器的 PyTorch，避免
+`ultralytics` 自动选择错误的 CPU/GPU 构建。
 
 ```powershell
 conda activate weather
 cd E:\system\weather\backend
 
 python -m pip install --upgrade pip setuptools wheel
-python -m pip install -r requirements.txt
 ```
 
 `requirements.txt` 已固定以下兼容版本，避免 Passlib 与 bcrypt 5.x 冲突：
@@ -126,12 +129,6 @@ python -m pip install -r requirements.txt
 ```text
 passlib[bcrypt]==1.7.4
 bcrypt==4.0.1
-```
-
-安装代码实际使用的视觉依赖：
-
-```powershell
-python -m pip install numpy opencv-python pillow
 ```
 
 ## 6. 安装 PyTorch
@@ -147,7 +144,7 @@ nvidia-smi
 如果 `nvidia-smi` 显示驱动最高支持 CUDA 13.0 或更高，可安装当前已验证的 CUDA 13.0 组合：
 
 ```powershell
-python -m pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytorch.org/whl/cu130
+python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cu130
 ```
 
 `nvidia-smi` 中的 CUDA 版本表示驱动最高支持版本，不需要与 PyTorch 内置 CUDA 运行时完全相同。其他驱动版本请根据 PyTorch 官方安装选择器选用对应构建。
@@ -161,19 +158,20 @@ python -c "import torch; print('PyTorch:', torch.__version__); print('CUDA:', to
 ### 6.2 仅使用 CPU
 
 ```powershell
-python -m pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cpu
 ```
 
-## 7. 安装可选模型和仿真依赖
-
-基础页面、数据库和 Faster R-CNN 检测不要求执行本节。
-
-安装 YOLOv8（自定义权重或 Faster R-CNN 回退失败时使用）：
+随后安装后端及 YOLO 直接依赖：
 
 ```powershell
-conda activate weather
-python -m pip install ultralytics
+cd E:\system\weather\backend
+python -m pip install -r requirements.txt
 ```
+
+`requirements.txt` 固定 Ultralytics 8.4.156、OpenCV 4.11、NumPy 1.26.4 和
+PyYAML 6.0.3。详细兼容性说明见 `setup.md`。
+
+## 7. 安装可选仿真依赖
 
 安装项目内置 MetaDrive：
 
@@ -189,7 +187,7 @@ python -m pip install -e .\metadrive-main
 python -c "import metadrive; print('MetaDrive import OK')"
 ```
 
-说明：仓库当前不包含 `backend/custom_model.pt`、Detectron2 的 `config.yaml`/`model_final.pth`，也不包含 MonoDINO 服务端。因此默认二维检测器为 Torchvision 的 Faster R-CNN ResNet-50 FPN。
+说明：默认二维检测器为 `backend/models/best.pt`。MonoDINO 服务端仍需单独部署。
 
 ## 8. 安装和配置 MySQL
 
@@ -232,14 +230,25 @@ MYSQL_DB=metaweb
 REDIS_HOST=localhost
 REDIS_PORT=6379
 
-INFERENCE_SERVER_URL=http://localhost:8000
-MONODINO_SERVER_URL=http://localhost:8003
+INFERENCE_SERVER_URL=http://127.0.0.1:8000
+INFERENCE_PROVIDER=yolo
+INFERENCE_MODEL_PATH=backend/models/best.pt
+INFERENCE_CLASSES_PATH=backend/models/classes.yaml
+INFERENCE_DEVICE=
+INFERENCE_CONF_THRESHOLD=0.25
+INFERENCE_IMAGE_SIZE=1280
+INFERENCE_IOU=0.7
+INFERENCE_MAX_DETECTIONS=300
+STREAM_FPS=8
+TRACK_MAX_LOST_FRAMES=3
+MONODINO_SERVER_URL=http://127.0.0.1:8003
 SECRET_KEY=替换为上述命令生成的随机字符串
 ```
 
 注意事项：
 
 - 不要把真实密码或 `SECRET_KEY` 提交到版本管理系统；只提交 `.env.example`。
+- `INFERENCE_DEVICE` 留空时自动选择 CUDA 设备 0，没有 CUDA 时回退到 CPU。
 - 当前数据库代码直接拼接 SQLAlchemy URL。若密码包含 `@`、`:`、`/`、`#` 或 `%`，应改用 SQLAlchemy `URL.create()`，否则 URL 可能解析失败。
 - 基础演示不启动 Redis 和 MonoDINO 也可以运行。
 
@@ -338,12 +347,15 @@ http://127.0.0.1:8000/health
 推理服务同时支持：
 
 ```text
+POST /v1/infer/detection
 POST /detect
 POST /detect/upload
+POST /detect/base64
 POST /detect/annotated
+POST /detect/visualize
 ```
 
-首次检测时会下载 Faster R-CNN COCO 预训练权重，需要可访问互联网并预留下载时间。
+模型在第一次检测请求时从本地延迟加载，不再下载 Faster R-CNN 权重。
 
 ### 12.2 终端二：FastAPI 主后端
 
@@ -512,7 +524,8 @@ $env:Path = "E:\software\nodejs;$env:Path"
 
 ### 推理服务显示 not_loaded
 
-模型采用延迟加载。第一次调用检测接口后才会加载或下载模型。
+模型采用延迟加载，第一次调用检测接口后才会载入。健康检查还应返回
+`model_exists: true`；若为 `missing_model`，检查 `backend/models/best.pt`。
 
 ### 页面能打开但没有摄像头
 
@@ -529,7 +542,7 @@ Get-NetTCPConnection -LocalPort 8000,8002,5173 -ErrorAction SilentlyContinue
 ## 17. 当前功能边界
 
 - 本仓库没有 Docker Compose 文件，应按本文档手动启动服务。
-- 自定义 YOLO/Detectron2 权重未包含在仓库中。
+- YOLO 运行时权重位于 `backend/models/best.pt`，并通过 `.gitignore` 例外规则纳入版本控制；`detector` 原始交付目录不是运行依赖。
 - MonoDINO 仅提供客户端 SDK，需要单独部署三维推理服务。
 - Redis 订阅默认关闭，基础演示无需 Redis。
 - 真实 RTSP 转换需要额外部署 go2rtc 或 FFmpeg。

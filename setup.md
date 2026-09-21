@@ -23,40 +23,62 @@ conda activate weather
 
 重新打开终端后再次执行 `conda activate weather`。
 
-## 2. 安装后端依赖
+## 2. 安装后端与 YOLO 推理依赖
+
+项目现在直接使用 `backend/models/best.pt`，不再安装或加载 Faster R-CNN。
+`detector` 目录仅作为原始模型交付包保留，后端运行不再依赖它，可以删除。
+为避免 `ultralytics` 自动安装错误的 PyTorch 构建，必须先安装 PyTorch，
+再安装 `backend/requirements.txt`。
 
 ```powershell
 conda activate weather
 cd E:\system\weather\backend
-
 python -m pip install --upgrade pip setuptools wheel
+```
+
+### 2.1 NVIDIA GPU（推荐）
+
+模型训练环境使用 PyTorch 2.14、Torchvision 0.29 和 CUDA 13.0；Python 3.10
+可直接使用这一组合，无需把整个项目升级到 Python 3.11：
+
+```powershell
+python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cu130
+```
+
+如果驱动不支持 CUDA 13.0，请在 PyTorch 官方安装选择器中选择驱动支持的
+CUDA 构建，不要另外安装系统 CUDA Toolkit 来覆盖 PyTorch 自带运行时。
+
+### 2.2 仅使用 CPU
+
+```powershell
+python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cpu
+```
+
+### 2.3 安装其余依赖
+
+```powershell
+cd E:\system\weather\backend
 python -m pip install -r requirements.txt
-python -m pip install numpy opencv-python pillow
 ```
 
-### NVIDIA GPU
+`requirements.txt` 已包含 YOLO 推理所需的最小直接依赖：
 
-根据实际 CUDA 版本安装pytorch：
+- `ultralytics==8.4.156`
+- `opencv-python==4.11.0.86`
+- `numpy==1.26.4`
+- `PyYAML==6.0.3`
+
+这里使用 OpenCV 4.11，而不是训练机上的 OpenCV 5。OpenCV 5 会强制安装
+NumPy 2，而本项目还包含 MetaDrive 等旧组件；推理并不依赖 OpenCV 5 的新特性，
+因此这个组合变更更小、兼容面更稳。
+
+验证运行环境和权重文件：
 
 ```powershell
-python -m pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytorch.org/whl/cu130
+python -c "import torch, cv2, ultralytics; from pathlib import Path; print('torch:', torch.__version__); print('cuda:', torch.cuda.is_available()); print('opencv:', cv2.__version__); print('ultralytics:', ultralytics.__version__); print('weights:', Path('models/best.pt').resolve().is_file())"
 ```
 
-验证：
-
-```powershell
-python -c "import torch; print(torch.__version__); print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
-```
-
-### 可选依赖
-
-YOLOv8：
-
-```powershell
-python -m pip install ultralytics
-```
-
-MetaDrive：
+### 2.4 可选：安装 MetaDrive
 
 ```powershell
 cd E:\system\weather
@@ -85,10 +107,26 @@ MYSQL_DB=metaweb
 REDIS_HOST=localhost
 REDIS_PORT=6379
 
-INFERENCE_SERVER_URL=http://localhost:8000
-MONODINO_SERVER_URL=http://localhost:8003
+INFERENCE_SERVER_URL=http://127.0.0.1:8000
+INFERENCE_PROVIDER=yolo
+INFERENCE_MODEL_PATH=backend/models/best.pt
+INFERENCE_CLASSES_PATH=backend/models/classes.yaml
+INFERENCE_DEVICE=
+INFERENCE_CONF_THRESHOLD=0.25
+INFERENCE_IMAGE_SIZE=1280
+INFERENCE_IOU=0.7
+INFERENCE_MAX_DETECTIONS=300
+STREAM_FPS=8
+TRACK_MAX_LOST_FRAMES=3
+MONODINO_SERVER_URL=http://127.0.0.1:8003
 SECRET_KEY=替换为上述命令生成的随机字符串
 ```
+
+路径相对于项目根目录解析。`INFERENCE_DEVICE` 留空时会自动选择 CUDA 设备 0，
+没有 CUDA 时使用 CPU；也可显式填写 `0` 或 `cpu`。未填写其他推理配置时会使用
+上述默认值。`STREAM_FPS` 控制智能监控 WebSocket 画面刷新上限；默认 `8`，不建议
+设置得高于模型实际推理速度。`TRACK_MAX_LOST_FRAMES` 控制目标暂时漏检时旧框最多
+保留多少个显示帧，默认 `3`（在 8 FPS 下约 0.4 秒）。
 
 检查 MySQL：
 
@@ -149,6 +187,36 @@ python inference_server.py --host 127.0.0.1 --port 8000
 ```
 
 检查：`http://127.0.0.1:8000/health`
+
+未进行第一次推理时，健康检查返回 `status: not_loaded` 属于正常状态；同时应看到
+`model_exists: true`。第一次请求才会把模型加载到 CPU/GPU。
+
+测试一张图片：
+
+```powershell
+curl.exe -X POST `
+  "http://127.0.0.1:8000/v1/infer/detection?conf=0.25" `
+  -F "file=@E:\path\to\test.jpg"
+```
+
+现有 `/detect`、`/detect/upload`、`/detect/base64`、`/detect/annotated` 和
+`/detect/visualize` 接口继续保留。新代码建议调用版本化接口
+`POST /v1/infer/detection`。
+
+统一响应中的每个目标始终包含：
+
+```json
+{
+  "bbox": [420.0, 260.0, 610.0, 470.0],
+  "class_id": 2,
+  "class_name": "car",
+  "score": 0.912345
+}
+```
+
+后续分割推理可在目标上增加 `segmentation`，3D 检测可增加 `bbox_3d`，但不应
+删除上述公共字段。服务级响应使用 `schema_version`、`task`、
+`coordinate_space` 和 `image` 描述协议及坐标空间。
 
 ### 终端二：主后端
 
@@ -219,6 +287,18 @@ python generate_demo_data.py
 刷新前端即可查看视频、统计和事件数据。
 
 ## 8. 快速排错
+
+推理健康检查显示 `missing_model`：确认
+`E:\system\weather\backend\models\best.pt` 存在，或修改
+`INFERENCE_MODEL_PATH`。该运行时权重已被 `.gitignore` 例外规则纳入版本控制；
+其 SHA-256 记录在 `backend/models/SHA256SUMS`。
+
+推理时报类别不一致：确认权重类别与
+`backend/models/classes.yaml` 完全一致。服务会主动拒绝加载类别表不匹配的权重，
+避免把类别 ID 错误映射到异常规则。
+
+显存不足：降低 `INFERENCE_IMAGE_SIZE`（例如 `640`），或暂时设置
+`INFERENCE_DEVICE=cpu`。
 
 MySQL 报 `1045 Access denied`：检查 `backend/.env` 中的 root 密码。
 
