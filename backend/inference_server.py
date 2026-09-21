@@ -1,6 +1,6 @@
 """Standalone YOLO inference service used by the main FastAPI backend.
 
-The service loads ``backend/models/best.pt`` by default. Its response keeps
+The service loads ``backend/models/2Ddetect/best.pt`` by default. Its response keeps
 the legacy ``box``/``label``/``score`` aliases while publishing a versioned,
 task-aware contract for future segmentation and 3D providers.
 """
@@ -29,8 +29,8 @@ from app.inference.yolo import YoloProvider
 
 BACKEND_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = BACKEND_ROOT.parent
-DEFAULT_MODEL_PATH = BACKEND_ROOT / "models" / "best.pt"
-DEFAULT_CLASSES_PATH = BACKEND_ROOT / "models" / "classes.yaml"
+DEFAULT_MODEL_PATH = BACKEND_ROOT / "models" / "2Ddetect" / "best.pt"
+DEFAULT_CLASSES_PATH = BACKEND_ROOT / "models" / "2Ddetect" / "classes.yaml"
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
@@ -310,8 +310,8 @@ if __name__ == "__main__":
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--reload", action="store_true", help="Development only")
-    parser.add_argument("--model", help="Override backend/models/best.pt")
-    parser.add_argument("--classes", help="Override backend/models/classes.yaml")
+    parser.add_argument("--model", help="Override backend/models/2Ddetect/best.pt")
+    parser.add_argument("--classes", help="Override backend/models/2Ddetect/classes.yaml")
     parser.add_argument("--device", help="Ultralytics device, for example 0 or cpu")
     args = parser.parse_args()
 

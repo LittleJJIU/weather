@@ -25,7 +25,7 @@ conda activate weather
 
 ## 2. 安装后端与 YOLO 推理依赖
 
-项目现在直接使用 `backend/models/best.pt`，不再安装或加载 Faster R-CNN。
+项目现在直接使用 `backend/models/2Ddetect/best.pt`，不再安装或加载 Faster R-CNN。
 `detector` 目录仅作为原始模型交付包保留，后端运行不再依赖它，可以删除。
 为避免 `ultralytics` 自动安装错误的 PyTorch 构建，必须先安装 PyTorch，
 再安装 `backend/requirements.txt`。
@@ -75,7 +75,7 @@ NumPy 2，而本项目还包含 MetaDrive 等旧组件；推理并不依赖 Open
 验证运行环境和权重文件：
 
 ```powershell
-python -c "import torch, cv2, ultralytics; from pathlib import Path; print('torch:', torch.__version__); print('cuda:', torch.cuda.is_available()); print('opencv:', cv2.__version__); print('ultralytics:', ultralytics.__version__); print('weights:', Path('models/best.pt').resolve().is_file())"
+python -c "import torch, cv2, ultralytics; from pathlib import Path; print('torch:', torch.__version__); print('cuda:', torch.cuda.is_available()); print('opencv:', cv2.__version__); print('ultralytics:', ultralytics.__version__); print('weights:', Path('models/2Ddetect/best.pt').resolve().is_file())"
 ```
 
 ### 2.4 可选：安装 MetaDrive
@@ -109,8 +109,8 @@ REDIS_PORT=6379
 
 INFERENCE_SERVER_URL=http://127.0.0.1:8000
 INFERENCE_PROVIDER=yolo
-INFERENCE_MODEL_PATH=backend/models/best.pt
-INFERENCE_CLASSES_PATH=backend/models/classes.yaml
+INFERENCE_MODEL_PATH=backend/models/2Ddetect/best.pt
+INFERENCE_CLASSES_PATH=backend/models/2Ddetect/classes.yaml
 INFERENCE_DEVICE=
 INFERENCE_CONF_THRESHOLD=0.25
 INFERENCE_IMAGE_SIZE=1280
@@ -289,12 +289,12 @@ python generate_demo_data.py
 ## 8. 快速排错
 
 推理健康检查显示 `missing_model`：确认
-`E:\system\weather\backend\models\best.pt` 存在，或修改
+`E:\system\weather\backend\models\2Ddetect\best.pt` 存在，或修改
 `INFERENCE_MODEL_PATH`。该运行时权重已被 `.gitignore` 例外规则纳入版本控制；
-其 SHA-256 记录在 `backend/models/SHA256SUMS`。
+其 SHA-256 记录在 `backend/models/2Ddetect/SHA256SUMS`。
 
 推理时报类别不一致：确认权重类别与
-`backend/models/classes.yaml` 完全一致。服务会主动拒绝加载类别表不匹配的权重，
+`backend/models/2Ddetect/classes.yaml` 完全一致。服务会主动拒绝加载类别表不匹配的权重，
 避免把类别 ID 错误映射到异常规则。
 
 显存不足：降低 `INFERENCE_IMAGE_SIZE`（例如 `640`），或暂时设置

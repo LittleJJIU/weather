@@ -14,11 +14,15 @@ npm.cmd install
 
 4. 验证关键依赖与模型
 cd ..\backend
-python -c "import torch, cv2, ultralytics; from pathlib import Path; print('torch:', torch.__version__); print('cuda:', torch.cuda.is_available()); print('opencv:', cv2.__version__); print('ultralytics:', ultralytics.__version__); print('weights:', Path('models/best.pt').is_file())"
+python -c "import torch, cv2, ultralytics; from pathlib import Path; print('torch:', torch.__version__); print('cuda:', torch.cuda.is_available()); print('opencv:', cv2.__version__); print('ultralytics:', ultralytics.__version__); print('weights:', Path('models/2Ddetect/best.pt').is_file())"
 
 可选配置（写入 backend\.env；不填写也会使用以下默认值）
 STREAM_FPS=8
 TRACK_MAX_LOST_FRAMES=3
+
+如果现有 backend\.env 显式配置过模型路径，请更新为：
+INFERENCE_MODEL_PATH=backend/models/2Ddetect/best.pt
+INFERENCE_CLASSES_PATH=backend/models/2Ddetect/classes.yaml
 
 注意：如果现有环境中的 torch 和 CUDA 已可正常使用，不要重新安装 torch。
 只有 torch 缺失或 CUDA 不可用时，才按照 setup.md 的 GPU/CPU 对应命令安装。
