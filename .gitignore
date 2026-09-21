@@ -31,7 +31,7 @@ backend/app/static/videos/generated/
 *.onnx
 
 # Runtime detector shipped with the backend (20 MB). Training checkpoints stay ignored.
-!backend/models/best.pt
+!backend/models/2Ddetect/best.pt
 
 # Original detector delivery/training bundle; runtime uses backend/models instead.
 detector/
