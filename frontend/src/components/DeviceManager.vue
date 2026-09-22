@@ -76,6 +76,7 @@
             >
               <el-option label="2D 检测" value="2d" />
               <el-option label="3D 检测" value="3d" />
+              <el-option label="REIN 语义分割" value="segmentation" />
             </el-select>
           </span>
           <span class="col-action">
@@ -148,6 +149,7 @@
                     <el-select v-model="form.model_type" style="width:100%">
                       <el-option label="2D 夜间检测" value="2d" />
                       <el-option label="3D MonoDINO 检测" value="3d" />
+                      <el-option label="REIN 语义分割" value="segmentation" />
                     </el-select>
                   </el-form-item>
                   <el-form-item label="视频源" class="span-2">
@@ -339,10 +341,18 @@ const toggleModelType = async (dev: Device) => {
       video_path: dev.video_path, ai_enabled: dev.ai_enabled,
       model_type: dev.model_type,
     });
-    ElMessage.success(`已切换为 ${dev.model_type === '3d' ? '3D' : '2D'} 检测`);
+    const modelLabel: Record<string, string> = {
+      '2d': '2D 检测',
+      '3d': '3D MonoDINO 检测',
+      'segmentation': 'REIN 语义分割',
+    };
+
+    ElMessage.success(
+      `已切换为 ${modelLabel[dev.model_type] || dev.model_type}`
+    );
   } catch {
-    dev.model_type = dev.model_type === '3d' ? '2d' : '3d';
     ElMessage.error('切换失败');
+    await loadDevices();
   }
 };
 
