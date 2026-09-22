@@ -1,6 +1,6 @@
 # 全天候智能交通异常监测系统
 
-西南交通大学研究生学位论文配套系统。项目采用前后端分离架构，实现本地视频/RTSP 视频接入、二维与三维目标检测、多目标跟踪、交通异常规则判定、实时告警、数据统计和 MetaDrive 仿真。
+项目采用前后端分离架构，实现本地视频/RTSP 视频接入、二维与三维目标检测、多目标跟踪、交通异常规则判定、实时告警、数据统计和 MetaDrive 仿真。
 
 本文档给出从空白 Windows 环境到完整启动服务的配置流程。推荐使用 **Windows 10/11 + PowerShell + Miniconda + Python 3.10 + MySQL 8.0 + Node.js 18+**。
 
@@ -11,7 +11,8 @@ weather/
 ├── backend/                   FastAPI 主服务、推理服务和数据库脚本
 │   ├── app/main.py            FastAPI 应用入口
 │   ├── inference_server.py    二维目标检测服务
-│   ├── models/                YOLO 运行时权重、类别表和校验值
+│   ├── models/                按推理任务分类的模型目录
+│   │   └── 2Ddetect/          YOLO 权重、类别表和校验值
 │   ├── run_server.py          主后端启动脚本
 │   ├── create_db.py           创建 MySQL 数据库
 │   ├── init_admin.py          创建默认管理员
@@ -114,7 +115,7 @@ E:\Miniconda3\envs\weather\python.exe
 
 ## 5. 安装 PyTorch 和后端依赖
 
-推理服务使用 `backend/models/best.pt`。先安装适合当前机器的 PyTorch，避免
+推理服务使用 `backend/models/2Ddetect/best.pt`。先安装适合当前机器的 PyTorch，避免
 `ultralytics` 自动选择错误的 CPU/GPU 构建。
 
 ```powershell
@@ -187,7 +188,7 @@ python -m pip install -e .\metadrive-main
 python -c "import metadrive; print('MetaDrive import OK')"
 ```
 
-说明：默认二维检测器为 `backend/models/best.pt`。MonoDINO 服务端仍需单独部署。
+说明：默认二维检测器为 `backend/models/2Ddetect/best.pt`。MonoDINO 服务端仍需单独部署。
 
 ## 8. 安装和配置 MySQL
 
@@ -232,8 +233,8 @@ REDIS_PORT=6379
 
 INFERENCE_SERVER_URL=http://127.0.0.1:8000
 INFERENCE_PROVIDER=yolo
-INFERENCE_MODEL_PATH=backend/models/best.pt
-INFERENCE_CLASSES_PATH=backend/models/classes.yaml
+INFERENCE_MODEL_PATH=backend/models/2Ddetect/best.pt
+INFERENCE_CLASSES_PATH=backend/models/2Ddetect/classes.yaml
 INFERENCE_DEVICE=
 INFERENCE_CONF_THRESHOLD=0.25
 INFERENCE_IMAGE_SIZE=1280
@@ -525,7 +526,7 @@ $env:Path = "E:\software\nodejs;$env:Path"
 ### 推理服务显示 not_loaded
 
 模型采用延迟加载，第一次调用检测接口后才会载入。健康检查还应返回
-`model_exists: true`；若为 `missing_model`，检查 `backend/models/best.pt`。
+`model_exists: true`；若为 `missing_model`，检查 `backend/models/2Ddetect/best.pt`。
 
 ### 页面能打开但没有摄像头
 
@@ -542,7 +543,7 @@ Get-NetTCPConnection -LocalPort 8000,8002,5173 -ErrorAction SilentlyContinue
 ## 17. 当前功能边界
 
 - 本仓库没有 Docker Compose 文件，应按本文档手动启动服务。
-- YOLO 运行时权重位于 `backend/models/best.pt`，并通过 `.gitignore` 例外规则纳入版本控制；`detector` 原始交付目录不是运行依赖。
+- YOLO 运行时权重位于 `backend/models/2Ddetect/best.pt`，并通过 `.gitignore` 例外规则纳入版本控制；`detector` 原始交付目录不是运行依赖。
 - MonoDINO 仅提供客户端 SDK，需要单独部署三维推理服务。
 - Redis 订阅默认关闭，基础演示无需 Redis。
 - 真实 RTSP 转换需要额外部署 go2rtc 或 FFmpeg。

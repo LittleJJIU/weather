@@ -45,7 +45,8 @@ class YoloProvider(InferenceProvider):
         if not self.model_path.is_file():
             raise FileNotFoundError(
                 f"YOLO weights not found: {self.model_path}. "
-                "Set INFERENCE_MODEL_PATH or copy the checkpoint to backend/models/best.pt."
+                "Set INFERENCE_MODEL_PATH or copy the checkpoint to "
+                "backend/models/2Ddetect/best.pt."
             )
         if not self.classes_path.is_file():
             raise FileNotFoundError(f"Class configuration not found: {self.classes_path}")
@@ -59,7 +60,8 @@ class YoloProvider(InferenceProvider):
         actual_names = _normalise_names(model.names)
         if actual_names != expected_names:
             raise ValueError(
-                "YOLO checkpoint classes do not match backend/models/classes.yaml: "
+                "YOLO checkpoint classes do not match "
+                "backend/models/2Ddetect/classes.yaml: "
                 f"model={actual_names}, config={expected_names}"
             )
 
