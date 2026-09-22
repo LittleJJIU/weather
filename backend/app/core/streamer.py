@@ -463,7 +463,7 @@ class InferenceWorker(threading.Thread):
     def __init__(self, perception_system, model_type: str = "2d", video_path: str = ""):
         super().__init__(daemon=True)
         self.perception = perception_system
-        self.model_type = model_type          # "2d" 或 "3d"，透传给 perception
+        self.model_type = model_type          # "2d" / "3d" / "segmentation"
         self.video_path = video_path          # 视频路径，用于查找对应相机内参
         self.input_queue = []
         self.input_lock = threading.Lock()
@@ -485,8 +485,14 @@ class InferenceWorker(threading.Thread):
             return True
 
     def get_result(self):
-        """获取最新推理结果（有则取走，无则返回 None）
-        返回格式: (frame_id, detections) 或 None
+        """
+        获取最新推理结果（有则取走，无则返回 None）
+
+        返回：
+            (frame_id, inference_result)
+
+        其中 inference_result 是完整字典，
+        可以包含 detections / segmentation 等字段。
         """
         with self.result_lock:
             if self.latest_result:
@@ -510,14 +516,27 @@ class InferenceWorker(threading.Thread):
                         model_type=self.model_type, video_path=self.video_path
                     )
                     with self.result_lock:
-                        # 保存帧ID和检测结果的对应关系
-                        self.latest_result = (frame_id, results.get('detections', []))
+                        # 保存完整推理结果。
+                        # detection / segmentation 都从这里统一返回。
+                        self.latest_result = (
+                            frame_id,
+                            results,
+                        )
                     with self.input_lock:
                         self.busy = False
                 except Exception as e:
                     print(f"[InferenceWorker] Error: {e}")
+
                     with self.result_lock:
-                        self.latest_result = (frame_id, [])
+                        self.latest_result = (
+                            frame_id,
+                            {
+                                "detections": [],
+                                "segmentation": None,
+                                "task": self.model_type,
+                                "error": str(e),
+                            },
+                        )
                     with self.input_lock:
                         self.busy = False
             else:
@@ -669,6 +688,7 @@ class StreamManager:
                 "name": f"Demo Camera {i + 1}",
                 "video_path": fpath,
                 "is_sim": False,
+                "model_type": "2d",
             }
             for i, fpath in enumerate(demo_files)
         ]
@@ -811,6 +831,13 @@ class StreamManager:
         # 帧缓存：frame_id → (jpg_bytes, bgr_frame)
         # 推理结果可能对应旧帧，需要从缓存中取出匹配帧来显示
         pending_frames = {}  # frame_id -> (jpg_bytes, small_frame_bgr)
+        # segmentation 模式下保存最近一次有效的 mask 和对应帧。
+        # REIN 推理速度低于视频帧率时，重复显示最近一次匹配结果，
+        # 避免 mask 与下一帧错位。
+        latest_segmentation = None
+        latest_seg_frame = None
+        latest_seg_inference_ms = None
+        pending_seg_frame_id = None
 
         loop_mode = True  # 是否循环播放
         # 目标显示帧率：不超过此值，以免远超推理速度导致帧-框漂移
@@ -891,32 +918,65 @@ class StreamManager:
                 pending_frames[frame_count] = (jpg_bytes, small_frame.copy())
 
                 # --- 3. 每帧都尝试提交推理（worker 忙时自动跳过）---
-                inf_worker.process_frame(frame_count, jpg_bytes)
+                frame_submitted = inf_worker.process_frame(frame_count, jpg_bytes)
+                if model_type == "segmentation" and frame_submitted:
+                    pending_seg_frame_id = frame_count
 
                 # --- 4. 获取推理结果 + 用匹配帧显示 ---
                 inference_result = inf_worker.get_result()
 
                 if inference_result is not None:
-                    res_frame_id, new_detections = inference_result
-                    # 用推理结果对应的旧帧来显示，保证框与帧同步
-                    if res_frame_id in pending_frames:
+                    res_frame_id, inference_data = inference_result
+                    # 用推理结果对应的旧帧来显示，保证结果与画面同步
+                    matched_frame_found = res_frame_id in pending_frames
+                    if matched_frame_found:
                         matched_jpg, matched_frame = pending_frames.pop(res_frame_id)
                         display_frame = matched_frame
                     else:
                         display_frame = small_frame.copy()
-                    final_detections = tracker.update(new_detections)
+
+                    if model_type == "segmentation":
+                        final_detections = []
+                        segmentation = inference_data.get("segmentation")
+                        if segmentation is not None and matched_frame_found:
+                            latest_segmentation = segmentation
+                            latest_seg_inference_ms = inference_data.get("inference_ms")
+                            latest_seg_frame = display_frame.copy()
+                            print(
+                                f"[StreamWorker] {cam_id} REIN result received, "
+                                f"inference={latest_seg_inference_ms} ms"
+                            )
+                        elif latest_segmentation is not None and latest_seg_frame is not None:
+                            display_frame = latest_seg_frame.copy()
+                        if res_frame_id == pending_seg_frame_id:
+                            pending_seg_frame_id = None
+                    else:
+                        new_detections = inference_data.get("detections", [])
+                        final_detections = tracker.update(new_detections)
                 else:
-                    final_detections = tracker.update([])
-                    display_frame = small_frame.copy()
+                    if model_type == "segmentation":
+                        final_detections = []
+                        if latest_segmentation is not None and latest_seg_frame is not None:
+                            display_frame = latest_seg_frame.copy()
+                        else:
+                            display_frame = small_frame.copy()
+                    else:
+                        final_detections = tracker.update([])
+                        display_frame = small_frame.copy()
 
                 # 清理过旧缓存（保留最近10帧）
                 if len(pending_frames) > 10:
                     oldest = sorted(pending_frames.keys())[:-10]
                     for k in oldest:
+                        if model_type == "segmentation" and k == pending_seg_frame_id:
+                            continue
                         pending_frames.pop(k, None)
 
                 # 规则引擎：异常事件检测
-                triggered_events = rule_engine.update(final_detections, time.time())
+                if model_type == "segmentation":
+                    triggered_events = []
+                else:
+                    triggered_events = rule_engine.update(final_detections, time.time())
 
                 # --- 6. 处理事件快照 ---
                 if triggered_events:
@@ -1028,9 +1088,19 @@ class StreamManager:
                 "frame_id": frame_count,
                 "timestamp": time.time(),
                 "detections": final_detections,
+                "segmentation": (
+                    latest_segmentation
+                    if model_type == "segmentation"
+                    else None
+                ),
                 "image": f"data:image/jpeg;base64,{b64_img}",
                 "image_width": int(display_frame.shape[1]),
                 "image_height": int(display_frame.shape[0]),
+                "inference_ms": (
+                    latest_seg_inference_ms
+                    if model_type == "segmentation"
+                    else None
+                ),
                 "latest_events": ws_events,
                 "stats": broadcast_stats,
             }

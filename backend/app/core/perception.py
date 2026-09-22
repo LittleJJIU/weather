@@ -263,105 +263,6 @@ class PerceptionEngine:
                     "error": self._server_error or f"Inference server not reachable: {self._server_url}"
                 }
     
-    def _process_frame_segmentation(
-        self,
-        image_bytes: bytes,
-    ) -> Dict:
-
-        try:
-
-            response = requests.post(
-                f"{SEGMENTATION_SERVER_URL}/segment",
-                files={
-                    "file": (
-                        "frame.jpg",
-                        image_bytes,
-                        "image/jpeg",
-                    )
-                },
-                timeout=SEGMENTATION_TIMEOUT,
-            )
-
-            if not response.ok:
-
-                try:
-                    detail = (
-                        response.json()
-                        .get(
-                            "detail",
-                            response.text,
-                        )
-                    )
-
-                except ValueError:
-                    detail = response.text
-
-                raise RuntimeError(
-                    f"Segmentation service returned "
-                    f"{response.status_code}: {detail}"
-                )
-
-            data = response.json()
-
-            return {
-                "detections": [],
-
-                "segmentation":
-                    data.get("segmentation"),
-
-                "classes_present":
-                    data.get(
-                        "classes_present",
-                        [],
-                    ),
-
-                "timestamp":
-                    time.time(),
-
-                "model":
-                    data.get(
-                        "model",
-                        "REIN",
-                    ),
-
-                "task":
-                    "segmentation",
-
-                "inference_ms":
-                    data.get("inference_ms"),
-            }
-
-        except requests.Timeout:
-
-            print(
-                "[Perception] "
-                "REIN segmentation timeout"
-            )
-
-            return {
-                "detections": [],
-                "segmentation": None,
-                "timestamp": time.time(),
-                "model": "Timeout",
-                "task": "segmentation",
-            }
-
-        except Exception as exc:
-
-            print(
-                "[Perception] "
-                f"REIN segmentation error: {exc}"
-            )
-
-            return {
-                "detections": [],
-                "segmentation": None,
-                "timestamp": time.time(),
-                "model": "Error",
-                "task": "segmentation",
-                "error": str(exc),
-            }
-
         try:
             resp = requests.post(
                 f"{self._server_url}/detect/upload",
@@ -427,6 +328,67 @@ class PerceptionEngine:
             print(f"[Perception] 2D inference error: {e}")
             self._server_available = None
             return {"detections": [], "timestamp": time.time(), "model": "Error", "error": str(e)}
+
+    def _process_frame_segmentation(
+        self,
+        image_bytes: bytes,
+    ) -> Dict:
+        try:
+            response = requests.post(
+                f"{SEGMENTATION_SERVER_URL}/segment",
+                files={
+                    "file": (
+                        "frame.jpg",
+                        image_bytes,
+                        "image/jpeg",
+                    )
+                },
+                timeout=SEGMENTATION_TIMEOUT,
+            )
+
+            if not response.ok:
+                try:
+                    detail = response.json().get("detail", response.text)
+                except ValueError:
+                    detail = response.text
+
+                raise RuntimeError(
+                    f"Segmentation service returned "
+                    f"{response.status_code}: {detail}"
+                )
+
+            data = response.json()
+
+            return {
+                "detections": [],
+                "segmentation": data.get("segmentation"),
+                "classes_present": data.get("classes_present", []),
+                "timestamp": time.time(),
+                "model": data.get("model", "REIN"),
+                "task": "segmentation",
+                "inference_ms": data.get("inference_ms"),
+            }
+
+        except requests.Timeout:
+            print("[Perception] REIN segmentation timeout")
+            return {
+                "detections": [],
+                "segmentation": None,
+                "timestamp": time.time(),
+                "model": "Timeout",
+                "task": "segmentation",
+            }
+
+        except Exception as exc:
+            print(f"[Perception] REIN segmentation error: {exc}")
+            return {
+                "detections": [],
+                "segmentation": None,
+                "timestamp": time.time(),
+                "model": "Error",
+                "task": "segmentation",
+                "error": str(exc),
+            }
 
     def _process_frame_3d(self, image_bytes: bytes, video_path: str = "") -> Dict:
         """3D MonoDINO 检测，根据 video_path 自动查找对应相机内参"""

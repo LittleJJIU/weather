@@ -64,7 +64,7 @@ class DeviceBase(BaseModel):
     status: Optional[str] = "offline"
     video_path: Optional[str] = None  # 本地视频路径（模拟摄像头）
     ai_enabled: Optional[bool] = True  # 是否参与 AI 调度
-    # 推理模型类型：'2d'=夜间2D检测，'3d'=MonoDINO 3D检测
+    # 推理模型类型：2d / 3d / segmentation
     model_type: Optional[str] = "2d"
 
 class DeviceCreate(DeviceBase):

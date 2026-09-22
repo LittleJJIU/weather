@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS `devices` (
   `status`     VARCHAR(20)  DEFAULT 'offline' COMMENT 'online, offline, maintenance',
   `video_path` VARCHAR(500) DEFAULT NULL,
   `ai_enabled` TINYINT(1)   DEFAULT 1,
-  `model_type` VARCHAR(10)  DEFAULT '2d' COMMENT '2d=夜间检测, 3d=MonoDINO 3D检测',
+  `model_type` VARCHAR(20)  DEFAULT '2d' COMMENT '2d=夜间检测, 3d=MonoDINO 3D检测, segmentation=REIN语义分割',
   `created_at` DATETIME     DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
