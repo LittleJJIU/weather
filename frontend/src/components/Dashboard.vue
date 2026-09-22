@@ -100,12 +100,7 @@
                   :src="cam.paused ? cam.pausedFrame : cam.frameData"
                   class="vg-video"
                 />
-                <img
-                  v-if="cam.segmentationMask && !cam.paused"
-                  :src="cam.segmentationMask"
-                  class="segmentation-mask"
-                />
-                <div v-if="!cam.frameData" class="vg-placeholder">
+                <div v-else class="vg-placeholder">
                     WAITING FOR STREAM... <br>
                     (Cam {{ cam.id }})
                 </div>
@@ -523,7 +518,6 @@ async function loadDevices() {
       lastDetect: 0,
       latency: 0,
       frameData: '',
-      segmentationMask: '',
     }));
   } catch (e) {
     console.error('[Dashboard] Failed to load devices:', e);
@@ -561,7 +555,6 @@ interface CamFeed {
     latency?: number;
     model?: string;
     frameData?: string; // SSR Image Data
-    segmentationMask?: string;
 }
 
 const camFeeds = ref<CamFeed[]>([]);  // 由 loadDevices() 初始化
@@ -964,22 +957,6 @@ const handleDetectionUpdate = (data: any) => {
     // 1. Update video frame (skip if paused)
     if (data.image && !cam.paused) {
         camFeeds.value[idx] = { ...cam, frameData: data.image };
-    }
-
-    if (data.model_type === 'segmentation') {
-        const mask = data.segmentation?.mask;
-
-        if (typeof mask === 'string' && mask) {
-            camFeeds.value[idx] = {
-                ...camFeeds.value[idx],
-                segmentationMask: mask,
-            };
-        }
-    } else {
-        camFeeds.value[idx] = {
-            ...camFeeds.value[idx],
-            segmentationMask: '',
-        };
     }
 
     // 2. Draw detection overlays on canvas
@@ -1422,17 +1399,6 @@ onUnmounted(() => { // Clean up
 .overlay-canvas {
   position: absolute; top: 0; left: 0; width: 100%; height: 100%;
   pointer-events: none; z-index: 5;
-}
-.segmentation-mask {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  opacity: 0.45;
-  pointer-events: none;
-  z-index: 4;
 }
 .detection-layer { position: absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:1; }
 

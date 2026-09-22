@@ -70,7 +70,7 @@ async def update_device(device_id: str, device: DeviceCreate, db: Session = Depe
 
 # ── 新增：PATCH 接口，前端切换模型时只更新 model_type，无需传完整设备信息 ──────
 class ModelTypePatch(BaseModel):
-    model_type: str  # "2d" / "3d" / "segmentation"
+    model_type: str  # "2d" 或 "3d"
 
 @router.patch("/{device_id}/model_type")
 async def set_model_type(
@@ -83,19 +83,8 @@ async def set_model_type(
     只更新 model_type 字段，其他设备信息保持不变。
     更新后自动通知 StreamManager 重载该设备的推流线程。
     """
-    if body.model_type not in (
-        "2d",
-        "3d",
-        "segmentation",
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "model_type must be "
-                "'2d', '3d' or "
-                "'segmentation'"
-            ),
-        )
+    if body.model_type not in ("2d", "3d"):
+        raise HTTPException(status_code=400, detail="model_type 必须是 '2d' 或 '3d'")
 
     db_dev = db.query(DeviceModel).filter(DeviceModel.id == device_id).first()
     if not db_dev:

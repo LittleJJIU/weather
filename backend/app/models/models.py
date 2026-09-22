@@ -47,8 +47,8 @@ class Device(Base):
     video_path = Column(String(500), nullable=True)
     # 是否参与 AI 调度（默认开启）
     ai_enabled = Column(Boolean, default=True, nullable=False)
-    # 推理模型类型：2d / 3d / segmentation（默认 2d）
-    model_type = Column(String(20), default="2d", nullable=False)
+    # 推理模型类型：'2d'=夜间2D检测，'3d'=MonoDINO 3D检测（默认 2d）
+    model_type = Column(String(10), default="2d", nullable=False)
     created_at = Column(DateTime, default=datetime.now)
 
 class Event(Base):

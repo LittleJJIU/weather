@@ -17,17 +17,6 @@ from app.core.rules import rule_engine
 
 # ── 2D/分割推理服务──────────────────────────────────────────────────────────
 INFERENCE_SERVER_URL = os.getenv("INFERENCE_SERVER_URL", "http://127.0.0.1:8000")
-SEGMENTATION_SERVER_URL = os.getenv(
-    "SEGMENTATION_SERVER_URL",
-    "http://127.0.0.1:8001",
-)
-
-SEGMENTATION_TIMEOUT = float(
-    os.getenv(
-        "SEGMENTATION_TIMEOUT",
-        "10.0",
-    )
-)
 INFERENCE_TIMEOUT = float(os.getenv("INFERENCE_TIMEOUT", "5.0"))
 
 # ── 3D MonoDINO 检测服务────────────────────────────────────────────────────
@@ -231,19 +220,9 @@ class PerceptionEngine:
             return {"detections": [], "timestamp": time.time(), "model": self._model_info}
 
         if model_type == "3d":
-            return self._process_frame_3d(
-                image_bytes,
-                video_path=video_path,
-            )
+            return self._process_frame_3d(image_bytes, video_path=video_path)
 
-        if model_type == "segmentation":
-            return self._process_frame_segmentation(
-                image_bytes
-            )
-
-        return self._process_frame_2d(
-            image_bytes
-        )
+        return self._process_frame_2d(image_bytes)
 
     def _process_frame_2d(self, image_bytes: bytes) -> Dict:
         """调用统一二维推理服务并兼容新旧两版响应。"""
@@ -262,7 +241,7 @@ class PerceptionEngine:
                     "model": "Unavailable",
                     "error": self._server_error or f"Inference server not reachable: {self._server_url}"
                 }
-    
+
         try:
             resp = requests.post(
                 f"{self._server_url}/detect/upload",
@@ -328,67 +307,6 @@ class PerceptionEngine:
             print(f"[Perception] 2D inference error: {e}")
             self._server_available = None
             return {"detections": [], "timestamp": time.time(), "model": "Error", "error": str(e)}
-
-    def _process_frame_segmentation(
-        self,
-        image_bytes: bytes,
-    ) -> Dict:
-        try:
-            response = requests.post(
-                f"{SEGMENTATION_SERVER_URL}/segment",
-                files={
-                    "file": (
-                        "frame.jpg",
-                        image_bytes,
-                        "image/jpeg",
-                    )
-                },
-                timeout=SEGMENTATION_TIMEOUT,
-            )
-
-            if not response.ok:
-                try:
-                    detail = response.json().get("detail", response.text)
-                except ValueError:
-                    detail = response.text
-
-                raise RuntimeError(
-                    f"Segmentation service returned "
-                    f"{response.status_code}: {detail}"
-                )
-
-            data = response.json()
-
-            return {
-                "detections": [],
-                "segmentation": data.get("segmentation"),
-                "classes_present": data.get("classes_present", []),
-                "timestamp": time.time(),
-                "model": data.get("model", "REIN"),
-                "task": "segmentation",
-                "inference_ms": data.get("inference_ms"),
-            }
-
-        except requests.Timeout:
-            print("[Perception] REIN segmentation timeout")
-            return {
-                "detections": [],
-                "segmentation": None,
-                "timestamp": time.time(),
-                "model": "Timeout",
-                "task": "segmentation",
-            }
-
-        except Exception as exc:
-            print(f"[Perception] REIN segmentation error: {exc}")
-            return {
-                "detections": [],
-                "segmentation": None,
-                "timestamp": time.time(),
-                "model": "Error",
-                "task": "segmentation",
-                "error": str(exc),
-            }
 
     def _process_frame_3d(self, image_bytes: bytes, video_path: str = "") -> Dict:
         """3D MonoDINO 检测，根据 video_path 自动查找对应相机内参"""
