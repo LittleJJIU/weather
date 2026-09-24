@@ -12,6 +12,11 @@ class SimpleTracker:
         self.tracks = {}  # id -> {bbox, center, velocity, lost, class, score, ...}
         self.max_lost = max_lost
 
+    def reset(self):
+        """Drop all active tracks, for example when AI is switched off."""
+        self.next_id = 1
+        self.tracks.clear()
+
     def update(self, detections):
         # ── 1. 解析检测结果 ──────────────────────────────────────────────────
         parsed = []
@@ -26,6 +31,7 @@ class SimpleTracker:
                     "bbox_3d": d.get("bbox_3d"),
                     "class_id": d.get("class_id"),
                     "alpha": d.get("alpha"),
+                    "segmentation": d.get("segmentation"),
                 })
             else:
                 box = d[0:4]
@@ -35,6 +41,7 @@ class SimpleTracker:
                     "score": d[4] if len(d) > 4 else 0.0,
                     "label": d[5] if len(d) > 5 else "unknown",
                     "bbox_3d": None, "class_id": None, "alpha": None,
+                    "segmentation": None,
                 })
 
         # ── 2. 标记所有旧轨迹为 "本帧未匹配" ──────────────────────────────────
@@ -93,6 +100,8 @@ class SimpleTracker:
             t["lost"] = 0
             t["class"] = det["label"]
             t["score"] = det["score"]
+            t["class_id"] = det["class_id"]
+            t["segmentation"] = det["segmentation"]
             t["_matched"] = True
             if det["bbox_3d"] is not None:
                 t["bbox_3d"] = det["bbox_3d"]
@@ -105,6 +114,10 @@ class SimpleTracker:
                 "class": det["label"],
                 "conf": det["score"],
             }
+            if det["class_id"] is not None:
+                out["class_id"] = det["class_id"]
+            if det["segmentation"] is not None:
+                out["segmentation"] = det["segmentation"]
             if det["bbox_3d"] is not None:
                 out["bbox_3d"] = det["bbox_3d"]
                 out["class_id"] = det["class_id"]
@@ -127,6 +140,8 @@ class SimpleTracker:
                 "lost": 0,
                 "class": det["label"],
                 "score": det["score"],
+                "class_id": det["class_id"],
+                "segmentation": det["segmentation"],
                 "_matched": True,
             }
             if det["bbox_3d"] is not None:
@@ -140,6 +155,10 @@ class SimpleTracker:
                 "class": det["label"],
                 "conf": det["score"],
             }
+            if det["class_id"] is not None:
+                out["class_id"] = det["class_id"]
+            if det["segmentation"] is not None:
+                out["segmentation"] = det["segmentation"]
             if det["bbox_3d"] is not None:
                 out["bbox_3d"] = det["bbox_3d"]
                 out["class_id"] = det["class_id"]
@@ -164,6 +183,10 @@ class SimpleTracker:
                     "class": t.get("class", "unknown"),
                     "conf": t.get("score", 0.0),
                 }
+                if t.get("class_id") is not None:
+                    out["class_id"] = t["class_id"]
+                if t.get("segmentation") is not None:
+                    out["segmentation"] = t["segmentation"]
                 if "bbox_3d" in t:
                     out["bbox_3d"] = t["bbox_3d"]
                     out["class_id"] = t.get("class_id")

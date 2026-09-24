@@ -1,7 +1,7 @@
 """Ultralytics YOLO inference provider."""
 
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 import yaml
@@ -69,8 +69,27 @@ class YoloProvider(InferenceProvider):
         self.model_task = "segmentation" if raw_task == "segment" else "detection"
         self.model = model
 
-    def predict(self, frame: np.ndarray, confidence: float) -> InferenceOutput:
+    def predict(
+        self,
+        frame: np.ndarray,
+        confidence: float,
+        classes: Optional[List[str]] = None,
+    ) -> InferenceOutput:
         self.load()
+        height, width = frame.shape[:2]
+        names = _normalise_names(self.model.names)
+        name_to_id = {name: class_id for class_id, name in names.items()}
+        class_ids = None
+        if classes is not None:
+            class_ids = [name_to_id[name] for name in classes if name in name_to_id]
+            if not class_ids:
+                return InferenceOutput(
+                    detections=[],
+                    model=f"YOLO({self.model_name})",
+                    task=self.model_task,
+                    image_width=width,
+                    image_height=height,
+                )
         results = self.model.predict(
             source=frame,
             conf=confidence,
@@ -80,6 +99,7 @@ class YoloProvider(InferenceProvider):
             device=self.device,
             verbose=False,
             save=False,
+            classes=class_ids,
         )
         if not results:
             raise RuntimeError("YOLO returned no inference result")
@@ -120,7 +140,6 @@ class YoloProvider(InferenceProvider):
                     }
                 detections.append(detection)
 
-        height, width = frame.shape[:2]
         return InferenceOutput(
             detections=detections,
             model=f"YOLO({self.model_name})",

@@ -11,7 +11,7 @@ import binascii
 import os
 import time
 from pathlib import Path
-from typing import Callable, Dict
+from typing import Callable, Dict, List, Optional
 
 import cv2
 import numpy as np
@@ -116,6 +116,7 @@ class Base64DetectRequest(BaseModel):
 
     image: str
     confidence_threshold: float = Field(CONF_THRESHOLD, ge=0.0, le=1.0)
+    classes: Optional[List[str]] = None
 
 
 def _decode_image(image_bytes: bytes) -> np.ndarray:
@@ -138,10 +139,21 @@ def _decode_base64_image(image: str) -> bytes:
         raise ValueError("Invalid base64 image data") from exc
 
 
-def _infer(image_bytes: bytes, confidence: float, task: str = "detection"):
+def _parse_classes(classes: Optional[str]) -> Optional[List[str]]:
+    if classes is None:
+        return None
+    return [value.strip() for value in classes.split(",") if value.strip()]
+
+
+def _infer(
+    image_bytes: bytes,
+    confidence: float,
+    task: str = "detection",
+    classes: Optional[List[str]] = None,
+):
     frame = _decode_image(image_bytes)
     started_at = time.perf_counter()
-    output = get_provider(task).predict(frame, confidence)
+    output = get_provider(task).predict(frame, confidence, classes=classes)
     inference_ms = round((time.perf_counter() - started_at) * 1000, 1)
     return output, frame, inference_ms
 
@@ -219,10 +231,17 @@ def health(response: FastAPIResponse):
 
 
 @app.post("/v1/infer/{task}")
-async def infer_task(task: str, file: UploadFile = File(...), conf: float = CONF_THRESHOLD):
+async def infer_task(
+    task: str,
+    file: UploadFile = File(...),
+    conf: float = CONF_THRESHOLD,
+    classes: Optional[str] = None,
+):
     """Versioned task endpoint shared by current and future providers."""
     try:
-        output, _, inference_ms = _infer(await file.read(), conf, task=task)
+        output, _, inference_ms = _infer(
+            await file.read(), conf, task=task, classes=_parse_classes(classes)
+        )
         return _build_response(output, inference_ms)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -236,10 +255,16 @@ async def infer_task(task: str, file: UploadFile = File(...), conf: float = CONF
 
 @app.post("/detect/upload")
 @app.post("/detect")
-async def detect(file: UploadFile = File(...), conf: float = CONF_THRESHOLD):
+async def detect(
+    file: UploadFile = File(...),
+    conf: float = CONF_THRESHOLD,
+    classes: Optional[str] = None,
+):
     """Run 2D detection; old and versioned endpoint names share one contract."""
     try:
-        output, _, inference_ms = _infer(await file.read(), conf)
+        output, _, inference_ms = _infer(
+            await file.read(), conf, classes=_parse_classes(classes)
+        )
         return _build_response(output, inference_ms)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -253,7 +278,11 @@ async def detect(file: UploadFile = File(...), conf: float = CONF_THRESHOLD):
 def detect_base64(request: Base64DetectRequest):
     try:
         image_bytes = _decode_base64_image(request.image)
-        output, _, inference_ms = _infer(image_bytes, request.confidence_threshold)
+        output, _, inference_ms = _infer(
+            image_bytes,
+            request.confidence_threshold,
+            classes=request.classes,
+        )
         return _build_response(output, inference_ms)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

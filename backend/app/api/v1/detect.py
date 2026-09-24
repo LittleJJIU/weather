@@ -36,7 +36,7 @@ router = APIRouter()
 # ── 推理服务配置──────────────────────────────────────────────────────────────
 INFERENCE_URL   = os.getenv("INFERENCE_SERVER_URL", "http://127.0.0.1:8000")
 CROWD_THRESHOLD = 5      # 同帧检测到超过 N 个目标视为拥挤
-CONF_THRESHOLD  = 0.4    # 最低置信度
+CONF_THRESHOLD  = float(os.getenv("INFERENCE_CONF_THRESHOLD", "0.25"))
 
 # ── MonoDINO SDK（延迟导入，不影响2D模式启动）────────────────────────────────
 # monodino_sdk.py 放在 backend/ 根目录
@@ -97,6 +97,7 @@ class Detection(BaseModel):                 # 原有模型，保持不变
 class FrameResponse(BaseModel):
     detections: list
     anomaly: Optional[dict] = None
+    detection_settings: Optional[dict] = None
 
 
 class VideoDetectResponse(BaseModel):
@@ -118,6 +119,9 @@ def detect_frame(req: FrameRequest, db: Session = Depends(get_db)):
     model_type="2d"（默认）→ 转发统一 YOLO 推理服务
     model_type="3d"        → MonoDINO SDK 3D检测
     """
+    from app.core.detection_settings import get_detection_profile
+    profile = get_detection_profile(req.cam_id)
+
     if req.model_type == "3d":
         # ── 3D 分支：调用 MonoDINO SDK，传入对应相机内参 ──────────────────
         detections = _detect_frame_3d(
@@ -126,21 +130,51 @@ def detect_frame(req: FrameRequest, db: Session = Depends(get_db)):
         )
     else:
         # ── 2D 分支：统一 YOLO 推理服务 ────────────────────────────────────
-        detections = _detect_frame_2d(req.image, req.confidence_threshold)
+        inference_classes = profile["inference_classes"]
+        if inference_classes:
+            thresholds = profile["class_thresholds"]
+            request_threshold = min(
+                thresholds.get(name, CONF_THRESHOLD)
+                for name in inference_classes
+            )
+            detections = _detect_frame_2d(
+                req.image, request_threshold, inference_classes
+            )
+            detections = [
+                detection for detection in detections
+                if detection.get("class_name") in inference_classes
+                and float(detection.get("score", 0.0))
+                >= thresholds.get(detection.get("class_name"), CONF_THRESHOLD)
+            ]
+        else:
+            detections = []
 
     # 异常判断（两个分支共用，逻辑不变）
     anomaly = None
-    if len(detections) >= CROWD_THRESHOLD:
+    analytics_classes = set(profile["analytics_classes"])
+    analytics_detections = [
+        detection for detection in detections
+        if detection.get("class_name", detection.get("class")) in analytics_classes
+    ]
+    if len(analytics_detections) >= CROWD_THRESHOLD:
         anomaly = _create_event(
             db, req.cam_id, "crowd",
-            f"检测到 {len(detections)} 个目标，疑似拥挤",
-            detections,
+            f"检测到 {len(analytics_detections)} 个交通参与者，疑似拥挤",
+            analytics_detections,
         )
 
-    return FrameResponse(detections=detections, anomaly=anomaly)
+    return FrameResponse(
+        detections=detections,
+        anomaly=anomaly,
+        detection_settings=profile,
+    )
 
 
-def _detect_frame_2d(image_b64: str, conf: float) -> list:
+def _detect_frame_2d(
+    image_b64: str,
+    conf: float,
+    classes: Optional[List[str]] = None,
+) -> list:
     """调用二维推理服务；服务同时保留旧响应包装以兼容此代理。"""
     try:
         resp = requests.post(
@@ -148,6 +182,7 @@ def _detect_frame_2d(image_b64: str, conf: float) -> list:
             json={
                 "image": image_b64,
                 "confidence_threshold": conf,
+                "classes": classes,
             },
             timeout=8.0,
         )

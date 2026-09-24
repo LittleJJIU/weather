@@ -24,6 +24,7 @@ from PIL import Image, ImageDraw, ImageFont
 from app.core.perception import PerceptionEngine
 from app.core.ws import manager as ws_manager
 from app.core.rules import AnomalyDetector
+from app.core.detection_settings import get_detection_profile
 
 # ── DEMO 模式 ─────────────────────────────────────────────────────────────────
 # 设置环境变量 DEMO_MODE=1 开启演示模式
@@ -460,11 +461,18 @@ def draw_3d_box(frame, b3d: dict, color=(0, 200, 255), thickness=2, calib=None):
 
 # --- 推理工作线程（带帧缓存同步）---
 class InferenceWorker(threading.Thread):
-    def __init__(self, perception_system, model_type: str = "2d", video_path: str = ""):
+    def __init__(
+        self,
+        perception_system,
+        model_type: str = "2d",
+        video_path: str = "",
+        device_id: str = "default",
+    ):
         super().__init__(daemon=True)
         self.perception = perception_system
         self.model_type = model_type          # "2d" 或 "3d"，透传给 perception
         self.video_path = video_path          # 视频路径，用于查找对应相机内参
+        self.device_id = device_id
         self.input_queue = []
         self.input_lock = threading.Lock()
         self.latest_result = None
@@ -507,7 +515,8 @@ class InferenceWorker(threading.Thread):
                 try:
                     results = self.perception.process_single_frame(
                         frame_bytes, run_inference=True,
-                        model_type=self.model_type, video_path=self.video_path
+                        model_type=self.model_type, video_path=self.video_path,
+                        device_id=self.device_id,
                     )
                     with self.result_lock:
                         # 保存帧ID和检测结果的对应关系
@@ -593,6 +602,14 @@ class StreamManager:
                 changed_ids.add(cid)
                 print(f"[StreamManager] Model changed for {cid}: {old_model} -> {new_model}")
 
+        # Refresh live metadata after comparing restart-sensitive fields.
+        # Camera workers read ai_enabled from this mapping on every frame, so
+        # the AI switch takes effect without restarting the video stream.
+        with self.lock:
+            for cid in (old_ids & new_ids) - changed_ids:
+                if cid in self.stream_info:
+                    self.stream_info[cid].update(new_dev_map[cid])
+
         # 检测流已断开（cap 为 None，worker 已退出）的设备
         dead_ids = {cid for cid in old_ids & new_ids if self.streams.get(cid) is None}
         if dead_ids:
@@ -634,6 +651,7 @@ class StreamManager:
                     "name": dev.name,
                     "video_path": video_path,
                     "is_sim": video_path == "simulation",
+                    "ai_enabled": dev.ai_enabled is not False,
                     "model_type": dev.model_type or "2d",
                 })
             return result
@@ -669,6 +687,7 @@ class StreamManager:
                 "name": f"Demo Camera {i + 1}",
                 "video_path": fpath,
                 "is_sim": False,
+                "ai_enabled": True,
             }
             for i, fpath in enumerate(demo_files)
         ]
@@ -760,7 +779,12 @@ class StreamManager:
         tracker_max_lost = max(0, int(os.getenv("TRACK_MAX_LOST_FRAMES", "3")))
         tracker = SimpleTracker(max_lost=tracker_max_lost)
         rule_engine = AnomalyDetector(device_id=cam_id)
-        inf_worker = InferenceWorker(local_perception, model_type=model_type, video_path=video_path)
+        inf_worker = InferenceWorker(
+            local_perception,
+            model_type=model_type,
+            video_path=video_path,
+            device_id=cam_id,
+        )
         inf_worker.start()
 
         # DEMO 模式：使用全局共享模拟器（单例）
@@ -778,6 +802,7 @@ class StreamManager:
             print(f"[StreamWorker] {cam_id} waiting for RTSP stream: {video_path}")
             while cap is None:
                 if not self.running or cam_id not in self.streams:
+                    inf_worker.running = False
                     return
                 cap = StreamManager._open_capture(video_path)
                 if cap:
@@ -811,6 +836,8 @@ class StreamManager:
         # 帧缓存：frame_id → (jpg_bytes, bgr_frame)
         # 推理结果可能对应旧帧，需要从缓存中取出匹配帧来显示
         pending_frames = {}  # frame_id -> (jpg_bytes, small_frame_bgr)
+        ai_enabled = self.stream_info.get(cam_id, {}).get("ai_enabled", True)
+        previous_ai_enabled = None
 
         loop_mode = True  # 是否循环播放
         # 目标显示帧率：不超过此值，以免远超推理速度导致帧-框漂移
@@ -887,27 +914,41 @@ class StreamManager:
                 _, buffer = cv2.imencode('.jpg', small_frame)
                 jpg_bytes = buffer.tobytes()
 
-                # 缓存当前帧（推理结果回来时，用匹配帧显示）
-                pending_frames[frame_count] = (jpg_bytes, small_frame.copy())
+                ai_enabled = self.stream_info.get(cam_id, {}).get("ai_enabled", True)
+                if ai_enabled:
+                    # 缓存当前帧（推理结果回来时，用匹配帧显示）
+                    pending_frames[frame_count] = (jpg_bytes, small_frame.copy())
 
-                # --- 3. 每帧都尝试提交推理（worker 忙时自动跳过）---
-                inf_worker.process_frame(frame_count, jpg_bytes)
+                    # --- 3. 每帧都尝试提交推理（worker 忙时自动跳过）---
+                    inf_worker.process_frame(frame_count, jpg_bytes)
 
-                # --- 4. 获取推理结果 + 用匹配帧显示 ---
-                inference_result = inf_worker.get_result()
+                    # --- 4. 获取推理结果 + 用匹配帧显示 ---
+                    inference_result = inf_worker.get_result()
 
-                if inference_result is not None:
-                    res_frame_id, new_detections = inference_result
-                    # 用推理结果对应的旧帧来显示，保证框与帧同步
-                    if res_frame_id in pending_frames:
-                        matched_jpg, matched_frame = pending_frames.pop(res_frame_id)
-                        display_frame = matched_frame
+                    if inference_result is not None:
+                        res_frame_id, new_detections = inference_result
+                        # 用推理结果对应的旧帧来显示，保证框与帧同步
+                        if res_frame_id in pending_frames:
+                            matched_jpg, matched_frame = pending_frames.pop(res_frame_id)
+                            display_frame = matched_frame
+                        else:
+                            display_frame = small_frame.copy()
+                        final_detections = tracker.update(new_detections)
                     else:
+                        final_detections = tracker.update([])
                         display_frame = small_frame.copy()
-                    final_detections = tracker.update(new_detections)
                 else:
-                    final_detections = tracker.update([])
+                    # Do not submit frames while AI is disabled.  Drain a
+                    # possible in-flight result so it cannot reappear when AI
+                    # is enabled again, and immediately clear old boxes.
+                    inf_worker.get_result()
+                    pending_frames.clear()
+                    tracker.reset()
+                    if previous_ai_enabled is not False:
+                        rule_engine.deactivate()
+                    final_detections = []
                     display_frame = small_frame.copy()
+                previous_ai_enabled = ai_enabled
 
                 # 清理过旧缓存（保留最近10帧）
                 if len(pending_frames) > 10:
@@ -916,7 +957,10 @@ class StreamManager:
                         pending_frames.pop(k, None)
 
                 # 规则引擎：异常事件检测
-                triggered_events = rule_engine.update(final_detections, time.time())
+                if ai_enabled:
+                    triggered_events = rule_engine.update(final_detections, time.time())
+                else:
+                    triggered_events = []
 
                 # --- 6. 处理事件快照 ---
                 if triggered_events:
@@ -1002,7 +1046,7 @@ class StreamManager:
                 })
 
             # ── DEMO 模式：用模拟统计数据覆盖真实数据 ──
-            if demo_sim:
+            if demo_sim and ai_enabled:
                 demo_stats = demo_sim.get_stats(len(final_detections), device_id=cam_id)
                 broadcast_stats = demo_stats
 
@@ -1025,9 +1069,11 @@ class StreamManager:
                 "cam_id": cam_id,
                 "cam_name": self.stream_info.get(cam_id, {}).get("name", cam_id),
                 "model_type": model_type,
+                "ai_enabled": self.stream_info.get(cam_id, {}).get("ai_enabled", True),
                 "frame_id": frame_count,
                 "timestamp": time.time(),
                 "detections": final_detections,
+                "detection_settings": get_detection_profile(cam_id),
                 "image": f"data:image/jpeg;base64,{b64_img}",
                 "image_width": int(display_frame.shape[1]),
                 "image_height": int(display_frame.shape[0]),
@@ -1041,6 +1087,7 @@ class StreamManager:
             if elapsed < target_duration:
                 time.sleep(target_duration - elapsed)
 
+        inf_worker.running = False
         print(f"[StreamWorker] Stopped: {cam_id}")
 
     def _broadcast_safe(self, payload):

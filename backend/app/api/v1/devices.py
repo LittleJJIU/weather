@@ -43,6 +43,21 @@ async def delete_device(device_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Device not found")
     db.delete(device)
     db.commit()
+    try:
+        from app.core.detection_settings import remove_device_override
+        remove_device_override(device_id)
+    except Exception as exc:
+        print(f"[Devices] Detection settings cleanup for {device_id} failed: {exc}")
+    # Keep the running stream set in sync with the database.  Without this
+    # reload the deleted camera worker keeps reading frames until restart.
+    try:
+        from app.core.streamer import stream_manager
+        stream_manager.reload_streams(db)
+    except Exception as exc:
+        # The database deletion has already succeeded.  Surface the reload
+        # issue in the server log without turning a successful DELETE into a
+        # misleading client error.
+        print(f"[Devices] Stream reload after deleting {device_id} failed: {exc}")
     return {"status": "success", "deleted": device_id}
 
 @router.put("/{device_id}")
