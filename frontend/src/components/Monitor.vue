@@ -210,6 +210,14 @@ const liveFrameWidth = ref(640);
 const liveFrameHeight = ref(360);
 const activeStreamCamId = ref('');
 const stats = ref({ count: 0, speed: 0, level: 'Free' });
+const detectionProfile = ref<any>({
+    visible_classes: null,
+    class_thresholds: {},
+    class_colors: {},
+    show_labels: true,
+    show_confidence: true,
+    show_track_id: false,
+});
 
 const curSourceMode = ref('cam');
 const rightTab = ref('logs');
@@ -309,6 +317,7 @@ function setupWebSocket() {
                 liveFrameWidth.value = Number(data.image_width) || 640;
                 liveFrameHeight.value = Number(data.image_height) || 360;
                 liveDetections.value = Array.isArray(data.detections) ? data.detections : [];
+                if (data.detection_settings) detectionProfile.value = data.detection_settings;
                 liveFrame.value = data.image;
                 if (isDetecting.value) detFrameCount++;
             }
@@ -480,10 +489,10 @@ async function runDetectFrame() {
         const res = await axios.post('/api/v1/detect/frame', {
             image: base64,
             cam_id: camId.value || 'default',
-            confidence_threshold: 0.4,
         });
 
-        const { detections, anomaly } = res.data;
+        const { detections, anomaly, detection_settings } = res.data;
+        if (detection_settings) detectionProfile.value = detection_settings;
         drawDetections(canvas, detections, tmp.width, tmp.height);
         detFrameCount++;
 
@@ -531,14 +540,24 @@ function drawDetections(
         const cw2 = (x2 - x1) * scale;
         const ch2 = (y2 - y1) * scale;
 
-        ctx.strokeStyle = '#00eaff';
-        ctx.strokeRect(cx1, cy1, cw2, ch2);
-
         const className = det.class_name ?? det.class ?? det.label ?? 'object';
         const score = Number(det.score ?? det.conf ?? 0);
-        const label = `${className} ${(score * 100).toFixed(0)}%`;
+        const profile = detectionProfile.value;
+        if (Array.isArray(profile.visible_classes) && !profile.visible_classes.includes(className)) continue;
+        if (score < Number(profile.class_thresholds?.[className] ?? 0)) continue;
+
+        const color = profile.class_colors?.[className] || '#00eaff';
+        ctx.strokeStyle = color;
+        ctx.strokeRect(cx1, cy1, cw2, ch2);
+
+        const labelParts: string[] = [];
+        if (profile.show_labels !== false) labelParts.push(className);
+        if (profile.show_confidence !== false) labelParts.push(`${(score * 100).toFixed(0)}%`);
+        if (profile.show_track_id && det.track_id !== undefined) labelParts.push(`#${det.track_id}`);
+        const label = labelParts.join(' ');
+        if (!label) continue;
         const tw = ctx.measureText(label).width;
-        ctx.fillStyle = 'rgba(0,234,255,0.75)';
+        ctx.fillStyle = color;
         ctx.fillRect(cx1, cy1 - 16, tw + 6, 16);
         ctx.fillStyle = '#000';
         ctx.fillText(label, cx1 + 3, cy1 - 3);
