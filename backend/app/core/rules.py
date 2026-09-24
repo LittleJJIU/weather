@@ -21,18 +21,6 @@ anomaly_config = {
     "trigger_cooldown": 5.0,
 }
 
-# Only moving road users participate in vehicle speed/parking/congestion rules.
-# Static classes such as traffic signs and lights remain visible in inference
-# results but must not inflate traffic statistics or trigger vehicle events.
-TRAFFIC_ACTOR_CLASSES = {
-    "car", "bus", "truck", "micromobility", "bicycle", "motorcycle"
-}
-
-
-def _is_traffic_actor(detection: Dict) -> bool:
-    class_name = detection.get("class", detection.get("class_name", detection.get("label", "")))
-    return str(class_name).strip().lower() in TRAFFIC_ACTOR_CLASSES
-
 class AnomalyDetector:
     """
     Stateful Rule Engine for traffic anomaly detection.
@@ -40,6 +28,10 @@ class AnomalyDetector:
     def __init__(self, device_id: str = "unknown"):
         # Configuration
         self.device_id = device_id
+        # Volatile real-time values are camera-scoped.  The daily flow key is
+        # intentionally global, but speed/congestion/alert state must not be
+        # overwritten by whichever camera happens to publish last.
+        self.redis_stats_prefix = f"stats:camera:{device_id}"
         self.lane_vector = (0, -1) # Default: Upward movement is legal (North)
 
         # ── 2D 像素换算（逆行/拥堵等不需要3D的场景仍然使用）──
@@ -69,6 +61,27 @@ class AnomalyDetector:
             "拥堵预警": 0,
         }
 
+    def deactivate(self):
+        """Clear transient tracking/stat state when this camera's AI is off."""
+        self.tracks.clear()
+        self.cooldowns.clear()
+        self.current_vehicle_count = 0
+        self.window_seen_ids = set()
+        self.window_speeds = []
+        self.window_start_time = time.time()
+
+        from app.core.database import redis_client
+        if redis_client:
+            try:
+                redis_client.delete(
+                    f"{self.redis_stats_prefix}:speeds:recent",
+                    f"{self.redis_stats_prefix}:congestion",
+                    f"{self.redis_stats_prefix}:alerts",
+                )
+                redis_client.zrem("stats:cameras:active", str(self.device_id))
+            except Exception as exc:
+                print(f"Redis Stats Cleanup Error: {exc}")
+
     # ... (lines omitted)
 
     def _check_parking(self, tid, now) -> bool:
@@ -88,7 +101,16 @@ class AnomalyDetector:
         Process a list of detections for a single frame.
         detections item: { 'track_id': int, 'bbox': [x1, y1, x2, y2], 'class': str }
         """
-        detections = [detection for detection in detections if _is_traffic_actor(detection)]
+        from app.core.detection_settings import get_detection_profile
+        analytics_classes = {
+            name.lower() for name in get_detection_profile(self.device_id)["analytics_classes"]
+        }
+        detections = [
+            detection for detection in detections
+            if str(detection.get(
+                "class", detection.get("class_name", detection.get("label", ""))
+            )).strip().lower() in analytics_classes
+        ]
 
         # Check global config — if disabled, still update stats but skip rule checks
         if not anomaly_config.get("enabled", True):
@@ -406,6 +428,13 @@ class AnomalyDetector:
         if redis_client:
             # print("DEBUG: Redis is connected, attempting update...")
             try:
+                # Track currently publishing cameras without sharing their
+                # mutable metric values. Stale members are pruned when the
+                # global view is read.
+                redis_client.zadd(
+                    "stats:cameras:active", {str(self.device_id): timestamp}
+                )
+
                 # A. Today's Flow (Persistent INCR)
                 # Check for new IDs globally? 
                 # Ideally we need a set in Redis to avoid double counting across cameras/restarts, 
@@ -427,16 +456,26 @@ class AnomalyDetector:
                             self.window_speeds.append(spd)
                             # Update Avg Speed (Weighted Moving Average or Simple Set)
                             # We'll just push to a list capping at 100 items for real-time avg calculation
-                            redis_client.lpush("stats:speeds:recent", spd)
-                            redis_client.ltrim("stats:speeds:recent", 0, 99)
+                            speed_key = f"{self.redis_stats_prefix}:speeds:recent"
+                            redis_client.lpush(speed_key, spd)
+                            redis_client.ltrim(speed_key, 0, 99)
+                            redis_client.expire(speed_key, 120)
 
                 # B. Congestion & Alerts (Set current state)
                 cong_level = min(len(current_ids) / 20.0, 1.0) * 10 # Scale 0-10
-                redis_client.set("stats:congestion", f"{cong_level:.1f}")
+                redis_client.set(
+                    f"{self.redis_stats_prefix}:congestion",
+                    f"{cong_level:.1f}",
+                    ex=30,
+                )
                 
                 # Active Alerts Count
                 active_alerts = len(self.cooldowns) // 2 
-                redis_client.set("stats:alerts", active_alerts)
+                redis_client.set(
+                    f"{self.redis_stats_prefix}:alerts",
+                    active_alerts,
+                    ex=30,
+                )
 
             except Exception as e:
                 print(f"Redis Stats Error: {e}")
@@ -528,16 +567,43 @@ class AnomalyDetector:
                 r_flow = redis_client.get(f"stats:flow:{today_str}")
                 if r_flow is not None: flow = int(r_flow)
                 
-                # Avg Speed from recent list
-                speeds_list = redis_client.lrange("stats:speeds:recent", 0, -1)
-                if speeds_list:
-                    speed = sum(float(s) for s in speeds_list) / len(speeds_list)
-                
-                r_cong = redis_client.get("stats:congestion")
-                if r_cong is not None: cong = float(r_cong)
-                
-                r_alerts = redis_client.get("stats:alerts")
-                if r_alerts is not None: alerts = int(r_alerts)
+                # Aggregate camera-scoped real-time values. The dashboard is
+                # system-wide, so every camera should return the same global
+                # view instead of the last writer's values.
+                now = time.time()
+                redis_client.zremrangebyscore(
+                    "stats:cameras:active", "-inf", now - 30.0
+                )
+                active_camera_ids = redis_client.zrange(
+                    "stats:cameras:active", 0, -1
+                ) or [str(self.device_id)]
+
+                all_speeds = []
+                congestion_values = []
+                alert_values = []
+                for camera_id in active_camera_ids:
+                    prefix = f"stats:camera:{camera_id}"
+                    camera_speeds = redis_client.lrange(
+                        f"{prefix}:speeds:recent", 0, -1
+                    ) or []
+                    all_speeds.extend(float(value) for value in camera_speeds)
+
+                    camera_congestion = redis_client.get(f"{prefix}:congestion")
+                    if camera_congestion is not None:
+                        congestion_values.append(float(camera_congestion))
+
+                    camera_alerts = redis_client.get(f"{prefix}:alerts")
+                    if camera_alerts is not None:
+                        alert_values.append(int(camera_alerts))
+
+                if all_speeds:
+                    speed = sum(all_speeds) / len(all_speeds)
+                if congestion_values:
+                    # Surface the most congested active camera in the global
+                    # dashboard instead of hiding it in an average.
+                    cong = max(congestion_values)
+                if alert_values:
+                    alerts = sum(alert_values)
                 
             except Exception as e:
                 # Silently fail back to local

@@ -58,7 +58,10 @@ def normalize_bbox(box, src_w: int, src_h: int, tgt_w: int, tgt_h: int, letterbo
 
 
 # ── 置信度阈值（低于此值的检测结果不会被使用）────────────────────────────────
-CONF_THRESHOLD = float(os.getenv("CONF_THRESHOLD", "0.5"))
+# One threshold is shared by the inference service and every backend caller.
+# Keeping a second local default caused valid detections in the 0.25-0.50
+# range to be silently discarded after the inference service returned them.
+CONF_THRESHOLD = float(os.getenv("INFERENCE_CONF_THRESHOLD", "0.25"))
 # video1/video4 → 2011_09_29，video2/video3 → 2011_09_26
 # orig_w/orig_h: 该视频的原始分辨率，用于缩放内参
 VIDEO_CALIB = {
@@ -208,7 +211,8 @@ class PerceptionEngine:
     def process_single_frame(self, image_bytes: bytes,
                              run_inference: bool = True,
                              model_type: str = "2d",
-                             video_path: str = "") -> Dict:
+                             video_path: str = "",
+                             device_id: str = "default") -> Dict:
         """
         发送帧到推理服务器，返回检测结果。
         model_type: "2d" / "detection" → YOLO 2D 检测（默认）
@@ -222,10 +226,25 @@ class PerceptionEngine:
         if model_type == "3d":
             return self._process_frame_3d(image_bytes, video_path=video_path)
 
-        return self._process_frame_2d(image_bytes)
+        return self._process_frame_2d(image_bytes, device_id=device_id)
 
-    def _process_frame_2d(self, image_bytes: bytes) -> Dict:
+    def _process_frame_2d(self, image_bytes: bytes, device_id: str = "default") -> Dict:
         """调用统一二维推理服务并兼容新旧两版响应。"""
+        from app.core.detection_settings import get_detection_profile
+
+        profile = get_detection_profile(device_id)
+        inference_classes = profile["inference_classes"]
+        if not inference_classes:
+            return {
+                "detections": [], "timestamp": time.time(),
+                "model": self._model_info, "task": "detection",
+                "schema_version": "1.0",
+            }
+        class_thresholds = profile["class_thresholds"]
+        request_threshold = min(
+            class_thresholds.get(name, CONF_THRESHOLD)
+            for name in inference_classes
+        )
         self._ensure_server_checked()
 
         if not self._server_available:
@@ -246,6 +265,10 @@ class PerceptionEngine:
             resp = requests.post(
                 f"{self._server_url}/detect/upload",
                 files={"file": ("frame.jpg", image_bytes, "image/jpeg")},
+                params={
+                    "conf": request_threshold,
+                    "classes": ",".join(inference_classes),
+                },
                 timeout=self._timeout,
             )
             if not resp.ok:
@@ -266,7 +289,9 @@ class PerceptionEngine:
                 box = d.get("bbox", d.get("box", [0, 0, 0, 0]))
                 label = d.get("class_name", d.get("label", "unknown"))
                 score = float(d.get("score", d.get("conf", 0.0)))
-                if score < CONF_THRESHOLD:
+                if label not in inference_classes:
+                    continue
+                if score < class_thresholds.get(label, CONF_THRESHOLD):
                     continue
                 if coordinate_space == "image_pixels":
                     # Ultralytics 已把框映射回提交图片的像素坐标。

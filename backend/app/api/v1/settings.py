@@ -1,8 +1,8 @@
 import json
 import os
 from fastapi import APIRouter
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field
+from typing import Any, Dict, Optional
 
 router = APIRouter()
 
@@ -65,3 +65,26 @@ async def update_anomaly_settings(body: AnomalySettings):
     _save_to_file()
     print(f"[Settings] Anomaly config updated: {anomaly_config}")
     return anomaly_config
+
+
+class DetectionSettingsUpdate(BaseModel):
+    global_profile: Dict[str, Any]
+    device_overrides: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+
+
+@router.get("/detection")
+async def get_detection_configuration():
+    from app.core.detection_settings import get_detection_settings
+    return get_detection_settings()
+
+
+@router.get("/detection/resolved")
+async def get_resolved_detection_configuration(device_id: Optional[str] = None):
+    from app.core.detection_settings import get_detection_profile
+    return get_detection_profile(device_id)
+
+
+@router.put("/detection")
+async def update_detection_configuration(body: DetectionSettingsUpdate):
+    from app.core.detection_settings import update_detection_settings
+    return update_detection_settings(body.dict())
