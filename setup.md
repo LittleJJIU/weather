@@ -117,6 +117,8 @@ INFERENCE_IMAGE_SIZE=1280
 INFERENCE_IOU=0.7
 INFERENCE_MAX_DETECTIONS=300
 STREAM_FPS=8
+TRACKER_TYPE=bytetrack
+TRACK_BUFFER_FRAMES=30
 TRACK_MAX_LOST_FRAMES=3
 MONODINO_SERVER_URL=http://127.0.0.1:8003
 SECRET_KEY=替换为上述命令生成的随机字符串
@@ -125,8 +127,9 @@ SECRET_KEY=替换为上述命令生成的随机字符串
 路径相对于项目根目录解析。`INFERENCE_DEVICE` 留空时会自动选择 CUDA 设备 0，
 没有 CUDA 时使用 CPU；也可显式填写 `0` 或 `cpu`。未填写其他推理配置时会使用
 上述默认值。`STREAM_FPS` 控制智能监控 WebSocket 画面刷新上限；默认 `8`，不建议
-设置得高于模型实际推理速度。`TRACK_MAX_LOST_FRAMES` 控制目标暂时漏检时旧框最多
-保留多少个显示帧，默认 `3`（在 8 FPS 下约 0.4 秒）。
+设置得高于模型实际推理速度。`TRACKER_TYPE=bytetrack` 为每台摄像头启用独立的
+ByteTrack；`TRACK_BUFFER_FRAMES` 控制轨迹丢失后可重新关联的推理帧数。旧的
+`TRACK_MAX_LOST_FRAMES` 只在 ByteTrack 依赖不可用并回退到简易跟踪器时生效。
 
 检查 MySQL：
 

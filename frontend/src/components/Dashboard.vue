@@ -406,6 +406,7 @@ import * as Icons from '@element-plus/icons-vue';
 import * as echarts from 'echarts';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
+import { VIOLATION_TYPES, violationValues } from '../constants/trafficEvents';
 
 // --- State ---
 const globalStats = reactive({
@@ -595,22 +596,13 @@ const loadViolationStats = async () => {
        const res = await axios.get('/api/v1/events/stats');
        const v = res.data.violation_counts || {};
        if (radarChart) {
-           // API 返回的 key 是完整标题（如"超速行驶"），WS 返回的是短名（如"超速"）
-           // 这里兼容两种格式
-           const dataValues = [
-               v['违规变道'] || 0,
-               v['逆行']    || 0,
-               v['超速行驶'] || v['超速'] || 0,
-               v['拥堵预警'] || 0,
-           ];
+           const dataValues = violationValues(v);
            const maxVal = Math.max(...dataValues, 10);
            radarChart.setOption({
-               radar: { indicator: [
-                   { name: '违规变道', max: maxVal * 1.2 },
-                   { name: '逆行',    max: maxVal * 1.2 },
-                   { name: '超速',    max: maxVal * 1.2 },
-                   { name: '拥堵预警', max: maxVal * 1.2 },
-               ]},
+               radar: { indicator: VIOLATION_TYPES.map(item => ({
+                   name: item.shortName,
+                   max: maxVal * 1.2,
+               }))},
                series: [{ data: [{ value: dataValues, name: '违规统计' }] }],
            });
        }
@@ -695,12 +687,10 @@ const initCharts = () => {
        radarChart.setOption({
            backgroundColor: 'transparent',
            radar: {
-               indicator: [
-                   { name: '违规变道', max: 100 },
-                   { name: '逆行',    max: 100 },
-                   { name: '超速',    max: 100 },
-                   { name: '拥堵预警', max: 100 },
-               ],
+               indicator: VIOLATION_TYPES.map(item => ({
+                   name: item.shortName,
+                   max: 100,
+               })),
                shape: 'polygon',
                splitNumber: 4,
                radius: '65%',
@@ -987,21 +977,13 @@ const handleDetectionUpdate = (data: any) => {
         // 4. Update radar chart (4 violation types)
         if (data.stats.violations && radarChart) {
             const v = data.stats.violations;
-            // Keys from AnomalyDetector in streamer.py
-            const dataValues = [
-                v['违规变道'] || 0,
-                v['逆行']    || 0,
-                v['超速']    || 0,
-                v['拥堵预警'] || 0,
-            ];
+            const dataValues = violationValues(v);
             const maxVal = Math.max(...dataValues, 10);
             radarChart.setOption({
-                radar: { indicator: [
-                    { name: '违规变道', max: maxVal * 1.2 },
-                    { name: '逆行',    max: maxVal * 1.2 },
-                    { name: '超速',    max: maxVal * 1.2 },
-                    { name: '拥堵预警', max: maxVal * 1.2 },
-                ]},
+                radar: { indicator: VIOLATION_TYPES.map(item => ({
+                    name: item.shortName,
+                    max: maxVal * 1.2,
+                }))},
                 series: [{ data: [{ value: dataValues, name: '违规统计' }] }],
             });
         }

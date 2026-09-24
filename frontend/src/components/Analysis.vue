@@ -120,6 +120,7 @@ import { ref, onMounted, onUnmounted, nextTick } from 'vue';
 import * as Icons from '@element-plus/icons-vue';
 import * as echarts from 'echarts';
 import axios from 'axios';
+import { VIOLATION_TYPES } from '../constants/trafficEvents';
 
 const IconMap = Icons as any;
 const timeStr = ref(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
@@ -171,15 +172,6 @@ const speedHistRef = ref(null);
 const gaugeRef = ref(null);
 let charts: any[] = [];
 let roseChart: any = null;
-
-// 违规类型（与后端 rules.py 一致）
-const VIOLATION_TYPES = [
-    { name: '超速行驶', color: '#f43f5e' },
-    { name: '违规变道', color: '#f59e0b' },
-    { name: '逆行',     color: '#8b5cf6' },
-    { name: '违规停车', color: '#0ea5e9' },
-    { name: '拥堵预警', color: '#10b981' },
-];
 
 // 违规统计（从 API 获取）
 const violationStats = ref({ total: 0, topType: '—', counts: {} as Record<string, number> });
