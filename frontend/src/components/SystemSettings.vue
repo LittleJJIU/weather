@@ -66,7 +66,7 @@
           <div class="switch-row" :class="{ 'glow-on': anomaly.enabled }">
             <div class="sw-info">
               <div class="sw-label">启用异常检测引擎</div>
-              <div class="sw-desc">开启后系统将实时分析视频流，检测超速、逆行、违停、拥堵等异常事件</div>
+              <div class="sw-desc">检测超速、逆行、违规变道、违规停车四类违规；拥堵作为独立交通状态预警</div>
             </div>
             <el-switch v-model="anomaly.enabled" active-color="#10b981" inactive-color="#333" @change="onAnomalyToggle" />
           </div>
@@ -93,11 +93,18 @@
                 <el-switch v-model="anomaly.detect_wrong_way" active-color="#8b5cf6" inactive-color="#333" :disabled="!anomaly.enabled" @change="onAnomalyToggle" />
               </div>
               <div class="switch-row compact">
+                <div class="sw-info">
+                  <div class="sw-label">违规变道检测</div>
+                  <div class="sw-desc">需要摄像头车道边界配置后启用</div>
+                </div>
+                <el-switch v-model="anomaly.detect_lane_change" active-color="#f59e0b" inactive-color="#333" disabled />
+              </div>
+              <div class="switch-row compact">
                 <div class="sw-info"><div class="sw-label">违停检测</div></div>
                 <el-switch v-model="anomaly.detect_parking" active-color="#f59e0b" inactive-color="#333" :disabled="!anomaly.enabled" @change="onAnomalyToggle" />
               </div>
               <div class="switch-row compact">
-                <div class="sw-info"><div class="sw-label">拥堵预警</div></div>
+                <div class="sw-info"><div class="sw-label">拥堵状态预警（非违规）</div></div>
                 <el-switch v-model="anomaly.detect_congestion" active-color="#0ea5e9" inactive-color="#333" :disabled="!anomaly.enabled" @change="onAnomalyToggle" />
               </div>
             </div>
@@ -378,6 +385,7 @@ const anomaly = reactive({
   popup_notify: true,
   detect_speeding: true,
   detect_wrong_way: false,
+  detect_lane_change: false,
   detect_parking: true,
   detect_congestion: true,
   speed_limit_kmh: 80,
@@ -639,6 +647,7 @@ function resetConfig() {
       popup_notify: true,
       detect_speeding: true,
       detect_wrong_way: false,
+      detect_lane_change: false,
       detect_parking: true,
       detect_congestion: true,
       speed_limit_kmh: 80,
