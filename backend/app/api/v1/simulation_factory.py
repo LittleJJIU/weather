@@ -76,7 +76,13 @@ async def generate_simulation_video(config: GenConfig, db: Session = Depends(get
 
         env = os.environ.copy()
         existing_pythonpath = env.get("PYTHONPATH", "")
-        env["PYTHONPATH"] = metadrive_path + (":" + existing_pythonpath if existing_pythonpath else "")
+        pythonpath_entries = [metadrive_path]
+        if existing_pythonpath:
+            pythonpath_entries.append(existing_pythonpath)
+        env["PYTHONPATH"] = os.pathsep.join(pythonpath_entries)
+        # Normalize Python output to UTF-8. Native Panda3D messages can still
+        # contain Windows code-page bytes, so decoding below remains tolerant.
+        env["PYTHONIOENCODING"] = "utf-8"
 
         cmd = [
             PYTHON_EXE, "-u", script_path,
@@ -108,6 +114,7 @@ async def generate_simulation_video(config: GenConfig, db: Session = Depends(get
                 stderr=subprocess.PIPE,
                 text=True,
                 encoding='utf-8',
+                errors='replace',
                 env=env,
                 timeout=600,  # 最长 10 分钟，防止 MetaDrive 崩溃后永久阻塞
             )
@@ -115,8 +122,10 @@ async def generate_simulation_video(config: GenConfig, db: Session = Depends(get
         # Run in thread
         result = await loop.run_in_executor(None, run_sync_sim, cmd)
         
-        out_str = result.stdout.strip()
-        err_str = result.stderr.strip()
+        # A reader-thread decoding failure can otherwise leave a stream as
+        # None and hide the actual simulation result or error.
+        out_str = (result.stdout or "").strip()
+        err_str = (result.stderr or "").strip()
         
         if result.returncode != 0:
             print(f"CRITICAL: Sim Subprocess Failed (RC={result.returncode})")
