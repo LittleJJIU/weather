@@ -25,6 +25,16 @@ from app.core.perception import PerceptionEngine
 from app.core.ws import manager as ws_manager
 from app.core.rules import AnomalyDetector
 from app.core.detection_settings import get_detection_profile
+from app.core.event_types import (
+    CONGESTION_WARNING,
+    ILLEGAL_LANE_CHANGE,
+    ILLEGAL_PARKING,
+    SPEEDING,
+    TRAFFIC_STATE_EVENT_TITLES,
+    VIOLATION_EVENT_TITLES,
+    VIOLATION_TITLES,
+    WRONG_WAY,
+)
 
 # ── DEMO 模式 ─────────────────────────────────────────────────────────────────
 # 设置环境变量 DEMO_MODE=1 开启演示模式
@@ -49,10 +59,17 @@ class DemoStatsSimulator:
     }
 
     ALERT_TEMPLATES = [
-        {"type": "danger",  "title": "超速行驶", "desc": "车速 {speed} km/h（限速 80，3D测速）"},
-        {"type": "warning", "title": "违规变道", "desc": "车辆在禁止变道区域变更车道"},
-        {"type": "warning", "title": "拥堵预警", "desc": "当前区域车辆数 {count}，平均通行速度低"},
-        {"type": "warning", "title": "违规停车", "desc": "车辆在非停车区域长时间停留"},
+        {"type": "danger", "event_code": SPEEDING,
+         "title": VIOLATION_EVENT_TITLES[SPEEDING], "desc": "车速 {speed} km/h（限速 80，3D测速）"},
+        {"type": "warning", "event_code": ILLEGAL_LANE_CHANGE,
+         "title": VIOLATION_EVENT_TITLES[ILLEGAL_LANE_CHANGE], "desc": "车辆在禁止变道区域变更车道"},
+        {"type": "danger", "event_code": WRONG_WAY,
+         "title": VIOLATION_EVENT_TITLES[WRONG_WAY], "desc": "车辆行驶方向与车道方向相反"},
+        {"type": "warning", "event_code": ILLEGAL_PARKING,
+         "title": VIOLATION_EVENT_TITLES[ILLEGAL_PARKING], "desc": "车辆在非停车区域长时间停留"},
+        {"type": "warning", "event_code": CONGESTION_WARNING,
+         "title": TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING],
+         "desc": "当前区域车辆数 {count}，平均通行速度低"},
     ]
 
     _instance = None
@@ -103,7 +120,7 @@ class DemoStatsSimulator:
                 self._cached_flow = int(row or 0)
 
                 # 违规统计（从 events 表按 title 统计）
-                VTYPES = ["超速行驶", "违规变道", "逆行", "违规停车", "拥堵预警"]
+                VTYPES = (*VIOLATION_TITLES, TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING])
                 for vt in VTYPES:
                     cnt = db.query(EventModel).filter(
                         EventModel.title.like(f"%{vt}%")
@@ -203,10 +220,8 @@ class DemoStatsSimulator:
 
             # 违规统计（用 DB 短键名映射给前端 WS 雷达图）
             ws_violations = {
-                "违规变道": self._violations_from_db.get("违规变道", 0),
-                "逆行":     self._violations_from_db.get("逆行", 0),
-                "超速":     self._violations_from_db.get("超速行驶", 0),
-                "拥堵预警": self._violations_from_db.get("拥堵预警", 0),
+                title: self._violations_from_db.get(title, 0)
+                for title in VIOLATION_TITLES
             }
 
             # 活跃告警 = DB 中 pending 事件数
@@ -271,6 +286,7 @@ class DemoStatsSimulator:
             return []
 
         meta = {
+            "event_code": template["event_code"],
             "stats": {
                 "vehicle_count": random.randint(5, 18),
                 "avg_speed": speed if "超速" in template["title"] else random.randint(25, 55),
@@ -373,7 +389,7 @@ def put_cn_text(img: np.ndarray, text: str, pos: tuple, color=(255, 255, 255), s
     draw.text(pos, text, font=_get_cn_font(size), fill=color)
     img[:] = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
 from app.models.models import Event as EventModel, Device as DeviceModel, TrafficStats
-from app.core.tracker import SimpleTracker
+from app.core.tracker import create_tracker
 from app.core.simulation import sim_engine
 
 
@@ -774,10 +790,8 @@ class StreamManager:
         print(f"[StreamWorker] Started: {cam_id} (model: {model_type}, src: {src_label})")
 
         local_perception = PerceptionEngine()
-        # 只短暂容忍漏检。旧值 150 在默认 8 FPS 下会让已经消失的框
-        # 停留近 19 秒；默认 3 帧约为 0.4 秒。
-        tracker_max_lost = max(0, int(os.getenv("TRACK_MAX_LOST_FRAMES", "3")))
-        tracker = SimpleTracker(max_lost=tracker_max_lost)
+        tracker = create_tracker()
+        print(f"[StreamWorker] {cam_id} tracker: {tracker.name}")
         rule_engine = AnomalyDetector(device_id=cam_id)
         inf_worker = InferenceWorker(
             local_perception,
@@ -849,6 +863,7 @@ class StreamManager:
                 break
 
             loop_start = time.time()
+            has_new_inference = False
             try:
                 # --- 1. 读帧 ---
                 if cap == "simulation":
@@ -926,6 +941,7 @@ class StreamManager:
                     inference_result = inf_worker.get_result()
 
                     if inference_result is not None:
+                        has_new_inference = True
                         res_frame_id, new_detections = inference_result
                         # 用推理结果对应的旧帧来显示，保证框与帧同步
                         if res_frame_id in pending_frames:
@@ -933,9 +949,14 @@ class StreamManager:
                             display_frame = matched_frame
                         else:
                             display_frame = small_frame.copy()
-                        final_detections = tracker.update(new_detections)
+                        final_detections = tracker.update(
+                            new_detections, frame=display_frame
+                        )
                     else:
-                        final_detections = tracker.update([])
+                        # Advance the tracker only for frames that were actually
+                        # inferred. This keeps ByteTrack's buffer measured in
+                        # detection frames instead of faster display frames.
+                        final_detections = []
                         display_frame = small_frame.copy()
                 else:
                     # Do not submit frames while AI is disabled.  Drain a
@@ -957,7 +978,7 @@ class StreamManager:
                         pending_frames.pop(k, None)
 
                 # 规则引擎：异常事件检测
-                if ai_enabled:
+                if ai_enabled and has_new_inference:
                     triggered_events = rule_engine.update(final_detections, time.time())
                 else:
                     triggered_events = []

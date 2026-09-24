@@ -23,6 +23,15 @@ from datetime import datetime, timedelta
 sys.path.insert(0, os.path.dirname(__file__))
 
 from app.core.database import SessionLocal, engine
+from app.core.event_types import (
+    CONGESTION_WARNING,
+    ILLEGAL_LANE_CHANGE,
+    ILLEGAL_PARKING,
+    SPEEDING,
+    TRAFFIC_STATE_EVENT_TITLES,
+    VIOLATION_EVENT_TITLES,
+    WRONG_WAY,
+)
 from app.models.models import Event, TrafficStats, Device
 
 
@@ -44,7 +53,8 @@ SNAPSHOT_DIR = os.path.join(os.path.dirname(__file__), "app", "static", "events"
 VIOLATION_TEMPLATES = [
     {
         "type": "danger",
-        "title": "超速行驶",
+        "event_code": SPEEDING,
+        "title": VIOLATION_EVENT_TITLES[SPEEDING],
         "descriptions": [
             "车速 {speed} km/h（限速 80，3D测速）",
             "车辆超速通过监控区域，实测 {speed} km/h",
@@ -55,7 +65,8 @@ VIOLATION_TEMPLATES = [
     },
     {
         "type": "warning",
-        "title": "违规变道",
+        "event_code": ILLEGAL_LANE_CHANGE,
+        "title": VIOLATION_EVENT_TITLES[ILLEGAL_LANE_CHANGE],
         "descriptions": [
             "车辆在禁止变道区域变更车道",
             "检测到车辆违规变更车道，持续跟踪 {dur} 秒",
@@ -65,7 +76,8 @@ VIOLATION_TEMPLATES = [
     },
     {
         "type": "danger",
-        "title": "逆行",
+        "event_code": WRONG_WAY,
+        "title": VIOLATION_EVENT_TITLES[WRONG_WAY],
         "descriptions": [
             "车辆行驶方向与车道方向相反",
             "检测到逆向行驶车辆，存在严重安全隐患",
@@ -75,7 +87,8 @@ VIOLATION_TEMPLATES = [
     },
     {
         "type": "warning",
-        "title": "违规停车",
+        "event_code": ILLEGAL_PARKING,
+        "title": VIOLATION_EVENT_TITLES[ILLEGAL_PARKING],
         "descriptions": [
             "车辆在非停车区域长时间停留",
             "车辆在主干道违规停车超过 {dur} 秒",
@@ -85,7 +98,8 @@ VIOLATION_TEMPLATES = [
     },
     {
         "type": "warning",
-        "title": "拥堵预警",
+        "event_code": CONGESTION_WARNING,
+        "title": TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING],
         "descriptions": [
             "当前区域车辆数 {count}，平均通行速度低",
             "检测到交通拥堵，区域内 {count} 辆车辆滞留",
@@ -241,6 +255,7 @@ def generate_events(db, device_ids, snapshot_paths):
         snapshot = random.choice(snapshot_paths) if snapshot_paths else None
 
         meta = {
+            "event_code": template["event_code"],
             "trigger_val": f"demo_{i}",
             "stats": {
                 "vehicle_count": random.randint(3, 20),
@@ -248,7 +263,7 @@ def generate_events(db, device_ids, snapshot_paths):
             },
             "track_duration": round(random.uniform(2.0, 30.0), 1),
         }
-        if template["title"] == "超速行驶":
+        if template["event_code"] == SPEEDING:
             meta["bbox"] = [
                 random.randint(50, 300), random.randint(50, 200),
                 random.randint(350, 600), random.randint(250, 340),

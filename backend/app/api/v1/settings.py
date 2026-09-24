@@ -43,6 +43,7 @@ class AnomalySettings(BaseModel):
     popup_notify: Optional[bool] = None
     detect_speeding: Optional[bool] = None
     detect_wrong_way: Optional[bool] = None
+    detect_lane_change: Optional[bool] = None
     detect_parking: Optional[bool] = None
     detect_congestion: Optional[bool] = None
     speed_limit_kmh: Optional[float] = None
