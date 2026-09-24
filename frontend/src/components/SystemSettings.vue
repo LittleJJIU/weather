@@ -161,6 +161,88 @@
           </div>
         </div>
 
+        <!-- ================ 2D 检测设置 ================ -->
+        <div v-if="currentTab === 'detection'" class="s-section fade-in">
+          <div class="section-title">2D 检测类别与显示</div>
+
+          <div class="detection-toolbar">
+            <div class="form-group scope-picker">
+              <div class="fg-label">配置作用范围</div>
+              <el-select v-model="detectionScope" class="sci-fi-select" placeholder="选择配置范围">
+                <el-option label="全局默认配置" value="global" />
+                <el-option
+                  v-for="device in detectionDevices"
+                  :key="device.id"
+                  :label="`摄像头：${device.name}`"
+                  :value="String(device.id)"
+                />
+              </el-select>
+            </div>
+            <div v-if="detectionScope !== 'global'" class="override-switch">
+              <div>
+                <div class="sw-label">摄像头独立配置</div>
+                <div class="sw-desc">关闭时自动继承全局设置</div>
+              </div>
+              <el-switch v-model="deviceOverrideEnabled" />
+            </div>
+          </div>
+
+          <div class="detection-concepts">
+            <div><strong>画面显示</strong><span>仅控制检测框渲染，不影响统计。</span></div>
+            <div><strong>参与统计</strong><span>参与车流、速度、拥堵和异常规则。</span></div>
+            <div><strong>模型推理</strong><span>限制YOLO输出类别，减少无关候选与后处理。</span></div>
+          </div>
+
+          <div class="preset-actions">
+            <el-button size="small" @click="applyDetectionPreset('traffic')" :disabled="detectionControlsDisabled">仅显示交通参与者</el-button>
+            <el-button size="small" @click="applyDetectionPreset('all')" :disabled="detectionControlsDisabled">显示全部类别</el-button>
+            <el-button size="small" @click="applyDetectionPreset('infer_all')" :disabled="detectionControlsDisabled">全部参与推理</el-button>
+          </div>
+
+          <div class="render-options" :class="{ disabled: detectionControlsDisabled }">
+            <el-checkbox v-model="currentDetectionProfile.show_labels" :disabled="detectionControlsDisabled">显示类别标签</el-checkbox>
+            <el-checkbox v-model="currentDetectionProfile.show_confidence" :disabled="detectionControlsDisabled">显示置信度</el-checkbox>
+            <el-checkbox v-model="currentDetectionProfile.show_track_id" :disabled="detectionControlsDisabled">显示轨迹 ID</el-checkbox>
+          </div>
+
+          <div class="class-settings" :class="{ disabled: detectionControlsDisabled }">
+            <div class="class-row class-head">
+              <span>模型类别</span><span>画面显示</span><span>参与统计</span><span>模型推理</span><span>最低置信度</span><span>框颜色</span>
+            </div>
+            <div v-for="item in detectionCatalog" :key="item.id" class="class-row">
+              <div class="class-name"><small>#{{ item.id }}</small>{{ item.display_name }}</div>
+              <el-checkbox
+                :model-value="currentDetectionProfile.visible_classes.includes(item.name)"
+                :disabled="detectionControlsDisabled"
+                @change="toggleDetectionClass('visible_classes', item.name, $event)"
+              />
+              <el-checkbox
+                :model-value="currentDetectionProfile.analytics_classes.includes(item.name)"
+                :disabled="detectionControlsDisabled"
+                @change="toggleDetectionClass('analytics_classes', item.name, $event)"
+              />
+              <el-checkbox
+                :model-value="currentDetectionProfile.inference_classes.includes(item.name)"
+                :disabled="detectionControlsDisabled"
+                @change="toggleDetectionClass('inference_classes', item.name, $event)"
+              />
+              <el-input-number
+                v-model="currentDetectionProfile.class_thresholds[item.name]"
+                :min="0" :max="1" :step="0.05" :precision="2"
+                :disabled="detectionControlsDisabled || !currentDetectionProfile.inference_classes.includes(item.name)"
+                size="small"
+              />
+              <input
+                v-model="currentDetectionProfile.class_colors[item.name]"
+                type="color"
+                class="class-color"
+                :disabled="detectionControlsDisabled"
+                :aria-label="`${item.display_name} 检测框颜色`"
+              />
+            </div>
+          </div>
+        </div>
+
         <!-- ================ 显示与图形 ================ -->
         <div v-if="currentTab === 'display'" class="s-section fade-in">
           <div class="section-title">视觉效果配置</div>
@@ -262,7 +344,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { computed, ref, reactive, onMounted } from 'vue';
 import axios from 'axios';
 import { ElMessage } from 'element-plus';
 
@@ -271,6 +353,7 @@ const currentTab = ref('general');
 const tabs = [
   { id: 'general',  label: '通用设置',   icon: 'el-icon-setting' },
   { id: 'anomaly',  label: '异常检测',   icon: 'el-icon-warning-outline' },
+  { id: 'detection', label: '2D 检测',    icon: 'el-icon-view' },
   { id: 'display',  label: '显示与图形', icon: 'el-icon-monitor' },
   { id: 'network',  label: '网络状态',   icon: 'el-icon-connection' },
   { id: 'account',  label: '账户管理',   icon: 'el-icon-user' },
@@ -331,6 +414,120 @@ async function onAnomalyToggle() {
   if (ok) {
     ElMessage.success(anomaly.enabled ? '异常检测已开启' : '异常检测已关闭');
   }
+}
+
+/* ─── 2D Detection Config (model-driven, synced with backend) ─── */
+interface DetectionClassMeta {
+  id: number;
+  name: string;
+  display_name: string;
+}
+
+interface DetectionProfile {
+  visible_classes: string[];
+  analytics_classes: string[];
+  inference_classes: string[];
+  class_thresholds: Record<string, number>;
+  class_colors: Record<string, string>;
+  show_labels: boolean;
+  show_confidence: boolean;
+  show_track_id: boolean;
+}
+
+const emptyDetectionProfile = (): DetectionProfile => ({
+  visible_classes: [], analytics_classes: [], inference_classes: [],
+  class_thresholds: {}, class_colors: {},
+  show_labels: true, show_confidence: true, show_track_id: false,
+});
+const cloneProfile = (profile: DetectionProfile): DetectionProfile =>
+  JSON.parse(JSON.stringify(profile));
+
+const detectionCatalog = ref<DetectionClassMeta[]>([]);
+const defaultDetectionProfile = ref<DetectionProfile>(emptyDetectionProfile());
+const globalDetectionProfile = ref<DetectionProfile>(emptyDetectionProfile());
+const deviceOverrides = ref<Record<string, DetectionProfile>>({});
+const detectionDevices = ref<any[]>([]);
+const detectionScope = ref('global');
+const detectionLoaded = ref(false);
+
+const currentDetectionProfile = computed<DetectionProfile>(() => {
+  if (detectionScope.value === 'global') return globalDetectionProfile.value;
+  return deviceOverrides.value[detectionScope.value] || globalDetectionProfile.value;
+});
+
+const deviceOverrideEnabled = computed({
+  get: () => detectionScope.value !== 'global' && Boolean(deviceOverrides.value[detectionScope.value]),
+  set: (enabled: boolean) => {
+    if (detectionScope.value === 'global') return;
+    if (enabled) {
+      deviceOverrides.value[detectionScope.value] = cloneProfile(globalDetectionProfile.value);
+    } else {
+      delete deviceOverrides.value[detectionScope.value];
+    }
+  },
+});
+
+const detectionControlsDisabled = computed(
+  () => detectionScope.value !== 'global' && !deviceOverrideEnabled.value,
+);
+
+async function loadDetectionConfig() {
+  try {
+    const [settingsRes, devicesRes] = await Promise.all([
+      axios.get('/api/v1/settings/detection'),
+      axios.get('/api/v1/devices/'),
+    ]);
+    detectionCatalog.value = settingsRes.data.catalog || [];
+    defaultDetectionProfile.value = cloneProfile(settingsRes.data.default_profile);
+    globalDetectionProfile.value = cloneProfile(settingsRes.data.global_profile);
+    deviceOverrides.value = Object.fromEntries(
+      Object.entries(settingsRes.data.device_overrides || {}).map(
+        ([key, value]) => [key, cloneProfile(value as DetectionProfile)],
+      ),
+    );
+    detectionDevices.value = devicesRes.data || [];
+    detectionLoaded.value = true;
+  } catch (e) {
+    console.error('[Settings] 加载2D检测配置失败', e);
+    ElMessage.error('无法加载2D检测类别配置');
+  }
+}
+
+async function saveDetectionConfig() {
+  try {
+    const res = await axios.put('/api/v1/settings/detection', {
+      global_profile: globalDetectionProfile.value,
+      device_overrides: deviceOverrides.value,
+    });
+    globalDetectionProfile.value = cloneProfile(res.data.global_profile);
+    deviceOverrides.value = Object.fromEntries(
+      Object.entries(res.data.device_overrides || {}).map(
+        ([key, value]) => [key, cloneProfile(value as DetectionProfile)],
+      ),
+    );
+    return true;
+  } catch (e: any) {
+    ElMessage.error(e?.response?.data?.detail || '2D检测配置保存失败');
+    return false;
+  }
+}
+
+function toggleDetectionClass(
+  field: 'visible_classes' | 'analytics_classes' | 'inference_classes',
+  className: string,
+  enabled: unknown,
+) {
+  const values = currentDetectionProfile.value[field];
+  const index = values.indexOf(className);
+  if (enabled && index === -1) values.push(className);
+  if (!enabled && index !== -1) values.splice(index, 1);
+}
+
+function applyDetectionPreset(preset: 'traffic' | 'all' | 'infer_all') {
+  const profile = currentDetectionProfile.value;
+  if (preset === 'traffic') profile.visible_classes = [...profile.analytics_classes];
+  if (preset === 'all') profile.visible_classes = detectionCatalog.value.map(item => item.name);
+  if (preset === 'infer_all') profile.inference_classes = detectionCatalog.value.map(item => item.name);
 }
 
 /* ─── Network Status ─── */
@@ -415,6 +612,11 @@ async function saveConfig() {
       if (!ok) { saving.value = false; return; }
     }
 
+    if (currentTab.value === 'detection' && detectionLoaded.value) {
+      const ok = await saveDetectionConfig();
+      if (!ok) { saving.value = false; return; }
+    }
+
     ElMessage.success('配置已保存');
   } finally {
     saving.value = false;
@@ -422,6 +624,15 @@ async function saveConfig() {
 }
 
 function resetConfig() {
+  if (currentTab.value === 'detection') {
+    if (detectionScope.value === 'global') {
+      globalDetectionProfile.value = cloneProfile(defaultDetectionProfile.value);
+    } else {
+      delete deviceOverrides.value[detectionScope.value];
+    }
+    ElMessage.info('2D检测配置已重置（点击保存生效）');
+    return;
+  }
   if (currentTab.value === 'anomaly') {
     Object.assign(anomaly, {
       enabled: true,
@@ -450,6 +661,7 @@ onMounted(() => {
     try { Object.assign(config, JSON.parse(saved)); } catch { /* ignore */ }
   }
   loadAnomalyConfig();
+  loadDetectionConfig();
   checkNetwork();
   loadAccountInfo();
 });
@@ -621,6 +833,59 @@ onMounted(() => {
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
+}
+
+/* ── 2D Detection Settings ── */
+.detection-toolbar {
+  display: flex; align-items: flex-end; gap: 24px;
+  padding: 20px; margin-bottom: 18px;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid var(--meta-border); border-radius: 12px;
+}
+.scope-picker { flex: 1; margin-bottom: 0; }
+.sci-fi-select { width: 100%; }
+.override-switch {
+  min-width: 250px; display: flex; align-items: center;
+  justify-content: space-between; gap: 20px; padding-bottom: 2px;
+}
+.detection-concepts {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  margin-bottom: 16px;
+}
+.detection-concepts > div {
+  padding: 14px; border-radius: 10px;
+  background: rgba(14,165,233,0.05); border: 1px solid rgba(14,165,233,0.16);
+}
+.detection-concepts strong { display: block; color: #e2e8f0; margin-bottom: 5px; }
+.detection-concepts span { color: #64748b; font-size: 0.78rem; line-height: 1.45; }
+.preset-actions { display: flex; gap: 8px; margin-bottom: 14px; }
+.render-options {
+  display: flex; gap: 28px; padding: 14px 18px; margin-bottom: 12px;
+  background: rgba(255,255,255,0.02); border: 1px solid var(--meta-border);
+  border-radius: 10px;
+}
+.class-settings {
+  border: 1px solid var(--meta-border); border-radius: 12px; overflow: hidden;
+}
+.class-settings.disabled, .render-options.disabled { opacity: 0.55; }
+.class-row {
+  display: grid; grid-template-columns: minmax(150px, 1.5fr) repeat(3, 92px) 150px 70px;
+  align-items: center; gap: 10px; min-height: 54px; padding: 8px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.055);
+}
+.class-row:last-child { border-bottom: none; }
+.class-row.class-head {
+  min-height: 42px; color: #64748b; font-size: 0.76rem; font-weight: 700;
+  background: rgba(15,23,42,0.7); text-transform: uppercase;
+}
+.class-name { color: #e2e8f0; font-weight: 600; }
+.class-name small { display: inline-block; min-width: 28px; color: #475569; font-weight: 400; }
+.class-color {
+  width: 38px; height: 30px; padding: 2px; border-radius: 6px;
+  border: 1px solid var(--meta-border); background: #0f172a; cursor: pointer;
+}
+:deep(.sci-fi-select .el-select__wrapper) {
+  background: rgba(15,23,42,0.7); box-shadow: 0 0 0 1px var(--meta-border);
 }
 
 /* ── Status Card (Network) ── */

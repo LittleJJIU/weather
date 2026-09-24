@@ -1,4 +1,9 @@
+import importlib.util
 import math
+import os
+from types import SimpleNamespace
+
+import numpy as np
 
 class SimpleTracker:
     """
@@ -17,7 +22,9 @@ class SimpleTracker:
         self.next_id = 1
         self.tracks.clear()
 
-    def update(self, detections):
+    name = "simple"
+
+    def update(self, detections, frame=None):
         # ── 1. 解析检测结果 ──────────────────────────────────────────────────
         parsed = []
         for d in detections:
@@ -219,3 +226,157 @@ class SimpleTracker:
         areaA = (boxA[2] - boxA[0]) * (boxA[3] - boxA[1])
         areaB = (boxB[2] - boxB[0]) * (boxB[3] - boxB[1])
         return interArea / (areaA + areaB - interArea)
+
+
+class ByteTrackTracker:
+    """Adapter from project detection dictionaries to Ultralytics ByteTrack."""
+
+    name = "bytetrack"
+
+    def __init__(
+        self,
+        track_high_thresh=0.25,
+        track_low_thresh=0.1,
+        new_track_thresh=0.25,
+        track_buffer=30,
+        match_thresh=0.8,
+    ):
+        # Importing Ultralytics' tracker without lap installed triggers a slow
+        # runtime package-install attempt. Fail early so the caller can use the
+        # explicit fallback while showing one actionable warning.
+        if importlib.util.find_spec("lap") is None:
+            raise RuntimeError(
+                "ByteTrack requires lap>=0.5.12; run "
+                "python -m pip install -r backend/requirements.txt"
+            )
+
+        from ultralytics.engine.results import Boxes
+        from ultralytics.trackers.byte_tracker import BYTETracker, STrack
+
+        args = SimpleNamespace(
+            tracker_type="bytetrack",
+            track_high_thresh=float(track_high_thresh),
+            track_low_thresh=float(track_low_thresh),
+            new_track_thresh=float(new_track_thresh),
+            track_buffer=max(1, int(track_buffer)),
+            match_thresh=float(match_thresh),
+            fuse_score=True,
+        )
+        self._boxes_type = Boxes
+        self._tracker = BYTETracker(args=args)
+        self._track_class = self._make_local_track_class(STrack)
+        self._tracker.track_class = self._track_class
+        self._unknown_class_ids = {}
+
+    @staticmethod
+    def _make_local_track_class(base_class):
+        """Give each camera tracker an independent ID counter."""
+        class CameraSTrack(base_class):
+            _local_count = 0
+
+            @staticmethod
+            def next_id():
+                CameraSTrack._local_count += 1
+                return CameraSTrack._local_count
+
+            @staticmethod
+            def reset_id():
+                CameraSTrack._local_count = 0
+
+        return CameraSTrack
+
+    def reset(self):
+        self._tracker.reset()
+        self._track_class.reset_id()
+        self._unknown_class_ids.clear()
+
+    def _class_id(self, detection):
+        class_id = detection.get("class_id")
+        if class_id is not None:
+            return int(class_id)
+        label = str(detection.get(
+            "class", detection.get("class_name", detection.get("label", "unknown"))
+        ))
+        if label not in self._unknown_class_ids:
+            self._unknown_class_ids[label] = 10000 + len(self._unknown_class_ids)
+        return self._unknown_class_ids[label]
+
+    def update(self, detections, frame=None):
+        source_detections = []
+        rows = []
+        for detection in detections:
+            bbox = detection.get("bbox", detection.get("box"))
+            if bbox is None or len(bbox) != 4:
+                continue
+            x1, y1, x2, y2 = (float(value) for value in bbox)
+            if x2 <= x1 or y2 <= y1:
+                continue
+            score = float(detection.get("score", detection.get("conf", 0.0)))
+            rows.append([x1, y1, x2, y2, score, self._class_id(detection)])
+            source_detections.append(detection)
+
+        if frame is not None and getattr(frame, "shape", None) is not None:
+            original_shape = tuple(int(value) for value in frame.shape[:2])
+        else:
+            original_shape = (360, 640)
+
+        box_data = np.asarray(rows, dtype=np.float32)
+        if not rows:
+            box_data = np.empty((0, 6), dtype=np.float32)
+        boxes = self._boxes_type(box_data, original_shape)
+        tracked_rows = self._tracker.update(boxes, img=frame)
+
+        tracked_detections = []
+        for tracked in tracked_rows:
+            # ByteTrack output: x1, y1, x2, y2, track_id, score, class_id,
+            # source detection index.
+            source_index = int(round(float(tracked[-1])))
+            if source_index < 0 or source_index >= len(source_detections):
+                continue
+            source = dict(source_detections[source_index])
+            bbox = [round(float(value), 2) for value in tracked[:4]]
+            track_id = int(round(float(tracked[4])))
+            score = round(float(tracked[5]), 6)
+            class_id = int(round(float(tracked[6])))
+            label = str(source.get(
+                "class", source.get("class_name", source.get("label", "unknown"))
+            ))
+            source.update({
+                "bbox": bbox,
+                "box": bbox,
+                "track_id": track_id,
+                "score": score,
+                "conf": score,
+                "class_id": source.get("class_id", class_id),
+                "class": label,
+                "class_name": label,
+                "label": label,
+            })
+            tracked_detections.append(source)
+        return tracked_detections
+
+
+def create_tracker():
+    """Create the configured tracker, falling back only when ByteTrack is unavailable."""
+    tracker_type = os.getenv("TRACKER_TYPE", "bytetrack").strip().lower()
+    fallback_max_lost = max(0, int(os.getenv("TRACK_MAX_LOST_FRAMES", "3")))
+    if tracker_type == "simple":
+        tracker = SimpleTracker(max_lost=fallback_max_lost)
+        tracker.name = "simple"
+        return tracker
+    if tracker_type != "bytetrack":
+        print(f"[Tracker] Unsupported TRACKER_TYPE={tracker_type!r}; using ByteTrack")
+
+    try:
+        return ByteTrackTracker(
+            track_high_thresh=float(os.getenv("TRACK_HIGH_THRESH", "0.25")),
+            track_low_thresh=float(os.getenv("TRACK_LOW_THRESH", "0.10")),
+            new_track_thresh=float(os.getenv("TRACK_NEW_THRESH", "0.25")),
+            track_buffer=int(os.getenv("TRACK_BUFFER_FRAMES", "30")),
+            match_thresh=float(os.getenv("TRACK_MATCH_THRESH", "0.80")),
+        )
+    except Exception as exc:
+        print(f"[Tracker] ByteTrack unavailable ({exc}); falling back to SimpleTracker")
+        tracker = SimpleTracker(max_lost=fallback_max_lost)
+        tracker.name = "simple-fallback"
+        return tracker

@@ -3,13 +3,24 @@ import time
 from datetime import datetime
 from typing import List, Dict
 
+from app.core.event_types import (
+    ILLEGAL_LANE_CHANGE,
+    ILLEGAL_PARKING,
+    SPEEDING,
+    VIOLATION_EVENT_TITLES,
+    WRONG_WAY,
+)
+
 # Mock event types matching frontend requirements
 EVENT_TYPES = [
-    {"type": "danger", "title": "违规变道检测", "tag": "严重", "desc": "车辆在实线区违规变道"},
-    {"type": "danger", "title": "车辆违规停车", "tag": "严重", "desc": "禁止停车区域停留超过60秒"},
-    {"type": "warning", "title": "实线变道压线", "tag": "警告", "desc": "车辆行驶轨迹压过实线"},
-    {"type": "warning", "title": "车辆异常低速", "tag": "提示", "desc": "主干道行驶速度低于20km/h"},
-    {"type": "danger", "title": "行人闯入主路", "tag": "紧急", "desc": "监测到行人出现在机动车道"}
+    {"type": "danger", "event_code": SPEEDING,
+     "title": VIOLATION_EVENT_TITLES[SPEEDING], "tag": "严重", "desc": "车辆速度超过道路限速"},
+    {"type": "danger", "event_code": WRONG_WAY,
+     "title": VIOLATION_EVENT_TITLES[WRONG_WAY], "tag": "严重", "desc": "车辆行驶方向与车道方向相反"},
+    {"type": "warning", "event_code": ILLEGAL_LANE_CHANGE,
+     "title": VIOLATION_EVENT_TITLES[ILLEGAL_LANE_CHANGE], "tag": "警告", "desc": "车辆在实线区违规变道"},
+    {"type": "warning", "event_code": ILLEGAL_PARKING,
+     "title": VIOLATION_EVENT_TITLES[ILLEGAL_PARKING], "tag": "警告", "desc": "禁止停车区域停留超过60秒"},
 ]
 
 LOCATIONS = [
@@ -43,6 +54,7 @@ class EventDetector:
         
         event = {
             "type": base["type"],
+            "event_code": base["event_code"],
             "title": base["title"],
             "location": random.choice(LOCATIONS),
             "time": dt_str,

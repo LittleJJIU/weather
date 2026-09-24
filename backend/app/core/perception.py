@@ -383,7 +383,7 @@ class PerceptionEngine:
                     "model": "Error", "error": str(e)}
 
     def track_objects(self, frame, old_detections) -> List[Dict]:
-        """跟踪由上一帧检测结果延续（由 SimpleTracker 处理，这里直接透传）"""
+        """跟踪由流工作线程的独立跟踪器处理，这里仅保留兼容接口。"""
         return old_detections
 
 

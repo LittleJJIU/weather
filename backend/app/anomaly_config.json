@@ -3,6 +3,7 @@
   "popup_notify": true,
   "detect_speeding": true,
   "detect_wrong_way": true,
+  "detect_lane_change": false,
   "detect_parking": true,
   "detect_congestion": true,
   "speed_limit_kmh": 100.0,

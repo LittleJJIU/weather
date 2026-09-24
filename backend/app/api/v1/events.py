@@ -1,8 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import and_, desc, or_
 from app.core.database import get_db
+from app.core.event_types import (
+    CONGESTION_WARNING,
+    EVENT_TITLE_ALIASES,
+    ILLEGAL_LANE_CHANGE,
+    ILLEGAL_PARKING,
+    TRAFFIC_STATE_EVENT_TITLES,
+    VIOLATION_EVENT_TITLES,
+    VIOLATION_TITLES,
+)
 from app.models.models import Event as EventModel
 from app.models.schemas import EventCreate, EventResponse
 from datetime import datetime
@@ -12,6 +21,24 @@ router = APIRouter()
 
 class BulkIdsRequest(BaseModel):
     ids: List[int]
+
+
+def _is_legacy_parking_event(event) -> bool:
+    """Recognize parking events written with the old lane-change title bug."""
+    return (
+        event.title == VIOLATION_EVENT_TITLES[ILLEGAL_LANE_CHANGE]
+        and (event.description or "").startswith("车辆长时间停滞")
+    )
+
+
+def _event_response(event) -> EventResponse:
+    """Expose legacy misclassified rows correctly without mutating user data."""
+    response = EventResponse.from_orm(event)
+    if _is_legacy_parking_event(event):
+        response.title = VIOLATION_EVENT_TITLES[ILLEGAL_PARKING]
+        response.meta_data = dict(response.meta_data or {})
+        response.meta_data.setdefault("event_code", ILLEGAL_PARKING)
+    return response
 
 @router.get("/")
 async def get_events(
@@ -46,7 +73,7 @@ async def get_events(
     )
 
     return {
-        "items": [EventResponse.from_orm(e) for e in items],
+        "items": [_event_response(e) for e in items],
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -56,14 +83,32 @@ async def get_events(
 async def get_event_stats(db: Session = Depends(get_db)):
     today = datetime.now().date()
 
-    # 按 title 统计违规数量（key 与前端 Analysis.vue 一致）
-    VIOLATION_TYPES = ["超速行驶", "违规变道", "逆行", "违规停车", "拥堵预警"]
+    # The violation distribution contains exactly four canonical violations.
+    # Title aliases keep existing rows readable after the event-name cleanup.
+    legacy_parking = and_(
+        EventModel.title == VIOLATION_EVENT_TITLES[ILLEGAL_LANE_CHANGE],
+        EventModel.description.isnot(None),
+        EventModel.description.like("车辆长时间停滞%"),
+    )
     violation_counts = {}
-    for vtype in VIOLATION_TYPES:
-        count = db.query(EventModel).filter(
-            EventModel.title.like(f"%{vtype}%")
-        ).count()
+    for vtype in VIOLATION_TITLES:
+        aliases = EVENT_TITLE_ALIASES.get(vtype, (vtype,))
+        title_match = or_(*(
+            EventModel.title.like(f"%{title}%") for title in aliases
+        ))
+        if vtype == VIOLATION_EVENT_TITLES[ILLEGAL_LANE_CHANGE]:
+            title_match = and_(title_match, ~legacy_parking)
+        elif vtype == VIOLATION_EVENT_TITLES[ILLEGAL_PARKING]:
+            title_match = or_(title_match, legacy_parking)
+        count = db.query(EventModel).filter(title_match).count()
         violation_counts[vtype] = count
+
+    congestion_title = TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING]
+    traffic_state_counts = {
+        congestion_title: db.query(EventModel).filter(
+            EventModel.title.like(f"%{congestion_title}%")
+        ).count()
+    }
 
     return {
         "total_events": db.query(EventModel).count(),
@@ -72,6 +117,7 @@ async def get_event_stats(db: Session = Depends(get_db)):
         "today_count": db.query(EventModel).filter(EventModel.timestamp >= today).count(),
         "pending_count": db.query(EventModel).filter(EventModel.status == "pending").count(),
         "violation_counts": violation_counts,
+        "traffic_state_counts": traffic_state_counts,
     }
 
 @router.post("/", response_model=bool)
@@ -98,7 +144,7 @@ async def confirm_event(event_id: int, db: Session = Depends(get_db)):
     ev.status = "confirmed"
     db.commit()
     db.refresh(ev)
-    return ev
+    return _event_response(ev)
 
 @router.patch("/{event_id}/ignore", response_model=EventResponse)
 async def ignore_event(event_id: int, db: Session = Depends(get_db)):
@@ -108,7 +154,7 @@ async def ignore_event(event_id: int, db: Session = Depends(get_db)):
     ev.status = "ignored"
     db.commit()
     db.refresh(ev)
-    return ev
+    return _event_response(ev)
 
 @router.patch("/{event_id}/reset", response_model=EventResponse)
 async def reset_event(event_id: int, db: Session = Depends(get_db)):
@@ -118,7 +164,7 @@ async def reset_event(event_id: int, db: Session = Depends(get_db)):
     ev.status = "pending"
     db.commit()
     db.refresh(ev)
-    return ev
+    return _event_response(ev)
 
 @router.post("/bulk/confirm")
 async def bulk_confirm(body: BulkIdsRequest, db: Session = Depends(get_db)):

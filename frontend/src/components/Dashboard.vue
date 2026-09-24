@@ -849,9 +849,9 @@ const strategies = [
     // 1. Vite Proxy (Preferred for Dev)
     { protocol: window.location.protocol === 'https:' ? 'wss' : 'ws', host: window.location.host, path: '/ws/' },
     // 2. Direct IPv4 (Robust on Windows)
-    { protocol: 'ws', host: '127.0.0.1:8000', path: '/ws/' },
+    { protocol: 'ws', host: '127.0.0.1:8002', path: '/ws/' },
     // 3. Direct Localhost (Fallback)
-    { protocol: 'ws', host: 'localhost:8000', path: '/ws/' }
+    { protocol: 'ws', host: 'localhost:8002', path: '/ws/' }
 ];
 
 let strategyIdx = 0;
@@ -961,7 +961,13 @@ const handleDetectionUpdate = (data: any) => {
 
     // 2. Draw detection overlays on canvas
     if (data.detections) {
-        drawDetectionsOverlay(idx, data.detections);
+        drawDetectionsOverlay(
+            idx,
+            data.detections,
+            data.detection_settings,
+            Number(data.image_width) || 640,
+            Number(data.image_height) || 360,
+        );
     }
 
     // 3. Update per-camera stats
@@ -1004,7 +1010,13 @@ const handleDetectionUpdate = (data: any) => {
 };
 
 // [Scheme B] Helper to Draw Detections
-const drawDetectionsOverlay = (camIdx: number, detections: any[]) => {
+const drawDetectionsOverlay = (
+    camIdx: number,
+    detections: any[],
+    profile?: any,
+    srcW = 640,
+    srcH = 360,
+) => {
     const canvas = overlayCanvases.value[camIdx];
     if (!canvas) return;
 
@@ -1022,10 +1034,6 @@ const drawDetectionsOverlay = (camIdx: number, detections: any[]) => {
     // Clear previous frame
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Source resolution (from streamer.py)
-    const srcW = 640;
-    const srcH = 360;
-
     // Uniform scale to preserve aspect ratio (matching object-fit: contain)
     const scale = Math.min(canvas.width / srcW, canvas.height / srcH);
     const renderW = srcW * scale;
@@ -1041,19 +1049,31 @@ const drawDetectionsOverlay = (camIdx: number, detections: any[]) => {
         // tracker.update returns List[Dict] with keys: track_id, bbox, class, conf
         
         // Let's handle both formats just in case
-        let x1, y1, x2, y2, label, cls;
+        let x1, y1, x2, y2, cls, score, trackId;
         
         if (Array.isArray(det)) {
              // Raw array: [x1, y1, x2, y2, conf, class]
              x1 = det[0]; y1 = det[1]; x2 = det[2]; y2 = det[3];
              cls = det[5];
-             label = `${cls} ${(det[4]*100).toFixed(0)}%`;
+             score = Number(det[4] || 0);
         } else {
              // Dict (Tracker output)
              [x1, y1, x2, y2] = det.bbox;
-             cls = det.class;
-             label = `${cls} #${det.track_id}`;
+             cls = det.class_name ?? det.class ?? det.label ?? 'object';
+             score = Number(det.score ?? det.conf ?? 0);
+             trackId = det.track_id;
         }
+
+        if (profile?.visible_classes && !profile.visible_classes.includes(cls)) return;
+        const threshold = Number(profile?.class_thresholds?.[cls] ?? 0);
+        if (score < threshold) return;
+
+        const labelParts: string[] = [];
+        if (profile?.show_labels !== false) labelParts.push(String(cls));
+        if (profile?.show_confidence !== false) labelParts.push(`${(score * 100).toFixed(0)}%`);
+        if (profile?.show_track_id && trackId !== undefined) labelParts.push(`#${trackId}`);
+        const label = labelParts.join(' ');
+        const color = profile?.class_colors?.[cls] || '#00eaff';
 
         // Scale coordinates with uniform scale + letterbox offsets
         const sx1 = offsetX + x1 * scale;
@@ -1062,19 +1082,19 @@ const drawDetectionsOverlay = (camIdx: number, detections: any[]) => {
         const sh = (y2 - y1) * scale;
 
         // Draw Box
-        ctx.strokeStyle = '#00eaff'; // Cyan
+        ctx.strokeStyle = color;
         ctx.lineWidth = 2;
         ctx.strokeRect(sx1, sy1, sw, sh);
 
         // Draw Label Background
-        ctx.font = 'bold 12px Consolas';
-        const textWidth = ctx.measureText(label).width;
-        ctx.fillStyle = '#00eaff';
-        ctx.fillRect(sx1, sy1 - 18, textWidth + 8, 18);
-
-        // Draw Label Text
-        ctx.fillStyle = '#000';
-        ctx.fillText(label, sx1 + 4, sy1 - 4);
+        if (label) {
+            ctx.font = 'bold 12px Consolas';
+            const textWidth = ctx.measureText(label).width;
+            ctx.fillStyle = color;
+            ctx.fillRect(sx1, sy1 - 18, textWidth + 8, 18);
+            ctx.fillStyle = '#000';
+            ctx.fillText(label, sx1 + 4, sy1 - 4);
+        }
     });
 };
 

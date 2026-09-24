@@ -4,6 +4,15 @@ import numpy as np
 from typing import List, Dict, Tuple
 from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
+from app.core.event_types import (
+    CONGESTION_WARNING,
+    ILLEGAL_PARKING,
+    SPEEDING,
+    TRAFFIC_STATE_EVENT_TITLES,
+    VIOLATION_EVENT_TITLES,
+    WRONG_WAY,
+    empty_violation_counts,
+)
 from app.models.models import Event, TrafficStats
 from datetime import datetime
 
@@ -13,6 +22,7 @@ anomaly_config = {
     "popup_notify": True,
     "detect_speeding": True,
     "detect_wrong_way": False,
+    "detect_lane_change": False,
     "detect_parking": True,
     "detect_congestion": True,
     "speed_limit_kmh": 80.0,
@@ -54,11 +64,9 @@ class AnomalyDetector:
         self.current_vehicle_count = 0
 
         # Violation counters
-        self.stats_counters = {
-            "违规变道":  0,
-            "逆行":     0,
-            "超速":     0,
-            "拥堵预警": 0,
+        self.stats_counters = empty_violation_counts()
+        self.traffic_state_counters = {
+            TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING]: 0,
         }
 
     def deactivate(self):
@@ -195,42 +203,49 @@ class AnomalyDetector:
             # A. 超速
             if anomaly_config.get("detect_speeding", True) and kmh_speed > self.speed_limit_kmh:
                 speed_src = "3D测速" if has_3d else "像素估算"
-                evt = self._trigger(tid, "danger", "超速",
+                evt = self._trigger(tid, "danger", VIOLATION_EVENT_TITLES[SPEEDING],
                                   f"车速 {int(kmh_speed)} km/h（限速 {int(self.speed_limit_kmh)}，{speed_src}）",
-                                  timestamp, bbox=curr_bbox, stats=current_stats)
+                                  timestamp, bbox=curr_bbox, stats=current_stats,
+                                  event_code=SPEEDING)
                 if evt:
                     triggered_events.append(evt)
-                    self.stats_counters["超速"] += 1
+                    self.stats_counters[VIOLATION_EVENT_TITLES[SPEEDING]] += 1
 
             # B. 逆行
             if anomaly_config.get("detect_wrong_way", False) and self._check_wrong_way(tid):
-                evt = self._trigger(tid, "danger", "逆行", "车辆行驶方向与车道方向相反",
-                                    timestamp, bbox=curr_bbox, stats=current_stats)
+                evt = self._trigger(
+                    tid, "danger", VIOLATION_EVENT_TITLES[WRONG_WAY],
+                    "车辆行驶方向与车道方向相反", timestamp,
+                    bbox=curr_bbox, stats=current_stats, event_code=WRONG_WAY,
+                )
                 if evt:
                     triggered_events.append(evt)
-                    self.stats_counters["逆行"] += 1
+                    self.stats_counters[VIOLATION_EVENT_TITLES[WRONG_WAY]] += 1
 
             # C. 违规停车
             if anomaly_config.get("detect_parking", True):
                 if self._check_parking_3d(tid, timestamp) if has_3d else self._check_parking(tid, timestamp):
-                    evt = self._trigger(tid, "warning", "违规变道",
+                    evt = self._trigger(tid, "warning", VIOLATION_EVENT_TITLES[ILLEGAL_PARKING],
                                         f"车辆长时间停滞（超过 {self.parking_limit} 秒）",
-                                        timestamp, bbox=curr_bbox, stats=current_stats)
+                                        timestamp, bbox=curr_bbox, stats=current_stats,
+                                        event_code=ILLEGAL_PARKING)
                     if evt:
                         triggered_events.append(evt)
-                        self.stats_counters["违规变道"] += 1
+                        self.stats_counters[VIOLATION_EVENT_TITLES[ILLEGAL_PARKING]] += 1
 
         # 2. Global Checks
 
         # D. 拥堵
         if anomaly_config.get("detect_congestion", True) and len(current_ids) > self.congestion_threshold:
             if avg_sys_speed < 20:
-                 evt = self._trigger("sys", "warning", "拥堵预警",
+                 congestion_title = TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING]
+                 evt = self._trigger("sys", "warning", congestion_title,
                                      f"当前区域车辆数 {len(current_ids)}，平均通行速度低",
-                                     timestamp, stats=current_stats)
+                                     timestamp, stats=current_stats,
+                                     event_code=CONGESTION_WARNING)
                  if evt:
                      triggered_events.append(evt)
-                     self.stats_counters["拥堵预警"] += 1
+                     self.traffic_state_counters[congestion_title] += 1
 
 
 
@@ -323,7 +338,10 @@ class AnomalyDetector:
         
         return dist < 50 # Moved less than 50px in total duration
 
-    def _trigger(self, key, type, title, desc, ts, bbox=None, stats=None) -> Event:
+    def _trigger(
+        self, key, type, title, desc, ts, bbox=None, stats=None,
+        event_code=None,
+    ) -> Event:
         k = f"{key}_{title}"
         if k in self.cooldowns and ts - self.cooldowns[k] < self.trigger_cooldown:
             return None
@@ -331,6 +349,8 @@ class AnomalyDetector:
         self.cooldowns[k] = ts
         
         meta = {"trigger_val": key}
+        if event_code:
+            meta["event_code"] = event_code
         if bbox: meta["bbox"] = bbox
         if stats: meta["stats"] = stats
 
@@ -611,11 +631,16 @@ class AnomalyDetector:
 
         # Ensure counters exist (safety fallback)
         if not hasattr(self, 'stats_counters'):
-            self.stats_counters = {"违规变道": 0, "逆行": 0, "超速": 0, "拥堵预警": 0}
+            self.stats_counters = empty_violation_counts()
+        if not hasattr(self, 'traffic_state_counters'):
+            self.traffic_state_counters = {
+                TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING]: 0,
+            }
             
         return {
             "current_count": self.current_vehicle_count,
             "violations": self.stats_counters,
+            "traffic_states": self.traffic_state_counters,
             "today_flow": flow,
             "avg_speed": speed if speed > 1 else 0, # Filter noise
             "congestion": cong,
