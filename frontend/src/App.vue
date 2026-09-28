@@ -9,7 +9,7 @@
        <div class="nav-wing left">
           <!-- Functional Side Panel: Date & Time -->
           <div class="side-panel left-info">
-             <div class="info-group">
+             <div class="info-group date-group">
                 <span class="info-label">DATE</span>
                 <span class="info-value">{{ dateStr }}</span>
              </div>
@@ -100,6 +100,7 @@ const isLoginPage = computed(() => route.path === '/login');
 const navs = [
   { path: '/', label: '智能监控', icon: 'DataAnalysis' },
   { path: '/monitor', label: '智能感知', icon: 'View' },
+  { path: '/robot-patrol', label: '机器狗巡检', icon: 'VideoCamera' },
   { path: '/simulation', label: '仿真工厂', icon: 'Cpu' },
   { path: '/data-center', label: '数据中心', icon: 'Platform' },
 ];
@@ -249,10 +250,12 @@ onUnmounted(() => {
     color: rgba(200, 240, 255, 0.9);
     padding: 5px 0;
     flex-shrink: 0; 
-    min-width: 300px; /* Force symmetry with fixed width */
+    min-width: 0;
     justify-content: flex-start;
 }
+.side-panel.left-info { width: 220px; }
 .side-panel.right-info {
+    width: 40px;
     justify-content: flex-end; /* Align settings to the far right */
 }
 
@@ -412,13 +415,13 @@ onUnmounted(() => {
 /* --- NAV BUTTONS (Glass Azure Style) --- */
 .top-nav-btn {
    height: 40px; /* Increased height for better proportions */
-   min-width: 120px; /* Ensure minimum width */
-   padding: 0 15px; /* Adjust padding */
+   min-width: 108px;
+   padding: 0 12px;
    
    display: flex; align-items: center; justify-content: center; gap: 8px;
    text-decoration: none; 
    font-family: 'Rajdhani', "Microsoft YaHei", sans-serif; /* Add Chinese font backup */
-   font-weight: 600; font-size: 16px; letter-spacing: 2px;
+   font-weight: 600; font-size: 15px; letter-spacing: 1px;
    
    /* Skew Transformation */
    transform: skewX(-20deg);
@@ -430,7 +433,7 @@ onUnmounted(() => {
    
    transition: all 0.3s ease;
    position: relative;
-   margin: 0 10px; /* Increase spacing */
+   margin: 0 3px;
    flex-shrink: 0; /* Prevent shrinking */
 }
 
@@ -508,4 +511,19 @@ onUnmounted(() => {
 /* Transitions */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+@media (max-width: 1600px) {
+    .center-title-section { width: 500px; }
+    .side-panel.left-info { width: 165px; }
+    .top-nav-btn { min-width: 92px; padding: 0 8px; margin: 0 2px; font-size: 14px; }
+    .nav-wing.left, .nav-wing.right { gap: 8px; padding-left: 0; padding-right: 0; }
+}
+
+@media (max-width: 1280px) {
+    .center-title-section { width: 400px; }
+    .side-panel.left-info { width: 120px; }
+    .date-group, .info-separator { display: none; }
+    .top-nav-btn { min-width: 82px; font-size: 13px; }
+    .nav-icon { display: none; }
+}
 </style>

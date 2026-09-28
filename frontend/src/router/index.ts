@@ -9,12 +9,14 @@ import Simulation from '../components/Simulation.vue';
 import DataCenter from '../components/DataCenter.vue';
 import Dashboard from '../components/Dashboard.vue';
 import SystemSettings from '../components/SystemSettings.vue';
+import RobotPatrol from '../components/RobotPatrol.vue';
 import Login from '../views/Login.vue';
 
 const routes = [
   { path: '/login', component: Login, meta: { public: true } },
   { path: '/', component: Dashboard },
   { path: '/monitor', component: Monitor },
+  { path: '/robot-patrol', component: RobotPatrol },
   { path: '/simulation', component: Simulation },
   { path: '/data-center', component: DataCenter },
   { path: '/tasks', component: TaskList },
