@@ -316,7 +316,9 @@ function setupWebSocket() {
             if (typeof data.image === 'string' && data.image) {
                 liveFrameWidth.value = Number(data.image_width) || 640;
                 liveFrameHeight.value = Number(data.image_height) || 360;
-                liveDetections.value = Array.isArray(data.detections) ? data.detections : [];
+                if (data.detections_updated !== false && Array.isArray(data.detections)) {
+                    liveDetections.value = data.detections;
+                }
                 if (data.detection_settings) detectionProfile.value = data.detection_settings;
                 liveFrame.value = data.image;
                 if (isDetecting.value) detFrameCount++;
@@ -349,6 +351,9 @@ function setupWebSocket() {
     };
 
     ws.onclose = () => {
+        ws = null;
+        liveDetections.value = [];
+        clearDetectionCanvas();
         if (componentDisposed) return;
         addLog('连接断开，3s 后重试...', 'err');
         wsReconnectTimer = setTimeout(setupWebSocket, 3000);
