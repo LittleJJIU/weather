@@ -89,7 +89,7 @@
     <!-- 添加 / 编辑弹窗 -->
     <teleport to="body">
       <transition name="modal">
-        <div v-if="dialogVisible" class="modal-mask" @click.self="dialogVisible = false">
+        <div v-if="dialogVisible" class="modal-mask" @click.self="closeDialog">
           <div class="modal-box">
             <!-- 顶部装饰线 -->
             <div class="modal-glow-bar" />
@@ -99,7 +99,7 @@
                 <el-icon class="title-icon"><component :is="editTarget ? Edit : Plus" /></el-icon>
                 {{ editTarget ? '编辑设备' : '添加设备' }}
               </div>
-              <button class="modal-close" @click="dialogVisible = false">
+              <button class="modal-close" :disabled="uploadingVideo" @click="closeDialog">
                 <el-icon><Close /></el-icon>
               </button>
             </div>
@@ -156,22 +156,48 @@
                         <button
                           v-for="t in ['本地文件', 'RTSP 流', '仿真引擎']" :key="t"
                           class="vs-tab" :class="{ active: videoSourceTab === t }"
-                          type="button" @click="setVideoTab(t)">{{ t }}</button>
+                          type="button" :disabled="uploadingVideo" @click="setVideoTab(t)">{{ t }}</button>
                       </div>
                       <div v-if="videoSourceTab === '本地文件'" class="vs-body">
+                        <input
+                          ref="localVideoInput"
+                          class="local-video-input"
+                          type="file"
+                          accept="video/mp4,video/quicktime,video/x-msvideo,video/x-matroska,video/webm,.mp4,.mov,.avi,.mkv,.webm"
+                          @change="handleLocalVideoSelected"
+                        />
+                        <div class="local-upload-row">
+                          <button
+                            class="btn-local-upload"
+                            type="button"
+                            :disabled="uploadingVideo"
+                            @click="openLocalVideoPicker">
+                            {{ uploadingVideo ? '正在上传...' : '选择本机视频' }}
+                          </button>
+                          <span class="local-file-name" :title="selectedLocalVideoName">
+                            {{ selectedLocalVideoName || '尚未选择文件' }}
+                          </span>
+                        </div>
+                        <el-progress
+                          v-if="uploadingVideo"
+                          :percentage="uploadProgress"
+                          :stroke-width="6"
+                          :show-text="true"
+                        />
                         <el-select
                           v-model="form.video_path"
-                          placeholder="选择本地视频文件"
+                          placeholder="或选择已上传/内置视频"
                           clearable filterable style="width:100%"
+                          @change="syncSelectedVideoName"
                           :loading="loadingVideos">
                           <el-option
                             v-for="v in availableVideos" :key="v.path"
                             :label="v.display_name" :value="v.path">
                             <span class="vopt-name">{{ v.display_name }}</span>
-                            <span class="vopt-filename">{{ v.filename }}</span>
+                            <span class="vopt-filename">{{ v.source === 'uploaded' ? '已上传' : '内置' }} · {{ v.filename }}</span>
                           </el-option>
                         </el-select>
-                        <p class="vs-hint">视频将循环播放，模拟摄像头实时流</p>
+                        <p class="vs-hint">本机视频会先上传到主后端，再循环播放并接入检测流程</p>
                       </div>
                       <div v-else-if="videoSourceTab === 'RTSP 流'" class="vs-body">
                         <el-input
@@ -195,8 +221,8 @@
             </div>
 
             <div class="modal-footer">
-              <button class="btn-cancel" @click="dialogVisible = false">取消</button>
-              <button class="btn-confirm" :class="{ loading: saving }" :disabled="saving" @click="submitForm">
+              <button class="btn-cancel" :disabled="uploadingVideo" @click="closeDialog">取消</button>
+              <button class="btn-confirm" :class="{ loading: saving }" :disabled="saving || uploadingVideo" @click="submitForm">
                 <el-icon v-if="saving" class="spin"><Loading /></el-icon>
                 <el-icon v-else><Check /></el-icon>
                 {{ saving ? '保存中...' : (editTarget ? '保存修改' : '确认添加') }}
@@ -224,6 +250,7 @@ interface Device {
 
 interface VideoOption {
   filename: string; path: string; display_name: string;
+  url?: string; source?: 'builtin' | 'uploaded';
 }
 
 const devices = ref<Device[]>([]);
@@ -258,11 +285,39 @@ const form = ref({ name: '', type: 'Camera', ip_address: '', location: '', statu
 const videoSourceTab = ref('本地文件');
 const availableVideos = ref<VideoOption[]>([]);
 const loadingVideos = ref(false);
+const localVideoInput = ref<HTMLInputElement | null>(null);
+const uploadingVideo = ref(false);
+const uploadProgress = ref(0);
+const selectedLocalVideoName = ref('');
 
 const setVideoTab = (tab: string) => {
+  if (uploadingVideo.value) return;
+  if (videoSourceTab.value === tab) return;
   videoSourceTab.value = tab;
-  if (tab === '仿真引擎') form.value.video_path = 'simulation';
-  else if (form.value.video_path === 'simulation') form.value.video_path = '';
+  selectedLocalVideoName.value = '';
+  if (tab === '仿真引擎') {
+    form.value.video_path = 'simulation';
+  } else if (tab === 'RTSP 流') {
+    if (!/^rtmps?:\/\//i.test(form.value.video_path)) form.value.video_path = '';
+  } else if (
+    form.value.video_path === 'simulation'
+    || /^rtmps?:\/\//i.test(form.value.video_path)
+  ) {
+    form.value.video_path = '';
+  }
+};
+
+const closeDialog = () => {
+  if (uploadingVideo.value) {
+    ElMessage.warning('视频仍在上传，请稍候');
+    return;
+  }
+  dialogVisible.value = false;
+};
+
+const syncSelectedVideoName = () => {
+  const selected = availableVideos.value.find(v => v.path === form.value.video_path);
+  selectedLocalVideoName.value = selected?.display_name || '';
 };
 
 const loadAvailableVideos = async () => {
@@ -270,8 +325,68 @@ const loadAvailableVideos = async () => {
   try {
     const res = await axios.get('/api/v1/devices/available-videos');
     availableVideos.value = res.data;
+    syncSelectedVideoName();
   } catch { /* ignore */ }
   finally { loadingVideos.value = false; }
+};
+
+const openLocalVideoPicker = () => {
+  if (!uploadingVideo.value) localVideoInput.value?.click();
+};
+
+const handleLocalVideoSelected = async (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+
+  const extension = file.name.includes('.')
+    ? `.${file.name.split('.').pop()?.toLowerCase()}`
+    : '';
+  if (!['.mp4', '.mov', '.avi', '.mkv', '.webm'].includes(extension)) {
+    ElMessage.error('仅支持 MP4、MOV、AVI、MKV 或 WebM 视频');
+    input.value = '';
+    return;
+  }
+
+  const body = new FormData();
+  body.append('file', file);
+  uploadingVideo.value = true;
+  uploadProgress.value = 0;
+  selectedLocalVideoName.value = file.name;
+  try {
+    const res = await axios.post('/api/v1/devices/upload-video', body, {
+      onUploadProgress: (progressEvent) => {
+        if (progressEvent.total) {
+          uploadProgress.value = Math.min(
+            99,
+            Math.round((progressEvent.loaded * 100) / progressEvent.total),
+          );
+        }
+      },
+    });
+    const uploaded: VideoOption = {
+      filename: res.data.filename,
+      path: res.data.path,
+      display_name: res.data.display_name,
+      url: res.data.url,
+      source: 'uploaded',
+    };
+    if (!availableVideos.value.some(item => item.path === uploaded.path)) {
+      availableVideos.value.push(uploaded);
+    }
+    form.value.video_path = uploaded.path;
+    selectedLocalVideoName.value = res.data.original_name || file.name;
+    uploadProgress.value = 100;
+    ElMessage.success('本机视频上传成功');
+  } catch (error: any) {
+    form.value.video_path = '';
+    selectedLocalVideoName.value = '';
+    const detail = error?.response?.data?.detail;
+    ElMessage.error(typeof detail === 'string' ? detail : '视频上传失败');
+  } finally {
+    uploadingVideo.value = false;
+    input.value = '';
+  }
 };
 
 const rules = {
@@ -284,6 +399,8 @@ const openAdd = () => {
   editTarget.value = null;
   form.value = { name: '', type: 'Camera', ip_address: '', location: '', status: 'offline', ai_enabled: true, video_path: '', model_type: '2d' };
   videoSourceTab.value = '本地文件';
+  selectedLocalVideoName.value = '';
+  uploadProgress.value = 0;
   loadAvailableVideos();
   dialogVisible.value = true;
 };
@@ -294,6 +411,10 @@ const openEdit = (dev: Device) => {
   if (vp === 'simulation') videoSourceTab.value = '仿真引擎';
   else if (vp.startsWith('rtsp://') || vp.startsWith('rtmp://')) videoSourceTab.value = 'RTSP 流';
   else videoSourceTab.value = '本地文件';
+  selectedLocalVideoName.value = videoSourceTab.value === '本地文件'
+    ? (vp.split(/[/\\]/).pop() || '')
+    : '';
+  uploadProgress.value = 0;
   loadAvailableVideos();
   dialogVisible.value = true;
 };
@@ -451,7 +572,21 @@ onMounted(loadDevices);
 }
 .vs-tab.active { background: rgba(0,234,255,0.12); border-color: rgba(0,234,255,0.4); color: #00eaff; }
 .vs-tab:hover:not(.active) { border-color: rgba(255,255,255,0.2); color: #94a3b8; }
+.vs-tab:disabled { cursor: not-allowed; opacity: 0.5; }
 .vs-body { display: flex; flex-direction: column; gap: 6px; }
+.local-video-input { display: none; }
+.local-upload-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.btn-local-upload {
+  flex: 0 0 auto; padding: 7px 14px; border-radius: 5px;
+  border: 1px solid rgba(0,234,255,0.4); background: rgba(0,234,255,0.1);
+  color: #00eaff; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.btn-local-upload:hover:not(:disabled) { background: rgba(0,234,255,0.18); }
+.btn-local-upload:disabled { cursor: not-allowed; opacity: 0.55; }
+.local-file-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: #94a3b8; font-size: 12px;
+}
 .vs-hint { margin: 0; font-size: 11px; color: #475569; line-height: 1.5; }
 .vopt-name { font-weight: 600; color: #e2e8f0; margin-right: 8px; }
 .vopt-filename { font-size: 11px; color: #64748b; font-family: monospace; }

@@ -495,6 +495,8 @@ class InferenceWorker(threading.Thread):
         self.result_lock = threading.Lock()
         self.running = True
         self.busy = False
+        self.processing = False
+        self.generation = 0
         self.frame_id = 0
         self.pending_frame = None
 
@@ -503,10 +505,30 @@ class InferenceWorker(threading.Thread):
         with self.input_lock:
             if self.busy:
                 return False
-            self.pending_frame = (frame_id, frame_bytes)
+            self.pending_frame = (self.generation, frame_id, frame_bytes)
             self.input_queue = [self.pending_frame]
             self.busy = True
             return True
+
+    def reset_stream(self):
+        """Discard queued/results from the previous playback cycle safely."""
+        with self.input_lock:
+            self.generation += 1
+            self.input_queue.clear()
+            self.pending_frame = None
+            if not self.processing:
+                self.busy = False
+            with self.result_lock:
+                self.latest_result = None
+
+    def _finish(self, generation, frame_id, detections):
+        """Publish a result only if it belongs to the current stream cycle."""
+        with self.input_lock:
+            if generation == self.generation:
+                with self.result_lock:
+                    self.latest_result = (frame_id, detections)
+            self.processing = False
+            self.busy = False
 
     def get_result(self):
         """获取最新推理结果（有则取走，无则返回 None）
@@ -525,26 +547,22 @@ class InferenceWorker(threading.Thread):
             with self.input_lock:
                 if self.input_queue:
                     frame_to_process = self.input_queue.pop(0)
+                    self.processing = True
 
             if frame_to_process:
-                frame_id, frame_bytes = frame_to_process
+                generation, frame_id, frame_bytes = frame_to_process
                 try:
                     results = self.perception.process_single_frame(
                         frame_bytes, run_inference=True,
                         model_type=self.model_type, video_path=self.video_path,
                         device_id=self.device_id,
                     )
-                    with self.result_lock:
-                        # 保存帧ID和检测结果的对应关系
-                        self.latest_result = (frame_id, results.get('detections', []))
-                    with self.input_lock:
-                        self.busy = False
+                    self._finish(
+                        generation, frame_id, results.get('detections', [])
+                    )
                 except Exception as e:
                     print(f"[InferenceWorker] Error: {e}")
-                    with self.result_lock:
-                        self.latest_result = (frame_id, [])
-                    with self.input_lock:
-                        self.busy = False
+                    self._finish(generation, frame_id, [])
             else:
                 time.sleep(0.005)
 
@@ -852,6 +870,9 @@ class StreamManager:
         pending_frames = {}  # frame_id -> (jpg_bytes, small_frame_bgr)
         ai_enabled = self.stream_info.get(cam_id, {}).get("ai_enabled", True)
         previous_ai_enabled = None
+        # The first emitted frame and each playback-cycle boundary must clear
+        # any overlay retained by the browser from an older stream state.
+        force_clear_detections = True
 
         loop_mode = True  # 是否循环播放
         # 目标显示帧率：不超过此值，以免远超推理速度导致帧-框漂移
@@ -864,6 +885,9 @@ class StreamManager:
 
             loop_start = time.time()
             has_new_inference = False
+            final_detections = []
+            triggered_events = []
+            display_frame = None
             try:
                 # --- 1. 读帧 ---
                 if cap == "simulation":
@@ -908,7 +932,11 @@ class StreamManager:
                         elif loop_mode:
                             cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                             stream_start_time = time.time()
-                            frame_count = 0
+                            pending_frames.clear()
+                            inf_worker.reset_stream()
+                            tracker.reset()
+                            rule_engine.deactivate()
+                            force_clear_detections = True
                             continue
                         else:
                             print(f"[StreamWorker] {cam_id} stream ended")
@@ -964,8 +992,9 @@ class StreamManager:
                     # is enabled again, and immediately clear old boxes.
                     inf_worker.get_result()
                     pending_frames.clear()
-                    tracker.reset()
                     if previous_ai_enabled is not False:
+                        inf_worker.reset_stream()
+                        tracker.reset()
                         rule_engine.deactivate()
                     final_detections = []
                     display_frame = small_frame.copy()
@@ -1013,12 +1042,9 @@ class StreamManager:
             except Exception as e:
                 print(f"[StreamWorker] Error in {cam_id}: {e}")
                 triggered_events = []
-                if 'display_frame' not in locals():
+                force_clear_detections = True
+                if display_frame is None:
                     display_frame = np.zeros((360, 640, 3), dtype=np.uint8)
-                if 'final_detections' not in locals():
-                    final_detections = []
-                if 'final_detections' not in locals():
-                    final_detections = []
 
             # 保存事件到 DB
             rule_engine.save_events(triggered_events)
@@ -1094,6 +1120,13 @@ class StreamManager:
                 "frame_id": frame_count,
                 "timestamp": time.time(),
                 "detections": final_detections,
+                # False means inference is still in flight: clients should
+                # retain the previous overlay instead of flashing it off.
+                # A completed empty inference result still sends True and
+                # clears the overlay immediately.
+                "detections_updated": bool(
+                    has_new_inference or force_clear_detections or not ai_enabled
+                ),
                 "detection_settings": get_detection_profile(cam_id),
                 "image": f"data:image/jpeg;base64,{b64_img}",
                 "image_width": int(display_frame.shape[1]),
@@ -1102,6 +1135,7 @@ class StreamManager:
                 "stats": broadcast_stats,
             }
             self._broadcast_safe(payload)
+            force_clear_detections = False
 
             # 限速到目标帧率
             elapsed = time.time() - loop_start

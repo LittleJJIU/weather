@@ -533,10 +533,15 @@ const nextSlot = ref(0); // Index 0-3 to replace next
 // 若没有配置则按设备序号尝试 demo 文件
 const getVideoSrc = (d: any) => {
     if (d.video_path) {
-        // video_path 存储的是绝对路径，需要转成可访问的 URL
-        // 约定：frontend/public/videos/ 下的文件可以直接用 /videos/filename 访问
-        const filename = d.video_path.split(/[/\\]/).pop();
-        return `/videos/${filename}`;
+        const normalizedPath = String(d.video_path).replace(/\\/g, '/');
+        const filename = normalizedPath.split('/').pop() || '';
+        const encodedFilename = encodeURIComponent(filename);
+        // 设备管理上传的视频由主后端 /uploads 挂载；仓库内置演示视频
+        // 仍由 Vite 的 /videos 目录提供。
+        if (normalizedPath.includes('/uploads/device_videos/')) {
+            return `/uploads/device_videos/${encodedFilename}`;
+        }
+        return `/videos/${encodedFilename}`;
     }
     // 按设备顺序尝试 demo 文件
     const idx = (typeof d.id === 'number' ? d.id : parseInt(d.id) || 1);
@@ -740,6 +745,11 @@ const initCharts = () => {
 };
 
 let statsInterval: any = null;
+let chartUpdateInterval: ReturnType<typeof setInterval> | null = null;
+const handleResize = () => {
+   trendChart?.resize();
+   radarChart?.resize();
+};
 
 const loadFlowHistory = async () => {
     try {
@@ -762,7 +772,7 @@ const loadFlowHistory = async () => {
 
 onMounted(async () => {
    initCharts();
-   window.addEventListener('resize', () => { trendChart?.resize(); radarChart?.resize(); });
+   window.addEventListener('resize', handleResize);
 
    // 先加载设备（填充 camFeeds），再连 WebSocket，避免竞态丢帧
    await loadDevices();
@@ -792,7 +802,7 @@ onMounted(async () => {
    }, 3000);
 
    // Valid Interval for Chart Updates (1 sec)
-   setInterval(() => {
+   chartUpdateInterval = setInterval(() => {
        updateChartsGlobal();
    }, 1000);
 
@@ -831,6 +841,8 @@ const updateChartsGlobal = () => {
 
 // WebSocket Handling
 let ws: WebSocket | null = null;
+let wsReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let componentDisposed = false;
 const clientId = 'dashboard_' + Math.random().toString(36).substring(7);
 const wsStatus = ref('Disconnected');
 
@@ -846,7 +858,22 @@ const strategies = [
 
 let strategyIdx = 0;
 
+const clearDetectionOverlays = () => {
+    overlayCanvases.value.forEach((canvas) => {
+        const ctx = canvas?.getContext('2d');
+        if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    });
+};
+
 const setupWebSocket = () => {
+    if (componentDisposed) return;
+    if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) {
+        return;
+    }
+    if (wsReconnectTimer) {
+        clearTimeout(wsReconnectTimer);
+        wsReconnectTimer = null;
+    }
     // Pick strategy
     const strat = strategies[strategyIdx];
     // Construct URL
@@ -884,25 +911,29 @@ const setupWebSocket = () => {
     
     ws.onclose = (e) => {
         console.log('WS Closed', e);
+        ws = null;
+        clearDetectionOverlays();
+        if (componentDisposed) return;
         if (wsStatus.value !== 'Connected') {
              // If we never connected, try next strategy
              tryNextStrategy();
         } else {
              // We were connected, but lost it. Retry same strategy after delay
              wsStatus.value = 'Disconnected';
-             setTimeout(setupWebSocket, 3000);
+             wsReconnectTimer = setTimeout(setupWebSocket, 3000);
         }
     };
 };
 
 const tryNextStrategy = () => {
+    if (componentDisposed) return;
     strategyIdx++;
     if (strategyIdx >= strategies.length) {
         strategyIdx = 0; // Loop back or stop
         wsStatus.value = 'Failed (Retrying...)';
-        setTimeout(setupWebSocket, 5000); // Wait longer before full retry
+        wsReconnectTimer = setTimeout(setupWebSocket, 5000); // Wait longer before full retry
     } else {
-        setTimeout(setupWebSocket, 500); // Try next quickly
+        wsReconnectTimer = setTimeout(setupWebSocket, 500); // Try next quickly
     }
 };
 
@@ -950,7 +981,7 @@ const handleDetectionUpdate = (data: any) => {
     }
 
     // 2. Draw detection overlays on canvas
-    if (data.detections) {
+    if (data.detections_updated !== false && Array.isArray(data.detections)) {
         drawDetectionsOverlay(
             idx,
             data.detections,
@@ -1081,8 +1112,17 @@ const drawDetectionsOverlay = (
 };
 
 onUnmounted(() => { // Clean up
+  componentDisposed = true;
   if(statsInterval) clearInterval(statsInterval);
-  if(ws) ws.close();
+  if(chartUpdateInterval) clearInterval(chartUpdateInterval);
+  if(wsReconnectTimer) clearTimeout(wsReconnectTimer);
+  window.removeEventListener('resize', handleResize);
+  if(ws) {
+    ws.onclose = null;
+    ws.onerror = null;
+    ws.close(1000, 'dashboard disposed');
+    ws = null;
+  }
 });
 </script>
 

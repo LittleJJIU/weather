@@ -1,13 +1,45 @@
-from fastapi import APIRouter, Depends, HTTPException
-from typing import List, Optional
-from sqlalchemy.orm import Session
+import os
+from pathlib import Path
+import re
+from typing import List
+import uuid
+
+import cv2
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
 from app.core.database import get_db
 from app.models.models import Device as DeviceModel
 from app.models.schemas import DeviceCreate, DeviceResponse
-import uuid
 
 router = APIRouter()
+
+BACKEND_ROOT = Path(__file__).resolve().parents[3]
+DEVICE_VIDEO_DIR = BACKEND_ROOT / "uploads" / "device_videos"
+DEVICE_VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
+MAX_DEVICE_VIDEO_BYTES = int(os.getenv(
+    "DEVICE_VIDEO_MAX_BYTES", str(2 * 1024 * 1024 * 1024)
+))
+
+
+def _is_readable_video(path: Path) -> bool:
+    """Accept only files that the same OpenCV runtime can later stream."""
+    capture = cv2.VideoCapture(str(path))
+    try:
+        if not capture.isOpened():
+            return False
+        ok, _ = capture.read()
+        return bool(ok)
+    finally:
+        capture.release()
+
+
+def _uploaded_display_name(filename: str) -> str:
+    """Remove the collision-resistant prefix used for uploaded files."""
+    clean_name = re.sub(r"^[0-9a-f]{12}_", "", filename)
+    return Path(clean_name).stem
 
 @router.get("/", response_model=List[DeviceResponse])
 async def get_devices(db: Session = Depends(get_db)):
@@ -118,29 +150,85 @@ async def set_model_type(
     return {"status": "ok", "device_id": device_id, "model_type": body.model_type}
 
 
+@router.post("/upload-video")
+async def upload_device_video(file: UploadFile = File(...)):
+    """Upload one browser-selected video and return a stream-readable path."""
+    original_name = (file.filename or "").replace("\\", "/").split("/")[-1]
+    suffix = Path(original_name).suffix.lower()
+    if suffix not in ALLOWED_VIDEO_EXTENSIONS:
+        allowed = ", ".join(sorted(ALLOWED_VIDEO_EXTENSIONS))
+        raise HTTPException(
+            status_code=400,
+            detail=f"不支持该视频格式，允许格式：{allowed}",
+        )
+
+    stored_name = f"{uuid.uuid4().hex[:12]}_{original_name}"
+    save_path = (DEVICE_VIDEO_DIR / stored_name).resolve()
+    if save_path.parent != DEVICE_VIDEO_DIR.resolve():
+        raise HTTPException(status_code=400, detail="无效的文件名")
+
+    size = 0
+    try:
+        with save_path.open("xb") as target:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_DEVICE_VIDEO_BYTES:
+                    raise HTTPException(status_code=413, detail="视频文件超过上传大小限制")
+                target.write(chunk)
+    except HTTPException:
+        save_path.unlink(missing_ok=True)
+        raise
+    except Exception as exc:
+        save_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail=f"视频保存失败：{exc}") from exc
+    finally:
+        await file.close()
+
+    if size == 0:
+        save_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail="视频文件为空")
+    if not _is_readable_video(save_path):
+        save_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail="视频无法解码或文件内容损坏")
+
+    return {
+        "filename": stored_name,
+        "original_name": original_name,
+        "display_name": Path(original_name).stem,
+        "path": str(save_path),
+        "url": f"/uploads/device_videos/{stored_name}",
+        "size_bytes": size,
+    }
+
+
 @router.get("/available-videos")
 async def get_available_videos():
     """
-    扫描 frontend/public/videos/ 目录，返回可用的本地视频文件列表。
-    供前端在「设备管理」中为摄像头选择绑定的本地视频。
+    返回内置演示视频和此前从本机上传的视频。
     """
-    import os
-    import glob
+    project_root = BACKEND_ROOT.parent
+    builtin_dir = project_root / "frontend" / "public" / "videos"
+    result = []
 
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    )))
-    videos_dir = os.path.join(base_dir, "frontend", "public", "videos")
+    if builtin_dir.is_dir():
+        for path in sorted(builtin_dir.iterdir()):
+            if path.is_file() and path.suffix.lower() in ALLOWED_VIDEO_EXTENSIONS:
+                result.append({
+                    "filename": path.name,
+                    "path": str(path.resolve()),
+                    "display_name": path.stem,
+                    "url": f"/videos/{path.name}",
+                    "source": "builtin",
+                })
 
-    video_files = []
-    for ext in ["*.mp4", "*.mov", "*.avi", "*.mkv"]:
-        video_files.extend(glob.glob(os.path.join(videos_dir, ext)))
+    for path in sorted(DEVICE_VIDEO_DIR.iterdir()):
+        if path.is_file() and path.suffix.lower() in ALLOWED_VIDEO_EXTENSIONS:
+            result.append({
+                "filename": path.name,
+                "path": str(path.resolve()),
+                "display_name": _uploaded_display_name(path.name),
+                "url": f"/uploads/device_videos/{path.name}",
+                "source": "uploaded",
+            })
 
-    return [
-        {
-            "filename": os.path.basename(f),
-            "path": f,
-            "display_name": os.path.splitext(os.path.basename(f))[0],
-        }
-        for f in sorted(video_files)
-    ]
+    return result

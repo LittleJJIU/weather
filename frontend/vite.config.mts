@@ -12,8 +12,8 @@ export default defineConfig({
       '/ws': {
         target: 'ws://127.0.0.1:8002',
         ws: true,
-        changeOrigin: true
-      }
+        changeOrigin: true,
+      },
     },
   },
 });
