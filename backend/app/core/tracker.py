@@ -1,9 +1,40 @@
 import importlib.util
 import math
 import os
+from collections import defaultdict, deque
 from types import SimpleNamespace
 
 import numpy as np
+
+
+def _stable_class(history, label, class_id, score, current_label=None):
+    """Return a majority class without changing track identity.
+
+    Ties keep the earlier label so a single alternating prediction cannot make
+    the visible class flicker every inference frame.
+    """
+    history.append((str(label), class_id, max(float(score or 0.0), 0.05)))
+    totals = defaultdict(float)
+    counts = defaultdict(int)
+    first_index = {}
+    for index, (item_label, _, item_score) in enumerate(history):
+        totals[item_label] += item_score
+        counts[item_label] += 1
+        first_index.setdefault(item_label, index)
+    highest_count = max(counts.values())
+    if current_label in counts and counts[current_label] == highest_count:
+        stable_label = current_label
+    else:
+        stable_label = max(
+            totals,
+            key=lambda item: (counts[item], totals[item], -first_index[item]),
+        )
+    stable_class_id = class_id
+    for item_label, item_class_id, _ in reversed(history):
+        if item_label == stable_label:
+            stable_class_id = item_class_id
+            break
+    return stable_label, stable_class_id
 
 class SimpleTracker:
     """
@@ -105,29 +136,36 @@ class SimpleTracker:
             t["center"] = (new_cx, new_cy)
             t["velocity"] = (vx, vy)
             t["lost"] = 0
-            t["class"] = det["label"]
+            history = t.setdefault("class_history", deque(maxlen=12))
+            stable_label, stable_class_id = _stable_class(
+                history,
+                det["label"],
+                det["class_id"],
+                det["score"],
+                current_label=t.get("class"),
+            )
+            t["class"] = stable_label
             t["score"] = det["score"]
-            t["class_id"] = det["class_id"]
+            t["class_id"] = stable_class_id
             t["segmentation"] = det["segmentation"]
             t["_matched"] = True
             if det["bbox_3d"] is not None:
                 t["bbox_3d"] = det["bbox_3d"]
-                t["class_id"] = det["class_id"]
                 t["alpha"] = det["alpha"]
 
             out = {
                 "track_id": tid,
                 "bbox": bbox,
-                "class": det["label"],
+                "class": stable_label,
                 "conf": det["score"],
             }
-            if det["class_id"] is not None:
-                out["class_id"] = det["class_id"]
+            if stable_class_id is not None:
+                out["class_id"] = stable_class_id
             if det["segmentation"] is not None:
                 out["segmentation"] = det["segmentation"]
             if det["bbox_3d"] is not None:
                 out["bbox_3d"] = det["bbox_3d"]
-                out["class_id"] = det["class_id"]
+                out["class_id"] = stable_class_id
                 out["alpha"] = det["alpha"]
                 b3d = det["bbox_3d"]
                 out["depth"] = b3d.get("z") if isinstance(b3d, dict) else None
@@ -148,6 +186,10 @@ class SimpleTracker:
                 "class": det["label"],
                 "score": det["score"],
                 "class_id": det["class_id"],
+                "class_history": deque(
+                    [(str(det["label"]), det["class_id"], max(float(det["score"] or 0.0), 0.05))],
+                    maxlen=12,
+                ),
                 "segmentation": det["segmentation"],
                 "_matched": True,
             }
@@ -267,6 +309,10 @@ class ByteTrackTracker:
         self._track_class = self._make_local_track_class(STrack)
         self._tracker.track_class = self._track_class
         self._unknown_class_ids = {}
+        self._class_history = {}
+        self._stable_labels = {}
+        self._class_last_seen = {}
+        self._update_index = 0
 
     @staticmethod
     def _make_local_track_class(base_class):
@@ -289,6 +335,10 @@ class ByteTrackTracker:
         self._tracker.reset()
         self._track_class.reset_id()
         self._unknown_class_ids.clear()
+        self._class_history.clear()
+        self._stable_labels.clear()
+        self._class_last_seen.clear()
+        self._update_index = 0
 
     def _class_id(self, detection):
         class_id = detection.get("class_id")
@@ -302,6 +352,7 @@ class ByteTrackTracker:
         return self._unknown_class_ids[label]
 
     def update(self, detections, frame=None):
+        self._update_index += 1
         source_detections = []
         rows = []
         for detection in detections:
@@ -341,18 +392,39 @@ class ByteTrackTracker:
             label = str(source.get(
                 "class", source.get("class_name", source.get("label", "unknown"))
             ))
+            history = self._class_history.setdefault(
+                track_id, deque(maxlen=12)
+            )
+            stable_label, stable_class_id = _stable_class(
+                history,
+                label,
+                source.get("class_id", class_id),
+                score,
+                current_label=self._stable_labels.get(track_id),
+            )
+            self._stable_labels[track_id] = stable_label
+            self._class_last_seen[track_id] = self._update_index
             source.update({
                 "bbox": bbox,
                 "box": bbox,
                 "track_id": track_id,
                 "score": score,
                 "conf": score,
-                "class_id": source.get("class_id", class_id),
-                "class": label,
-                "class_name": label,
-                "label": label,
+                "class_id": stable_class_id,
+                "class": stable_label,
+                "class_name": stable_label,
+                "label": stable_label,
             })
             tracked_detections.append(source)
+
+        stale_ids = [
+            track_id for track_id, last_seen in self._class_last_seen.items()
+            if self._update_index - last_seen > 300
+        ]
+        for track_id in stale_ids:
+            self._class_last_seen.pop(track_id, None)
+            self._class_history.pop(track_id, None)
+            self._stable_labels.pop(track_id, None)
         return tracked_detections
 
 

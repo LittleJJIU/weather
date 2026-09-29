@@ -79,6 +79,12 @@
             </el-select>
           </span>
           <span class="col-action">
+            <button
+              v-if="dev.type === 'Camera'"
+              class="btn-icon rule"
+              title="规则区域"
+              @click="openRuleEditor(dev)"
+            ><el-icon><Aim /></el-icon></button>
             <button class="btn-icon" title="编辑" @click="openEdit(dev)"><el-icon><Edit /></el-icon></button>
             <button class="btn-icon danger" title="删除" @click="confirmDelete(dev)"><el-icon><Delete /></el-icon></button>
           </span>
@@ -232,6 +238,8 @@
         </div>
       </transition>
     </teleport>
+
+    <CameraRuleEditor v-model="ruleEditorVisible" :device="ruleEditorDevice" />
   </div>
 </template>
 
@@ -239,7 +247,8 @@
 import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Search, Plus, Edit, Delete, Loading, Close, Check, VideoCamera, Connection, Location, Link, Monitor } from '@element-plus/icons-vue';
+import { Search, Plus, Edit, Delete, Loading, Close, Check, VideoCamera, Connection, Location, Link, Monitor, Aim } from '@element-plus/icons-vue';
+import CameraRuleEditor from './CameraRuleEditor.vue';
 
 interface Device {
   id: string; name: string; type: string;
@@ -258,6 +267,8 @@ const loading = ref(false);
 const search = ref('');
 const filterType = ref('');
 const filterStatus = ref('');
+const ruleEditorVisible = ref(false);
+const ruleEditorDevice = ref<Device | null>(null);
 
 const statusLabel = (s: string) => ({ online: '在线', offline: '离线', maintenance: '维护中' }[s] || s);
 
@@ -419,6 +430,11 @@ const openEdit = (dev: Device) => {
   dialogVisible.value = true;
 };
 
+const openRuleEditor = (dev: Device) => {
+  ruleEditorDevice.value = dev;
+  ruleEditorVisible.value = true;
+};
+
 const submitForm = async () => {
   await formRef.value.validate(async (valid: boolean) => {
     if (!valid) return;
@@ -508,7 +524,7 @@ onMounted(loadDevices);
 }
 .t-head, .t-row {
   display: grid;
-  grid-template-columns: 1.2fr 1.5fr 0.9fr 1.3fr 1.5fr 0.9fr 1fr 1fr 0.8fr;
+  grid-template-columns: 1.2fr 1.5fr 0.9fr 1.3fr 1.5fr 0.9fr 1fr 1fr 1.05fr;
   padding: 10px 16px; align-items: center; gap: 8px;
 }
 .t-head {
@@ -606,6 +622,8 @@ onMounted(loadDevices);
   cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;
 }
 .btn-icon:hover { border-color: #00eaff; color: #00eaff; }
+.btn-icon.rule { color: #67e8f9; border-color: rgba(103,232,249,0.25); }
+.btn-icon.rule:hover { background: rgba(0,234,255,0.1); }
 .btn-icon.danger:hover { border-color: #ef4444; color: #ef4444; }
 .empty-state { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 60px; color: #475569; font-size: 14px; }
 .spin { animation: spin 1s linear infinite; }

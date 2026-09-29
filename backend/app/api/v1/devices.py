@@ -5,7 +5,7 @@ from typing import List
 import uuid
 
 import cv2
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -45,6 +45,62 @@ def _uploaded_display_name(filename: str) -> str:
 async def get_devices(db: Session = Depends(get_db)):
     return db.query(DeviceModel).all()
 
+
+@router.get("/{device_id}/rule-preview")
+def get_device_rule_preview(device_id: str, db: Session = Depends(get_db)):
+    """Return a current or representative JPEG for the rule editor."""
+    device = db.query(DeviceModel).filter(DeviceModel.id == device_id).first()
+    if not device:
+        raise HTTPException(status_code=404, detail="Device not found")
+
+    try:
+        from app.core.streamer import stream_manager
+        latest = stream_manager.get_latest_frame(device_id)
+        if latest:
+            return Response(
+                content=latest,
+                media_type="image/jpeg",
+                headers={"Cache-Control": "no-store"},
+            )
+    except Exception as exc:
+        print(f"[Devices] Latest preview unavailable for {device_id}: {exc}")
+
+    video_path = device.video_path or ""
+    frame = None
+    if video_path == "simulation":
+        try:
+            from app.core.simulation import sim_engine
+            frame = sim_engine.get_frame()
+        except Exception:
+            frame = None
+    elif video_path:
+        capture = cv2.VideoCapture(video_path)
+        try:
+            if capture.isOpened() and hasattr(cv2, "CAP_PROP_ORIENTATION_AUTO"):
+                capture.set(cv2.CAP_PROP_ORIENTATION_AUTO, 1)
+            if capture.isOpened():
+                ok, frame = capture.read()
+                if not ok:
+                    frame = None
+        finally:
+            capture.release()
+
+    if frame is None:
+        raise HTTPException(status_code=409, detail="当前设备没有可用的参考画面")
+
+    height, width = frame.shape[:2]
+    scale = min(1.0, 1280.0 / max(width, 1), 720.0 / max(height, 1))
+    if scale < 1.0:
+        frame = cv2.resize(frame, (int(width * scale), int(height * scale)))
+    ok, encoded = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+    if not ok:
+        raise HTTPException(status_code=500, detail="参考画面编码失败")
+    return Response(
+        content=encoded.tobytes(),
+        media_type="image/jpeg",
+        headers={"Cache-Control": "no-store"},
+    )
+
 @router.post("/", response_model=DeviceResponse)
 async def add_device(device: DeviceCreate, db: Session = Depends(get_db)):
     new_device = DeviceModel(
@@ -80,6 +136,11 @@ async def delete_device(device_id: str, db: Session = Depends(get_db)):
         remove_device_override(device_id)
     except Exception as exc:
         print(f"[Devices] Detection settings cleanup for {device_id} failed: {exc}")
+    try:
+        from app.core.camera_rules import remove_camera_rules
+        remove_camera_rules(device_id)
+    except Exception as exc:
+        print(f"[Devices] Camera-rule cleanup for {device_id} failed: {exc}")
     # Keep the running stream set in sync with the database.  Without this
     # reload the deleted camera worker keeps reading frames until restart.
     try:

@@ -4,8 +4,17 @@ import numpy as np
 from typing import List, Dict, Tuple
 from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
+from app.core.camera_rules import (
+    containing_lanes,
+    enabled_shapes,
+    get_camera_rules,
+    lane_by_id,
+    lane_direction_for_id,
+    point_in_polygon,
+)
 from app.core.event_types import (
     CONGESTION_WARNING,
+    ILLEGAL_LANE_CHANGE,
     ILLEGAL_PARKING,
     SPEEDING,
     TRAFFIC_STATE_EVENT_TITLES,
@@ -62,6 +71,7 @@ class AnomalyDetector:
         self.cooldowns = {}
         self.trigger_cooldown = 5.0
         self.current_vehicle_count = 0
+        self.recent_flow_crossings = []
 
         # Violation counters
         self.stats_counters = empty_violation_counts()
@@ -74,9 +84,13 @@ class AnomalyDetector:
         self.tracks.clear()
         self.cooldowns.clear()
         self.current_vehicle_count = 0
+        if not hasattr(self, 'total_flow_accumulator'):
+            self.total_flow_accumulator = 0
+        self.total_flow_accumulator += len(getattr(self, 'window_seen_ids', set()))
         self.window_seen_ids = set()
         self.window_speeds = []
         self.window_start_time = time.time()
+        self.recent_flow_crossings = []
 
         from app.core.database import redis_client
         if redis_client:
@@ -90,21 +104,12 @@ class AnomalyDetector:
             except Exception as exc:
                 print(f"Redis Stats Cleanup Error: {exc}")
 
-    # ... (lines omitted)
-
-    def _check_parking(self, tid, now) -> bool:
-        track = self.tracks[tid]
-        duration = now - track['first_seen']
-        if duration < self.parking_limit: return False
-        
-        # Check if displacement is small
-        p_start = track['history'][0]
-        p_end = track['history'][-1]
-        dist = math.sqrt((p_end[1]-p_start[1])**2 + (p_end[2]-p_start[2])**2)
-        
-        return dist < 50 # Strict movement check (50px)
-
-    def update(self, detections: List[Dict], timestamp: float) -> List[Event]:
+    def update(
+        self,
+        detections: List[Dict],
+        timestamp: float,
+        frame_size: Tuple[int, int] = (640, 360),
+    ) -> List[Event]:
         """
         Process a list of detections for a single frame.
         detections item: { 'track_id': int, 'bbox': [x1, y1, x2, y2], 'class': str }
@@ -119,18 +124,19 @@ class AnomalyDetector:
                 "class", detection.get("class_name", detection.get("label", ""))
             )).strip().lower() in analytics_classes
         ]
+        spatial_rules = get_camera_rules(self.device_id)
+        lanes = enabled_shapes(spatial_rules, "regions", "lane")
+        if lanes:
+            frame_width, frame_height = frame_size
+            detections = [
+                detection for detection in detections
+                if self._detection_in_regions(
+                    detection, lanes, frame_width, frame_height
+                )
+            ]
 
-        # Check global config — if disabled, still update stats but skip rule checks
-        if not anomaly_config.get("enabled", True):
-            # Still track objects for stats, but skip rule checks
-            current_ids = set()
-            for det in detections:
-                tid = det.get('track_id')
-                if tid is not None:
-                    current_ids.add(tid)
-            self.current_vehicle_count = len(current_ids)
-            self._update_stats(current_ids, detections, timestamp)
-            return []
+        # The master switch disables event creation, not tracking/statistics.
+        rules_enabled = anomaly_config.get("enabled", True)
 
         # Sync thresholds from global config
         self.speed_limit_kmh = anomaly_config.get("speed_limit_kmh", 80.0)
@@ -140,6 +146,8 @@ class AnomalyDetector:
 
         triggered_events = []
         current_ids = set()
+        lane_transitions = {}
+        new_flow_ids = set()
         
         # 1. Update State
         # 1. Update State (First Pass)
@@ -149,17 +157,27 @@ class AnomalyDetector:
             bbox = det['bbox']
             cx = (bbox[0] + bbox[2]) / 2
             cy = (bbox[1] + bbox[3]) / 2
+            frame_width, frame_height = frame_size
+            norm_point = (
+                cx / max(float(frame_width), 1.0),
+                float(bbox[3]) / max(float(frame_height), 1.0),
+            )
             
             if tid not in self.tracks:
                 self.tracks[tid] = {
                     'history': [],
                     'hist_3d': [],      # [(t, x_m, z_m)] 真实世界坐标历史
                     'class': cls,
-                    'first_seen': timestamp
+                    'first_seen': timestamp,
+                    'observations': 0,
+                    'anchor_history': [],
                 }
             
             self.tracks[tid]['history'].append((timestamp, cx, cy))
             self.tracks[tid]['bbox'] = bbox
+            self.tracks[tid]['norm_point'] = norm_point
+            self.tracks[tid]['observations'] += 1
+            self.tracks[tid]['anchor_history'].append((timestamp, *norm_point))
 
             # 若有3D信息则同步记录真实世界坐标
             b3d = det.get('bbox_3d')
@@ -173,6 +191,18 @@ class AnomalyDetector:
             
             # Keep history short (last 5 seconds)
             self.tracks[tid]['history'] = [p for p in self.tracks[tid]['history'] if timestamp - p[0] < 5.0]
+            self.tracks[tid]['anchor_history'] = [
+                p for p in self.tracks[tid]['anchor_history']
+                if timestamp - p[0] < 5.0
+            ]
+
+            transition = self._update_lane_assignment(tid, spatial_rules)
+            if transition is not None:
+                lane_transitions[tid] = transition
+            if self._update_flow_state(
+                tid, spatial_rules, frame_size, timestamp, bool(lanes)
+            ):
+                new_flow_ids.add(tid)
             
             current_ids.add(tid)
 
@@ -201,7 +231,7 @@ class AnomalyDetector:
             curr_bbox = self.tracks[tid].get('bbox', [])
 
             # A. 超速
-            if anomaly_config.get("detect_speeding", True) and kmh_speed > self.speed_limit_kmh:
+            if rules_enabled and anomaly_config.get("detect_speeding", True) and kmh_speed > self.speed_limit_kmh:
                 speed_src = "3D测速" if has_3d else "像素估算"
                 evt = self._trigger(tid, "danger", VIOLATION_EVENT_TITLES[SPEEDING],
                                   f"车速 {int(kmh_speed)} km/h（限速 {int(self.speed_limit_kmh)}，{speed_src}）",
@@ -212,7 +242,9 @@ class AnomalyDetector:
                     self.stats_counters[VIOLATION_EVENT_TITLES[SPEEDING]] += 1
 
             # B. 逆行
-            if anomaly_config.get("detect_wrong_way", False) and self._check_wrong_way(tid):
+            if rules_enabled and anomaly_config.get("detect_wrong_way", False) and self._check_wrong_way(
+                tid, spatial_rules, frame_size
+            ):
                 evt = self._trigger(
                     tid, "danger", VIOLATION_EVENT_TITLES[WRONG_WAY],
                     "车辆行驶方向与车道方向相反", timestamp,
@@ -222,8 +254,31 @@ class AnomalyDetector:
                     triggered_events.append(evt)
                     self.stats_counters[VIOLATION_EVENT_TITLES[WRONG_WAY]] += 1
 
-            # C. 违规停车
-            if anomaly_config.get("detect_parking", True):
+            # C. 违规变道：稳定切换车道且轨迹穿越已配置实线。
+            if (
+                rules_enabled
+                and anomaly_config.get("detect_lane_change", False)
+                and tid in lane_transitions
+                and self._crossed_solid_boundary(tid, spatial_rules)
+            ):
+                previous_lane, current_lane = lane_transitions[tid]
+                evt = self._trigger(
+                    tid, "warning", VIOLATION_EVENT_TITLES[ILLEGAL_LANE_CHANGE],
+                    f"车辆从 {previous_lane} 变更至 {current_lane} 并跨越实线",
+                    timestamp, bbox=curr_bbox, stats=current_stats,
+                    event_code=ILLEGAL_LANE_CHANGE,
+                )
+                if evt:
+                    triggered_events.append(evt)
+                    self.stats_counters[
+                        VIOLATION_EVENT_TITLES[ILLEGAL_LANE_CHANGE]
+                    ] += 1
+
+            # D. 违规停车：配置车道后，所有车道均默认为禁停区域。
+            if (
+                rules_enabled
+                and anomaly_config.get("detect_parking", True)
+            ):
                 if self._check_parking_3d(tid, timestamp) if has_3d else self._check_parking(tid, timestamp):
                     evt = self._trigger(tid, "warning", VIOLATION_EVENT_TITLES[ILLEGAL_PARKING],
                                         f"车辆长时间停滞（超过 {self.parking_limit} 秒）",
@@ -235,8 +290,8 @@ class AnomalyDetector:
 
         # 2. Global Checks
 
-        # D. 拥堵
-        if anomaly_config.get("detect_congestion", True) and len(current_ids) > self.congestion_threshold:
+        # E. 拥堵
+        if rules_enabled and anomaly_config.get("detect_congestion", True) and len(current_ids) > self.congestion_threshold:
             if avg_sys_speed < 20:
                  congestion_title = TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING]
                  evt = self._trigger("sys", "warning", congestion_title,
@@ -254,7 +309,9 @@ class AnomalyDetector:
             self.last_cleanup = time.time()
             
         # 5. Update Aggregation Window
-        self._update_stats(current_ids, detections, timestamp)
+        self._update_stats(
+            current_ids, detections, timestamp, new_flow_ids=new_flow_ids
+        )
 
         # NOTE: We return events here but DO NOT save them yet. 
         # streamer.py will attach snapshots and then save.
@@ -309,7 +366,225 @@ class AnomalyDetector:
         return dist_m < self.parking_dist_m
 
 
-    def _check_wrong_way(self, tid) -> bool:
+    @staticmethod
+    def _detection_in_regions(detection, regions, frame_width, frame_height) -> bool:
+        bbox = detection.get("bbox", detection.get("box"))
+        if bbox is None or len(bbox) != 4:
+            return False
+        # The bottom-center point represents where the vehicle touches the
+        # road and is much more stable near adjacent perspective lanes.
+        point = (
+            ((float(bbox[0]) + float(bbox[2])) / 2.0) / max(float(frame_width), 1.0),
+            float(bbox[3]) / max(float(frame_height), 1.0),
+        )
+        return any(point_in_polygon(point, region["points"]) for region in regions)
+
+    def _select_lane(self, tid, spatial_rules):
+        track = self.tracks[tid]
+        candidates = containing_lanes(
+            spatial_rules, track.get("norm_point", (-1.0, -1.0))
+        )
+        if not candidates:
+            return None
+        stable_lane_id = track.get("stable_lane_id")
+        for lane in candidates:
+            if lane["id"] == stable_lane_id:
+                return lane
+        if len(candidates) == 1:
+            return candidates[0]
+
+        history = track.get("anchor_history", [])
+        if len(history) < 2:
+            return candidates[0]
+        movement = (
+            history[-1][1] - history[0][1],
+            history[-1][2] - history[0][2],
+        )
+        movement_mag = math.hypot(*movement)
+        if movement_mag < 1e-6:
+            return candidates[0]
+
+        def direction_score(lane):
+            direction = lane_direction_for_id(spatial_rules, lane["id"])
+            if direction is None:
+                return -2.0
+            direction_mag = math.hypot(*direction)
+            if direction_mag < 1e-6:
+                return -2.0
+            return (
+                movement[0] * direction[0] + movement[1] * direction[1]
+            ) / (movement_mag * direction_mag)
+
+        return max(candidates, key=direction_score)
+
+    def _update_lane_assignment(self, tid, spatial_rules):
+        """Stabilise lane changes so boundary jitter does not create events."""
+        track = self.tracks[tid]
+        selected = self._select_lane(tid, spatial_rules)
+        selected_id = selected["id"] if selected else None
+        stable_id = track.get("stable_lane_id")
+
+        if selected_id is None:
+            track["lane_candidate_id"] = None
+            track["lane_candidate_frames"] = 0
+            return None
+        if selected_id == stable_id:
+            track["lane_candidate_id"] = None
+            track["lane_candidate_frames"] = 0
+            return None
+
+        if track.get("lane_candidate_id") == selected_id:
+            track["lane_candidate_frames"] = track.get("lane_candidate_frames", 0) + 1
+        else:
+            track["lane_candidate_id"] = selected_id
+            track["lane_candidate_frames"] = 1
+
+        if track["lane_candidate_frames"] < 3:
+            return None
+
+        track["stable_lane_id"] = selected_id
+        track["lane_candidate_id"] = None
+        track["lane_candidate_frames"] = 0
+        if stable_id is None:
+            return None
+        previous_lane = lane_by_id(spatial_rules, stable_id)
+        current_lane = lane_by_id(spatial_rules, selected_id)
+        return (
+            previous_lane.get("name", stable_id) if previous_lane else stable_id,
+            current_lane.get("name", selected_id) if current_lane else selected_id,
+        )
+
+    def _update_flow_state(
+        self, tid, spatial_rules, frame_size, timestamp, has_lanes
+    ) -> bool:
+        """Count a stable track once when it crosses its lane's hidden gate."""
+        track = self.tracks[tid]
+        if track.get("flow_counted") or track.get("observations", 0) < 3:
+            return False
+
+        # Compatibility for cameras not configured yet: count only after the
+        # track is stable, never from its fluctuating class label.
+        if not has_lanes:
+            track["flow_counted"] = True
+            return True
+
+        lane_id = track.get("stable_lane_id")
+        lane = lane_by_id(spatial_rules, lane_id)
+        direction = lane_direction_for_id(spatial_rules, lane_id)
+        if lane is None or direction is None:
+            return False
+
+        width, height = (max(float(value), 1.0) for value in frame_size)
+        dx, dy = direction[0] * width, direction[1] * height
+        direction_mag = math.hypot(dx, dy)
+        if direction_mag < 1e-6:
+            return False
+        ux, uy = dx / direction_mag, dy / direction_mag
+
+        lane_projections = [
+            float(point["x"]) * width * ux + float(point["y"]) * height * uy
+            for point in lane["points"]
+        ]
+        lower, upper = min(lane_projections), max(lane_projections)
+        if upper - lower < 2.0:
+            return False
+        gate = lower + (upper - lower) * 0.55
+        margin = max(2.0, (upper - lower) * 0.015)
+
+        def side(point):
+            projection = point[0] * width * ux + point[1] * height * uy
+            if projection < gate - margin:
+                return -1
+            if projection > gate + margin:
+                return 1
+            return 0
+
+        gate_key = f"count_gate_side:{lane_id}"
+        previous_side = track.get(gate_key)
+        if previous_side is None:
+            for item in track.get("anchor_history", []):
+                candidate_side = side((item[1], item[2]))
+                if candidate_side:
+                    previous_side = candidate_side
+                    track[gate_key] = candidate_side
+                    break
+
+        current_point = track.get("norm_point")
+        current_side = side(current_point) if current_point else 0
+        if not current_side:
+            return False
+        if previous_side is None:
+            track[gate_key] = current_side
+            return False
+        if current_side == previous_side:
+            track[gate_key] = current_side
+            return False
+
+        track[gate_key] = current_side
+        track["flow_counted"] = True
+        if self._is_duplicate_crossing(timestamp, current_point, (ux, uy)):
+            return False
+        self.recent_flow_crossings.append((timestamp, current_point, (ux, uy)))
+        return True
+
+    def _is_duplicate_crossing(self, timestamp, point, direction) -> bool:
+        # Conservative suppression for an ID split at the gate. The short
+        # interval avoids merging normally spaced vehicles.
+        self.recent_flow_crossings = [
+            item for item in self.recent_flow_crossings
+            if timestamp - item[0] <= 0.5
+        ]
+        for seen_at, seen_point, seen_direction in self.recent_flow_crossings:
+            distance = math.hypot(
+                point[0] - seen_point[0], point[1] - seen_point[1]
+            )
+            alignment = (
+                direction[0] * seen_direction[0]
+                + direction[1] * seen_direction[1]
+            )
+            if timestamp - seen_at <= 0.5 and distance <= 0.02 and alignment >= 0.8:
+                return True
+        return False
+
+    @staticmethod
+    def _segments_intersect(a, b, c, d) -> bool:
+        def orientation(p, q, r):
+            return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+        o1 = orientation(a, b, c)
+        o2 = orientation(a, b, d)
+        o3 = orientation(c, d, a)
+        o4 = orientation(c, d, b)
+        epsilon = 1e-9
+        return (
+            ((o1 > epsilon and o2 < -epsilon) or (o1 < -epsilon and o2 > epsilon))
+            and ((o3 > epsilon and o4 < -epsilon) or (o3 < -epsilon and o4 > epsilon))
+        )
+
+    def _crossed_solid_boundary(self, tid, spatial_rules) -> bool:
+        history = self.tracks[tid].get("anchor_history", [])[-6:]
+        if len(history) < 2:
+            return False
+        movement_segments = [
+            ((start[1], start[2]), (end[1], end[2]))
+            for start, end in zip(history, history[1:])
+        ]
+        for boundary in enabled_shapes(spatial_rules, "lines", "solid_boundary"):
+            start, end = boundary["points"][:2]
+            boundary_segment = (
+                (float(start["x"]), float(start["y"])),
+                (float(end["x"]), float(end["y"])),
+            )
+            if any(
+                self._segments_intersect(
+                    movement_start, movement_end, *boundary_segment
+                )
+                for movement_start, movement_end in movement_segments
+            ):
+                return True
+        return False
+
+    def _check_wrong_way(self, tid, spatial_rules=None, frame_size=(640, 360)) -> bool:
         hist = self.tracks[tid]['history']
         if len(hist) < 5: return False # Need stable trajectory
         
@@ -323,7 +598,31 @@ class AnomalyDetector:
         mag = math.sqrt(dx*dx + dy*dy)
         if mag < 10: return False # Not moving enough
         
-        dot = (dx * self.lane_vector[0]) + (dy * self.lane_vector[1])
+        lane_regions = enabled_shapes(spatial_rules or {}, "regions", "lane")
+        configured_direction = lane_direction_for_id(
+            spatial_rules or {}, self.tracks[tid].get("stable_lane_id")
+        )
+        if configured_direction is not None:
+            width, height = frame_size
+            legal_vector = (
+                configured_direction[0] * max(float(width), 1.0),
+                configured_direction[1] * max(float(height), 1.0),
+            )
+            legal_mag = math.hypot(*legal_vector)
+            if legal_mag < 1e-6:
+                return False
+            lane_vector = (
+                legal_vector[0] / legal_mag,
+                legal_vector[1] / legal_mag,
+            )
+        elif lane_regions:
+            # Once lanes are configured, never fall back to one global
+            # direction outside an explicitly directed lane.
+            return False
+        else:
+            lane_vector = self.lane_vector
+
+        dot = (dx * lane_vector[0]) + (dy * lane_vector[1])
         return dot < -0.5 * mag # Significant opposing component
 
     def _check_parking(self, tid, now) -> bool:
@@ -433,7 +732,9 @@ class AnomalyDetector:
 
     # --- Aggregation & Persistence ---
     
-    def _update_stats(self, current_ids, detections, timestamp):
+    def _update_stats(
+        self, current_ids, detections, timestamp, new_flow_ids=None
+    ):
         """
         Called every frame. Updates Redis (Real-time) and Local Accumulators (for DB batch).
         """
@@ -444,6 +745,19 @@ class AnomalyDetector:
         if not hasattr(self, 'window_speeds'): self.window_speeds = []
         if not hasattr(self, 'window_start_time'): self.window_start_time = timestamp
         
+        new_flow_ids = set(new_flow_ids or ())
+
+        # Count only confirmed flow events. A class-label change cannot add a
+        # vehicle because the event is keyed exclusively by its stable track.
+        flow_speeds = {}
+        for tid in new_flow_ids:
+            self.window_seen_ids.add(tid)
+            if tid in self.tracks:
+                speed = self._calculate_speed(tid) * self.pixels_to_kmh
+                if speed > 1:
+                    flow_speeds[tid] = speed
+                    self.window_speeds.append(speed)
+
         # 2. Real-Time Redis Updates
         if redis_client:
             # print("DEBUG: Redis is connected, attempting update...")
@@ -455,31 +769,18 @@ class AnomalyDetector:
                     "stats:cameras:active", {str(self.device_id): timestamp}
                 )
 
-                # A. Today's Flow (Persistent INCR)
-                # Check for new IDs globally? 
-                # Ideally we need a set in Redis to avoid double counting across cameras/restarts, 
-                # but for now we trust 'window_seen_ids' dedupes locally per camera/process.
-                # We will only INCR if it's new to THIS process's window.
-                # A better way is "stats:seen_ids:<date>" HyperLogLog.
+                # A. Today's total flow. Each camera emits only confirmed gate
+                # crossings; the global key aggregates all camera totals.
                 today_str = datetime.now().strftime("%Y-%m-%d")
-                
-                # Increment Flow
-                for tid in current_ids:
-                    if tid not in self.window_seen_ids:
-                        # It's a new car for this window
-                        redis_client.incr(f"stats:flow:{today_str}")
-                        self.window_seen_ids.add(tid)
-                        
-                        # Speed Check
-                        spd = self._calculate_speed(tid) * self.pixels_to_kmh
-                        if spd > 1:
-                            self.window_speeds.append(spd)
-                            # Update Avg Speed (Weighted Moving Average or Simple Set)
-                            # We'll just push to a list capping at 100 items for real-time avg calculation
-                            speed_key = f"{self.redis_stats_prefix}:speeds:recent"
-                            redis_client.lpush(speed_key, spd)
-                            redis_client.ltrim(speed_key, 0, 99)
-                            redis_client.expire(speed_key, 120)
+                for tid in new_flow_ids:
+                    redis_client.incr(f"stats:flow:{today_str}")
+
+                    spd = flow_speeds.get(tid, 0)
+                    if spd > 1:
+                        speed_key = f"{self.redis_stats_prefix}:speeds:recent"
+                        redis_client.lpush(speed_key, spd)
+                        redis_client.ltrim(speed_key, 0, 99)
+                        redis_client.expire(speed_key, 120)
 
                 # B. Congestion & Alerts (Set current state)
                 cong_level = min(len(current_ids) / 20.0, 1.0) * 10 # Scale 0-10
@@ -502,8 +803,6 @@ class AnomalyDetector:
         
         # 3. Check Window Expiry (Periodic DB Write)
         if timestamp - self.window_start_time >= 60.0:
-            self._persist_current_window(timestamp)
-            
             # Update Local Accumulator (Fallback for no Redis)
             if not hasattr(self, 'total_flow_accumulator'):
                 self.total_flow_accumulator = 0
@@ -513,40 +812,6 @@ class AnomalyDetector:
             self.window_seen_ids = set()
             self.window_speeds = []
             self.window_start_time = timestamp
-            
-    def _persist_current_window(self, timestamp):
-        """
-        Write minute-level stats to DB (Historical Log).
-        """
-        count = len(self.window_seen_ids)
-        avg_spd = sum(self.window_speeds) / len(self.window_speeds) if self.window_speeds else 0
-        cong_level = min(count / 20.0, 1.0) 
-        
-        # Write to DB
-        # [MIGRATION] Removed DB Logic
-        # from app.models.models import TrafficStats
-        # from app.core.database import SessionLocal
-        
-        # db = SessionLocal()
-        # try:
-        #     stat = TrafficStats(
-        #         device_id="global", 
-        #         timestamp=datetime.fromtimestamp(timestamp),
-        #         vehicle_count=count,
-        #         avg_speed=avg_spd,
-        #         congestion_level=cong_level
-        #     )
-        #     db.add(stat)
-        #     db.commit()
-        #     print(f"[Stats] Persisted to DB: {count} vehicles, {avg_spd:.1f} km/h")
-        # except Exception as e:
-        #     print(f"Stats DB Error: {e}")
-        #     db.rollback()
-        # finally:
-        #     db.close()
-        
-        # TODO: Publish Stats to Redis channel for Java (implementation later)
-        pass
             
     def get_global_stats(self) -> Dict:
         """
@@ -571,7 +836,7 @@ class AnomalyDetector:
         # But for now, let's just use what we have.
         local_flow = self.total_flow_accumulator + current_window_flow
         
-        local_cong = min(current_window_flow / 20.0, 1.0) * 10
+        local_cong = min(self.current_vehicle_count / 20.0, 1.0) * 10
         local_alerts = len(self.cooldowns) // 2
         
         # Initialize final variables
