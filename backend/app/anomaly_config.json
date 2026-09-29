@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "popup_notify": true,
+  "popup_notify": false,
   "detect_speeding": true,
   "detect_wrong_way": true,
   "detect_lane_change": false,
