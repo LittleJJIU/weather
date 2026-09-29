@@ -16,7 +16,7 @@ from app.core.event_types import (
     VIOLATION_TITLES,
 )
 from app.core.rules import AnomalyDetector, anomaly_config
-from app.core.tracker import ByteTrackTracker
+from app.core.tracker import ByteTrackTracker, SimpleTracker
 from app.api.v1.events import _event_response
 
 
@@ -109,6 +109,23 @@ class ByteTrackAdapterTests(unittest.TestCase):
         self.assertEqual(tracker.update([], frame), [])
         recovered = tracker.update([self._detection([118, 100, 198, 180])], frame)
         self.assertEqual(recovered[0]["track_id"], track_id)
+
+    def test_single_label_change_does_not_change_stable_track_class(self):
+        tracker = SimpleTracker(max_lost=3)
+        first = tracker.update([self._detection([100, 100, 180, 180])])[0]
+        latest = first
+        for index in range(1, 9):
+            changed = self._detection([100 + index * 4, 100, 180 + index * 4, 180])
+            if index % 2:
+                changed.update({
+                    "class_id": 6,
+                    "class": "truck",
+                    "class_name": "truck",
+                    "label": "truck",
+                })
+            latest = tracker.update([changed])[0]
+            self.assertEqual(latest["track_id"], first["track_id"])
+            self.assertEqual(latest["class"], "car")
 
     @staticmethod
     def _detection(bbox):

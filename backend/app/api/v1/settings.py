@@ -1,8 +1,8 @@
 import json
 import os
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
-from typing import Any, Dict, Optional
+from pydantic import BaseModel, Field, root_validator, validator
+from typing import Any, Dict, List, Literal, Optional
 
 router = APIRouter()
 
@@ -89,3 +89,89 @@ async def get_resolved_detection_configuration(device_id: Optional[str] = None):
 async def update_detection_configuration(body: DetectionSettingsUpdate):
     from app.core.detection_settings import update_detection_settings
     return update_detection_settings(body.dict())
+
+
+class RulePoint(BaseModel):
+    x: float = Field(..., ge=0.0, le=1.0)
+    y: float = Field(..., ge=0.0, le=1.0)
+
+
+class RuleRegion(BaseModel):
+    id: str = Field(..., min_length=1, max_length=80)
+    name: str = Field(..., min_length=1, max_length=80)
+    type: Literal["lane"]
+    points: List[RulePoint]
+    enabled: bool = True
+
+    @validator("points")
+    def validate_polygon(cls, value):
+        if len(value) < 3:
+            raise ValueError("区域至少需要三个点")
+        return value
+
+
+class RuleLine(BaseModel):
+    id: str = Field(..., min_length=1, max_length=80)
+    name: str = Field(..., min_length=1, max_length=80)
+    type: Literal[
+        "solid_boundary", "lane_direction",
+    ]
+    points: List[RulePoint]
+    enabled: bool = True
+    lane_id: Optional[str] = None
+
+    @validator("points")
+    def validate_line(cls, value):
+        if len(value) != 2:
+            raise ValueError("线段必须包含两个端点")
+        return value
+
+    @validator("lane_id", always=True)
+    def validate_lane_reference(cls, value, values):
+        if values.get("type") == "lane_direction" and not value:
+            raise ValueError("车道方向必须关联车道")
+        return value
+
+
+class CameraRulesUpdate(BaseModel):
+    version: int = 2
+    regions: List[RuleRegion] = Field(default_factory=list, max_items=100)
+    lines: List[RuleLine] = Field(default_factory=list, max_items=200)
+
+    @root_validator
+    def validate_lane_directions(cls, values):
+        enabled_lane_ids = {
+            region.id for region in values.get("regions", []) if region.enabled
+        }
+        direction_lane_ids = [
+            line.lane_id for line in values.get("lines", [])
+            if line.type == "lane_direction" and line.enabled
+        ]
+        invalid_lane_ids = set(direction_lane_ids) - enabled_lane_ids
+        if invalid_lane_ids:
+            raise ValueError("车道方向引用了不存在或未启用的车道")
+        if len(direction_lane_ids) != len(set(direction_lane_ids)):
+            raise ValueError("每条车道只能设置一个行驶方向")
+        missing_lane_ids = enabled_lane_ids - set(direction_lane_ids)
+        if missing_lane_ids:
+            raise ValueError("每条已启用车道都必须设置行驶方向")
+        return values
+
+
+@router.get("/camera-rules/{device_id}")
+async def get_camera_rule_configuration(device_id: str):
+    from app.core.camera_rules import get_camera_rules
+    return get_camera_rules(device_id)
+
+
+@router.put("/camera-rules/{device_id}")
+async def update_camera_rule_configuration(device_id: str, body: CameraRulesUpdate):
+    from app.core.camera_rules import update_camera_rules
+    return update_camera_rules(device_id, body.dict())
+
+
+@router.delete("/camera-rules/{device_id}")
+async def delete_camera_rule_configuration(device_id: str):
+    from app.core.camera_rules import remove_camera_rules
+    remove_camera_rules(device_id)
+    return {"status": "deleted", "device_id": device_id}

@@ -575,6 +575,8 @@ class StreamManager:
         self.streams: Dict[str, any] = {}
         # cam_id -> 设备信息 dict
         self.stream_info: Dict[str, dict] = {}
+        # Latest unannotated JPEG for the camera-rule editor preview.
+        self.latest_frames: Dict[str, bytes] = {}
         self.running = False
         self.lock = threading.Lock()
         self.main_loop = None
@@ -612,6 +614,7 @@ class StreamManager:
                         pass
             self.streams.clear()
             self.stream_info.clear()
+            self.latest_frames.clear()
         print("[StreamManager] Stopped.")
 
     def reload_streams(self, db):
@@ -654,6 +657,7 @@ class StreamManager:
             with self.lock:
                 cap = self.streams.pop(cid, None)
                 self.stream_info.pop(cid, None)
+                self.latest_frames.pop(cid, None)
             if cap not in ("simulation", None):
                 try:
                     cap.release()
@@ -1008,7 +1012,11 @@ class StreamManager:
 
                 # 规则引擎：异常事件检测
                 if ai_enabled and has_new_inference:
-                    triggered_events = rule_engine.update(final_detections, time.time())
+                    triggered_events = rule_engine.update(
+                        final_detections,
+                        time.time(),
+                        frame_size=(display_frame.shape[1], display_frame.shape[0]),
+                    )
                 else:
                     triggered_events = []
 
@@ -1075,7 +1083,10 @@ class StreamManager:
             _, buffer = cv2.imencode(
                 '.jpg', display_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 60]
             )
-            b64_img = base64.b64encode(buffer).decode('utf-8')
+            jpeg_bytes = buffer.tobytes()
+            with self.lock:
+                self.latest_frames[cam_id] = jpeg_bytes
+            b64_img = base64.b64encode(jpeg_bytes).decode('utf-8')
 
             g_stats = rule_engine.get_global_stats()
 
@@ -1157,6 +1168,11 @@ class StreamManager:
 
     def set_main_loop(self, loop):
         self.main_loop = loop
+
+    def get_latest_frame(self, cam_id: str) -> Optional[bytes]:
+        with self.lock:
+            frame = self.latest_frames.get(cam_id)
+            return bytes(frame) if frame is not None else None
 
 
 stream_manager = StreamManager()

@@ -27,6 +27,8 @@ backend/app/static/videos/generated/
 backend/anomaly_config.json
 backend/detection_config.json
 backend/detection_config.json.tmp
+backend/camera_rules.json
+backend/camera_rules.json.tmp
 
 # Local model weights and checkpoints
 *.pt
