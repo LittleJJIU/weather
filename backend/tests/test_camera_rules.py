@@ -14,7 +14,11 @@ from app.core.camera_rules import (
     point_in_polygon,
     update_camera_rules,
 )
-from app.core.event_types import ILLEGAL_LANE_CHANGE, VIOLATION_EVENT_TITLES
+from app.core.event_types import (
+    ILLEGAL_LANE_CHANGE,
+    ILLEGAL_PARKING,
+    VIOLATION_EVENT_TITLES,
+)
 from app.core.rules import AnomalyDetector, anomaly_config
 
 
@@ -83,6 +87,45 @@ class CameraRuleEngineTests(unittest.TestCase):
     def tearDown(self):
         anomaly_config.clear()
         anomaly_config.update(self.original_config)
+
+    @staticmethod
+    def full_frame_lane_rules():
+        return {
+            "regions": [
+                _polygon("lane", "lane", [(0, 0), (1, 0), (1, 1), (0, 1)])
+            ],
+            "lines": [{
+                "id": "direction",
+                "name": "direction",
+                "type": "lane_direction",
+                "lane_id": "lane",
+                "points": [{"x": 0.5, "y": 0.8}, {"x": 0.5, "y": 0.2}],
+                "enabled": True,
+            }],
+        }
+
+    def test_camera_without_lane_region_does_not_enter_analytics(self):
+        detector = AnomalyDetector("camera-a")
+        detection = {
+            "track_id": 1,
+            "class": "car",
+            "bbox": [100, 100, 180, 180],
+        }
+        with patch(
+            "app.core.detection_settings.get_detection_profile",
+            return_value={"analytics_classes": ["car"]},
+        ), patch(
+            "app.core.rules.get_camera_rules",
+            return_value={"regions": [], "lines": []},
+        ):
+            emitted = detector.update([detection], 100.0)
+
+        stats = detector.get_global_stats()
+        self.assertEqual(emitted, [])
+        self.assertEqual(detector.tracks, {})
+        self.assertEqual(stats["current_count"], 0)
+        self.assertEqual(stats["today_flow"], 0)
+        self.assertFalse(stats["analytics_configured"])
 
     def test_lane_union_filters_detections_before_analytics(self):
         detector = AnomalyDetector("camera-a")
@@ -223,6 +266,79 @@ class CameraRuleEngineTests(unittest.TestCase):
             VIOLATION_EVENT_TITLES[ILLEGAL_LANE_CHANGE],
         )
         self.assertEqual(emitted[0].meta_data["event_code"], ILLEGAL_LANE_CHANGE)
+
+    def test_parking_requires_one_continuous_stationary_interval(self):
+        detector = AnomalyDetector("camera-a")
+        detector._update_stats = lambda *args, **kwargs: None
+        anomaly_config.update({
+            "detect_parking": True,
+            "parking_limit": 3.0,
+            "trigger_cooldown": 0.0,
+        })
+
+        def detection(x):
+            return {
+                "track_id": 11,
+                "class": "car",
+                "bbox": [x - 20, 100, x + 20, 150],
+            }
+
+        emitted = []
+        rules = self.full_frame_lane_rules()
+        with patch(
+            "app.core.detection_settings.get_detection_profile",
+            return_value={"analytics_classes": ["car"]},
+        ), patch("app.core.rules.get_camera_rules", return_value=rules):
+            # The track is older than the parking limit, but keeps moving.
+            for timestamp, x in ((100.0, 50), (101.0, 70), (102.0, 90), (103.0, 110)):
+                emitted.extend(detector.update([detection(x)], timestamp))
+            self.assertEqual(emitted, [])
+
+            # Only a full continuous stop from t=103 to t=106 may trigger.
+            for timestamp in (104.0, 105.0, 106.0, 107.0):
+                emitted.extend(detector.update([detection(110)], timestamp))
+
+        parking_events = [
+            event for event in emitted
+            if event.meta_data.get("event_code") == ILLEGAL_PARKING
+        ]
+        self.assertEqual(len(parking_events), 1)
+        self.assertTrue(detector.tracks[11]["parking_reported"])
+
+    def test_movement_resets_parking_and_allows_a_new_stop_event(self):
+        detector = AnomalyDetector("camera-a")
+        detector._update_stats = lambda *args, **kwargs: None
+        anomaly_config.update({
+            "detect_parking": True,
+            "parking_limit": 2.0,
+            "trigger_cooldown": 0.0,
+        })
+
+        def detection(x):
+            return {
+                "track_id": 12,
+                "class": "car",
+                "bbox": [x - 20, 100, x + 20, 150],
+            }
+
+        emitted = []
+        rules = self.full_frame_lane_rules()
+        with patch(
+            "app.core.detection_settings.get_detection_profile",
+            return_value={"analytics_classes": ["car"]},
+        ), patch("app.core.rules.get_camera_rules", return_value=rules):
+            for timestamp, x in (
+                (100.0, 100), (101.0, 100), (102.0, 100),
+                (103.0, 140),
+                (104.0, 140), (105.0, 140),
+            ):
+                emitted.extend(detector.update([detection(x)], timestamp))
+
+        parking_events = [
+            event for event in emitted
+            if event.meta_data.get("event_code") == ILLEGAL_PARKING
+        ]
+        self.assertEqual(len(parking_events), 2)
 
 
 if __name__ == "__main__":

@@ -82,7 +82,7 @@
             <button
               v-if="dev.type === 'Camera'"
               class="btn-icon rule"
-              title="规则区域"
+              title="编辑分析区域"
               @click="openRuleEditor(dev)"
             ><el-icon><Aim /></el-icon></button>
             <button class="btn-icon" title="编辑" @click="openEdit(dev)"><el-icon><Edit /></el-icon></button>
@@ -220,6 +220,25 @@
                         </div>
                         <p class="vs-hint">需先在「仿真推演」页启动仿真任务</p>
                       </div>
+                      <div v-if="form.type === 'Camera'" class="analytics-region-row">
+                        <div>
+                          <strong>分析区域</strong>
+                          <span v-if="form.video_path">保存设备后可立即绘制车道区域和方向</span>
+                          <span v-else>请先选择视频源，再配置参与统计与违规判断的区域</span>
+                        </div>
+                        <button
+                          type="button"
+                          class="btn-region-editor"
+                          :disabled="!form.video_path || saving || uploadingVideo"
+                          @click="submitForm(true)"
+                        >
+                          <el-icon><Aim /></el-icon>
+                          保存并编辑区域
+                        </button>
+                      </div>
+                      <p v-if="form.type === 'Camera'" class="region-warning">
+                        未配置有效车道区域时，该摄像头仅显示检测结果，不参与违规、流量、停车和拥堵统计。
+                      </p>
                     </div>
                   </el-form-item>
                 </div>
@@ -228,7 +247,7 @@
 
             <div class="modal-footer">
               <button class="btn-cancel" :disabled="uploadingVideo" @click="closeDialog">取消</button>
-              <button class="btn-confirm" :class="{ loading: saving }" :disabled="saving || uploadingVideo" @click="submitForm">
+              <button class="btn-confirm" :class="{ loading: saving }" :disabled="saving || uploadingVideo" @click="submitForm(false)">
                 <el-icon v-if="saving" class="spin"><Loading /></el-icon>
                 <el-icon v-else><Check /></el-icon>
                 {{ saving ? '保存中...' : (editTarget ? '保存修改' : '确认添加') }}
@@ -290,7 +309,7 @@ const dialogVisible = ref(false);
 const saving = ref(false);
 const editTarget = ref<Device | null>(null);
 const formRef = ref();
-const form = ref({ name: '', type: 'Camera', ip_address: '', location: '', status: 'offline', ai_enabled: true, video_path: '', model_type: '2d' });
+const form = ref({ name: '', type: 'Camera', ip_address: '', location: '', status: 'online', ai_enabled: true, video_path: '', model_type: '2d' });
 
 // 视频源选项卡
 const videoSourceTab = ref('本地文件');
@@ -408,7 +427,7 @@ const rules = {
 
 const openAdd = () => {
   editTarget.value = null;
-  form.value = { name: '', type: 'Camera', ip_address: '', location: '', status: 'offline', ai_enabled: true, video_path: '', model_type: '2d' };
+  form.value = { name: '', type: 'Camera', ip_address: '', location: '', status: 'online', ai_enabled: true, video_path: '', model_type: '2d' };
   videoSourceTab.value = '本地文件';
   selectedLocalVideoName.value = '';
   uploadProgress.value = 0;
@@ -435,23 +454,31 @@ const openRuleEditor = (dev: Device) => {
   ruleEditorVisible.value = true;
 };
 
-const submitForm = async () => {
-  await formRef.value.validate(async (valid: boolean) => {
-    if (!valid) return;
-    saving.value = true;
-    try {
-      if (editTarget.value) {
-        await axios.put(`/api/v1/devices/${editTarget.value.id}`, form.value);
-        ElMessage.success('设备已更新');
-      } else {
-        await axios.post('/api/v1/devices/', form.value);
-        ElMessage.success('设备已添加');
-      }
-      dialogVisible.value = false;
-      await loadDevices();
-    } catch { ElMessage.error('操作失败'); }
-    finally { saving.value = false; }
-  });
+const submitForm = async (editRulesAfterSave = false) => {
+  try {
+    await formRef.value.validate();
+  } catch {
+    return;
+  }
+
+  saving.value = true;
+  try {
+    const response = editTarget.value
+      ? await axios.put(`/api/v1/devices/${editTarget.value.id}`, form.value)
+      : await axios.post('/api/v1/devices/', form.value);
+    const savedDevice = response.data as Device;
+    ElMessage.success(editTarget.value ? '设备已更新' : '设备已添加');
+    dialogVisible.value = false;
+    await loadDevices();
+    if (editRulesAfterSave && savedDevice.type === 'Camera') {
+      const refreshedDevice = devices.value.find(item => item.id === savedDevice.id) || savedDevice;
+      openRuleEditor(refreshedDevice);
+    }
+  } catch {
+    ElMessage.error('操作失败');
+  } finally {
+    saving.value = false;
+  }
 };
 
 const toggleAiEnabled = async (dev: Device) => {
@@ -612,6 +639,24 @@ onMounted(loadDevices);
   background: rgba(168,85,247,0.1); border: 1px solid rgba(168,85,247,0.25);
   color: #a855f7; font-size: 13px; font-weight: 600;
 }
+.analytics-region-row {
+  margin-top: 10px; padding: 10px 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border: 1px solid rgba(0,234,255,0.22); border-radius: 6px;
+  background: rgba(0,234,255,0.06);
+}
+.analytics-region-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.analytics-region-row strong { color: #c9f7ff; font-size: 12px; }
+.analytics-region-row span { color: #64748b; font-size: 11px; line-height: 1.4; }
+.btn-region-editor {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 5px;
+  padding: 7px 10px; border-radius: 5px;
+  border: 1px solid rgba(0,234,255,0.4); background: rgba(0,234,255,0.1);
+  color: #00eaff; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.btn-region-editor:hover:not(:disabled) { background: rgba(0,234,255,0.18); }
+.btn-region-editor:disabled { opacity: 0.4; cursor: not-allowed; }
+.region-warning { margin: 7px 0 0; color: #f59e0b; font-size: 11px; line-height: 1.5; }
 
 /* Element Plus switch 颜色覆盖 */
 :deep(.el-switch.is-checked .el-switch__core) { background: #00eaff; border-color: #00eaff; }
