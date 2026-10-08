@@ -1,217 +1,1090 @@
 # 全天候智能感知与机器狗巡检系统
 
-weather 是交通感知、仿真、异常监测与机器狗裂缝巡检的唯一主仓库。统一 Vue 前端连接独立的 FastAPI、Spring Boot 和 SegMAN 服务。机器狗设备端 SDK 与控制代码也保存在本仓库。
+weather 是交通感知、仿真、异常监测与机器狗裂缝巡检的唯一主仓库。
+
+系统采用统一 Vue 前端，并保留多个独立运行的后端与算法服务：
+
+- Weather FastAPI：交通感知、设备管理、异常检测等主业务
+- Inspection Spring Boot：机器狗裂缝巡检业务
+- SegMAN-S：裂缝分割推理
+- Unitree Go1：机器狗设备端 SDK 与控制代码
+
+各服务代码统一维护在本仓库中，但运行时仍保持相互独立。
+
+---
 
 ## 项目结构
 
 ```text
 weather/
-├── frontend/                         Vue 3 + TypeScript，交通监测和机器狗巡检 UI
+├── frontend/                         Vue 3 + TypeScript
+│                                    交通监测与机器狗巡检统一 Web UI
+│
 ├── backend/
-│   ├── weather-api/                  FastAPI、YOLO 推理入口、交通数据库脚本和测试
-│   │   ├── app/                      主服务入口 app/main.py
-│   │   ├── models/2Ddetect/           类别配置、校验值与本地 YOLO 权重
-│   │   ├── static/、uploads/         原有媒体与上传目录
-│   │   ├── tests/、tools/
-│   │   ├── run_server.py
-│   │   ├── inference_server.py       独立的可选 YOLO 服务，默认 8000
+│   ├── weather-api/                  Weather FastAPI 主后端
+│   │   ├── app/                      FastAPI 主服务代码
+│   │   ├── models/2Ddetect/          YOLO 类别配置与本地权重
+│   │   ├── static/
+│   │   ├── uploads/
+│   │   ├── tests/
+│   │   ├── tools/
+│   │   ├── run_server.py             FastAPI 启动入口
+│   │   ├── inference_server.py       可选 YOLO 独立推理服务
 │   │   └── requirements.txt
-│   └── inspection-api/               Spring Boot 巡检业务服务
+│   │
+│   └── inspection-api/               机器狗巡检 Spring Boot 后端
 │       ├── inspection-main/          Controller、Service、启动模块
 │       ├── inspection-common/        通用响应、枚举、Swagger
 │       ├── inspection-data/          实体、MyBatis Mapper
-│       ├── .mvn/、mvnw、mvnw.cmd
+│       ├── .mvn/
+│       ├── mvnw
+│       ├── mvnw.cmd
 │       └── pom.xml
-├── algorithms/crack-segmentation/segman/
-│   ├── app.py、check_checkpoint.py    独立 SegMAN-S 服务与权重检查
-│   ├── configs/、models/
-│   └── install_gpu.sh、requirements-base.txt
-├── robot/unitree-go1/                 Go1 控制、Camera/legged/ultrasonic SDK
-├── database/inspection/               巡检 MySQL Compose 与 minimal_crack.sql
-├── deploy/scripts/                    三个独立服务的统一启动入口
-├── docs/                              Windows 配置说明与迁移报告
-├── metadrive-main/                     原有 MetaDrive 仿真引擎源码
-├── .env.example                       Compose 示例配置
-├── setup.md、update.txt                原有 weather 配置指南（已更新路径）
+│
+├── algorithms/
+│   └── crack-segmentation/
+│       └── segman/                   SegMAN-S 裂缝分割服务
+│           ├── app.py
+│           ├── check_checkpoint.py
+│           ├── configs/
+│           ├── models/
+│           ├── install_gpu.sh
+│           └── requirements-base.txt
+│
+├── robot/
+│   └── unitree-go1/                  Unitree Go1 控制代码与 SDK
+│
+├── database/
+│   └── inspection/                   巡检数据库初始化与 Docker Compose
+│       ├── minimal_crack.sql
+│       ├── docker-compose.yml
+│       └── README.md
+│
+├── deploy/
+│   └── scripts/
+│       ├── start-weather-backend.sh
+│       ├── start-inspection-backend.sh
+│       └── start-segman.sh
+│
+├── .runtime/                         开发运行时目录，不提交 Git
+│   ├── logs/                         各服务运行日志
+│   └── pids/                         后台进程 PID
+│
+├── docs/                             配置说明与迁移报告
+├── metadrive-main/                   MetaDrive 仿真引擎
+│
+├── dev.sh                            A6000 开发环境一键启动
+├── .env.example                      本地 Docker Compose 示例配置
+├── setup.md                          Windows 配置说明
+├── update.txt                        Windows 已有环境更新说明
 └── README.md
 ```
 
-模型权重、运行数据、密码和本机环境文件不纳入版本管理。YOLO 权重放在
-`backend/weather-api/models/2Ddetect/best.pt`，SegMAN checkpoint 放在
-`algorithms/crack-segmentation/segman/models/best_IoU.crack_iter_36000.pth`；
-模型配置和类别表保留在 Git 中。本机迁移时已有权重仍保留，其他环境需自行配置。
+模型权重、运行数据、密码、日志、PID 和本机环境文件不纳入版本管理。
 
-## 系统架构
+YOLO 权重默认放置：
+
+```text
+backend/weather-api/models/2Ddetect/best.pt
+```
+
+SegMAN checkpoint 默认放置：
+
+```text
+algorithms/crack-segmentation/segman/models/best_IoU.crack_iter_36000.pth
+```
+
+模型配置和类别表保留在 Git 中。
+
+---
+
+# 系统架构
 
 ```mermaid
 flowchart LR
     UI[Vue Frontend :5173]
-    UI -->|/api/v1、/static、/uploads、/ws| W[Weather FastAPI :8002]
+
+    UI -->|/api/v1| W[Weather FastAPI :8002]
     UI -->|/robot-api → /api| R[Inspection Spring Boot :8081]
     UI -->|/robot-uploads → /uploads| R
     UI -->|/robot-algorithm → /| S[SegMAN-S :5001]
-    W --> WD[(MySQL metaweb)]
-    W --> Y[可选 YOLO 服务 :8000]
+
+    W --> WD[(Weather MySQL)]
+    W --> Y[可选 YOLO Service :8000]
     W --> M[MetaDrive]
-    R --> DB[(MySQL crack :3306)]
-    Robot[Unitree Go1 SDK 与控制代码]
+
+    R --> DB[(Inspection MySQL)]
+
+    Robot[Unitree Go1]
 ```
 
-当前 Java 服务实现的是告警、统计、用户与图片持久化，尚未实现前端预留的机器狗路线下发接口。
-Go1 控制代码独立保留，不表示 Spring Boot 已经连接真实设备。
-`VITE_ROBOT_ROUTE_API_ENABLED=false` 时路线草稿仅保存在浏览器。
+当前 Java 服务主要实现：
 
-| 浏览器路径 | 默认服务 | 转发后路径 |
+- 裂缝告警
+- 裂缝统计
+- 用户管理
+- 分割图片结果持久化
+
+当前 Go1 SDK 与控制代码已经进入统一仓库，但 Spring Boot 尚未与真实机器狗完成完整控制链路。
+
+当前前端预留机器狗路线功能。
+
+当：
+
+```text
+VITE_ROBOT_ROUTE_API_ENABLED=false
+```
+
+时，路线草稿仅保存在浏览器。
+
+---
+
+## 前端开发代理
+
+| 浏览器路径 | 服务 | 转发结果 |
 | --- | --- | --- |
-| /api/v1 | FastAPI :8002 | /api/v1 |
-| /robot-api | Spring Boot :8081 | /api |
-| /robot-uploads | Spring Boot :8081 | /uploads |
-| /robot-algorithm | SegMAN :5001 | 去掉 /robot-algorithm 前缀 |
+| `/api/v1` | Weather FastAPI `:8002` | `/api/v1` |
+| `/static` | Weather FastAPI `:8002` | `/static` |
+| `/uploads` | Weather FastAPI `:8002` | `/uploads` |
+| `/robot-api` | Spring Boot `:8081` | `/api` |
+| `/robot-uploads` | Spring Boot `:8081` | `/uploads` |
+| `/robot-algorithm` | SegMAN `:5001` | 去掉 `/robot-algorithm` 前缀 |
+| `/ws` | Weather FastAPI `:8002` | WebSocket |
 
-这些是 Vite 开发代理；生产环境也应由反向代理提供同样的路由，Vite 构建产物本身不提供代理。
+这些代理由 Vite 开发服务器提供。
 
-## 环境与配置
+生产部署时，应由 Nginx 或其他反向代理提供相同路由。
 
-使用 Node.js 18+、npm、JDK 17、Maven Wrapper、Python 3.10、MySQL 8.0。
-SegMAN 需要 NVIDIA CUDA GPU，依赖版本和安装方法见其 [README](algorithms/crack-segmentation/segman/README.md)；
-weather 与 SegMAN 应使用各自的 Python 环境。MetaDrive、Redis、MonoDINO 与 RTSP 工具按需启用，
-原有 Windows 流程见 [配置说明](docs/weather-setup-windows.md) 和 [setup.md](setup.md)。
+---
 
-首次启动前分别复制示例文件；已有 .env 请保留并按需更新：
+# 运行环境
+
+主要依赖：
+
+- Python 3.10
+- Node.js 18+
+- npm
+- JDK 17
+- Maven Wrapper
+- MySQL 8.0
+- NVIDIA CUDA GPU
+
+Weather FastAPI 和 SegMAN 使用不同的 Python 环境。
+
+A6000 当前环境：
+
+```text
+Weather FastAPI
+└── Conda: weather
+
+Vue Frontend
+└── Node/npm 位于 Conda: weather
+
+SegMAN-S
+└── Conda: segman
+
+Inspection Spring Boot
+└── Java / Maven Wrapper
+
+MySQL
+└── A6000 已有 MySQL 服务
+```
+
+当前 A6000 主要端口：
+
+| 服务 | 端口 |
+| --- | ---: |
+| Vue Frontend | 5173 |
+| Weather FastAPI | 8002 |
+| Inspection Spring Boot | 8081 |
+| SegMAN-S | 5001 |
+| MySQL | 13306 |
+| YOLO inference（可选） | 8000 |
+
+---
+
+# 环境配置
+
+各服务使用自己的 `.env`。
+
+## Weather FastAPI
+
+配置文件：
+
+```text
+backend/weather-api/.env
+```
+
+首次配置：
 
 ```bash
-cp .env.example .env
 cp backend/weather-api/.env.example backend/weather-api/.env
+```
+
+主要配置：
+
+- Weather MySQL
+- Redis
+- SECRET_KEY
+- YOLO 模型
+- 推理服务
+- 视频流
+- 跟踪器
+
+生成 SECRET_KEY：
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+YOLO 推荐配置：
+
+```dotenv
+INFERENCE_MODEL_PATH=backend/weather-api/models/2Ddetect/best.pt
+INFERENCE_CLASSES_PATH=backend/weather-api/models/2Ddetect/classes.yaml
+```
+
+---
+
+## Inspection Spring Boot
+
+配置文件：
+
+```text
+backend/inspection-api/.env
+```
+
+首次配置：
+
+```bash
 cp backend/inspection-api/.env.example backend/inspection-api/.env
-cp algorithms/crack-segmentation/segman/.env.example algorithms/crack-segmentation/segman/.env
+```
+
+A6000 当前 MySQL 使用：
+
+```text
+127.0.0.1:13306
+```
+
+例如：
+
+```dotenv
+DB_URL=jdbc:mysql://127.0.0.1:13306/crack?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+DB_USERNAME=实际用户名
+DB_PASSWORD=实际密码
+```
+
+上传目录与日志目录使用：
+
+```text
+APP_UPLOAD_DIR
+APP_LOG_DIR
+```
+
+---
+
+## SegMAN-S
+
+配置文件：
+
+```text
+algorithms/crack-segmentation/segman/.env
+```
+
+首次配置：
+
+```bash
+cp algorithms/crack-segmentation/segman/.env.example \
+   algorithms/crack-segmentation/segman/.env
+```
+
+主要配置：
+
+```dotenv
+SEGMAN_MODEL_PATH=
+SEGMAN_CONFIG_PATH=
+SEGMAN_DEVICE=
+```
+
+默认设备：
+
+```text
+cuda:0
+```
+
+默认端口：
+
+```text
+5001
+```
+
+---
+
+## Frontend
+
+配置文件：
+
+```text
+frontend/.env
+```
+
+首次配置：
+
+```bash
 cp frontend/.env.example frontend/.env
 ```
 
-- 根 .env：为 Compose 设置 MYSQL_ROOT_PASSWORD；MYSQL_DATABASE 保持 crack。
-- weather-api/.env：配置 metaweb 数据库与 SECRET_KEY。用
-  `python -c "import secrets; print(secrets.token_hex(32))"` 生成本地密钥。
-  INFERENCE_MODEL_PATH 与 INFERENCE_CLASSES_PATH 相对仓库根目录解析；
-  旧的 backend/models/... 本机配置与本仓库旧 backend 下的绝对模型路径仍兼容，
-  推荐更新到 backend/weather-api/models/...。
-- inspection-api/.env：设置 DB_URL、DB_USERNAME、DB_PASSWORD；与 MySQL 保持一致。
-  APP_UPLOAD_DIR、APP_LOG_DIR 相对该服务目录解析。
-- SegMAN .env：设置 SEGMAN_MODEL_PATH、SEGMAN_CONFIG_PATH、SEGMAN_DEVICE。
-  相对模型/配置路径相对 SegMAN 服务目录解析；默认 cuda:0，端口 5001。
-  checkpoint 检查也读取 SEGMAN_MODEL_PATH。
-- frontend/.env：本地代理默认 8081/5001，设备地址可留空。
+机器狗相关服务默认：
 
-示例文件只包含空密码、本地地址和相对路径。三个 Bash 启动脚本通过自身位置定位仓库，
-加载对应服务的 .env，使用当前环境的 Python/Java；可通过 WEATHER_PYTHON、SEGMAN_PYTHON
-指定解释器。脚本可从任意工作目录调用，启动前应先激活对应环境。
-
-已有设备记录中指向本仓库旧 backend 上传目录的绝对路径，在读取视频时自动映射到
-backend/weather-api；仅当旧文件不存在且新文件存在时生效，不改写数据库或外部视频地址。
-
-## 启动顺序
-
-以下命令从 weather 根目录运行，各服务使用独立终端。全部服务均由本仓库启动。
-
-### 1. MySQL
-
-设置根 .env 的本地密码后执行：
-
-```bash
-docker compose -f database/inspection/docker-compose.yml up -d
+```text
+Inspection API :8081
+SegMAN         :5001
 ```
 
-Compose 的 SQL 绑定路径相对 database/inspection 解析，首次创建数据卷时初始化
-alarm、crack_type、sys_user。SQL 原样保留；已有数据卷不会自动重新导入。
-`.env.example` 使用 `COMPOSE_PROJECT_NAME=database` 沿用迁移前的默认项目名，
-以便复用 `database_inspection_mysql_data`；原环境若使用自定义项目名，应设置成原值。
-不执行删除容器或数据卷的命令；现有 MySQL 占用 3306 时请直接使用它或配置其他端口。
+A6000 的 `dev.sh` 启动前端时会设置：
 
-weather 原数据库仍为 metaweb，配置后在 weather Python 环境中初始化：
-
-```bash
-cd backend/weather-api
-python create_db.py
-python init_admin.py
-cd ../..
+```text
+VITE_ROBOT_API_BASE_URL=http://127.0.0.1:8081
+VITE_ROBOT_ALGORITHM_BASE_URL=http://127.0.0.1:5001
 ```
 
-默认管理员与数据库细节见 Windows 配置文档；生产使用时调整账号。
+---
 
-### 2. Weather FastAPI
+# A6000 开发环境一键启动
 
-在 weather Python 环境中安装依赖，再启动：
+A6000 推荐使用项目根目录：
+
+```text
+dev.sh
+```
+
+统一启动开发环境。
+
+## 首次设置权限
 
 ```bash
-python -m pip install -r backend/weather-api/requirements.txt
-# 可选仿真：python -m pip install -e ./metadrive-main
+chmod +x dev.sh
+```
+
+检查 Shell 语法：
+
+```bash
+bash -n dev.sh
+```
+
+没有输出表示语法检查通过。
+
+---
+
+## 一键启动
+
+进入项目根目录：
+
+```bash
+cd /DATACENTER2/zhengying.xian/workspace/weather
+```
+
+执行：
+
+```bash
+./dev.sh
+```
+
+脚本将依次：
+
+```text
+1. 检查 MySQL :13306
+
+2. 启动 Weather FastAPI :8002
+
+3. 启动 Inspection Spring Boot :8081
+
+4. 启动 SegMAN-S :5001
+
+5. 启动 Vue Frontend :5173
+```
+
+A6000 已有 MySQL 服务，因此 `dev.sh`：
+
+```text
+只检查 13306
+```
+
+不会：
+
+```text
+启动 Docker
+创建 MySQL
+删除 MySQL
+停止服务器数据库
+```
+
+---
+
+## Conda 环境
+
+执行 `dev.sh` 前不需要手动：
+
+```bash
+conda activate weather
+```
+
+也不需要：
+
+```bash
+conda activate segman
+```
+
+脚本会直接使用：
+
+```text
+/DATACENTER2/zhengying.xian/software/miniconda3/envs/weather/bin/python
+```
+
+运行 Weather FastAPI。
+
+SegMAN 使用：
+
+```text
+/DATACENTER2/zhengying.xian/software/miniconda3/envs/segman/bin/python
+```
+
+Frontend 使用 weather Conda 环境中的：
+
+```text
+node
+npm
+```
+
+因此即使当前终端显示：
+
+```text
+(base)
+```
+
+也可以直接：
+
+```bash
+./dev.sh
+```
+
+---
+
+# 防止重复启动
+
+`dev.sh` 会检查：
+
+- PID
+- 服务端口
+
+如果服务已经运行：
+
+```text
+[SKIP] Weather API already running
+```
+
+不会再次创建相同服务。
+
+例如再次执行：
+
+```bash
+./dev.sh
+```
+
+可能看到：
+
+```text
+[CHECK] MySQL
+[OK] MySQL is running on port 13306
+
+[SKIP] Weather API already running
+[SKIP] Inspection API already running
+[SKIP] SegMAN already running
+[SKIP] Frontend already running
+```
+
+---
+
+# 运行状态
+
+启动完成后会输出类似：
+
+```text
+Service                Status      Port
+---------------------  ----------  --------
+MySQL                  RUNNING     13306
+Weather API            RUNNING     8002
+Inspection API         RUNNING     8081
+SegMAN                 RUNNING     5001
+Frontend               RUNNING     5173
+```
+
+也可以手动查看端口：
+
+```bash
+ss -ltn | grep -E '13306|8002|8081|5001|5173'
+```
+
+---
+
+# 开发运行目录
+
+运行 `dev.sh` 后会自动创建：
+
+```text
+.runtime/
+├── logs/
+└── pids/
+```
+
+该目录仅保存运行时文件，不提交 Git。
+
+`.gitignore` 应包含：
+
+```gitignore
+.runtime/
+```
+
+---
+
+## 日志
+
+日志位于：
+
+```text
+.runtime/logs/
+├── weather-api.log
+├── inspection-api.log
+├── segman.log
+└── frontend.log
+```
+
+查看 Weather API：
+
+```bash
+tail -f .runtime/logs/weather-api.log
+```
+
+查看 Inspection API：
+
+```bash
+tail -f .runtime/logs/inspection-api.log
+```
+
+查看 SegMAN：
+
+```bash
+tail -f .runtime/logs/segman.log
+```
+
+查看 Frontend：
+
+```bash
+tail -f .runtime/logs/frontend.log
+```
+
+---
+
+## PID
+
+后台服务 PID 位于：
+
+```text
+.runtime/pids/
+├── weather-api.pid
+├── inspection-api.pid
+├── segman.pid
+└── frontend.pid
+```
+
+这些 PID 用于判断由 `dev.sh` 启动的服务是否仍在运行。
+
+---
+
+# 手动启动方式
+
+如果不使用 `dev.sh`，仍然可以分别启动各服务。
+
+---
+
+## MySQL
+
+### A6000
+
+A6000 使用服务器已有 MySQL：
+
+```text
+127.0.0.1:13306
+```
+
+检查：
+
+```bash
+ss -ltn | grep 13306
+```
+
+测试连接：
+
+```bash
+mysql \
+  -h 127.0.0.1 \
+  -P 13306 \
+  -u <username> \
+  -p
+```
+
+A6000 不需要使用本项目 Docker Compose 启动 MySQL。
+
+---
+
+### 本地 Docker 环境
+
+如果其他开发机器没有现成 MySQL，可以使用：
+
+```text
+database/inspection/docker-compose.yml
+```
+
+复制：
+
+```bash
+cp .env.example .env
+```
+
+配置：
+
+```dotenv
+MYSQL_ROOT_PASSWORD=
+MYSQL_DATABASE=crack
+MYSQL_PORT=3306
+COMPOSE_PROJECT_NAME=database
+```
+
+启动：
+
+```bash
+docker compose \
+  -f database/inspection/docker-compose.yml \
+  up -d
+```
+
+首次创建数据卷时：
+
+```text
+minimal_crack.sql
+```
+
+会初始化：
+
+```text
+alarm
+crack_type
+sys_user
+```
+
+已有数据卷不会自动重新导入初始化 SQL。
+
+不要随意执行：
+
+```bash
+docker compose down -v
+```
+
+否则可能删除数据库数据。
+
+---
+
+# Weather FastAPI
+
+手动启动：
+
+```bash
 ./deploy/scripts/start-weather-backend.sh
 ```
 
-默认 8002。原有二维检测功能需要时，另开同一 Python 环境的终端运行：
+默认：
+
+```text
+http://127.0.0.1:8002
+```
+
+Swagger：
+
+```text
+http://127.0.0.1:8002/docs
+```
+
+---
+
+# YOLO 独立推理服务
+
+`dev.sh` 当前不负责启动独立 YOLO inference server。
+
+需要二维检测独立推理服务时：
 
 ```bash
 cd backend/weather-api
+```
+
+在 weather 环境中运行：
+
+```bash
 python inference_server.py
 ```
 
-YOLO 默认 8000，MonoDINO 客户端默认连接 8003；这些运行方式与原 weather 一致。
+默认：
 
-### 3. Inspection Spring Boot
+```text
+8000
+```
 
-在 JDK 17 环境中执行：
+MonoDINO 客户端默认：
+
+```text
+8003
+```
+
+---
+
+# Inspection Spring Boot
+
+手动启动：
 
 ```bash
 ./deploy/scripts/start-inspection-backend.sh
 ```
 
-脚本在 backend/inspection-api 下先执行
-`./mvnw -pl inspection-main -am package -DskipTests`，再运行
-`java -jar inspection-main/target/inspection-main-1.0.jar`。默认 8081。
-原有 /api/getCountDetails、/api/getCrackTrend、/api/getCenterCrackNum、
-/api/getAlarms、/api/alarms/{id}/handle、/api/save_segmented_image 均保留。
+脚本会进入：
 
-### 4. SegMAN-S
+```text
+backend/inspection-api
+```
 
-首次准备独立 Python 3.10 环境和官方 CUDA 算子：
+先执行：
 
 ```bash
-cd algorithms/crack-segmentation/segman
-python3.10 -m venv .venv
-source .venv/bin/activate
-./install_gpu.sh
-cd ../../..
+./mvnw -pl inspection-main -am package -DskipTests
+```
+
+然后：
+
+```bash
+java -jar inspection-main/target/inspection-main-1.0.jar
+```
+
+默认端口：
+
+```text
+8081
+```
+
+主要接口包括：
+
+```text
+GET  /api/getCountDetails
+
+GET  /api/getCrackTrend
+
+GET  /api/getCenterCrackNum
+
+GET  /api/getAlarms
+
+POST /api/alarms/{id}/handle
+
+POST /api/save_segmented_image
+```
+
+---
+
+# SegMAN-S
+
+手动启动：
+
+```bash
 ./deploy/scripts/start-segman.sh
 ```
 
-先放置原 checkpoint 或设置 SEGMAN_MODEL_PATH。
-脚本先执行 python check_checkpoint.py，再执行 python app.py。默认 5001；
-GET /health、POST /upload_image、POST /upload_batch、POST /upload_video 保持原接口。
-GPU 环境不可用时可以做语法检查，实际推理仍要求 CUDA。
+脚本会先执行：
 
-### 5. Vue frontend
+```bash
+python check_checkpoint.py
+```
+
+确认模型权重。
+
+随后执行：
+
+```bash
+python app.py
+```
+
+默认端口：
+
+```text
+5001
+```
+
+接口：
+
+```text
+GET  /health
+
+POST /upload_image
+
+POST /upload_batch
+
+POST /upload_video
+```
+
+实际推理需要 CUDA 环境。
+
+---
+
+# Vue Frontend
+
+前端位于：
+
+```text
+frontend/
+```
+
+首次安装依赖：
 
 ```bash
 cd frontend
 npm install
-npm run dev
 ```
 
-打开 http://localhost:5173。统一 frontend 已包含机器狗巡检页面。
-
-## 验证命令
-
-分别在对应语言环境中执行：
+A6000 手动运行时，原启动方式为：
 
 ```bash
-(cd frontend && npm install && npm run build)
-(cd backend/weather-api && python -m compileall -q app tests tools *.py)
-(cd backend/weather-api && python -m unittest discover -s tests -v)
-(cd backend/weather-api && python -c "from app.main import app; print(app.title)")
-(cd backend/inspection-api && ./mvnw clean package -DskipTests)
-(cd algorithms/crack-segmentation/segman && python -m py_compile app.py check_checkpoint.py configs/segman_s_omi30k.py)
-(cd algorithms/crack-segmentation/segman && python check_checkpoint.py)
+source /DATACENTER2/zhengying.xian/software/miniconda3/etc/profile.d/conda.sh
+
+conda activate weather
+
+cd /DATACENTER2/zhengying.xian/workspace/weather/frontend
+
+VITE_ROBOT_API_BASE_URL=http://127.0.0.1:8081 \
+VITE_ROBOT_ALGORITHM_BASE_URL=http://127.0.0.1:5001 \
+npm run dev \
+  -- \
+  --host 0.0.0.0 \
+  --port 5173 \
+  --strictPort
+```
+
+正常启动后 Vite 会显示：
+
+```text
+Local:   http://localhost:5173/
+Network: http://<server-ip>:5173/
+```
+
+使用 `dev.sh` 时无需手动执行上述命令。
+
+---
+
+# 数据库初始化
+
+Weather 原有数据库仍为 `metaweb`。
+
+首次初始化 Weather 数据库：
+
+```bash
+cd backend/weather-api
+```
+
+执行：
+
+```bash
+python create_db.py
+python init_admin.py
+```
+
+然后：
+
+```bash
+cd ../..
+```
+
+数据库与默认管理员的详细说明见：
+
+```text
+setup.md
+```
+
+---
+
+# 验证
+
+## Frontend
+
+```bash
+cd frontend
+npm run build
+```
+
+---
+
+## Weather FastAPI
+
+```bash
+cd backend/weather-api
+```
+
+语法检查：
+
+```bash
+python -m compileall -q app tests tools *.py
+```
+
+测试：
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+应用加载：
+
+```bash
+python -c "from app.main import app; print(app.title)"
+```
+
+---
+
+## Inspection Spring Boot
+
+```bash
+cd backend/inspection-api
+```
+
+执行：
+
+```bash
+./mvnw clean package -DskipTests
+```
+
+---
+
+## SegMAN
+
+```bash
+cd algorithms/crack-segmentation/segman
+```
+
+执行：
+
+```bash
+python -m py_compile \
+  app.py \
+  check_checkpoint.py \
+  configs/segman_s_omi30k.py
+```
+
+检查 checkpoint：
+
+```bash
+python check_checkpoint.py
+```
+
+---
+
+## Shell 脚本
+
+检查：
+
+```bash
+bash -n dev.sh
+```
+
+以及：
+
+```bash
 bash -n deploy/scripts/*.sh
 ```
 
-FastAPI import 需要安装依赖并配置 SECRET_KEY；数据库生命周期、实时巡检、
-真实视频流、CUDA 推理和 Go1 运动控制应在相应环境中单独验证。
-迁移来源、目录清单、旧路径检查、实际验证结果见 [迁移报告](docs/integration-report.md)。
+无输出表示 Shell 语法正确。
+
+---
+
+# 当前系统状态
+
+当前仓库已经完成：
+
+```text
+统一 Vue Frontend
+        ✅
+        │
+        ├── Weather FastAPI
+        │       ✅
+        │
+        ├── Inspection Spring Boot
+        │       ✅
+        │
+        └── SegMAN-S
+                ✅
+```
+
+机器狗相关代码已经统一进入：
+
+```text
+weather/
+```
+
+包括：
+
+```text
+机器狗巡检 UI
+        ↓
+frontend/
+
+机器狗业务后端
+        ↓
+backend/inspection-api/
+
+裂缝分割
+        ↓
+algorithms/crack-segmentation/segman/
+
+巡检数据库
+        ↓
+database/inspection/
+
+Unitree Go1
+        ↓
+robot/unitree-go1/
+```
+
+当前系统采用：
+
+```text
+一个 Git 仓库
++
+多个独立运行服务
+```
+
+而不是将：
+
+```text
+FastAPI
+Spring Boot
+SegMAN
+```
+
+强行合并成单个进程。
+
+后续主要工作包括：
+
+- Spring Boot 与 Go1 真机通信
+- 机器狗巡检任务下发
+- 机器狗图像采集
+- 裂缝自动分割
+- 巡检结果自动保存
+- 裂缝告警与前端展示
+- 完整巡检业务闭环
+
+完整迁移来源、目录清单、路径检查和验证记录见：
+
+```text
+docs/integration-report.md
+```
