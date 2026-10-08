@@ -42,7 +42,7 @@ class Device(Base):
     type = Column(String(20), nullable=False) # Camera, Radar, Lidar
     ip_address = Column(String(45), nullable=False)
     location = Column(String(200), nullable=True)
-    status = Column(String(20), default="offline") # online, offline, maintenance
+    status = Column(String(20), default="online") # online, offline, maintenance
     # 本地视频路径，用来模拟摄像头 RTSP 流
     video_path = Column(String(500), nullable=True)
     # 是否参与 AI 调度（默认开启）

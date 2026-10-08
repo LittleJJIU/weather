@@ -7,36 +7,23 @@
     <div class="main-area">
        <!-- Left Column: Analytics -->
        <div class="col-side left">
-          <!-- New Compact Stats Panel -->
+          <!-- Camera-aware core metrics -->
           <div class="glass-panel">
-               <div class="panel-header">核心指标</div>
+               <div class="panel-header core-metrics-header">
+                   <span>核心指标</span>
+                   <select v-model="selectedMetricCameraId" class="metric-scope-select">
+                       <option :value="ALL_DEVICES">全部设备</option>
+                       <option v-for="device in devices" :key="device.id" :value="String(device.id)">
+                           {{ device.name }}
+                       </option>
+                   </select>
+               </div>
                <div class="compact-stats">
-                   <div class="cs-item">
-                       <component :is="IconMap.DataLine" class="cs-icon" />
+                   <div class="cs-item" v-for="metric in coreMetrics" :key="metric.label">
+                       <component :is="metric.icon" class="cs-icon" />
                        <div class="cs-info">
-                           <span class="cs-val text-blue">{{ globalStats.flow }}</span>
-                           <span class="cs-label">今日流量</span>
-                       </div>
-                   </div>
-                   <div class="cs-item">
-                       <component :is="IconMap.Timer" class="cs-icon" />
-                       <div class="cs-info">
-                           <span class="cs-val">{{ globalStats.speed }}<small>km/h</small></span>
-                           <span class="cs-label">平均车速</span>
-                       </div>
-                   </div>
-                   <div class="cs-item">
-                       <component :is="IconMap.Odometer" class="cs-icon" />
-                       <div class="cs-info">
-                           <span class="cs-val" :class="globalStats.congestion > 7 ? 'text-red' : 'text-orange'">{{ globalStats.congestion }}</span>
-                           <span class="cs-label">拥堵指数</span>
-                       </div>
-                   </div>
-                   <div class="cs-item">
-                       <component :is="IconMap.Bell" class="cs-icon" />
-                       <div class="cs-info">
-                           <span class="cs-val text-red">{{ globalStats.alerts }}</span>
-                           <span class="cs-label">活跃告警</span>
+                           <span class="cs-val" :class="metric.color">{{ metric.value }}<small v-if="metric.unit">{{ metric.unit }}</small></span>
+                           <span class="cs-label">{{ metric.label }}</span>
                        </div>
                    </div>
                </div>
@@ -146,15 +133,15 @@
                    <div class="vg-stats-bar" v-if="cam.src">
                        <div class="vs-item">
                            <div class="vs-label">VEHICLES</div>
-                           <div class="vs-val">{{ cam.stats?.count || '-' }}</div>
+                           <div class="vs-val">{{ cam.stats?.count ?? '-' }}</div>
                        </div>
                        <div class="vs-item">
-                           <div class="vs-label">SPEED</div>
-                           <div class="vs-val">{{ cam.stats?.speed || '-' }} <small>km/h</small></div>
+                           <div class="vs-label">TODAY FLOW</div>
+                           <div class="vs-val">{{ cam.stats?.todayFlow ?? '-' }}</div>
                        </div>
                        <div class="vs-item">
                            <div class="vs-label">STATUS</div>
-                           <div class="vs-val" :class="getCongestionClass(cam.stats?.level)">{{ cam.stats?.level || '-' }}</div>
+                           <div class="vs-val" :class="getCongestionClass(cam.stats?.trafficState)">{{ cam.stats?.trafficState || '-' }}</div>
                        </div>
                        
                        <!-- Remote Delay Indicator -->
@@ -224,17 +211,6 @@
              </div>
           </div>
        </div>
-
-     <!-- ALERT TOASTS -->
-     <div class="alert-toasts">
-        <transition-group name="toast">
-           <div class="alert-toast" v-for="t in toasts" :key="t.id" :class="t.type">
-               <component :is="IconMap.Warning" style="width:14px; flex-shrink:0;" />
-               <span>{{ t.title }}</span>
-               <span class="toast-time">{{ t.time }}</span>
-           </div>
-        </transition-group>
-     </div>
 
      <!-- 告警详情弹窗 -->
       <transition name="fade">
@@ -401,7 +377,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, reactive, nextTick } from 'vue';
+import { ref, onMounted, onUnmounted, reactive, nextTick, computed } from 'vue';
 import * as Icons from '@element-plus/icons-vue';
 import * as echarts from 'echarts';
 import { useRouter } from 'vue-router';
@@ -409,35 +385,10 @@ import axios from 'axios';
 import { VIOLATION_TYPES, violationValues } from '../constants/trafficEvents';
 
 // --- State ---
-const globalStats = reactive({
-    flow: 0,
-    speed: 0,
-    congestion: 0,
-    alerts: 0
-});
-
-// Declare early so updateGlobalStatsUI can reference it
 const pendingCount = ref(0);
-
-// Toast notifications for incoming alerts
-interface Toast { id: number; title: string; type: string; time: string; }
-const toasts = ref<Toast[]>([]);
-let toastSeq = 0;
-const pushToast = (title: string, type: string) => {
-    const id = ++toastSeq;
-    toasts.value.push({ id, title, type, time: new Date().toTimeString().split(' ')[0] });
-    setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id); }, 5000);
-};
-
-const updateGlobalStatsUI = (stats: any) => {
-    globalStats.flow = stats.today_flow || 0;
-    globalStats.speed = parseInt(stats.speed) || 0;
-    globalStats.congestion = stats.congestion ? parseFloat((stats.congestion * 10).toFixed(1)) : 0;
-    // 活跃告警 = 未处理的事件数（本地计数优先，后端补充）
-    globalStats.alerts = pendingCount.value || stats.active_alerts || 0;
-    // 瞬时流速（用于趋势图波动曲线）
-    (globalStats as any)._flowRate = stats.flow_rate || 0;
-};
+const fallbackTodayFlow = ref(0);
+const latestFlowRate = ref(0);
+const statsClock = ref(Date.now());
 
 const router = useRouter();
 
@@ -486,30 +437,108 @@ const handleEventAction = async (action: 'confirm' | 'ignore') => {
     }
 };
 
-const goToMonitor = (id: number) => {
+const goToMonitor = (id: string | number) => {
    router.push({ path: '/monitor', query: { cam: id } });
 };
 
 const IconMap = Icons as any;
+const ALL_DEVICES = '__all__';
+const selectedMetricCameraId = ref(ALL_DEVICES);
 const trendChartRef = ref(null);
 const radarChartRef = ref(null);
 let trendChart: any = null;
 let radarChart: any = null;
 
-const stats = ref([
-   { label: '今日流量 (Traffic)', val: '45,231', unit: '辆' },
-   { label: '平均车速 (Avg Speed)', val: '58.4', unit: 'km/h' },
-   { label: '拥堵指数 (TPI)', val: '2.1', unit: '缓行' },
-   { label: '活跃告警 (Alerts)', val: '3', unit: '个' }
-]);
-
 const devices = ref<any[]>([]);
+
+interface CameraMetricSnapshot {
+    count: number;
+    todayFlow: number;
+    stoppedCount: number;
+    stoppedRatio: number;
+    trafficState: string;
+    congestion: number;
+    flowScope: 'camera' | 'system';
+    analyticsConfigured: boolean;
+    updatedAt: number;
+}
+
+const cameraStatsById = reactive<Record<string, CameraMetricSnapshot>>({});
+
+const translateTrafficState = (value: unknown) => {
+    const normalized = String(value || '');
+    return ({ Free: '畅通', Busy: '缓行', Jam: '拥堵' } as Record<string, string>)[normalized]
+        || normalized
+        || '暂无数据';
+};
+
+const isFreshSnapshot = (snapshot?: CameraMetricSnapshot) => Boolean(
+    snapshot && statsClock.value - snapshot.updatedAt <= 10000
+);
+
+const selectedMetricDevice = computed(() => devices.value.find(
+    (device: any) => String(device.id) === selectedMetricCameraId.value
+));
+
+const freshCameraSnapshots = computed(() => devices.value
+    .filter((device: any) => device.status === 'online')
+    .map((device: any) => cameraStatsById[String(device.id)])
+    .filter((snapshot): snapshot is CameraMetricSnapshot => isFreshSnapshot(snapshot))
+);
+
+const coreMetrics = computed(() => {
+    if (selectedMetricCameraId.value === ALL_DEVICES) {
+        const snapshots = freshCameraSnapshots.value;
+        const activeCount = snapshots.length;
+        const currentVehicles = snapshots.reduce((sum, item) => sum + item.count, 0);
+        const knownSnapshots = devices.value
+            .map((device: any) => cameraStatsById[String(device.id)])
+            .filter((item): item is CameraMetricSnapshot => Boolean(item));
+        const cameraFlows = knownSnapshots.filter(item => item.flowScope === 'camera');
+        const systemFlows = knownSnapshots.filter(item => item.flowScope === 'system');
+        const todayFlow = cameraFlows.length
+            ? cameraFlows.reduce((sum, item) => sum + item.todayFlow, 0)
+            : systemFlows.length
+                ? Math.max(...systemFlows.map(item => item.todayFlow), 0)
+                : knownSnapshots.length ? 0 : fallbackTodayFlow.value;
+        const congestedCameras = snapshots.filter(item => item.trafficState === '拥堵').length;
+        return [
+            { label: '活跃设备', value: `${activeCount}/${devices.value.length}`, icon: IconMap.Connection, color: activeCount ? 'text-green' : 'text-red' },
+            { label: '当前观测车辆', value: currentVehicles, icon: IconMap.Van, color: 'text-purple' },
+            { label: '今日通行量', value: todayFlow, icon: IconMap.DataLine, color: 'text-blue' },
+            { label: '拥堵摄像头', value: congestedCameras, unit: '处', icon: IconMap.Warning, color: congestedCameras ? 'text-red' : 'text-green' },
+        ];
+    }
+
+    const device = selectedMetricDevice.value;
+    const snapshot = cameraStatsById[selectedMetricCameraId.value];
+    const fresh = isFreshSnapshot(snapshot);
+    const analyticsReady = Boolean(snapshot?.analyticsConfigured);
+    const status = device?.status !== 'online'
+        ? '离线'
+        : fresh ? '在线' : snapshot ? '数据中断' : '等待数据';
+    const stoppedLabel = fresh && analyticsReady && snapshot.count > 0
+        ? `交通状态 · 停滞 ${snapshot.stoppedCount} 辆 (${Math.round(snapshot.stoppedRatio * 100)}%)`
+        : '交通状态';
+    return [
+        { label: '设备状态', value: status, icon: IconMap.Connection, color: status === '在线' ? 'text-green' : 'text-red' },
+        { label: '当前观测车辆', value: fresh && analyticsReady ? snapshot.count : '-', icon: IconMap.Van, color: 'text-purple' },
+        { label: '今日通行量', value: analyticsReady ? snapshot?.todayFlow ?? 0 : '-', icon: IconMap.DataLine, color: 'text-blue' },
+        { label: stoppedLabel, value: fresh ? snapshot.trafficState : '暂无数据', icon: IconMap.Odometer, color: !analyticsReady || snapshot?.trafficState === '缓行' ? 'text-orange' : snapshot?.trafficState === '拥堵' ? 'text-red' : 'text-green' },
+    ];
+});
 
 // 从数据库加载设备列表
 async function loadDevices() {
   try {
     const resp = await axios.get('/api/v1/devices/');
     devices.value = resp.data || [];
+    if (
+      selectedMetricCameraId.value !== ALL_DEVICES
+      && !devices.value.some((device: any) => String(device.id) === selectedMetricCameraId.value)
+    ) {
+      selectedMetricCameraId.value = ALL_DEVICES;
+    }
     // 用加载的设备重建 camFeeds（最多4路）
     camFeeds.value = devices.value.slice(0, 4).map((d: any) => ({
       ...d,
@@ -550,7 +579,7 @@ const getVideoSrc = (d: any) => {
 
 // Define interface for clarity
 interface CamFeed {
-    id: number;
+    id: string | number;
     name: string;
     ip: string;
     status: string;
@@ -567,7 +596,7 @@ const camFeeds = ref<CamFeed[]>([]);  // 由 loadDevices() 初始化
 
 const selectDevice = (d: any) => {
    // Check if already on wall
-   const existingIdx = camFeeds.value.findIndex(c => c.id === d.id);
+   const existingIdx = camFeeds.value.findIndex(c => String(c.id) === String(d.id));
    if(existingIdx !== -1) {
        // Toggle Off: Remove from wall (reset to full placeholder object)
        camFeeds.value[existingIdx] = { id: 0, name: 'NO SIGNAL', src: '', ip: '', status: 'offline' };
@@ -584,14 +613,15 @@ const selectDevice = (d: any) => {
    }
 
    // If offline, src is empty -> triggers NO SIGNAL view
-   camFeeds.value[slot] = {
-       ...d,
-       ip: d.ip_address || d.ip,
-       src: d.status === 'online' ? getVideoSrc(d) : ''
-   };
+    camFeeds.value[slot] = {
+        ...d,
+        ip: d.ip_address || d.ip,
+        src: d.status === 'online' ? getVideoSrc(d) : '',
+        stats: cameraStatsById[String(d.id)],
+    };
 };
 
-const isOnWall = (id: number) => camFeeds.value.some(c => c.id === id);
+const isOnWall = (id: string | number) => camFeeds.value.some(c => String(c.id) === String(id));
 
 // Mock Events
 const events = ref<any[]>([]);
@@ -626,14 +656,10 @@ const loadDashboardEvents = async () => {
 
 // Helper for Color Class
 const getCongestionClass = (level: string) => {
-    if(level === 'Free') return 'text-green';
-    if(level === 'Busy') return 'text-orange';
-    if(level === 'Jam') return 'text-red';
+    if(level === 'Free' || level === '畅通') return 'text-green';
+    if(level === 'Busy' || level === '缓行') return 'text-orange';
+    if(level === 'Jam' || level === '拥堵') return 'text-red';
     return '';
-};
-
-const updateCamStats = () => {
-    // Deprecated: Now handled by WebSocket 'frame_update' directly
 };
 
 const replayInSim = (ev: any) => {
@@ -764,7 +790,7 @@ const loadFlowHistory = async () => {
             xAxis: { data: source.map((r: any) => r.time) },
             series: [{ data: source.map((r: any) => r.value) }],
         });
-        if (d.today_total) globalStats.flow = d.today_total;
+        fallbackTodayFlow.value = Number(d.today_total) || 0;
     } catch (e) {
         // no stats yet — leave chart empty
     }
@@ -778,26 +804,18 @@ onMounted(async () => {
    await loadDevices();
 
    // Init stats
-   updateCamStats();
    loadDashboardEvents();
    loadViolationStats();
    loadFlowHistory();
 
-   // 兜底：每 3 秒更新核心指标（即使 WS 断连也保持活动）
+   // 更新兜底总流量，并让摄像头数据超时状态及时反映到卡片。
    statsInterval = setInterval(async () => {
-       updateCamStats();
+       statsClock.value = Date.now();
        loadViolationStats();
        try {
            const res = await axios.get('/api/v1/stats/flow');
            const d = res.data;
-           if (d.today_total) {
-               const hour = new Date().getHours();
-               const speedBase: Record<number, number> = {6:55,7:42,8:35,9:40,10:48,11:46,12:38,13:43,14:47,15:45,16:38,17:30,18:28,19:35,20:48,21:55,22:60,23:62};
-               globalStats.flow = d.today_total + Math.floor(Math.random() * 5);
-               globalStats.speed = (speedBase[hour] || 50) + Math.floor(Math.random() * 10 - 5);
-               globalStats.congestion = parseFloat((3 + Math.random() * 4).toFixed(1));
-               globalStats.alerts = globalStats.alerts || Math.floor(Math.random() * 3) + 1;
-           }
+           fallbackTodayFlow.value = Number(d.today_total) || 0;
        } catch (_) {}
    }, 3000);
 
@@ -815,7 +833,7 @@ let _smoothedFlow = 0;  // EMA 平滑值
 const updateChartsGlobal = () => {
    if (!trendChart) return;
 
-   const rawVal = (globalStats as any)._flowRate || globalStats.flow || 0;
+   const rawVal = latestFlowRate.value;
    if (rawVal === 0) return;
 
    // 指数移动平均平滑（α=0.15，越小越平滑）
@@ -937,16 +955,30 @@ const tryNextStrategy = () => {
     }
 };
 
+const normalizeCameraStats = (stats: any, timestamp?: number): CameraMetricSnapshot => ({
+    count: Number(stats?.count) || 0,
+    todayFlow: Number(stats?.today_flow) || 0,
+    stoppedCount: Number(stats?.stopped_count) || 0,
+    stoppedRatio: Math.max(0, Math.min(1, Number(stats?.stopped_ratio) || 0)),
+    trafficState: translateTrafficState(stats?.traffic_state ?? stats?.level),
+    congestion: Number(stats?.congestion) || 0,
+    flowScope: stats?.flow_scope === 'system' ? 'system' : 'camera',
+    analyticsConfigured: stats?.analytics_configured !== false,
+    updatedAt: timestamp ? timestamp * 1000 : Date.now(),
+});
+
 const handleDetectionUpdate = (data: any) => {
     // Match cam_id (device DB id, may be int or string) to camFeeds slot
     // eslint-disable-next-line eqeqeq
     const idx = camFeeds.value.findIndex(c => c.id == data.cam_id);
 
-    // ── stats 和 events 始终处理，不依赖 cam 匹配 ──
+    // 摄像头统计独立保存；全局卡片从各摄像头快照汇总，避免最后写入者覆盖。
+    let normalizedStats: CameraMetricSnapshot | undefined;
     if (data.stats) {
-        if (data.stats.today_flow !== undefined) {
-            updateGlobalStatsUI(data.stats);
-        }
+        normalizedStats = normalizeCameraStats(data.stats, Number(data.timestamp));
+        cameraStatsById[String(data.cam_id)] = normalizedStats;
+        latestFlowRate.value = Number(data.stats.flow_rate) || latestFlowRate.value;
+        statsClock.value = Date.now();
     }
 
     if (data.latest_events && data.latest_events.length > 0) {
@@ -956,7 +988,6 @@ const handleDetectionUpdate = (data: any) => {
             if (!events.value.find((e: any) => e.id === ne.id)) {
                 ne.location = ne.location || data.cam_name || String(data.cam_id);
                 ne.status = ne.status || 'pending';
-                pushToast(ne.title, ne.type);
                 if (isPending) {
                     events.value.unshift(ne);
                     added++;
@@ -967,7 +998,6 @@ const handleDetectionUpdate = (data: any) => {
             events.value.sort((a: any, b: any) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
             if (events.value.length > 50) events.value = events.value.slice(0, 50);
             pendingCount.value = events.value.length;
-            globalStats.alerts = pendingCount.value;
         }
     }
 
@@ -992,17 +1022,12 @@ const handleDetectionUpdate = (data: any) => {
     }
 
     // 3. Update per-camera stats
-    if (data.stats) {
+    if (data.stats && normalizedStats) {
         camFeeds.value[idx] = {
             ...camFeeds.value[idx],
             model: data.model_type || cam.model,
             latency: data.timestamp ? Math.max(0, Math.floor((Date.now() / 1000 - data.timestamp) * 1000)) : 0,
-            stats: {
-                ...cam.stats,
-                count: data.stats.count ?? cam.stats?.count,
-                speed: data.stats.speed ?? cam.stats?.speed,
-                level: data.stats.level ?? cam.stats?.level,
-            },
+            stats: normalizedStats,
         };
 
         // 4. Update radar chart (4 violation types)
@@ -1197,6 +1222,17 @@ onUnmounted(() => { // Clean up
 .ph-btn:hover { transform: scale(1.2); filter: drop-shadow(0 0 5px #00eaff); }
 
 /* ---- 核心指标 ---- */
+.core-metrics-header { justify-content: space-between; }
+.metric-scope-select {
+  width: 150px; min-width: 0; height: 25px;
+  padding: 0 24px 0 8px;
+  color: #d8f7ff; font-size: 11px;
+  background: rgba(2, 20, 50, 0.82);
+  border: 1px solid rgba(0,234,255,0.35); border-radius: 4px;
+  outline: none; cursor: pointer;
+}
+.metric-scope-select:focus { border-color: #00eaff; box-shadow: 0 0 8px rgba(0,234,255,0.25); }
+.metric-scope-select option { color: #e2e8f0; background: #081a36; }
 .compact-stats {
   display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
   padding: 10px 12px 12px;
@@ -1235,7 +1271,7 @@ onUnmounted(() => { // Clean up
   min-width: 64px;
 }
 .cs-val small { font-size: 12px; color: #7ec8e3; margin-left: 2px; font-weight: 400; }
-.cs-label { font-size: 12px; color: #7ec8e3; font-weight: 600; letter-spacing: 0.5px; }
+.cs-label { font-size: 12px; line-height: 1.25; color: #7ec8e3; font-weight: 600; letter-spacing: 0.5px; }
 
 /* Accent value colors */
 .text-blue   { color: #00eaff !important; }
@@ -1496,27 +1532,6 @@ onUnmounted(() => { // Clean up
 .list-enter-active, .list-leave-active { transition: all 0.3s ease; }
 .list-enter-from { opacity: 0; transform: translateX(-10px); }
 .list-leave-to   { opacity: 0; transform: translateX(10px); }
-
-/* ---- Toast ---- */
-.alert-toasts {
-  position: fixed; top: 20px; right: 20px; z-index: 9999;
-  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
-}
-.alert-toast {
-  display: flex; align-items: center; gap: 8px;
-  padding: 10px 16px; border-radius: 8px;
-  font-size: 13px; font-weight: 600;
-  backdrop-filter: blur(12px); border-left: 3px solid;
-  min-width: 240px; max-width: 340px; pointer-events: auto;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-}
-.alert-toast.danger  { background: rgba(20,4,4,0.9);  border-color: #ff4d4f; color: #fca5a5; }
-.alert-toast.warning { background: rgba(20,14,0,0.9); border-color: #faad14; color: #fcd34d; }
-.alert-toast.info    { background: rgba(0,14,26,0.9); border-color: #00eaff; color: #a5f3fc; }
-.toast-time { margin-left: auto; font-size: 10px; opacity: 0.5; font-family: monospace; }
-.toast-enter-active, .toast-leave-active { transition: all 0.3s ease; }
-.toast-enter-from { transform: translateX(120%); opacity: 0; }
-.toast-leave-to   { transform: translateX(120%); opacity: 0; }
 
 /* ---- Alert Detail Modal ---- */
 .ed-modal {

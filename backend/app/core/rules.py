@@ -59,7 +59,9 @@ class AnomalyDetector:
         # ── 3D 真实世界阈值（超速/停车/跟车使用，单位：米/km/h）──
         self.speed_limit_kmh   = 80.0    # 限速 80 km/h
         self.parking_limit     = 30.0    # 停车超过 30 秒判定违停
-        self.parking_dist_m    = 2.0     # 真实停车判定：移动距离 < 2米
+        self.parking_dist_m    = 0.5     # 3D 静止锚点允许的定位抖动（米）
+        self.stationary_confirm_seconds = 2.0
+        self.parking_gap_reset_seconds = 3.0
         self.congestion_threshold = 12   # 区域内超过 12 辆车触发拥堵
         
         # State: { track_id: { 'history': [(t, x, y)], 'class': str, 'first_seen': t,
@@ -71,6 +73,12 @@ class AnomalyDetector:
         self.cooldowns = {}
         self.trigger_cooldown = 5.0
         self.current_vehicle_count = 0
+        self.current_stopped_count = 0
+        self.current_stopped_ratio = 0.0
+        self.analytics_configured = bool(
+            enabled_shapes(get_camera_rules(self.device_id), "regions", "lane")
+        )
+        self.traffic_state = "畅通" if self.analytics_configured else "未配置区域"
         self.recent_flow_crossings = []
 
         # Violation counters
@@ -84,6 +92,9 @@ class AnomalyDetector:
         self.tracks.clear()
         self.cooldowns.clear()
         self.current_vehicle_count = 0
+        self.current_stopped_count = 0
+        self.current_stopped_ratio = 0.0
+        self.traffic_state = "畅通" if self.analytics_configured else "未配置区域"
         if not hasattr(self, 'total_flow_accumulator'):
             self.total_flow_accumulator = 0
         self.total_flow_accumulator += len(getattr(self, 'window_seen_ids', set()))
@@ -126,14 +137,27 @@ class AnomalyDetector:
         ]
         spatial_rules = get_camera_rules(self.device_id)
         lanes = enabled_shapes(spatial_rules, "regions", "lane")
-        if lanes:
-            frame_width, frame_height = frame_size
-            detections = [
-                detection for detection in detections
-                if self._detection_in_regions(
-                    detection, lanes, frame_width, frame_height
-                )
-            ]
+        was_analytics_configured = self.analytics_configured
+        self.analytics_configured = bool(lanes)
+        if not self.analytics_configured:
+            # Detection rendering remains available, but a camera without an
+            # explicitly configured lane ROI must not contribute violations,
+            # flow, parking, congestion, or other traffic analytics.
+            if was_analytics_configured or self.tracks:
+                self.deactivate()
+            self.current_vehicle_count = 0
+            self.current_stopped_count = 0
+            self.current_stopped_ratio = 0.0
+            self.traffic_state = "未配置区域"
+            return []
+
+        frame_width, frame_height = frame_size
+        detections = [
+            detection for detection in detections
+            if self._detection_in_regions(
+                detection, lanes, frame_width, frame_height
+            )
+        ]
 
         # The master switch disables event creation, not tracking/statistics.
         rules_enabled = anomaly_config.get("enabled", True)
@@ -171,6 +195,9 @@ class AnomalyDetector:
                     'first_seen': timestamp,
                     'observations': 0,
                     'anchor_history': [],
+                    'parking_stationary_since': None,
+                    'parking_reported': False,
+                    'is_stationary': False,
                 }
             
             self.tracks[tid]['history'].append((timestamp, cx, cy))
@@ -199,20 +226,39 @@ class AnomalyDetector:
             transition = self._update_lane_assignment(tid, spatial_rules)
             if transition is not None:
                 lane_transitions[tid] = transition
-            if self._update_flow_state(
-                tid, spatial_rules, frame_size, timestamp, bool(lanes)
-            ):
+            if self._update_flow_state(tid, spatial_rules, frame_size, timestamp):
                 new_flow_ids.add(tid)
             
             current_ids.add(tid)
 
         self.current_vehicle_count = len(current_ids)
-            
+
+        # Parking uses a per-track continuous-stationary state. Track age is
+        # deliberately not used: any confirmed movement or tracking gap resets
+        # the timer, so a vehicle must remain still for the full configured
+        # parking duration before it can generate an event.
+        for tid in current_ids:
+            self._update_stationary_state(
+                tid, timestamp, use_3d=bool(self.tracks[tid].get('hist_3d'))
+            )
+        self.current_stopped_count = sum(
+            1 for tid in current_ids if self.tracks[tid].get('is_stationary')
+        )
+        self.current_stopped_ratio = (
+            self.current_stopped_count / len(current_ids) if current_ids else 0.0
+        )
+        self.traffic_state = self._classify_traffic_state(
+            len(current_ids), self.current_stopped_ratio
+        )
+
         # 2. Calculate Scene Stats
         avg_sys_speed = np.mean([self._calculate_speed(tid) * self.pixels_to_kmh for tid in current_ids]) if current_ids else 0
         current_stats = {
             "vehicle_count": len(current_ids),
-            "avg_speed": int(avg_sys_speed)
+            "avg_speed": int(avg_sys_speed),
+            "stopped_count": self.current_stopped_count,
+            "stopped_ratio": round(self.current_stopped_ratio, 3),
+            "traffic_state": self.traffic_state,
         }
 
         # 3. Rule Checks (Second Pass)
@@ -279,28 +325,35 @@ class AnomalyDetector:
                 rules_enabled
                 and anomaly_config.get("detect_parking", True)
             ):
-                if self._check_parking_3d(tid, timestamp) if has_3d else self._check_parking(tid, timestamp):
+                if self._parking_event_due(tid, timestamp):
                     evt = self._trigger(tid, "warning", VIOLATION_EVENT_TITLES[ILLEGAL_PARKING],
                                         f"车辆长时间停滞（超过 {self.parking_limit} 秒）",
                                         timestamp, bbox=curr_bbox, stats=current_stats,
                                         event_code=ILLEGAL_PARKING)
                     if evt:
+                        self.tracks[tid]['parking_reported'] = True
                         triggered_events.append(evt)
                         self.stats_counters[VIOLATION_EVENT_TITLES[ILLEGAL_PARKING]] += 1
 
         # 2. Global Checks
 
         # E. 拥堵
-        if rules_enabled and anomaly_config.get("detect_congestion", True) and len(current_ids) > self.congestion_threshold:
-            if avg_sys_speed < 20:
-                 congestion_title = TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING]
-                 evt = self._trigger("sys", "warning", congestion_title,
-                                     f"当前区域车辆数 {len(current_ids)}，平均通行速度低",
-                                     timestamp, stats=current_stats,
-                                     event_code=CONGESTION_WARNING)
-                 if evt:
-                     triggered_events.append(evt)
-                     self.traffic_state_counters[congestion_title] += 1
+        if (
+            rules_enabled
+            and anomaly_config.get("detect_congestion", True)
+            and self.traffic_state == "拥堵"
+        ):
+            congestion_title = TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING]
+            evt = self._trigger(
+                "sys", "warning", congestion_title,
+                f"当前区域车辆数 {len(current_ids)}，持续停滞占比 "
+                f"{self.current_stopped_ratio:.0%}",
+                timestamp, stats=current_stats,
+                event_code=CONGESTION_WARNING,
+            )
+            if evt:
+                triggered_events.append(evt)
+                self.traffic_state_counters[congestion_title] += 1
 
 
 
@@ -350,20 +403,90 @@ class AnomalyDetector:
         speed_ms = dist_m / dt          # 米/秒
         return speed_ms * 3.6           # 转 km/h
 
-    def _check_parking_3d(self, tid, now) -> bool:
-        """
-        用3D真实坐标判断违规停车：在 parking_limit 秒内真实位移 < parking_dist_m 米。
+    def _update_stationary_state(self, tid, now, use_3d=False) -> bool:
+        """Update continuous stationary state for one tracked vehicle.
+
+        A stable anchor absorbs normal detector jitter. Crossing the movement
+        threshold, changing coordinate source, or losing the track for too
+        long starts a new stationary interval.
         """
         track = self.tracks[tid]
-        duration = now - track['first_seen']
-        if duration < self.parking_limit:
+        last_seen = track.get('parking_last_seen')
+        if (
+            last_seen is not None
+            and now - last_seen > self.parking_gap_reset_seconds
+        ):
+            self._reset_parking_state(track)
+        track['parking_last_seen'] = now
+
+        if use_3d and track.get('hist_3d'):
+            _, px, py = track['hist_3d'][-1]
+            source = '3d'
+            movement_threshold = self.parking_dist_m
+        else:
+            bbox = track.get('bbox') or []
+            if len(bbox) != 4:
+                self._reset_parking_state(track)
+                return False
+            px = (float(bbox[0]) + float(bbox[2])) / 2.0
+            py = float(bbox[3])
+            bbox_height = abs(float(bbox[3]) - float(bbox[1]))
+            # Scale with the vehicle box while keeping a conservative jitter
+            # allowance across near/far perspective positions.
+            movement_threshold = max(4.0, min(18.0, bbox_height * 0.08))
+            source = '2d'
+
+        anchor = track.get('parking_anchor')
+        if anchor is None or anchor[0] != source:
+            track['parking_anchor'] = (source, now, px, py)
+            track['parking_stationary_since'] = None
+            track['parking_reported'] = False
+            track['is_stationary'] = False
             return False
-        hist = track.get('hist_3d', [])
-        if len(hist) < 2:
+
+        _, anchor_time, anchor_x, anchor_y = anchor
+        displacement = math.hypot(px - anchor_x, py - anchor_y)
+        if displacement > movement_threshold:
+            track['parking_anchor'] = (source, now, px, py)
+            track['parking_stationary_since'] = None
+            track['parking_reported'] = False
+            track['is_stationary'] = False
             return False
-        p_start, p_end = hist[0], hist[-1]
-        dist_m = math.sqrt((p_end[1] - p_start[1])**2 + (p_end[2] - p_start[2])**2)
-        return dist_m < self.parking_dist_m
+
+        if now - anchor_time < self.stationary_confirm_seconds:
+            track['is_stationary'] = False
+            return False
+
+        if track.get('parking_stationary_since') is None:
+            track['parking_stationary_since'] = anchor_time
+        track['is_stationary'] = True
+        return True
+
+    @staticmethod
+    def _reset_parking_state(track):
+        track.pop('parking_anchor', None)
+        track['parking_stationary_since'] = None
+        track['parking_reported'] = False
+        track['is_stationary'] = False
+
+    def _parking_event_due(self, tid, now) -> bool:
+        track = self.tracks[tid]
+        stationary_since = track.get('parking_stationary_since')
+        return bool(
+            track.get('is_stationary')
+            and stationary_since is not None
+            and now - stationary_since >= self.parking_limit
+            and not track.get('parking_reported', False)
+        )
+
+    def _classify_traffic_state(self, vehicle_count, stopped_ratio) -> str:
+        threshold = max(int(self.congestion_threshold), 1)
+        if vehicle_count >= threshold and stopped_ratio >= 0.5:
+            return "拥堵"
+        slow_count_threshold = max(3, math.ceil(threshold * 0.5))
+        if vehicle_count >= slow_count_threshold and stopped_ratio >= 0.25:
+            return "缓行"
+        return "畅通"
 
 
     @staticmethod
@@ -454,19 +577,11 @@ class AnomalyDetector:
             current_lane.get("name", selected_id) if current_lane else selected_id,
         )
 
-    def _update_flow_state(
-        self, tid, spatial_rules, frame_size, timestamp, has_lanes
-    ) -> bool:
+    def _update_flow_state(self, tid, spatial_rules, frame_size, timestamp) -> bool:
         """Count a stable track once when it crosses its lane's hidden gate."""
         track = self.tracks[tid]
         if track.get("flow_counted") or track.get("observations", 0) < 3:
             return False
-
-        # Compatibility for cameras not configured yet: count only after the
-        # track is stable, never from its fluctuating class label.
-        if not has_lanes:
-            track["flow_counted"] = True
-            return True
 
         lane_id = track.get("stable_lane_id")
         lane = lane_by_id(spatial_rules, lane_id)
@@ -625,18 +740,6 @@ class AnomalyDetector:
         dot = (dx * lane_vector[0]) + (dy * lane_vector[1])
         return dot < -0.5 * mag # Significant opposing component
 
-    def _check_parking(self, tid, now) -> bool:
-        track = self.tracks[tid]
-        duration = now - track['first_seen']
-        if duration < self.parking_limit: return False
-        
-        # Check if displacement is small
-        p_start = track['history'][0]
-        p_end = track['history'][-1]
-        dist = math.sqrt((p_end[1]-p_start[1])**2 + (p_end[2]-p_start[2])**2)
-        
-        return dist < 50 # Moved less than 50px in total duration
-
     def _trigger(
         self, key, type, title, desc, ts, bbox=None, stats=None,
         event_code=None,
@@ -769,10 +872,14 @@ class AnomalyDetector:
                     "stats:cameras:active", {str(self.device_id): timestamp}
                 )
 
-                # A. Today's total flow. Each camera emits only confirmed gate
-                # crossings; the global key aggregates all camera totals.
+                # A. Today's flow. Keep both the camera-scoped count used by
+                # dashboard drill-down and the existing system total used by
+                # the historical flow endpoint.
                 today_str = datetime.now().strftime("%Y-%m-%d")
                 for tid in new_flow_ids:
+                    redis_client.incr(
+                        f"{self.redis_stats_prefix}:flow:{today_str}"
+                    )
                     redis_client.incr(f"stats:flow:{today_str}")
 
                     spd = flow_speeds.get(tid, 0)
@@ -782,8 +889,13 @@ class AnomalyDetector:
                         redis_client.ltrim(speed_key, 0, 99)
                         redis_client.expire(speed_key, 120)
 
-                # B. Congestion & Alerts (Set current state)
-                cong_level = min(len(current_ids) / 20.0, 1.0) * 10 # Scale 0-10
+                # B. Congestion & Alerts (Set current state). Congestion now
+                # combines density with continuously stationary vehicles.
+                density = min(
+                    len(current_ids) / max(float(self.congestion_threshold), 1.0),
+                    1.0,
+                )
+                cong_level = (density * 0.4 + self.current_stopped_ratio * 0.6) * 10
                 redis_client.set(
                     f"{self.redis_stats_prefix}:congestion",
                     f"{cong_level:.1f}",
@@ -818,6 +930,23 @@ class AnomalyDetector:
         Return real-time stats. Uses Redis if available, otherwise falls back to local memory.
         """
         from app.core.database import redis_client
+
+        if not self.analytics_configured:
+            return {
+                "current_count": 0,
+                "violations": empty_violation_counts(),
+                "traffic_states": {
+                    TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING]: 0,
+                },
+                "today_flow": 0,
+                "avg_speed": 0,
+                "congestion": 0,
+                "active_alerts": 0,
+                "stopped_count": 0,
+                "stopped_ratio": 0.0,
+                "traffic_state": "未配置区域",
+                "analytics_configured": False,
+            }
         
         # 1. Local Memory Calculation (Fallback)
         # Calculate speed from the current 1-minute window
@@ -836,7 +965,13 @@ class AnomalyDetector:
         # But for now, let's just use what we have.
         local_flow = self.total_flow_accumulator + current_window_flow
         
-        local_cong = min(self.current_vehicle_count / 20.0, 1.0) * 10
+        local_density = min(
+            self.current_vehicle_count / max(float(self.congestion_threshold), 1.0),
+            1.0,
+        )
+        local_cong = (
+            local_density * 0.4 + self.current_stopped_ratio * 0.6
+        ) * 10
         local_alerts = len(self.cooldowns) // 2
         
         # Initialize final variables
@@ -849,46 +984,29 @@ class AnomalyDetector:
         if redis_client:
             try:
                 today_str = datetime.now().strftime("%Y-%m-%d")
-                r_flow = redis_client.get(f"stats:flow:{today_str}")
-                if r_flow is not None: flow = int(r_flow)
-                
-                # Aggregate camera-scoped real-time values. The dashboard is
-                # system-wide, so every camera should return the same global
-                # view instead of the last writer's values.
-                now = time.time()
-                redis_client.zremrangebyscore(
-                    "stats:cameras:active", "-inf", now - 30.0
+                r_flow = redis_client.get(
+                    f"{self.redis_stats_prefix}:flow:{today_str}"
                 )
-                active_camera_ids = redis_client.zrange(
-                    "stats:cameras:active", 0, -1
-                ) or [str(self.device_id)]
+                if r_flow is not None: flow = int(r_flow)
 
-                all_speeds = []
-                congestion_values = []
-                alert_values = []
-                for camera_id in active_camera_ids:
-                    prefix = f"stats:camera:{camera_id}"
-                    camera_speeds = redis_client.lrange(
-                        f"{prefix}:speeds:recent", 0, -1
-                    ) or []
-                    all_speeds.extend(float(value) for value in camera_speeds)
+                camera_speeds = redis_client.lrange(
+                    f"{self.redis_stats_prefix}:speeds:recent", 0, -1
+                ) or []
+                if camera_speeds:
+                    speed_values = [float(value) for value in camera_speeds]
+                    speed = sum(speed_values) / len(speed_values)
 
-                    camera_congestion = redis_client.get(f"{prefix}:congestion")
-                    if camera_congestion is not None:
-                        congestion_values.append(float(camera_congestion))
+                camera_congestion = redis_client.get(
+                    f"{self.redis_stats_prefix}:congestion"
+                )
+                if camera_congestion is not None:
+                    cong = float(camera_congestion)
 
-                    camera_alerts = redis_client.get(f"{prefix}:alerts")
-                    if camera_alerts is not None:
-                        alert_values.append(int(camera_alerts))
-
-                if all_speeds:
-                    speed = sum(all_speeds) / len(all_speeds)
-                if congestion_values:
-                    # Surface the most congested active camera in the global
-                    # dashboard instead of hiding it in an average.
-                    cong = max(congestion_values)
-                if alert_values:
-                    alerts = sum(alert_values)
+                camera_alerts = redis_client.get(
+                    f"{self.redis_stats_prefix}:alerts"
+                )
+                if camera_alerts is not None:
+                    alerts = int(camera_alerts)
                 
             except Exception as e:
                 # Silently fail back to local
@@ -909,7 +1027,11 @@ class AnomalyDetector:
             "today_flow": flow,
             "avg_speed": speed if speed > 1 else 0, # Filter noise
             "congestion": cong,
-            "active_alerts": alerts
+            "active_alerts": alerts,
+            "stopped_count": self.current_stopped_count,
+            "stopped_ratio": self.current_stopped_ratio,
+            "traffic_state": self.traffic_state,
+            "analytics_configured": True,
         }
 
 # Singleton

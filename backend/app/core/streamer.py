@@ -245,8 +245,15 @@ class DemoStatsSimulator:
                 "count": sim_count,
                 "speed": f"{int(speed)} km/h",
                 "level": level,
+                "traffic_state": {
+                    "Free": "畅通", "Busy": "缓行", "Jam": "拥堵"
+                }.get(level, "畅通"),
+                "stopped_count": 0,
+                "stopped_ratio": 0.0,
+                "analytics_configured": True,
                 "violations": ws_violations,
                 "today_flow": display_flow,
+                "flow_scope": "system",
                 "flow_rate": flow_rate,
                 "congestion": round(cong, 2),
                 "active_alerts": active_alerts,
@@ -1104,7 +1111,7 @@ class StreamManager:
                 })
 
             # ── DEMO 模式：用模拟统计数据覆盖真实数据 ──
-            if demo_sim and ai_enabled:
+            if demo_sim and ai_enabled and g_stats.get("analytics_configured", False):
                 demo_stats = demo_sim.get_stats(len(final_detections), device_id=cam_id)
                 broadcast_stats = demo_stats
 
@@ -1118,8 +1125,14 @@ class StreamManager:
                     "speed": f"{int(g_stats['avg_speed'])} km/h",
                     "violations": g_stats['violations'],
                     "today_flow": int(g_stats['today_flow']),
+                    "flow_scope": "camera",
                     "congestion": float(g_stats['congestion']),
                     "active_alerts": int(g_stats['active_alerts']),
+                    "stopped_count": int(g_stats['stopped_count']),
+                    "stopped_ratio": float(g_stats['stopped_ratio']),
+                    "traffic_state": g_stats['traffic_state'],
+                    "level": g_stats['traffic_state'],
+                    "analytics_configured": bool(g_stats['analytics_configured']),
                 }
 
             payload = {
