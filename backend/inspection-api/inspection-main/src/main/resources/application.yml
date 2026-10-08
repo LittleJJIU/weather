@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: inspection-service
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL:jdbc:mysql://localhost:3306/crack?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowMultiQueries=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  servlet:
+    multipart:
+      max-file-size: ${APP_MAX_FILE_SIZE:50MB}
+      max-request-size: ${APP_MAX_REQUEST_SIZE:500MB}
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/*Mapper.xml
+  type-aliases-package: com.swjtu.inspection.po
+  configuration:
+    map-underscore-to-camel-case: true
+
+server:
+  port: ${SERVER_PORT:8081}
+
+app:
+  upload-dir: ${APP_UPLOAD_DIR:./data/uploads}
+
+## 日志配置
+logging:
+  config: classpath:logback-spring.xml
+  level:
+    com.swjtu.inspection: info

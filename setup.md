@@ -1,5 +1,7 @@
 # 项目快速配置与启动
 
+本文聚焦 backend/weather-api 的 Windows 配置；全系统架构、机器狗服务与统一启动方法见 [README](README.md)。
+
 适用环境：Windows 10/11、PowerShell、Miniconda、MySQL 8.0、Node.js 18+。
 
 项目目录示例：
@@ -25,14 +27,14 @@ conda activate weather
 
 ## 2. 安装后端与 YOLO 推理依赖
 
-项目现在直接使用 `backend/models/2Ddetect/best.pt`，不再安装或加载 Faster R-CNN。
+项目现在直接使用 `backend/weather-api/models/2Ddetect/best.pt`，不再安装或加载 Faster R-CNN。
 `detector` 目录仅作为原始模型交付包保留，后端运行不再依赖它，可以删除。
 为避免 `ultralytics` 自动安装错误的 PyTorch 构建，必须先安装 PyTorch，
-再安装 `backend/requirements.txt`。
+再安装 `backend/weather-api/requirements.txt`。
 
 ```powershell
 conda activate weather
-cd E:\system\weather\backend
+cd E:\system\weather\backend\weather-api
 python -m pip install --upgrade pip setuptools wheel
 ```
 
@@ -57,7 +59,7 @@ python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url https://down
 ### 2.3 安装其余依赖
 
 ```powershell
-cd E:\system\weather\backend
+cd E:\system\weather\backend\weather-api
 python -m pip install -r requirements.txt
 ```
 
@@ -91,7 +93,7 @@ python -m pip install -e .\metadrive-main
 
 安装并启动 MySQL 8.0，默认端口使用 `3306`。
 
-首次配置时将 `backend/.env.example` 复制为 `backend/.env`，再编辑本机配置；已有 `.env` 不要覆盖。每人用下面的命令生成自己的 `SECRET_KEY`，不要把 `.env` 提交到 Git：
+首次配置时将 `backend/weather-api/.env.example` 复制为 `backend/weather-api/.env`，再编辑本机配置；已有 `.env` 不要覆盖。每人用下面的命令生成自己的 `SECRET_KEY`，不要把 `.env` 提交到 Git：
 
 ```powershell
 python -c "import secrets; print(secrets.token_hex(32))"
@@ -109,8 +111,8 @@ REDIS_PORT=6379
 
 INFERENCE_SERVER_URL=http://127.0.0.1:8000
 INFERENCE_PROVIDER=yolo
-INFERENCE_MODEL_PATH=backend/models/2Ddetect/best.pt
-INFERENCE_CLASSES_PATH=backend/models/2Ddetect/classes.yaml
+INFERENCE_MODEL_PATH=backend/weather-api/models/2Ddetect/best.pt
+INFERENCE_CLASSES_PATH=backend/weather-api/models/2Ddetect/classes.yaml
 INFERENCE_DEVICE=
 INFERENCE_CONF_THRESHOLD=0.25
 INFERENCE_IMAGE_SIZE=1280
@@ -141,7 +143,7 @@ Test-NetConnection localhost -Port 3306
 
 ```powershell
 conda activate weather
-cd E:\system\weather\backend
+cd E:\system\weather\backend\weather-api
 
 python create_db.py
 python -c "from app.core.database import init_db; init_db()"
@@ -185,7 +187,7 @@ npm.cmd ci
 
 ```powershell
 conda activate weather
-cd E:\system\weather\backend
+cd E:\system\weather\backend\weather-api
 python inference_server.py --host 127.0.0.1 --port 8000
 ```
 
@@ -227,7 +229,7 @@ curl.exe -X POST `
 
 ```powershell
 conda activate weather
-cd E:\system\weather\backend
+cd E:\system\weather\backend\weather-api
 python run_server.py
 ```
 
@@ -235,7 +237,7 @@ python run_server.py
 
 ```powershell
 conda activate weather
-cd E:\system\weather\backend
+cd E:\system\weather\backend\weather-api
 $env:DEMO_MODE = "1"
 python run_server.py
 ```
@@ -283,7 +285,7 @@ AI 调度：开启
 
 ```powershell
 conda activate weather
-cd E:\system\weather\backend
+cd E:\system\weather\backend\weather-api
 python generate_demo_data.py
 ```
 
@@ -292,18 +294,18 @@ python generate_demo_data.py
 ## 8. 快速排错
 
 推理健康检查显示 `missing_model`：确认
-`E:\system\weather\backend\models\2Ddetect\best.pt` 存在，或修改
+`E:\system\weather\backend\weather-api\models\2Ddetect\best.pt` 存在，或修改
 `INFERENCE_MODEL_PATH`。该运行时权重已被 `.gitignore` 例外规则纳入版本控制；
-其 SHA-256 记录在 `backend/models/2Ddetect/SHA256SUMS`。
+其 SHA-256 记录在 `backend/weather-api/models/2Ddetect/SHA256SUMS`。
 
 推理时报类别不一致：确认权重类别与
-`backend/models/2Ddetect/classes.yaml` 完全一致。服务会主动拒绝加载类别表不匹配的权重，
+`backend/weather-api/models/2Ddetect/classes.yaml` 完全一致。服务会主动拒绝加载类别表不匹配的权重，
 避免把类别 ID 错误映射到异常规则。
 
 显存不足：降低 `INFERENCE_IMAGE_SIZE`（例如 `640`），或暂时设置
 `INFERENCE_DEVICE=cpu`。
 
-MySQL 报 `1045 Access denied`：检查 `backend/.env` 中的 root 密码。
+MySQL 报 `1045 Access denied`：检查 `backend/weather-api/.env` 中的 root 密码。
 
 bcrypt 报 72 字节错误：
 
