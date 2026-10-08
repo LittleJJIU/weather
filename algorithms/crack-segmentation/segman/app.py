@@ -1,0 +1,335 @@
+import base64
+import io
+import os
+import tempfile
+import threading
+from typing import Any, Dict, Tuple
+
+import cv2
+import numpy as np
+from flask import Flask, jsonify, request, send_file
+from flask_cors import CORS
+from werkzeug.utils import secure_filename
+
+
+SERVICE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.environ.get(
+    "SEGMAN_MODEL_PATH",
+    os.path.join(SERVICE_DIR, "models", "best_IoU.crack_iter_36000.pth"),
+)
+CONFIG_PATH = os.environ.get(
+    "SEGMAN_CONFIG_PATH",
+    os.path.join(SERVICE_DIR, "configs", "segman_s_omi30k.py"),
+)
+# Relative overrides are service-relative, independent of the caller's cwd.
+if not os.path.isabs(MODEL_PATH):
+    MODEL_PATH = os.path.join(SERVICE_DIR, MODEL_PATH)
+if not os.path.isabs(CONFIG_PATH):
+    CONFIG_PATH = os.path.join(SERVICE_DIR, CONFIG_PATH)
+DEVICE = os.environ.get("SEGMAN_DEVICE", "cuda:0")
+INPUT_SIZE = 256
+POSITIVE_CLASS = int(os.environ.get("SEGMAN_POSITIVE_CLASS", "1"))
+DANGER_WIDTH_PX = float(os.environ.get("SEGMAN_DANGER_WIDTH_PX", "20"))
+MAX_BATCH_SIZE = int(os.environ.get("SEGMAN_MAX_BATCH_SIZE", "10"))
+
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = (
+    int(os.environ.get("SEGMAN_MAX_UPLOAD_MB", "200")) * 1024 * 1024
+)
+CORS(app)
+
+_service = None
+_load_error = None
+_service_lock = threading.Lock()
+
+
+def decode_image(image_bytes: bytes) -> np.ndarray:
+    encoded = np.frombuffer(image_bytes, dtype=np.uint8)
+    image = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError("The uploaded file is not a readable image")
+    return image
+
+
+def estimate_widths(binary_mask: np.ndarray) -> Tuple[float, float]:
+    if not np.any(binary_mask):
+        return 0.0, 0.0
+    distance = cv2.distanceTransform(binary_mask, cv2.DIST_L2, 5)
+    widths = distance[binary_mask > 0] * 2.0
+    return round(float(np.max(widths)), 2), round(
+        float(np.percentile(widths, 10)), 2
+    )
+
+
+def render_overlay(image_bgr: np.ndarray, binary_mask: np.ndarray) -> str:
+    overlay = image_bgr.copy()
+    overlay[binary_mask > 0] = (0, 0, 255)
+    blended = cv2.addWeighted(image_bgr, 0.65, overlay, 0.35, 0)
+    ok, encoded = cv2.imencode(".png", blended)
+    if not ok:
+        raise ValueError("Failed to encode segmentation result")
+    payload = base64.b64encode(encoded.tobytes()).decode("ascii")
+    return f"data:image/png;base64,{payload}"
+
+
+def build_result(image_bgr: np.ndarray, label_map: np.ndarray) -> Dict[str, Any]:
+    binary = (label_map == POSITIVE_CLASS).astype(np.uint8)
+    binary = cv2.resize(
+        binary,
+        (image_bgr.shape[1], image_bgr.shape[0]),
+        interpolation=cv2.INTER_NEAREST,
+    )
+    max_width, min_width = estimate_widths(binary)
+    if max_width == 0:
+        crack_type = "无裂缝"
+    elif max_width >= DANGER_WIDTH_PX:
+        crack_type = "危险裂缝"
+    else:
+        crack_type = "普通裂缝"
+    return {
+        "segmented_image": render_overlay(image_bgr, binary),
+        "max_width": max_width,
+        "min_width": min_width,
+        "width_unit": "px",
+        "type": crack_type,
+        "crack_pixels": int(np.count_nonzero(binary)),
+    }
+
+
+def decode_rendered_image(data_url: str) -> np.ndarray:
+    try:
+        payload = data_url.split(",", 1)[1]
+        encoded = np.frombuffer(base64.b64decode(payload), dtype=np.uint8)
+        image = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
+    except (IndexError, ValueError) as exc:
+        raise ValueError("Invalid rendered segmentation image") from exc
+    if image is None:
+        raise ValueError("Failed to decode rendered segmentation image")
+    return image
+
+
+class SegMANService:
+    def __init__(self, config_path: str, model_path: str, device: str):
+        import torch
+
+        if not os.path.isfile(config_path):
+            raise FileNotFoundError(
+                f"SegMAN config not found: {config_path}. Set SEGMAN_CONFIG_PATH."
+            )
+        if not os.path.isfile(model_path):
+            raise FileNotFoundError(
+                f"SegMAN checkpoint not found: {model_path}. Copy "
+                "best_IoU.crack_iter_36000.pth into models/ or set "
+                "SEGMAN_MODEL_PATH."
+            )
+        if not device.startswith("cuda"):
+            raise RuntimeError(
+                "SegMAN-S requires an NVIDIA CUDA device because its official "
+                "NATTEN and selective-scan operators are CUDA extensions."
+            )
+        if not torch.cuda.is_available():
+            raise RuntimeError(
+                "SEGMAN_DEVICE requests CUDA, but PyTorch cannot access a CUDA GPU."
+            )
+
+        try:
+            from mmseg.apis import inference_segmentor, init_segmentor
+        except (ImportError, OSError) as exc:
+            raise RuntimeError(
+                "SegMAN runtime dependencies are unavailable. Run "
+                "./install_gpu.sh in algorithms/crack-segmentation/segman on a CUDA host."
+            ) from exc
+
+        self.model_path = os.path.abspath(model_path)
+        self.config_path = os.path.abspath(config_path)
+        self.device = device
+        self.input_size = INPUT_SIZE
+        self._inference_segmentor = inference_segmentor
+        self._infer_lock = threading.Lock()
+        self.model = init_segmentor(
+            self.config_path,
+            self.model_path,
+            device=self.device,
+            CLASSES=("background", "crack"),
+            PALETTE=[[0, 0, 0], [255, 0, 0]],
+        )
+
+    def infer_array(self, original: np.ndarray) -> Dict[str, Any]:
+        model_image = cv2.resize(
+            original,
+            (self.input_size, self.input_size),
+            interpolation=cv2.INTER_LINEAR,
+        )
+        with self._infer_lock:
+            output = self._inference_segmentor(self.model, model_image)
+        if not output:
+            raise RuntimeError("SegMAN returned no segmentation result")
+        label_map = np.asarray(output[0], dtype=np.uint8)
+        if label_map.ndim != 2:
+            raise RuntimeError(
+                f"Unexpected SegMAN output shape: {label_map.shape}"
+            )
+        return build_result(original, label_map)
+
+    def infer(self, image_bytes: bytes) -> Dict[str, Any]:
+        return self.infer_array(decode_image(image_bytes))
+
+    def runtime_info(self) -> Dict[str, Any]:
+        return {
+            "backend": "pytorch-mmseg",
+            "architecture": "SegMAN-S",
+            "device": self.device,
+            "config": self.config_path,
+            "input_size": [self.input_size, self.input_size],
+        }
+
+
+def get_service() -> SegMANService:
+    global _service, _load_error
+    if _service is None:
+        with _service_lock:
+            if _service is None:
+                try:
+                    _service = SegMANService(CONFIG_PATH, MODEL_PATH, DEVICE)
+                    _load_error = None
+                except Exception as exc:
+                    _load_error = str(exc)
+                    raise
+    return _service
+
+
+def error_response(exc: Exception, status: int = 500):
+    app.logger.exception("SegMAN request failed")
+    return jsonify({"error": str(exc)}), status
+
+
+@app.get("/health")
+def health():
+    try:
+        service = get_service()
+        return jsonify(
+            {
+                "status": "ok",
+                "model": service.model_path,
+                **service.runtime_info(),
+            }
+        )
+    except Exception as exc:
+        return jsonify({"status": "not_ready", "error": str(exc)}), 503
+
+
+@app.post("/upload_image")
+def upload_image():
+    file = request.files.get("file")
+    if file is None or not file.filename:
+        return jsonify({"error": "multipart field 'file' is required"}), 400
+    try:
+        return jsonify(get_service().infer(file.read()))
+    except ValueError as exc:
+        return error_response(exc, 400)
+    except Exception as exc:
+        return error_response(exc)
+
+
+@app.post("/upload_batch")
+def upload_batch():
+    files = request.files.getlist("files")
+    if not files:
+        return jsonify({"error": "multipart field 'files' is required"}), 400
+    if len(files) > MAX_BATCH_SIZE:
+        return jsonify({"error": f"At most {MAX_BATCH_SIZE} images are allowed"}), 400
+    try:
+        results = []
+        service = get_service()
+        for file in files:
+            result = service.infer(file.read())
+            result["image"] = result.pop("segmented_image")
+            result["filename"] = file.filename
+            results.append(result)
+        return jsonify({"results": results})
+    except ValueError as exc:
+        return error_response(exc, 400)
+    except Exception as exc:
+        return error_response(exc)
+
+
+@app.post("/upload_video")
+def upload_video():
+    file = request.files.get("file")
+    if file is None or not file.filename:
+        return jsonify({"error": "multipart field 'file' is required"}), 400
+
+    safe_name = secure_filename(file.filename) or "inspection_video.mp4"
+    stem, suffix = os.path.splitext(safe_name)
+    input_suffix = suffix or ".mp4"
+    download_name = f"{stem or 'inspection_video'}_segmented.mp4"
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="segman-video-") as temp_dir:
+            input_path = os.path.join(temp_dir, f"input{input_suffix}")
+            output_path = os.path.join(temp_dir, "segmented.mp4")
+            file.save(input_path)
+
+            capture = cv2.VideoCapture(input_path)
+            if not capture.isOpened():
+                raise ValueError("The uploaded file is not a readable video")
+
+            width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+            height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            fps = capture.get(cv2.CAP_PROP_FPS)
+            if width <= 0 or height <= 0:
+                capture.release()
+                raise ValueError("The uploaded video has invalid dimensions")
+            if not fps or fps <= 0:
+                fps = 25.0
+
+            writer = cv2.VideoWriter(
+                output_path,
+                cv2.VideoWriter_fourcc(*"mp4v"),
+                fps,
+                (width, height),
+            )
+            if not writer.isOpened():
+                capture.release()
+                raise RuntimeError("Failed to initialize the MP4 video writer")
+
+            processed_frames = 0
+            service = get_service()
+            try:
+                while True:
+                    ok, frame = capture.read()
+                    if not ok:
+                        break
+                    result = service.infer_array(frame)
+                    segmented_frame = decode_rendered_image(
+                        result["segmented_image"]
+                    )
+                    writer.write(segmented_frame)
+                    processed_frames += 1
+            finally:
+                capture.release()
+                writer.release()
+
+            if processed_frames == 0:
+                raise ValueError("The uploaded video contains no readable frames")
+            with open(output_path, "rb") as output_file:
+                video_bytes = output_file.read()
+
+        return send_file(
+            io.BytesIO(video_bytes),
+            mimetype="video/mp4",
+            as_attachment=True,
+            download_name=download_name,
+        )
+    except ValueError as exc:
+        return error_response(exc, 400)
+    except Exception as exc:
+        return error_response(exc)
+
+
+if __name__ == "__main__":
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", "5001")),
+        debug=False,
+    )

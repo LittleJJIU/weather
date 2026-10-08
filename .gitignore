@@ -1,4 +1,5 @@
 # Local environments and secrets
+.env
 .venv/
 venv/
 **/.env
@@ -11,38 +12,64 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-backend/.ultralytics/
+.cache/
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+backend/weather-api/.ultralytics/
+
+# Java / Maven; retain wrapper jars and vendor SDK libraries
+target/
+*.class
 
 # Frontend dependencies and builds
-frontend/node_modules/
+node_modules/
 frontend/dist/
+frontend/.vite/
+frontend/coverage/
+
+# Local CMake build trees; retain SDK source, libraries, binaries, and vendor docs
+/robot/unitree-go1/UnitreecameraSDK/build/
+/robot/unitree-go1/UnitreecameraSDK/build1/
 
 # Runtime uploads, generated media, and logs
-backend/uploads/
-backend/static/uploads/
-backend/static/videos/generated/
-backend/app/static/events/
-backend/app/static/videos/generated/
+uploads/
+logs/
+backend/weather-api/static/videos/generated/
+backend/weather-api/app/static/events/
+backend/weather-api/app/static/videos/generated/
 *.log
-backend/anomaly_config.json
-backend/detection_config.json
-backend/detection_config.json.tmp
-backend/camera_rules.json
-backend/camera_rules.json.tmp
+*.pid
+*.pid.lock
+backend/weather-api/anomaly_config.json
+backend/weather-api/app/anomaly_config.json
+backend/weather-api/app/anomaly_config.json.tmp
+backend/weather-api/detection_config.json
+backend/weather-api/detection_config.json.tmp
+backend/weather-api/camera_rules.json
+backend/weather-api/camera_rules.json.tmp
 
 # Local model weights and checkpoints
 *.pt
 *.pth
+*.ckpt
 *.onnx
 
-# Runtime detector shipped with the backend (20 MB). Training checkpoints stay ignored.
-!backend/models/2Ddetect/best.pt
-
-# Original detector delivery/training bundle; runtime uses backend/models instead.
+# Original detector delivery/training bundle; runtime uses weather-api/models.
 detector/
+
+# One-off integration snapshots, retained locally
+/docs/git-status.txt
+/docs/source-tree.txt
 
 # Editor and OS metadata
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
