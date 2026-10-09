@@ -84,6 +84,7 @@ class EventBase(BaseModel):
     title: str
     description: Optional[str] = None
     snapshot_path: Optional[str] = None
+    video_path: Optional[str] = None
     meta_data: Optional[Dict[str, Any]] = None
 
 class EventCreate(EventBase):

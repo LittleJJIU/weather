@@ -17,14 +17,16 @@ import random
 import threading
 import time
 from datetime import datetime
+from types import SimpleNamespace
 from typing import Dict, List, Optional
 
 from PIL import Image, ImageDraw, ImageFont
 
 from app.core.perception import PerceptionEngine
 from app.core.ws import manager as ws_manager
-from app.core.rules import AnomalyDetector
+from app.core.rules import AnomalyDetector, anomaly_config
 from app.core.detection_settings import get_detection_profile
+from app.core.event_clips import EventClipRecorder
 from app.core.event_types import (
     CONGESTION_WARNING,
     ILLEGAL_LANE_CHANGE,
@@ -260,10 +262,10 @@ class DemoStatsSimulator:
             }
 
     def maybe_generate_alert(self, cam_id: str, cam_name: str,
-                              current_frame=None) -> list:
+                              clip_recorder=None) -> list:
         """
         随机生成模拟告警，频率适中（全局约 60-120 秒一次）。
-        current_frame: 当前 display_frame (numpy BGR)，用于截取真实截图。
+        clip_recorder: 当前摄像头的事件视频缓冲器。
         """
         with self._data_lock:
             now = time.time()
@@ -283,13 +285,7 @@ class DemoStatsSimulator:
         count = random.randint(13, 22)
         desc = template["desc"].format(speed=speed, count=count)
 
-        # ── 截取当前帧作为快照 ──
-        snapshot_path = ""
-        if current_frame is not None and current_frame.size > 0:
-            snapshot_path = self._save_frame_snapshot(current_frame)
-
-        # 如果截图失败，跳过本次告警（不推送没有图的告警）
-        if not snapshot_path:
+        if clip_recorder is None:
             return []
 
         meta = {
@@ -301,10 +297,21 @@ class DemoStatsSimulator:
             "track_duration": round(random.uniform(3.0, 20.0), 1),
         }
 
+        evidence = SimpleNamespace(
+            video_path=None,
+            snapshot_path=None,
+            meta_data=meta,
+            type=template["type"],
+            title=template["title"],
+            description=desc,
+            timestamp=datetime.now(),
+        )
+        clip_recorder.prepare_event_clip([evidence])
+
         # ── 先写入 DB，拿到真实 ID ──
         db_id = self._save_alert_to_db(cam_id, template["type"],
                                         template["title"], desc,
-                                        snapshot_path, meta)
+                                        evidence.video_path, evidence.meta_data)
 
         alert = {
             "id": db_id,
@@ -313,34 +320,18 @@ class DemoStatsSimulator:
             "type": template["type"],
             "title": template["title"],
             "description": desc,
-            "snapshot_path": snapshot_path,
+            "snapshot_path": None,
+            "video_path": evidence.video_path,
             "tag": "Alert",
             "location": cam_name,
             "device_id": cam_id,
             "status": "pending",
-            "meta_data": meta,
+            "meta_data": evidence.meta_data,
         }
 
         return [alert]
 
-    def _save_frame_snapshot(self, frame) -> str:
-        """将当前视频帧保存为事件快照 jpg"""
-        try:
-            import cv2 as _cv2
-            save_dir = os.path.join(
-                os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                "static", "events"
-            )
-            os.makedirs(save_dir, exist_ok=True)
-            filename = f"demo_{int(time.time()*1000)}_{random.randint(100,999)}.jpg"
-            filepath = os.path.join(save_dir, filename)
-            _cv2.imwrite(filepath, frame, [int(_cv2.IMWRITE_JPEG_QUALITY), 85])
-            return f"/static/events/{filename}"
-        except Exception as e:
-            print(f"[DemoStats] Snapshot save error: {e}")
-            return ""
-
-    def _save_alert_to_db(self, cam_id, etype, title, desc, snapshot, meta) -> int:
+    def _save_alert_to_db(self, cam_id, etype, title, desc, video_path, meta) -> int:
         """将告警写入 DB 并返回真实 ID"""
         try:
             from app.core.database import SessionLocal
@@ -353,7 +344,8 @@ class DemoStatsSimulator:
                     title=title,
                     description=desc,
                     timestamp=datetime.now(),
-                    snapshot_path=snapshot,
+                    snapshot_path=None,
+                    video_path=video_path,
                     meta_data=meta,
                     status="pending",
                 )
@@ -587,6 +579,7 @@ class StreamManager:
         self.running = False
         self.lock = threading.Lock()
         self.main_loop = None
+        self._last_loaded_device_count: Optional[int] = None
         # 工作线程列表（用于 stop 时等待）
         self._threads: List[threading.Thread] = []
 
@@ -599,7 +592,7 @@ class StreamManager:
         self.running = True
 
         devices = self._load_devices(db)
-        if not devices:
+        if not devices and (db is None or self._last_loaded_device_count == 0):
             print("[StreamManager] No devices found. Loading default demo streams.")
             devices = self._default_devices()
 
@@ -684,12 +677,15 @@ class StreamManager:
         if db is None:
             return []
         try:
-            db_devices = db.query(DeviceModel).filter(
-                DeviceModel.status != "maintenance"
-            ).all()
+            db_devices = db.query(DeviceModel).all()
+            self._last_loaded_device_count = len(db_devices)
 
             result = []
             for i, dev in enumerate(db_devices):
+                # Only explicitly online devices are allowed to open streams,
+                # run inference, or contribute traffic/event statistics.
+                if str(dev.status or "").strip().lower() != "online":
+                    continue
                 video_path = dev.video_path or ""
                 result.append({
                     "cam_id": dev.id,
@@ -701,6 +697,7 @@ class StreamManager:
                 })
             return result
         except Exception as e:
+            self._last_loaded_device_count = None
             print(f"[StreamManager] DB read failed: {e}")
             return []
 
@@ -886,11 +883,20 @@ class StreamManager:
         # The first emitted frame and each playback-cycle boundary must clear
         # any overlay retained by the browser from an older stream state.
         force_clear_detections = True
+        # Evidence clips retain the latest completed inference overlay while
+        # the next inference is in flight, matching the monitor UI behaviour.
+        clip_detections = []
 
         loop_mode = True  # 是否循环播放
         # 目标显示帧率：不超过此值，以免远超推理速度导致帧-框漂移
         target_fps = float(os.getenv("STREAM_FPS", "8"))
         target_duration = 1.0 / target_fps
+        clip_recorder = EventClipRecorder(
+            cam_id,
+            target_fps,
+            pre_seconds=anomaly_config.get("event_clip_pre_seconds", 5.0),
+            post_seconds=anomaly_config.get("event_clip_post_seconds", 5.0),
+        )
 
         while self.running:
             if cam_id not in self.streams:
@@ -949,6 +955,8 @@ class StreamManager:
                             inf_worker.reset_stream()
                             tracker.reset()
                             rule_engine.deactivate()
+                            clip_recorder.reset_prebuffer()
+                            clip_detections = []
                             force_clear_detections = True
                             continue
                         else:
@@ -993,6 +1001,7 @@ class StreamManager:
                         final_detections = tracker.update(
                             new_detections, frame=display_frame
                         )
+                        clip_detections = final_detections
                     else:
                         # Advance the tracker only for frames that were actually
                         # inferred. This keeps ByteTrack's buffer measured in
@@ -1010,6 +1019,7 @@ class StreamManager:
                         tracker.reset()
                         rule_engine.deactivate()
                     final_detections = []
+                    clip_detections = []
                     display_frame = small_frame.copy()
                 previous_ai_enabled = ai_enabled
 
@@ -1020,7 +1030,20 @@ class StreamManager:
                         pending_frames.pop(k, None)
 
                 # 规则引擎：异常事件检测
-                if ai_enabled and has_new_inference:
+                # Buffer the current frame before evaluating rules. Event
+                # creation waits for a complete pre-roll so configured clip
+                # durations are not shortened during camera startup.
+                clip_recorder.configure(
+                    anomaly_config.get("event_clip_pre_seconds", 5.0),
+                    anomaly_config.get("event_clip_post_seconds", 5.0),
+                )
+                clip_recorder.add_frame(display_frame, clip_detections)
+
+                if (
+                    ai_enabled
+                    and has_new_inference
+                    and clip_recorder.pre_roll_ready()
+                ):
                     triggered_events = rule_engine.update(
                         final_detections,
                         time.time(),
@@ -1030,31 +1053,10 @@ class StreamManager:
                     triggered_events = []
 
                 # --- 6. 处理事件快照 ---
+                # The displayed frame enters the compressed pre-roll before
+                # an event is scheduled, so the trigger moment is preserved.
                 if triggered_events:
-                    save_dir = os.path.join(
-                        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        "static",
-                        "events",
-                    )
-                    os.makedirs(save_dir, exist_ok=True)
-                    for evt in triggered_events:
-                        filename = f"event_{int(time.time()*1000)}_{random.randint(100,999)}.jpg"
-                        filepath = os.path.join(save_dir, filename)
-                        snapshot_frame = display_frame.copy()
-                        if evt.meta_data and 'bbox' in evt.meta_data:
-                            box = evt.meta_data['bbox']
-                            if box and len(box) == 4:
-                                x1, y1, x2, y2 = map(int, box)
-                                overlay = snapshot_frame.copy()
-                                cv2.rectangle(overlay, (x1, y1), (x2, y2), (0, 0, 255), -1)
-                                cv2.addWeighted(overlay, 0.3, snapshot_frame, 0.7, 0, snapshot_frame)
-                                cv2.rectangle(snapshot_frame, (x1, y1), (x2, y2), (0, 255, 255), 2)
-                        # 标注事件标题（中文）
-                        label_y = max(y1 - 24, 2) if 'y1' in dir() else 10
-                        label_x = x1 if 'x1' in dir() else 10
-                        put_cn_text(snapshot_frame, f"[{evt.title}]", (label_x, label_y), color=(255, 255, 0), size=16)
-                        cv2.imwrite(filepath, snapshot_frame)
-                        evt.snapshot_path = f"/static/events/{filename}"
+                    clip_recorder.prepare_event_clip(triggered_events)
 
             except Exception as e:
                 print(f"[StreamWorker] Error in {cam_id}: {e}")
@@ -1109,6 +1111,7 @@ class StreamManager:
                     "title": e.title,
                     "description": e.description,
                     "snapshot_path": e.snapshot_path,
+                    "video_path": e.video_path,
                     "tag": "Alert",
                 })
 
@@ -1119,7 +1122,7 @@ class StreamManager:
 
                 # 生成模拟告警事件（传入当前帧用于截图）
                 demo_alerts = demo_sim.maybe_generate_alert(
-                    cam_id, cam_name, current_frame=display_frame)
+                    cam_id, cam_name, clip_recorder=clip_recorder)
                 ws_events.extend(demo_alerts)
             else:
                 broadcast_stats = {
@@ -1168,6 +1171,7 @@ class StreamManager:
             if elapsed < target_duration:
                 time.sleep(target_duration - elapsed)
 
+        clip_recorder.close()
         inf_worker.running = False
         print(f"[StreamWorker] Stopped: {cam_id}")
 

@@ -50,6 +50,8 @@ class AnomalySettings(BaseModel):
     parking_limit: Optional[float] = None
     congestion_threshold: Optional[int] = None
     trigger_cooldown: Optional[float] = None
+    event_clip_pre_seconds: Optional[float] = Field(None, ge=0, le=30)
+    event_clip_post_seconds: Optional[float] = Field(None, ge=1, le=120)
 
 
 @router.get("/anomaly")

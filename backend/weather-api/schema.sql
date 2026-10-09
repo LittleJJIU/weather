@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS `events` (
   `description`   VARCHAR(500) DEFAULT NULL,
   `timestamp`     DATETIME     DEFAULT CURRENT_TIMESTAMP,
   `snapshot_path` VARCHAR(255) DEFAULT NULL,
+  `video_path`    VARCHAR(500) DEFAULT NULL,
   `meta_data`     JSON         DEFAULT NULL,
   `status`        VARCHAR(20)  DEFAULT 'pending' COMMENT 'pending, confirmed, ignored',
   PRIMARY KEY (`id`),

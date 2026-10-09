@@ -32,6 +32,7 @@ async def start_redis_subscriber():
                         device_id=data.get("deviceId", ""),
                         timestamp=datetime.now(),
                         snapshot_path=data.get("snapshotPath", ""),
+                        video_path=data.get("videoPath"),
                         meta_data=data.get("metaData", {}),
                     )
                     db.add(db_event)

@@ -19,6 +19,8 @@ bcrypt==4.0.1
 # Install the appropriate torch/torchvision build first (see ../setup.md).
 numpy==1.26.4
 opencv-python==4.11.0.86
+# Bundles FFmpeg so event evidence uses browser-compatible H.264 on Windows.
+imageio-ffmpeg==0.6.0
 PyYAML==6.0.3
 ultralytics==8.4.156
 # Ultralytics ByteTrack linear assignment backend.

@@ -133,6 +133,13 @@ if not os.path.exists(uploads_dir):
     os.makedirs(uploads_dir)
 app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
 
+# Event evidence is a local dataset, separate from application static assets.
+# Database rows store /datasets/... URLs while files stay outside app/static.
+datasets_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../datasets"))
+if not os.path.exists(datasets_dir):
+    os.makedirs(datasets_dir)
+app.mount("/datasets", StaticFiles(directory=datasets_dir), name="datasets")
+
 @app.get("/")
 def root():
     return {"message": "MetaWebSystem backend running"}

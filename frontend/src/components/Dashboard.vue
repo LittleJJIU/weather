@@ -185,7 +185,17 @@
                 >
                    <!-- Thumbnail -->
                    <div class="ev-thumb">
-                       <img v-if="ev.snapshot_path" :src="ev.snapshot_path" class="ev-img" loading="lazy" @error="(e: any) => { e.target.style.display='none'; }" />
+                       <video
+                           v-if="ev.video_path"
+                           :src="ev.video_path"
+                           class="ev-img"
+                           muted
+                           playsinline
+                           preload="metadata"
+                           @error="retryEventVideo"
+                           @loadedmetadata="markEventVideoReady"
+                       ></video>
+                       <img v-else-if="ev.snapshot_path" :src="ev.snapshot_path" class="ev-img" loading="lazy" @error="(e: any) => { e.target.style.display='none'; }" />
                        <div v-else class="ev-img-placeholder">
                            <component :is="IconMap.Picture" style="width:16px; opacity:0.5;"/>
                        </div>
@@ -245,15 +255,25 @@
                      <!-- 左：截图区 -->
                      <div class="ed-left">
                          <div class="ed-snapshot-wrap">
+                             <video
+                                 v-if="currentEvent.video_path"
+                                 :src="currentEvent.video_path"
+                                 class="ed-snap-img"
+                                 controls
+                                 playsinline
+                                 preload="metadata"
+                                  @error="retryEventVideo"
+                                  @loadedmetadata="markEventVideoReady"
+                             ></video>
                              <img
-                                 v-if="currentEvent.snapshot_path"
+                                 v-else-if="currentEvent.snapshot_path"
                                  :src="currentEvent.snapshot_path"
                                  class="ed-snap-img"
                                  alt="事件截图"
                              />
                              <div v-else class="ed-snap-empty">
-                                 <component :is="IconMap.Camera" style="width:40px; opacity:0.3;" />
-                                 <span>暂无截图</span>
+                                 <component :is="IconMap.VideoCamera" style="width:40px; opacity:0.3;" />
+                                 <span>暂无事件视频</span>
                              </div>
                              <!-- 类型角标 -->
                              <div class="ed-snap-tag" :class="currentEvent.type">
@@ -567,7 +587,7 @@ const getVideoSrc = (d: any) => {
         const encodedFilename = encodeURIComponent(filename);
         // 设备管理上传的视频由主后端 /uploads 挂载；仓库内置演示视频
         // 仍由 Vite 的 /videos 目录提供。
-        if (normalizedPath.includes('/uploads/device_videos/')) {
+        if (normalizedPath.includes('uploads/device_videos/')) {
             return `/uploads/device_videos/${encodedFilename}`;
         }
         return `/videos/${encodedFilename}`;
@@ -625,6 +645,30 @@ const isOnWall = (id: string | number) => camFeeds.value.some(c => String(c.id) 
 
 // Mock Events
 const events = ref<any[]>([]);
+
+// An event is published immediately, while its post-event footage is still
+// being collected and encoded. Retry the same URL with cache busting so an
+// initial 404 does not leave the video element permanently stuck at 0:00.
+const eventVideoRetries = new WeakMap<HTMLVideoElement, number>();
+const retryEventVideo = (event: Event) => {
+    const video = event.currentTarget as HTMLVideoElement;
+    const attempt = eventVideoRetries.get(video) ?? 0;
+    if (attempt >= 40) return;
+    eventVideoRetries.set(video, attempt + 1);
+    window.setTimeout(() => {
+        if (!video.isConnected) return;
+        const source = video.dataset.eventVideoSource || video.getAttribute('src');
+        if (!source) return;
+        video.dataset.eventVideoSource = source;
+        const retryUrl = new URL(source, window.location.href);
+        retryUrl.searchParams.set('_clip_retry', String(Date.now()));
+        video.src = retryUrl.toString();
+        video.load();
+    }, 3000);
+};
+const markEventVideoReady = (event: Event) => {
+    eventVideoRetries.delete(event.currentTarget as HTMLVideoElement);
+};
 
 const loadViolationStats = async () => {
    try {

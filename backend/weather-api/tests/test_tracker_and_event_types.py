@@ -29,12 +29,25 @@ class EventDefinitionTests(unittest.TestCase):
 
     def test_parking_rule_creates_parking_event(self):
         original_config = copy.deepcopy(anomaly_config)
-        detector = AnomalyDetector(device_id="test-camera")
-        detector._update_stats = lambda *args, **kwargs: None
         detection = {
             "track_id": 1,
             "class": "car",
             "bbox": [100, 100, 180, 180],
+        }
+        lane_rules = {
+            "regions": [{
+                "id": "lane-1",
+                "name": "test lane",
+                "type": "lane",
+                "enabled": True,
+                "points": [
+                    {"x": 0.0, "y": 0.0},
+                    {"x": 1.0, "y": 0.0},
+                    {"x": 1.0, "y": 1.0},
+                    {"x": 0.0, "y": 1.0},
+                ],
+            }],
+            "lines": [],
         }
         try:
             anomaly_config.update({
@@ -45,10 +58,12 @@ class EventDefinitionTests(unittest.TestCase):
                 "detect_congestion": False,
                 "parking_limit": 1.0,
             })
-            with patch(
-                "app.core.detection_settings.get_detection_profile",
-                return_value={"analytics_classes": ["car"]},
+            with patch("app.core.rules.get_camera_rules", return_value=lane_rules), patch(
+                    "app.core.detection_settings.get_detection_profile",
+                    return_value={"analytics_classes": ["car"]},
             ):
+                detector = AnomalyDetector(device_id="test-camera")
+                detector._update_stats = lambda *args, **kwargs: None
                 self.assertEqual(detector.update([detection], 100.0), [])
                 events = detector.update([detection], 102.0)
             self.assertEqual(len(events), 1)
@@ -68,6 +83,7 @@ class EventDefinitionTests(unittest.TestCase):
             title="违规变道",
             description="车辆长时间停滞（超过 30 秒）",
             snapshot_path=None,
+            video_path=None,
             meta_data=None,
             timestamp=datetime.now(),
             status="pending",

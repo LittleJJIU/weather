@@ -38,6 +38,8 @@ anomaly_config = {
     "parking_limit": 30.0,
     "congestion_threshold": 12,
     "trigger_cooldown": 5.0,
+    "event_clip_pre_seconds": 5.0,
+    "event_clip_post_seconds": 5.0,
 }
 
 class AnomalyDetector:
@@ -71,6 +73,10 @@ class AnomalyDetector:
         
         # Debounce: { track_id+event_type: last_trigger_time }
         self.cooldowns = {}
+        # A continuously true rule is one incident, regardless of how long it
+        # remains true. Values are the most recent timestamps at which the
+        # condition was observed true.
+        self.active_violations = {}
         self.trigger_cooldown = 5.0
         self.current_vehicle_count = 0
         self.current_stopped_count = 0
@@ -91,6 +97,7 @@ class AnomalyDetector:
         """Clear transient tracking/stat state when this camera's AI is off."""
         self.tracks.clear()
         self.cooldowns.clear()
+        self.active_violations.clear()
         self.current_vehicle_count = 0
         self.current_stopped_count = 0
         self.current_stopped_ratio = 0.0
@@ -355,7 +362,7 @@ class AnomalyDetector:
                 triggered_events.append(evt)
                 self.traffic_state_counters[congestion_title] += 1
 
-
+        self._expire_inactive_violations(timestamp)
 
         if time.time() - self.last_cleanup > 10:
             self.tracks = {k:v for k,v in self.tracks.items() if k in current_ids}
@@ -744,11 +751,43 @@ class AnomalyDetector:
         self, key, type, title, desc, ts, bbox=None, stats=None,
         event_code=None,
     ) -> Event:
+        incident_key = (str(key), str(event_code or title))
+        if incident_key in self.active_violations:
+            # Refresh while the rule remains continuously true, but never
+            # create another DB event or evidence clip for the same incident.
+            self.active_violations[incident_key]["last_true"] = ts
+            if bbox:
+                self.active_violations[incident_key]["bbox"] = list(bbox)
+            return None
+
+        # ByteTrack can occasionally assign a replacement ID after a brief
+        # detection loss. Transfer a nearby active incident to the new ID
+        # instead of generating a second event/video for the same vehicle.
+        incident_code = incident_key[1]
+        if bbox:
+            for active_key, state in list(self.active_violations.items()):
+                if active_key[1] != incident_code:
+                    continue
+                if ts - state["last_true"] >= max(1.0, self.trigger_cooldown):
+                    continue
+                if not self._boxes_are_spatially_continuous(state.get("bbox"), bbox):
+                    continue
+                self.active_violations.pop(active_key, None)
+                self.active_violations[incident_key] = {
+                    "last_true": ts,
+                    "bbox": list(bbox),
+                }
+                return None
+
         k = f"{key}_{title}"
         if k in self.cooldowns and ts - self.cooldowns[k] < self.trigger_cooldown:
             return None
             
         self.cooldowns[k] = ts
+        self.active_violations[incident_key] = {
+            "last_true": ts,
+            "bbox": list(bbox) if bbox else None,
+        }
         
         meta = {"trigger_val": key}
         if event_code:
@@ -763,8 +802,40 @@ class AnomalyDetector:
             description=desc,
             timestamp=datetime.fromtimestamp(ts),
             meta_data=meta,
-            snapshot_path="/static/snapshots/alert_mock.jpg" # Placeholder
+            snapshot_path=None,
+            video_path=None,
         )
+
+    def _expire_inactive_violations(self, timestamp: float) -> None:
+        """Re-arm a rule only after its condition has stayed false."""
+        rearm_seconds = max(1.0, float(self.trigger_cooldown))
+        self.active_violations = {
+            key: state
+            for key, state in self.active_violations.items()
+            if timestamp - state["last_true"] < rearm_seconds
+        }
+
+    @staticmethod
+    def _boxes_are_spatially_continuous(previous, current) -> bool:
+        if not previous or not current or len(previous) != 4 or len(current) != 4:
+            return False
+        ax1, ay1, ax2, ay2 = (float(value) for value in previous)
+        bx1, by1, bx2, by2 = (float(value) for value in current)
+        intersection_width = max(0.0, min(ax2, bx2) - max(ax1, bx1))
+        intersection_height = max(0.0, min(ay2, by2) - max(ay1, by1))
+        intersection = intersection_width * intersection_height
+        area_a = max(0.0, ax2 - ax1) * max(0.0, ay2 - ay1)
+        area_b = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
+        union = area_a + area_b - intersection
+        if union > 0 and intersection / union >= 0.15:
+            return True
+
+        center_distance = math.hypot(
+            ((ax1 + ax2) - (bx1 + bx2)) / 2.0,
+            ((ay1 + ay2) - (by1 + by2)) / 2.0,
+        )
+        scale = max(math.hypot(ax2 - ax1, ay2 - ay1), math.hypot(bx2 - bx1, by2 - by1))
+        return scale > 0 and center_distance <= scale * 1.5
 
     # ---------------------------------------------------------
     # Persistence
@@ -811,6 +882,7 @@ class AnomalyDetector:
                         "description": e.description,
                         "timestamp": timestamp_iso, # Java Jackson handles ISO chars
                         "snapshotPath": e.snapshot_path,
+                        "videoPath": e.video_path,
                         "metaData": e.meta_data,
                         
                         # Legacy fields for Frontend (if still using Redis List directly)
@@ -903,7 +975,7 @@ class AnomalyDetector:
                 )
                 
                 # Active Alerts Count
-                active_alerts = len(self.cooldowns) // 2 
+                active_alerts = len(self.active_violations)
                 redis_client.set(
                     f"{self.redis_stats_prefix}:alerts",
                     active_alerts,
@@ -972,7 +1044,7 @@ class AnomalyDetector:
         local_cong = (
             local_density * 0.4 + self.current_stopped_ratio * 0.6
         ) * 10
-        local_alerts = len(self.cooldowns) // 2
+        local_alerts = len(self.active_violations)
         
         # Initialize final variables
         flow = local_flow

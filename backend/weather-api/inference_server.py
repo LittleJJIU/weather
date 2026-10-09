@@ -6,9 +6,11 @@ task-aware contract for future segmentation and 3D providers.
 """
 
 import argparse
+import asyncio
 import base64
 import binascii
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
@@ -359,4 +361,16 @@ if __name__ == "__main__":
     model_path = _configured_path("INFERENCE_MODEL_PATH", DEFAULT_MODEL_PATH)
     print(f"[InferenceServer] Model: {model_path}")
     print("[InferenceServer] Model loading is lazy (first inference request)")
-    uvicorn.run(app, host=args.host, port=args.port, reload=args.reload)
+    # This service never launches asyncio subprocesses.  On Windows the
+    # selector loop is more stable for Uvicorn socket accepts and avoids the
+    # Proactor WinError 64 failure seen after client disconnects/reconnects.
+    if sys.platform == "win32":
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        print("[InferenceServer] WindowsSelectorEventLoopPolicy enabled")
+    uvicorn.run(
+        app,
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+        loop="asyncio",
+    )
