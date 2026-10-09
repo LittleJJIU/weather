@@ -6,7 +6,7 @@ export interface ViolationType {
   aliases: string[];
 }
 
-// Keep this list aligned with backend/app/core/event_types.py.
+// Keep this list aligned with backend/weather-api/app/core/event_types.py.
 export const VIOLATION_TYPES: ViolationType[] = [
   {
     code: 'speeding',
