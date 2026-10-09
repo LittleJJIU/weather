@@ -29,3 +29,6 @@ INFERENCE_CLASSES_PATH=backend/weather-api/models/2Ddetect/classes.yaml
 
 注意：如果现有环境中的 torch 和 CUDA 已可正常使用，不要重新安装 torch。
 只有 torch 缺失或 CUDA 不可用时，才按照 setup.md 的 GPU/CPU 对应命令安装。
+
+2026/10/6
+更新weather环境python -m pip install -r .\backend\weather-api\requirements.txt

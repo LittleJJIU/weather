@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => {
         '/api/v1': 'http://localhost:8002',
         '/static': 'http://localhost:8002',
         '/uploads': 'http://localhost:8002',
+        '/datasets': 'http://localhost:8002',
         '/robot-api': {
           target: robotBackend,
           changeOrigin: true,

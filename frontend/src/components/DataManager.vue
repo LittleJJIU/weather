@@ -176,17 +176,27 @@
               </button>
             </div>
 
-            <!-- 截图 -->
+            <!-- 事件证据：新事件使用视频，旧记录兼容截图 -->
             <div class="drawer-snapshot">
+              <video
+                v-if="detail.video_path"
+                :src="detail.video_path"
+                class="drawer-snap-img"
+                controls
+                playsinline
+                preload="metadata"
+                @error="retryEventVideo"
+                @loadedmetadata="markEventVideoReady"
+              ></video>
               <img
-                v-if="detail.snapshot_path"
+                v-else-if="detail.snapshot_path"
                 :src="detail.snapshot_path"
                 class="drawer-snap-img"
                 alt="事件截图"
               />
               <div v-else class="drawer-snap-empty">
-                <el-icon style="font-size:32px; opacity:0.25;"><Picture /></el-icon>
-                <span>暂无截图</span>
+                <el-icon style="font-size:32px; opacity:0.25;"><VideoCamera /></el-icon>
+                <span>暂无事件视频</span>
               </div>
             </div>
 
@@ -321,9 +331,34 @@ interface Event {
   id: number; timestamp: string; type: string;
   title: string; device_id: string; description: string;
   status?: string; meta_data?: any;
+  snapshot_path?: string; video_path?: string;
 }
 
 const events = ref<Event[]>([]);
+const eventVideoRetries = new WeakMap<HTMLVideoElement, number>();
+
+// Event rows can arrive before post-event recording has finished. A bounded
+// retry lets the same drawer recover from the temporary 404 automatically.
+const retryEventVideo = (event: globalThis.Event) => {
+  const video = event.currentTarget as HTMLVideoElement;
+  const attempt = eventVideoRetries.get(video) ?? 0;
+  if (attempt >= 40) return;
+  eventVideoRetries.set(video, attempt + 1);
+  window.setTimeout(() => {
+    if (!video.isConnected) return;
+    const source = video.dataset.eventVideoSource || video.getAttribute('src');
+    if (!source) return;
+    video.dataset.eventVideoSource = source;
+    const retryUrl = new URL(source, window.location.href);
+    retryUrl.searchParams.set('_clip_retry', String(Date.now()));
+    video.src = retryUrl.toString();
+    video.load();
+  }, 3000);
+};
+
+const markEventVideoReady = (event: globalThis.Event) => {
+  eventVideoRetries.delete(event.currentTarget as HTMLVideoElement);
+};
 const loading = ref(false);
 const bulkLoading = ref(false);
 const search = ref('');

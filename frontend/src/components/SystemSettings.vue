@@ -161,6 +161,33 @@
             </div>
           </div>
 
+          <!-- Event evidence video -->
+          <div class="threshold-section" :class="{ disabled: !anomaly.enabled }">
+            <div class="ts-header">事件证据录像</div>
+            <div class="form-row">
+              <div class="form-group">
+                <div class="fg-label">事件发生前录像 (秒)</div>
+                <div class="fg-hint">使用内存环形缓冲保留事件触发前的画面</div>
+                <el-input-number
+                  v-model="anomaly.event_clip_pre_seconds"
+                  :min="0" :max="30" :step="1"
+                  :disabled="!anomaly.enabled"
+                  class="sci-fi-number full-width"
+                />
+              </div>
+              <div class="form-group">
+                <div class="fg-label">事件发生后录像 (秒)</div>
+                <div class="fg-hint">事件触发后继续保存的画面时长</div>
+                <el-input-number
+                  v-model="anomaly.event_clip_post_seconds"
+                  :min="1" :max="120" :step="1"
+                  :disabled="!anomaly.enabled"
+                  class="sci-fi-number full-width"
+                />
+              </div>
+            </div>
+          </div>
+
           <!-- Status Indicator -->
           <div class="anomaly-status" :class="anomaly.enabled ? 'active' : 'inactive'">
             <span class="as-dot"></span>
@@ -392,6 +419,8 @@ const anomaly = reactive({
   parking_limit: 30,
   congestion_threshold: 12,
   trigger_cooldown: 5,
+  event_clip_pre_seconds: 5,
+  event_clip_post_seconds: 5,
 });
 const anomalyLoaded = ref(false);
 
@@ -654,6 +683,8 @@ function resetConfig() {
       parking_limit: 30,
       congestion_threshold: 12,
       trigger_cooldown: 5,
+      event_clip_pre_seconds: 5,
+      event_clip_post_seconds: 5,
     });
     ElMessage.info('异常检测配置已重置为默认值（点击保存生效）');
     return;

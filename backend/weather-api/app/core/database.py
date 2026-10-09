@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from dotenv import load_dotenv
@@ -74,4 +74,13 @@ def get_db():
 def init_db():
     from app.models import models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    # create_all() does not add columns to an existing table.  Keep upgrades
+    # compatible with databases created before event video evidence existed.
+    columns = {column["name"] for column in inspect(engine).get_columns("events")}
+    if "video_path" not in columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE events ADD COLUMN video_path VARCHAR(500) NULL")
+            )
+        print("Database migration applied: events.video_path")
     print("Database tables initialized.")
