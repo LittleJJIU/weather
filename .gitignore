@@ -39,6 +39,7 @@ logs/
 backend/weather-api/static/videos/generated/
 backend/weather-api/app/static/events/
 backend/weather-api/app/static/videos/generated/
+backend/weather-api/datasets/
 *.log
 *.pid
 *.pid.lock

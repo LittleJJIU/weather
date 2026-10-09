@@ -18,6 +18,7 @@ from app.core.event_types import (
     ILLEGAL_LANE_CHANGE,
     ILLEGAL_PARKING,
     VIOLATION_EVENT_TITLES,
+    WRONG_WAY,
 )
 from app.core.rules import AnomalyDetector, anomaly_config
 
@@ -74,6 +75,66 @@ class CameraRulePersistenceTests(unittest.TestCase):
 
 
 class CameraRuleEngineTests(unittest.TestCase):
+    def test_continuous_violation_does_not_retrigger_after_cooldown(self):
+        detector = AnomalyDetector("camera-a")
+        detector.trigger_cooldown = 2.0
+        title = VIOLATION_EVENT_TITLES[WRONG_WAY]
+
+        first = detector._trigger(
+            7, "danger", title, "wrong way", 100.0, event_code=WRONG_WAY
+        )
+        repeated = detector._trigger(
+            7, "danger", title, "wrong way", 110.0, event_code=WRONG_WAY
+        )
+
+        self.assertIsNotNone(first)
+        self.assertIsNone(repeated)
+
+        # Once the condition has remained false long enough, a later incident
+        # from the same track may be reported again.
+        detector._expire_inactive_violations(113.0)
+        rearmed = detector._trigger(
+            7, "danger", title, "wrong way", 113.0, event_code=WRONG_WAY
+        )
+        self.assertIsNotNone(rearmed)
+
+    def test_track_id_change_keeps_one_spatially_continuous_incident(self):
+        detector = AnomalyDetector("camera-a")
+        detector.trigger_cooldown = 5.0
+        title = VIOLATION_EVENT_TITLES[WRONG_WAY]
+
+        first = detector._trigger(
+            7,
+            "danger",
+            title,
+            "wrong way",
+            100.0,
+            bbox=[100, 100, 180, 170],
+            event_code=WRONG_WAY,
+        )
+        replacement_track = detector._trigger(
+            99,
+            "danger",
+            title,
+            "wrong way",
+            101.0,
+            bbox=[108, 102, 188, 172],
+            event_code=WRONG_WAY,
+        )
+        other_vehicle = detector._trigger(
+            100,
+            "danger",
+            title,
+            "wrong way",
+            101.0,
+            bbox=[400, 100, 480, 170],
+            event_code=WRONG_WAY,
+        )
+
+        self.assertIsNotNone(first)
+        self.assertIsNone(replacement_track)
+        self.assertIsNotNone(other_vehicle)
+
     def setUp(self):
         self.original_config = copy.deepcopy(anomaly_config)
         anomaly_config.update({

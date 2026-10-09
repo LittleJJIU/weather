@@ -61,6 +61,7 @@ class Event(Base):
     description = Column(String(500), nullable=True)
     timestamp = Column(DateTime, default=datetime.now, index=True)
     snapshot_path = Column(String(255), nullable=True)
+    video_path = Column(String(500), nullable=True)
     meta_data = Column(JSON, nullable=True) # Speed, plates, etc.
     status = Column(String(20), default="pending")  # pending, confirmed, ignored
 

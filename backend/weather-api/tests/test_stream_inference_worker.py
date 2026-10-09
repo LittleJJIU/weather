@@ -3,10 +3,12 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.core.streamer import InferenceWorker
+from app.core.streamer import InferenceWorker, StreamManager
 
 
 class _ControlledPerception:
@@ -63,6 +65,57 @@ class InferenceWorkerResetTests(unittest.TestCase):
                 return result
             time.sleep(0.01)
         self.fail("inference result was not produced before timeout")
+
+
+class _DeviceQuery:
+    def __init__(self, devices):
+        self.devices = devices
+
+    def all(self):
+        return self.devices
+
+
+class _DeviceDb:
+    def __init__(self, devices):
+        self.devices = devices
+
+    def query(self, _model):
+        return _DeviceQuery(self.devices)
+
+
+class StreamManagerDeviceStatusTests(unittest.TestCase):
+    @staticmethod
+    def _device(device_id, status):
+        return SimpleNamespace(
+            id=device_id,
+            name=device_id,
+            status=status,
+            video_path=f"{device_id}.mp4",
+            ai_enabled=True,
+            model_type="2d",
+        )
+
+    def test_only_online_devices_are_loaded(self):
+        manager = StreamManager()
+        devices = manager._load_devices(_DeviceDb([
+            self._device("online", "online"),
+            self._device("offline", "offline"),
+            self._device("maintenance", "maintenance"),
+        ]))
+
+        self.assertEqual([item["cam_id"] for item in devices], ["online"])
+        self.assertEqual(manager._last_loaded_device_count, 3)
+
+    def test_offline_devices_do_not_enable_default_demo_streams(self):
+        manager = StreamManager()
+        manager._default_devices = Mock(return_value=[{"cam_id": "demo"}])
+        manager._start_device_stream = Mock()
+
+        manager.start(_DeviceDb([self._device("offline", "offline")]))
+
+        manager._default_devices.assert_not_called()
+        manager._start_device_stream.assert_not_called()
+        manager.running = False
 
 
 if __name__ == "__main__":

@@ -129,6 +129,7 @@ async def create_event(event: EventCreate, db: Session = Depends(get_db)):
         device_id=event.device_id,
         timestamp=event.timestamp or datetime.now(),
         snapshot_path=event.snapshot_path,
+        video_path=event.video_path,
         meta_data=event.meta_data,
         status="pending",
     )
