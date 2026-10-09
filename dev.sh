@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+set -uo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 CONDA_ROOT="/DATACENTER2/zhengying.xian/software/miniconda3"
 
@@ -9,6 +11,14 @@ SEGMAN_ENV="${CONDA_ROOT}/envs/segman"
 
 export WEATHER_PYTHON="${WEATHER_ENV}/bin/python"
 export SEGMAN_PYTHON="${SEGMAN_ENV}/bin/python"
+
+DEV_START_TIMEOUT="${DEV_START_TIMEOUT:-120}"
+START_FAILURES=0
+
+if [[ ! "${DEV_START_TIMEOUT}" =~ ^[1-9][0-9]*$ ]]; then
+    echo "[ERROR] DEV_START_TIMEOUT must be a positive integer" >&2
+    exit 2
+fi
 
 
 # ============================================================
@@ -50,6 +60,141 @@ port_in_use() {
     return 1
 }
 
+process_alive() {
+    local pid="$1"
+    local state
+
+    kill -0 "${pid}" 2>/dev/null || return 1
+    state="$(ps -o stat= -p "${pid}" 2>/dev/null || true)"
+    [[ -n "${state}" && "${state}" != Z* ]]
+}
+
+process_matches_service() {
+    local pid="$1"
+    local expected_command="$2"
+    local process_cwd
+    local process_command
+
+    process_cwd="$(readlink -f "/proc/${pid}/cwd" 2>/dev/null || true)"
+    process_command="$(ps -o args= -p "${pid}" 2>/dev/null || true)"
+
+    case "${process_cwd}" in
+        "${PROJECT_ROOT}"|"${PROJECT_ROOT}"/*)
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+
+    [[ "${process_command}" =~ ${expected_command} ]]
+}
+
+collect_process_tree() {
+    local root_pid="$1"
+
+    ps -eo pid=,ppid= | awk -v root="${root_pid}" '
+        {
+            pid[count]=$1
+            parent[$1]=$2
+            count++
+        }
+        END {
+            included[root]=1
+            for (pass=0; pass<count; pass++) {
+                changed=0
+                for (i=0; i<count; i++) {
+                    if (!included[pid[i]] && included[parent[pid[i]]]) {
+                        included[pid[i]]=1
+                        changed=1
+                    }
+                }
+                if (!changed) break
+            }
+            for (i=0; i<count; i++) {
+                if (included[pid[i]]) print pid[i]
+            }
+        }
+    '
+}
+
+collect_process_group() {
+    local pgid="$1"
+
+    ps -eo pid=,pgid=,stat= | awk -v pgid="${pgid}" '
+        $2 == pgid && $3 !~ /^Z/ { print $1 }
+    '
+}
+
+process_list_matches_service() {
+    local expected_command="$1"
+    shift
+
+    local pid
+    for pid in "$@"; do
+        if process_matches_service "${pid}" "${expected_command}"; then
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+managed_service_running() {
+    local recorded_pid="$1"
+    local expected_command="$2"
+    local -a candidates=()
+
+    mapfile -t candidates < <(collect_process_group "${recorded_pid}")
+    if (( ${#candidates[@]} > 0 )) && \
+       process_list_matches_service "${expected_command}" "${candidates[@]}"; then
+        return 0
+    fi
+
+    if process_alive "${recorded_pid}"; then
+        mapfile -t candidates < <(collect_process_tree "${recorded_pid}")
+        if process_list_matches_service "${expected_command}" "${candidates[@]}"; then
+            return 0
+        fi
+    fi
+
+    return 1
+}
+
+started_service_alive() {
+    local recorded_pid="$1"
+    local -a group_members=()
+
+    if process_alive "${recorded_pid}"; then
+        return 0
+    fi
+
+    # A process group may remain alive after its original leader exits.
+    mapfile -t group_members < <(collect_process_group "${recorded_pid}")
+    (( ${#group_members[@]} > 0 ))
+}
+
+stop_started_process() {
+    local pid="$1"
+    local pgid
+    local -a processes=()
+
+    mapfile -t processes < <(collect_process_group "${pid}")
+    pgid="$(ps -o pgid= -p "${pid}" 2>/dev/null | tr -d ' ' || true)"
+    if [[ "${pgid}" == "${pid}" || ${#processes[@]} -gt 0 ]]; then
+        kill -TERM -- "-${pid}" 2>/dev/null || true
+        sleep 1
+        kill -KILL -- "-${pid}" 2>/dev/null || true
+        return
+    fi
+
+    mapfile -t processes < <(collect_process_tree "${pid}")
+    if (( ${#processes[@]} > 0 )); then
+        kill -TERM "${processes[@]}" 2>/dev/null || true
+        sleep 1
+        kill -KILL "${processes[@]}" 2>/dev/null || true
+    fi
+}
+
 # ============================================================
 # 后台启动服务
 #
@@ -58,6 +203,7 @@ port_in_use() {
 #   $2 端口
 #   $3 PID 文件
 #   $4 日志文件
+#   $5 用于校验进程归属的命令正则
 #   后面的内容为启动命令
 # ============================================================
 
@@ -66,8 +212,11 @@ start_service() {
     local port="$2"
     local pid_file="${PID_DIR}/$3"
     local log_file="${LOG_DIR}/$4"
+    local expected_command="$5"
+    local pid
+    local deadline
 
-    shift 4
+    shift 5
 
     # --------------------------------------------------------
     # 先检查已有 PID
@@ -75,9 +224,10 @@ start_service() {
 
     if [[ -f "${pid_file}" ]]; then
         local old_pid
-        old_pid="$(cat "${pid_file}")"
+        old_pid="$(<"${pid_file}")"
 
-        if kill -0 "${old_pid}" 2>/dev/null; then
+        if [[ "${old_pid}" =~ ^[1-9][0-9]*$ ]] && \
+           managed_service_running "${old_pid}" "${expected_command}"; then
             echo "[SKIP] ${name} already running (PID ${old_pid})"
             return
         else
@@ -101,25 +251,46 @@ start_service() {
 
     echo "[START] ${name} ..."
 
+    # When setsid is available, each service gets its own session/process
+    # group. The fallback remains compatible with stop.sh's tree mode.
     (
         cd "${PROJECT_ROOT}"
-        "$@"
+        if command -v setsid >/dev/null 2>&1; then
+            exec setsid "$@"
+        else
+            exec "$@"
+        fi
     ) > "${log_file}" 2>&1 &
 
-    local pid=$!
+    pid=$!
 
     echo "${pid}" > "${pid_file}"
 
-    # 等待一下，检查进程有没有立即退出
-    sleep 1
+    deadline=$((SECONDS + DEV_START_TIMEOUT))
+    while (( SECONDS < deadline )); do
+        if port_in_use "${port}"; then
+            echo "[OK] ${name} started and is listening on port ${port} (PID ${pid})"
+            return
+        fi
 
-    if kill -0 "${pid}" 2>/dev/null; then
-        echo "[OK] ${name} started (PID ${pid})"
-    else
-        echo "[ERROR] ${name} failed to start"
-        echo "        Check log: ${log_file}"
-        rm -f "${pid_file}"
-    fi
+        # This PID was created by this function, so existence is sufficient
+        # here. Command matching during exec would introduce a startup race.
+        if ! started_service_alive "${pid}"; then
+            echo "[ERROR] ${name} exited before port ${port} became ready"
+            echo "        Check log: ${log_file}"
+            rm -f -- "${pid_file}"
+            START_FAILURES=$((START_FAILURES + 1))
+            return
+        fi
+
+        sleep 0.2
+    done
+
+    echo "[ERROR] ${name} did not listen on port ${port} within ${DEV_START_TIMEOUT}s"
+    echo "        Check log: ${log_file}"
+    stop_started_process "${pid}"
+    rm -f -- "${pid_file}"
+    START_FAILURES=$((START_FAILURES + 1))
 }
 
 
@@ -158,6 +329,7 @@ start_service \
     "8002" \
     "weather-api.pid" \
     "weather-api.log" \
+    '(^|[[:space:]/])(start-weather-backend\.sh|run_server\.py)([[:space:]]|$)' \
     "${PROJECT_ROOT}/deploy/scripts/start-weather-backend.sh"
 
 echo
@@ -167,18 +339,13 @@ echo
 # 3. Inspection Spring Boot
 # ============================================================
 
-if command -v java >/dev/null 2>&1; then
-
-    start_service \
-        "Inspection API" \
-        "8081" \
-        "inspection-api.pid" \
-        "inspection-api.log" \
-        "${PROJECT_ROOT}/deploy/scripts/start-inspection-backend.sh"
-
-else
-    echo "[WARN] Java not found, skipping Inspection API"
-fi
+start_service \
+    "Inspection API" \
+    "8081" \
+    "inspection-api.pid" \
+    "inspection-api.log" \
+    '(start-inspection-backend\.sh|/mvnw([[:space:]]|$)|inspection-main[^[:space:]]*\.jar)' \
+    "${PROJECT_ROOT}/deploy/scripts/start-inspection-backend.sh"
 
 echo
 
@@ -194,11 +361,13 @@ if [[ -x "${SEGMAN_PYTHON}" ]]; then
         "5001" \
         "segman.pid" \
         "segman.log" \
+        '(^|[[:space:]/])(start-segman\.sh|check_checkpoint\.py|app\.py)([[:space:]]|$)' \
         "${PROJECT_ROOT}/deploy/scripts/start-segman.sh"
 
 else
     echo "[WARN] SegMAN Python not found:"
     echo "       ${SEGMAN_PYTHON}"
+    START_FAILURES=$((START_FAILURES + 1))
 fi
 
 echo
@@ -216,6 +385,7 @@ if [[ -x "${WEATHER_ENV}/bin/node" && -x "${WEATHER_ENV}/bin/npm" ]]; then
         "5173" \
         "frontend.pid" \
         "frontend.log" \
+        '(^|[[:space:]/])(npm([[:space:]]+run)?[[:space:]]+dev|vite)([[:space:]]|$)' \
         bash -c \
         "export PATH='${WEATHER_ENV}/bin':\"\$PATH\" && \
          cd '${PROJECT_ROOT}/frontend' && \
@@ -226,6 +396,7 @@ if [[ -x "${WEATHER_ENV}/bin/node" && -x "${WEATHER_ENV}/bin/npm" ]]; then
 else
     echo "[WARN] Node/npm not found in weather environment:"
     echo "       ${WEATHER_ENV}/bin"
+    START_FAILURES=$((START_FAILURES + 1))
 fi
 
 echo
@@ -263,20 +434,28 @@ done
 
 echo
 echo "Logs:"
-echo "  logs/weather-api.log"
-echo "  logs/inspection-api.log"
-echo "  logs/segman.log"
-echo "  logs/frontend.log"
+echo "  .runtime/logs/weather-api.log"
+echo "  .runtime/logs/inspection-api.log"
+echo "  .runtime/logs/segman.log"
+echo "  .runtime/logs/frontend.log"
 
 echo
 echo "Frontend:"
 echo "  http://<A6000-IP>:5173"
 
 echo
-echo "查看日志："
-echo "  tail -f logs/weather-api.log"
-echo "  tail -f logs/inspection-api.log"
-echo "  tail -f logs/segman.log"
-echo "  tail -f logs/frontend.log"
+echo "Stop services:"
+echo "  ./stop.sh"
 
 echo
+echo "查看日志："
+echo "  tail -f .runtime/logs/weather-api.log"
+echo "  tail -f .runtime/logs/inspection-api.log"
+echo "  tail -f .runtime/logs/segman.log"
+echo "  tail -f .runtime/logs/frontend.log"
+
+echo
+
+if (( START_FAILURES > 0 )); then
+    exit 1
+fi

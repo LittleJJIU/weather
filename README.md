@@ -74,6 +74,7 @@ weather/
 ├── metadrive-main/                   MetaDrive 仿真引擎
 │
 ├── dev.sh                            A6000 开发环境一键启动
+├── stop.sh                           停止 dev.sh 启动的开发服务
 ├── .env.example                      本地 Docker Compose 示例配置
 ├── setup.md                          Windows 配置说明
 ├── update.txt                        Windows 已有环境更新说明
@@ -363,13 +364,13 @@ dev.sh
 ## 首次设置权限
 
 ```bash
-chmod +x dev.sh
+chmod +x dev.sh stop.sh
 ```
 
 检查 Shell 语法：
 
 ```bash
-bash -n dev.sh
+bash -n dev.sh stop.sh
 ```
 
 没有输出表示语法检查通过。
@@ -402,6 +403,12 @@ cd /DATACENTER2/zhengying.xian/workspace/weather
 4. 启动 SegMAN-S :5001
 
 5. 启动 Vue Frontend :5173
+```
+
+每个服务使用独立进程组运行。`dev.sh` 会等待对应端口实际开始监听后再报告启动成功，默认最多等待 120 秒。如果首次 Maven 构建需要更长时间，可调整：
+
+```bash
+DEV_START_TIMEOUT=300 ./dev.sh
 ```
 
 A6000 已有 MySQL 服务，因此 `dev.sh`：
@@ -598,6 +605,24 @@ tail -f .runtime/logs/frontend.log
 ```
 
 这些 PID 用于判断由 `dev.sh` 启动的服务是否仍在运行。
+
+---
+
+# 一键停止
+
+停止 `dev.sh` 启动的前端、SegMAN、Inspection API 和 Weather API：
+
+```bash
+./stop.sh
+```
+
+`stop.sh` 会按启动的相反顺序停止各服务的整个进程组，并兼容旧版 `dev.sh` 创建的父子进程树。脚本先发送 `SIGTERM`，默认等待 10 秒；仍未退出时再发送 `SIGKILL`。可按需要调整等待时间：
+
+```bash
+STOP_TIMEOUT=20 ./stop.sh
+```
+
+脚本仅会停止由 `.runtime/pids/` 记录且与本项目匹配的进程，会清理无效或陈旧的 PID 文件。A6000 上的 MySQL 由服务器统一管理，`stop.sh` 不会停止 MySQL。
 
 ---
 
@@ -994,7 +1019,7 @@ python check_checkpoint.py
 检查：
 
 ```bash
-bash -n dev.sh
+bash -n dev.sh stop.sh
 ```
 
 以及：
