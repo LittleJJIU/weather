@@ -152,7 +152,7 @@ import {
 
 type UploadStatus = 'idle' | 'ready' | 'uploading' | 'processing' | 'completed' | 'error'
 type FileType = 'image' | 'video'
-type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'unsupported'
+type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'unsupported' | 'no-crack'
 
 const emit = defineEmits<{
   (event: 'alarm-synced'): void
@@ -187,6 +187,7 @@ const syncStatusText = computed(() => ({
   synced: '已同步到近期裂缝概览',
   error: syncError.value || '同步失败，可点击重新同步',
   unsupported: '当前结果暂不支持同步',
+  'no-crack': '未检测到裂缝，不生成告警',
 }[syncStatus.value]))
 const syncStatusIcon = computed(() => ({
   idle: IconMap.Connection,
@@ -194,6 +195,7 @@ const syncStatusIcon = computed(() => ({
   synced: IconMap.CircleCheck,
   error: IconMap.Warning,
   unsupported: IconMap.InfoFilled,
+  'no-crack': IconMap.CircleCheck,
 }[syncStatus.value]))
 
 const revokeUrl = (url: string) => {
@@ -294,6 +296,10 @@ const startAnalysis = async () => {
 
 const syncImageToAlarm = async () => {
   if (!imageResult.value || syncStatus.value === 'syncing') return
+  if (imageResult.value.crack_pixels === 0 || imageResult.value.type === '无裂缝') {
+    syncStatus.value = 'no-crack'
+    return
+  }
   syncStatus.value = 'syncing'
   syncError.value = ''
   try {

@@ -50,6 +50,8 @@ export interface RobotDevice {
   streamUrl?: string
   model?: string
   location?: string
+  cameraOnlineCount?: number
+  cameraCount?: number
 }
 
 export type PatrolMode = 'once' | 'loop'
@@ -101,12 +103,18 @@ const robotService = axios.create({
   timeout: 8000,
 })
 
+robotService.interceptors.request.use(config => {
+  const token = localStorage.getItem('token')
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+
 const robotAlgorithmService = axios.create({
   baseURL: '/robot-algorithm',
   timeout: 0,
 })
 
-export const robotRouteApiEnabled = import.meta.env.VITE_ROBOT_ROUTE_API_ENABLED === 'true'
+export const robotRouteApiEnabled = import.meta.env.VITE_ROBOT_ROUTE_API_ENABLED !== 'false'
 
 async function unwrap<T>(request: Promise<{ data: RobotApiResponse<T> }>): Promise<T> {
   const response = await request
@@ -138,9 +146,8 @@ export function updateRobotAlarmHandle(id: number, handle: 0 | 2): Promise<boole
 }
 
 /**
- * 预留的机器狗路线接口契约。
- * 默认不会调用；仅当 VITE_ROBOT_ROUTE_API_ENABLED=true 时由路线弹窗启用。
- * 机器狗端需要实现对应的 GET / PUT / POST 接口并返回 RobotApiResponse<T>。
+ * Spring Boot 路线接口；显式设置 VITE_ROBOT_ROUTE_API_ENABLED=false 可使用浏览器草稿。
+ * dispatch 始终拒绝真实控制；模拟任务使用独立 simulate 接口。
  */
 export function getRobotPatrolRoute(robotId: RobotDevice['id']): Promise<RobotPatrolRoute | null> {
   return unwrap(robotService.get<RobotApiResponse<RobotPatrolRoute | null>>(`/robots/${encodeURIComponent(String(robotId))}/patrol-route`))
@@ -223,6 +230,7 @@ export async function saveRobotSegmentedImage(
   result: ImageSegmentationResult,
   position = '',
 ): Promise<string> {
+  if (result.crack_pixels === 0 || result.type === '无裂缝') throw new Error('未检测到裂缝，不生成告警')
   if (!result.segmented_image) throw new Error('缺少可同步的分割结果图片')
   if (!result.type || result.max_width == null) throw new Error('分割结果缺少裂缝类型或宽度，无法同步告警')
 
@@ -265,4 +273,85 @@ export function getRobotAlarmImageUrl(picSrc?: string): string {
     .replace(/^\/+/, '')
 
   return `/robot-uploads/${relativePath.split('/').map(encodeURIComponent).join('/')}`
+}
+
+
+export interface CameraSource {
+  id: string
+  robotId: string
+  name: string
+  position: 'front' | 'chin' | 'left' | 'right' | 'bottom'
+  sourceType: 'demo' | 'http-mjpeg' | 'rtsp' | 'udp-bridge'
+  status: 'online' | 'offline' | 'connecting' | 'error'
+  lastFrameAt: number | null
+  enabled: boolean
+  unavailableReason?: string
+  displayUrl?: string
+  inputFps?: number
+  isDemo?: boolean
+}
+export interface PatrolTask {
+  id: string
+  robotId: string
+  routeId: string
+  executionMode: 'SIMULATION'
+  status: 'RUNNING' | 'PAUSED' | 'CANCELLED' | 'INTERRUPTED' | 'SIMULATION_COMPLETED'
+  route: RobotPatrolRoute
+  currentWaypoint: number
+  elapsedMs: number
+  waypointElapsedMs: number
+  completedLoops: number
+  progress: number
+  createdAt: string
+  errorMessage?: string
+}
+export interface RealtimeFrame extends CameraSource {
+  type: string
+  cameraId: string
+  frameId?: string
+  timestamp?: number
+  original?: string
+  model: { status: string; message?: string }
+  inference?: {
+    cameraId: string
+    frameId: string
+    timestamp: number
+    inferenceMs: number
+    segmentationFps: number
+    latencyMs: number
+    mask: string
+    overlay: string
+    crack_pixels: number
+  }
+}
+const robotVideo = axios.create({ baseURL: '/robot-video', timeout: 8000 })
+robotVideo.interceptors.request.use(config => {
+  const token = localStorage.getItem('token')
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+export function getRobots(): Promise<RobotDevice[]> {
+  return unwrap(robotService.get('/robots'))
+}
+export async function getRobotCameras(robotId: RobotDevice['id'], signal?: AbortSignal): Promise<{ cameras: CameraSource[]; error?: string }> {
+  return (await robotVideo.get(`/cameras/${encodeURIComponent(String(robotId))}`, { signal })).data
+}
+export async function getRobotVideoTicket(robotId: RobotDevice['id'], cameraId: string, ai: boolean, signal?: AbortSignal): Promise<string> {
+  return (await robotVideo.post('/tickets', { robotId: String(robotId), cameraId, ai }, { signal })).data.ticket
+}
+const robotPath = (id: RobotDevice['id']) => `/robots/${encodeURIComponent(String(id))}`
+export function getRobotPatrolRoutes(id: RobotDevice['id']): Promise<RobotPatrolRoute[]> {
+  return unwrap(robotService.get(`${robotPath(id)}/patrol-routes`))
+}
+export function deleteRobotPatrolRoute(id: RobotDevice['id'], routeId: string | number): Promise<boolean> {
+  return unwrap(robotService.delete(`${robotPath(id)}/patrol-routes/${encodeURIComponent(String(routeId))}`))
+}
+export function simulateRobotPatrol(id: RobotDevice['id'], routeId: string | number): Promise<PatrolTask> {
+  return unwrap(robotService.post(`${robotPath(id)}/patrol/simulate`, { routeId: String(routeId) }))
+}
+export function getPatrolTasks(id: RobotDevice['id']): Promise<PatrolTask[]> {
+  return unwrap(robotService.get(`${robotPath(id)}/patrol/tasks`))
+}
+export function controlPatrolTask(id: RobotDevice['id'], taskId: string, action: 'pause' | 'resume' | 'cancel'): Promise<PatrolTask> {
+  return unwrap(robotService.post(`${robotPath(id)}/patrol/tasks/${encodeURIComponent(taskId)}/${action}`))
 }

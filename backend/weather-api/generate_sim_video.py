@@ -5,12 +5,17 @@ import argparse
 import json
 import numpy as np
 import cv2
+import imageio_ffmpeg
 
 try:
     from metadrive import MetaDriveEnv
     from metadrive.policy.idm_policy import IDMPolicy
-except ImportError:
-    print("CRITICAL: 'metadrive' not found. Ensure you are in the 'metaweb' conda env.")
+except ImportError as exc:
+    print(
+        f"CRITICAL: MetaDrive import failed in {sys.executable}: {exc}. "
+        "Install the simulation dependencies in the backend Python environment.",
+        file=sys.stderr,
+    )
     sys.exit(1)
 
 
@@ -326,6 +331,8 @@ def run_simulation(config):
         loadPrcFileData("", "window-type offscreen")
         loadPrcFileData("", "audio-library-name null")
         loadPrcFileData("", "gl-debug false")
+        if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
+            loadPrcFileData("", "load-display p3headlessgl")
     except Exception:
         pass
 
@@ -341,6 +348,7 @@ def run_simulation(config):
 
     env    = None
     writer = None
+    written_frames = 0
 
     try:
         env = MetaDriveEnv(env_config)
@@ -356,12 +364,20 @@ def run_simulation(config):
             if cam_np is None:
                 print("WARNING: Cannot access Panda3D camera — annotations disabled.")
 
-        try:
-            fourcc = cv2.VideoWriter_fourcc(*"avc1")
-        except Exception:
-            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-
-        writer = cv2.VideoWriter(output_path, fourcc, FPS, (VIDEO_WIDTH, VIDEO_HEIGHT))
+        # OpenCV wheels may not include an H.264 encoder. Use the bundled
+        # FFmpeg, as event evidence does, for browser-compatible output.
+        writer = imageio_ffmpeg.write_frames(
+            output_path,
+            (VIDEO_WIDTH, VIDEO_HEIGHT),
+            fps=FPS,
+            codec="libx264",
+            pix_fmt_in="bgr24",
+            pix_fmt_out="yuv420p",
+            macro_block_size=2,
+            ffmpeg_log_level="error",
+            output_params=["-preset", "veryfast", "-crf", "23", "-movflags", "+faststart"],
+        )
+        writer.send(None)
 
         print(f"INFO: Rendering {TOTAL_FRAMES} frames …")
 
@@ -423,7 +439,8 @@ def run_simulation(config):
 
             # ------------------------------------------------------------------
             img = _apply_daytime_lut(img, daytime)
-            writer.write(img)
+            writer.send(np.ascontiguousarray(img))
+            written_frames += 1
 
             if save_thumb and i > 10:
                 thumb_path = output_path.replace(".mp4", ".jpg")
@@ -460,10 +477,14 @@ def run_simulation(config):
         traceback.print_exc()
         raise
     finally:
-        if writer:  writer.release()
-        if env:     env.close()
+        try:
+            if writer is not None: writer.close()
+        finally:
+            if env: env.close()
 
     file_size = os.path.getsize(output_path) if os.path.exists(output_path) else 0
+    if written_frames == 0 or file_size == 0:
+        raise RuntimeError("Simulation produced no video frames")
     return {
         "status":         "success",
         "video_path":     output_path,

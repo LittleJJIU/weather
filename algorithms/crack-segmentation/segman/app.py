@@ -3,6 +3,8 @@ import io
 import os
 import tempfile
 import threading
+import time
+import hmac
 from typing import Any, Dict, Tuple
 
 import cv2
@@ -72,7 +74,7 @@ def render_overlay(image_bgr: np.ndarray, binary_mask: np.ndarray) -> str:
     return f"data:image/png;base64,{payload}"
 
 
-def build_result(image_bgr: np.ndarray, label_map: np.ndarray) -> Dict[str, Any]:
+def build_result(image_bgr: np.ndarray, label_map: np.ndarray, include_mask=False) -> Dict[str, Any]:
     binary = (label_map == POSITIVE_CLASS).astype(np.uint8)
     binary = cv2.resize(
         binary,
@@ -86,7 +88,7 @@ def build_result(image_bgr: np.ndarray, label_map: np.ndarray) -> Dict[str, Any]
         crack_type = "危险裂缝"
     else:
         crack_type = "普通裂缝"
-    return {
+    result = {
         "segmented_image": render_overlay(image_bgr, binary),
         "max_width": max_width,
         "min_width": min_width,
@@ -94,6 +96,12 @@ def build_result(image_bgr: np.ndarray, label_map: np.ndarray) -> Dict[str, Any]
         "type": crack_type,
         "crack_pixels": int(np.count_nonzero(binary)),
     }
+    if include_mask:
+        ok, encoded = cv2.imencode('.png', binary * 255)
+        if not ok:
+            raise ValueError('Failed to encode mask')
+        result['mask'] = 'data:image/png;base64,' + base64.b64encode(encoded.tobytes()).decode('ascii')
+    return result
 
 
 def decode_rendered_image(data_url: str) -> np.ndarray:
@@ -154,14 +162,18 @@ class SegMANService:
             PALETTE=[[0, 0, 0], [255, 0, 0]],
         )
 
-    def infer_array(self, original: np.ndarray) -> Dict[str, Any]:
+    def infer_array(self, original: np.ndarray, include_mask=False, blocking=True) -> Dict[str, Any]:
         model_image = cv2.resize(
             original,
             (self.input_size, self.input_size),
             interpolation=cv2.INTER_LINEAR,
         )
-        with self._infer_lock:
+        if not self._infer_lock.acquire(blocking=blocking):
+            raise BlockingIOError('Model is busy with another request')
+        try:
             output = self._inference_segmentor(self.model, model_image)
+        finally:
+            self._infer_lock.release()
         if not output:
             raise RuntimeError("SegMAN returned no segmentation result")
         label_map = np.asarray(output[0], dtype=np.uint8)
@@ -169,7 +181,7 @@ class SegMANService:
             raise RuntimeError(
                 f"Unexpected SegMAN output shape: {label_map.shape}"
             )
-        return build_result(original, label_map)
+        return build_result(original, label_map, include_mask)
 
     def infer(self, image_bytes: bytes) -> Dict[str, Any]:
         return self.infer_array(decode_image(image_bytes))
@@ -216,6 +228,65 @@ def health():
         )
     except Exception as exc:
         return jsonify({"status": "not_ready", "error": str(exc)}), 503
+
+
+# Only the Python robot-video worker uses this endpoint; legacy uploads retain their contract.
+_realtime_gate = threading.Lock()
+
+
+def realtime_authorized():
+    token = os.getenv('SEGMAN_REALTIME_TOKEN', '')
+    return len(token) >= 32 and hmac.compare_digest(request.headers.get('Authorization', ''), 'Bearer ' + token)
+
+
+@app.get('/realtime/status')
+def realtime_status():
+    if not realtime_authorized():
+        return jsonify({'status': 'unauthorized', 'message': 'Service identity required'}), 401
+    return jsonify({'status': 'ready' if _service is not None else 'not_ready' if _load_error else 'not_loaded',
+                    'architecture': 'SegMAN-S', 'device': DEVICE})
+
+
+@app.post('/realtime/frame')
+def realtime_frame():
+    if not realtime_authorized():
+        return jsonify({'status': 'unauthorized', 'message': '实时推理服务身份无效'}), 401
+    if request.content_length is not None and request.content_length > 1100000:
+        return jsonify({'status': 'invalid_input', 'message': '实时帧请求过大'}), 413
+    if not _realtime_gate.acquire(blocking=False):
+        return jsonify({'status': 'busy', 'message': '模型正在处理其他帧'}), 429
+    try:
+        file = request.files.get('file')
+        camera_id, frame_id = request.form.get('cameraId', ''), request.form.get('frameId', '')
+        if file is None or not camera_id or not frame_id or len(camera_id)>64 or len(frame_id)>100:
+            return jsonify({'status': 'invalid_input', 'message': '需要 file、cameraId、frameId、timestamp'}), 400
+        timestamp = float(request.form['timestamp'])
+        if not np.isfinite(timestamp) or abs(time.time()-timestamp)>60:
+            raise ValueError('Invalid frame timestamp')
+        data = file.read(1024*1024+1)
+        if len(data)>1024*1024:
+            return jsonify({'status': 'invalid_input', 'message': 'JPEG 帧最大 1 MiB'}), 413
+        frame = decode_image(data)
+        if max(frame.shape[:2])>1920:
+            raise ValueError('Realtime frame dimensions too large')
+        started = time.perf_counter()
+        service = get_service()
+        result = service.infer_array(frame, include_mask=True, blocking=False)
+        return jsonify({'cameraId': camera_id, 'frameId': frame_id, 'timestamp': timestamp,
+                        'inferenceMs': round((time.perf_counter()-started)*1000, 2),
+                        'mask': result['mask'], 'overlay': result['segmented_image'],
+                        'crack_pixels': result['crack_pixels']})
+    except BlockingIOError:
+        return jsonify({'status': 'busy', 'message': '模型正在处理上传分析'}), 429
+    except (ValueError, KeyError):
+        return jsonify({'status': 'invalid_input', 'message': '无效视频帧或时间戳'}), 400
+    except Exception as exc:
+        app.logger.exception('Realtime inference unavailable')
+        text = str(exc).lower()
+        status = 'cuda_unavailable' if 'cuda' in text or 'gpu' in text else 'not_ready'
+        return jsonify({'status': status, 'message': 'SegMAN 模型未就绪；检查模型、CUDA 和服务日志'}), 503
+    finally:
+        _realtime_gate.release()
 
 
 @app.post("/upload_image")

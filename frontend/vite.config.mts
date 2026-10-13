@@ -12,6 +12,11 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
+        '/robot-video': {
+          target: env.VITE_ROBOT_VIDEO_BASE_URL || 'http://127.0.0.1:8002',
+          changeOrigin: true,
+          ws: true,
+        },
         '/api/v1': 'http://localhost:8002',
         '/static': 'http://localhost:8002',
         '/uploads': 'http://localhost:8002',

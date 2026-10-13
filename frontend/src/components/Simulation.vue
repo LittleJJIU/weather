@@ -375,6 +375,7 @@ const downloadRecord = (item: any) => {
 
 // ---- 生成 ----
 const startGeneration = async () => {
+   let progressTimer: ReturnType<typeof setInterval> | undefined;
    try {
       isGenerating.value = true;
       isRunning.value = true;
@@ -382,7 +383,7 @@ const startGeneration = async () => {
       videoSources.value = { main: '', top: '' };
       consoleLog.value = "请求参数封装中...";
 
-      let progressTimer = setInterval(() => {
+      progressTimer = setInterval(() => {
           const steps = [
               "加载 MetaDrive 引擎...",
               "初始化交通流 (IDM Policy)...",
@@ -416,8 +417,11 @@ const startGeneration = async () => {
       }
    } catch (e: any) {
        console.error(e);
-       alert("生成失败: " + (e.response?.data?.detail || e.message));
+       isRunning.value = false;
+       consoleLog.value = "生成失败: " + (e.response?.data?.detail || e.message);
+       alert(consoleLog.value);
    } finally {
+       if (progressTimer !== undefined) clearInterval(progressTimer);
        isGenerating.value = false;
    }
 };

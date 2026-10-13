@@ -8,4 +8,6 @@ if [[ -f .env ]]; then
   source .env
   set +a
 fi
+source "${PROJECT_ROOT}/deploy/scripts/weather-runtime.sh"
+weather_bypass_local_proxy
 exec "${WEATHER_PYTHON:-python}" run_server.py "$@"

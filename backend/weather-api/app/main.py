@@ -41,6 +41,8 @@ from app.api.v1 import videos, health, simulation_factory, digital_twin, devices
 from app.core.database import init_db
 from app.core.streamer import stream_manager
 from app.core.ws import manager as ws_manager
+from app.robot_video.api import router as robot_video_router
+from app.robot_video.manager import manager as robot_video_manager
 from app.core.redis_subscriber import start_redis_subscriber
 
 # Auth dependencies
@@ -73,16 +75,19 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
     finally:
         db.close()
     print("info: StreamManager started")
+    robot_video_manager.start()
     
     # Start Redis Background loop (Temporarily disabled as per user request to not judge abnormal events)
     # loop.create_task(start_redis_subscriber())
     
-    yield
-    
-    # Shutdown
-    stream_manager.stop()
+    try:
+        yield
+    finally:
+        robot_video_manager.close()
+        stream_manager.stop()
 
 app = FastAPI(title="MetaWebSystem API", lifespan=lifespan)
+app.include_router(robot_video_router, prefix="/robot-video", tags=["robot-video"])
 
 @app.websocket("/ws/{client_id}")
 async def websocket_endpoint(websocket: WebSocket, client_id: str):

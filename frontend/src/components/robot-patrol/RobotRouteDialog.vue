@@ -22,7 +22,15 @@
 
         <div class="route-body">
           <aside class="route-settings">
-            <div class="section-label">路线参数</div>
+            <div class="section-label">路线参数 · 示意坐标</div>
+            <div v-if="robotRouteApiEnabled" class="field-block">
+              <span>已保存路线</span>
+              <select :value="route.id || ''" @change="selectSavedRoute(($event.target as HTMLSelectElement).value)">
+                <option value="">新路线</option><option v-for="r in savedRoutes" :key="r.id" :value="r.id">{{ r.name }}</option>
+              </select>
+              <button class="footer-button secondary" type="button" @click="route = createDefaultRoute()">新建</button>
+              <button class="footer-button secondary" type="button" :disabled="!route.id || saving" @click="deleteRoute">删除当前路线</button>
+            </div>
 
             <label class="field-block">
               <span>路线名称</span>
@@ -62,8 +70,8 @@
             <div class="contract-note">
               <component :is="IconMap.Connection" />
               <div>
-                <strong>机器狗端接口预留</strong>
-                <p>默认仅保存浏览器草稿。机器狗端实现路线契约并开启环境变量后，可直接保存和下发任务。</p>
+                <strong>SIMULATION · 真实控制未启用</strong>
+                <p>X/Y 是路线示意坐标，不是 Go1 米制地图。模拟任务只演示途经点与停留，不拍照、不驱动机器人。</p>
               </div>
             </div>
           </aside>
@@ -72,7 +80,7 @@
             <div class="waypoint-toolbar">
               <div>
                 <span class="section-label">巡检途经点</span>
-                <small>机器狗将按照从上到下的顺序执行</small>
+                <small>模拟按从上到下的顺序执行；循环路线需手动取消</small>
               </div>
               <button class="add-waypoint" type="button" @click="addWaypoint">
                 <component :is="IconMap.Plus" /> 添加途经点
@@ -136,6 +144,24 @@
           </main>
         </div>
 
+        <div v-if="robotRouteApiEnabled" class="simulation-status">
+          <strong>SIMULATION · 模拟任务</strong>
+          <template v-if="task">
+            <span>{{ taskLabels[task.status] }} · {{ task.route.name }} · 当前点 {{ task.route.waypoints[task.currentWaypoint]?.name || '已完成' }}</span>
+            <span>{{ task.progress.toFixed(0) }}% · 已用 {{ (task.elapsedMs / 1000).toFixed(1) }} 秒 · 已循环 {{ task.completedLoops }} 次</span>
+            <progress :value="task.progress" max="100"></progress>
+            <button v-if="task.status === 'RUNNING'" type="button" :disabled="taskBusy" @click="controlTask('pause')">暂停</button>
+            <button v-if="task.status === 'PAUSED'" type="button" :disabled="taskBusy" @click="controlTask('resume')">继续</button>
+            <button v-if="['RUNNING', 'PAUSED'].includes(task.status)" type="button" :disabled="taskBusy" @click="controlTask('cancel')">取消模拟</button>
+            <span v-if="task.errorMessage">{{ task.errorMessage }}</span>
+          </template>
+          <span v-else>尚无模拟任务</span>
+          <span v-if="taskError" class="validation-error">{{ taskError }}</span>
+          <select aria-label="模拟任务历史" :value="task?.id || ''" @change="selectTask(($event.target as HTMLSelectElement).value)">
+            <option value="">任务历史（最近 100 条）</option>
+            <option v-for="t in tasks" :key="t.id" :value="t.id">{{ t.createdAt }} · {{ taskLabels[t.status] }} · {{ t.route.name }}</option>
+          </select>
+        </div>
         <footer class="route-footer">
           <p v-if="validationError" class="validation-error"><component :is="IconMap.Warning" /> {{ validationError }}</p>
           <p v-else class="save-hint">最近修改：{{ route.updatedAt ? formatUpdatedAt(route.updatedAt) : '尚未保存' }}</p>
@@ -146,12 +172,13 @@
           <button
             class="footer-button dispatch"
             type="button"
-            :disabled="saving || routeLoading || !robotRouteApiEnabled || robot.status !== 'online'"
-            :title="dispatchDisabledReason"
+            :disabled="saving || routeLoading || taskBusy || !robotRouteApiEnabled || hasActiveTask"
+            :title="robotRouteApiEnabled ? '保存后创建模拟任务，不发送运动命令' : '本地草稿模式不能创建任务'"
             @click="saveRoute(true)"
           >
-            <component :is="IconMap.VideoPlay" /> 下发并开始巡检
+            <component :is="IconMap.VideoPlay" /> 模拟巡检
           </button>
+          <button class="footer-button dispatch" type="button" disabled title="真实控制未启用；示意坐标不能用于 Go1 导航">真实执行（未启用）</button>
         </footer>
       </section>
     </div>
@@ -159,11 +186,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import * as Icons from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import {
-  dispatchRobotPatrol,
+  getRobotPatrolRoutes,
+  deleteRobotPatrolRoute,
+  simulateRobotPatrol,
+  getPatrolTasks,
+  controlPatrolTask,
+  type PatrolTask,
   getRobotPatrolRoute,
   robotRouteApiEnabled,
   saveRobotPatrolRoute,
@@ -215,6 +247,47 @@ const createDefaultRoute = (): RobotPatrolRoute => ({
 })
 
 const route = ref<RobotPatrolRoute>(createDefaultRoute())
+const savedRoutes = ref<RobotPatrolRoute[]>([])
+const tasks = ref<PatrolTask[]>([])
+const task = ref<PatrolTask | null>(null)
+const taskBusy = ref(false)
+const taskError = ref('')
+const hasActiveTask = computed(() => tasks.value.some(t => ['RUNNING', 'PAUSED'].includes(t.status)))
+const taskLabels = { RUNNING: '模拟运行中', PAUSED: '模拟已暂停', CANCELLED: '模拟已取消', INTERRUPTED: '模拟已中断', SIMULATION_COMPLETED: '模拟完成（非真实执行）' }
+let disposed = false
+let taskTimer: ReturnType<typeof setTimeout> | null = null
+const selectSavedRoute = (id: string) => {
+  const saved = savedRoutes.value.find(r => String(r.id) === id)
+  route.value = saved ? normalizeRoute(JSON.parse(JSON.stringify(saved))) : createDefaultRoute()
+}
+const selectTask = (id: string) => { task.value = tasks.value.find(t => t.id === id) || null }
+const refreshTasks = async () => {
+  if (!robotRouteApiEnabled || disposed) return
+  try {
+    const results = await getPatrolTasks(props.robot.id)
+    if (disposed) return
+    tasks.value = results
+    task.value = task.value ? results.find(t => t.id === task.value?.id) || null : results.find(t => ['RUNNING', 'PAUSED'].includes(t.status)) || results[0] || null
+    taskError.value = ''
+  } catch { if (!disposed) taskError.value = '任务状态同步失败；请检查后端连接，当前状态可能已过期' }
+}
+const controlTask = async (action: 'pause' | 'resume' | 'cancel') => {
+  if (!task.value) return
+  taskBusy.value = true
+  try { task.value = await controlPatrolTask(props.robot.id, task.value.id, action); await refreshTasks() }
+  catch (error) { ElMessage.error(error instanceof Error ? error.message : '模拟控制失败') }
+  finally { taskBusy.value = false }
+}
+const deleteRoute = async () => {
+  if (!route.value.id) return
+  saving.value = true
+  try {
+    await deleteRobotPatrolRoute(props.robot.id, route.value.id)
+    savedRoutes.value = await getRobotPatrolRoutes(props.robot.id)
+    route.value = createDefaultRoute()
+  } catch (error) { ElMessage.error(error instanceof Error ? error.message : '路线删除失败') }
+  finally { saving.value = false }
+}
 const storageKey = computed(() => `robot-patrol-route:${props.robot.id}`)
 const totalDwell = computed(() => route.value.waypoints.reduce((sum, item) => sum + Math.max(0, Number(item.dwellSeconds) || 0), 0))
 const estimatedDistance = computed(() => {
@@ -228,12 +301,6 @@ const estimatedDistance = computed(() => {
   }
   return total > 0 ? total.toFixed(1) : '—'
 })
-const dispatchDisabledReason = computed(() => {
-  if (!robotRouteApiEnabled) return '机器狗端路线接口尚未启用'
-  if (props.robot.status !== 'online') return '机器狗离线，无法下发路线'
-  return '保存路线并立即下发巡检任务'
-})
-
 const normalizeRoute = (value: RobotPatrolRoute): RobotPatrolRoute => ({
   ...createDefaultRoute(),
   ...value,
@@ -247,6 +314,7 @@ const loadRoute = async () => {
   routeLoading.value = true
   try {
     if (robotRouteApiEnabled) {
+      savedRoutes.value = await getRobotPatrolRoutes(props.robot.id)
       const remoteRoute = await getRobotPatrolRoute(props.robot.id)
       if (remoteRoute) route.value = normalizeRoute(remoteRoute)
     } else {
@@ -281,7 +349,7 @@ const validate = () => {
   if (!route.value.name) return '请填写路线名称'
   if (route.value.waypoints.length < 2) return '巡检路线至少需要两个途经点'
   if (route.value.waypoints.some(item => !item.name)) return '请填写所有途经点名称'
-  if (route.value.waypoints.some(item => Number(item.dwellSeconds) < 0)) return '停留时间不能小于 0'
+  if (route.value.waypoints.some(item => !Number.isInteger(Number(item.dwellSeconds)) || Number(item.dwellSeconds) < 0 || Number(item.dwellSeconds) > 3600)) return '停留时间应为 0–3600 的整数'
   return ''
 }
 
@@ -299,21 +367,18 @@ const saveRoute = async (dispatchAfterSave: boolean) => {
   try {
     if (robotRouteApiEnabled) {
       route.value = normalizeRoute(await saveRobotPatrolRoute(props.robot.id, payload))
-      if (dispatchAfterSave) {
-        const result = await dispatchRobotPatrol(props.robot.id, route.value)
-        if (!result.accepted) throw new Error(result.message || '机器狗拒绝了巡检任务')
-        emit('dispatched', route.value)
-        ElMessage.success(`路线已下发${result.taskId ? `，任务 #${result.taskId}` : ''}`)
-      } else {
-        ElMessage.success('巡检路线已保存')
-      }
+      savedRoutes.value = await getRobotPatrolRoutes(props.robot.id)
+      if (dispatchAfterSave && route.value.id) {
+        task.value = await simulateRobotPatrol(props.robot.id, route.value.id)
+        await refreshTasks()
+        ElMessage.success('模拟巡检已创建（不执行真实运动）')
+      } else { ElMessage.success('巡检路线已保存') }
     } else {
       route.value = normalizeRoute(payload)
       localStorage.setItem(storageKey.value, JSON.stringify(route.value))
       ElMessage.success('路线草稿已保存在当前浏览器')
     }
     emit('saved', route.value)
-    emit('close')
   } catch (error) {
     console.error('[RobotRouteDialog] Failed to save or dispatch route:', error)
     ElMessage.error(error instanceof Error ? error.message : '巡检路线保存失败')
@@ -327,10 +392,18 @@ const formatUpdatedAt = (value: string) => {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
 }
 
-onMounted(loadRoute)
+const pollTasks = () => {
+  taskTimer = setTimeout(async () => { await refreshTasks(); if (!disposed) pollTasks() }, 1000)
+}
+onMounted(() => { void loadRoute(); void refreshTasks(); pollTasks() })
+onUnmounted(() => { disposed = true; if (taskTimer) clearTimeout(taskTimer) })
 </script>
 
 <style scoped>
+.simulation-status { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 10px 18px; background: #08233c; color: #9bd9ee; font-size: 11px; }
+.simulation-status button, .simulation-status select { color: #9bd9ee; border: 1px solid #245678; background: #092842; padding: 4px; border-radius: 4px; }
+.simulation-status progress { width: 100px; }
+
 .route-modal-mask {
   position: fixed; inset: 0; z-index: 2100; padding: 24px;
   display: flex; align-items: center; justify-content: center;
