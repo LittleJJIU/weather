@@ -34,6 +34,7 @@ frontend/coverage/
 /robot/unitree-go1/UnitreecameraSDK/build1/
 
 # Runtime uploads, generated media, and logs
+key.txt
 uploads/
 logs/
 backend/weather-api/static/videos/generated/
