@@ -15,3 +15,8 @@ SQL 挂载 `./minimal_crack.sql` 相对本 Compose 文件所在目录解析。�
 会被 Compose 自动读取，所以也可使用 `docker compose -f database/inspection/docker-compose.yml up -d`。
 根 .env.example 的 COMPOSE_PROJECT_NAME=database 保持迁移前的默认数据卷名称；
 若原环境使用了自定义项目名，请填写原值。复用已有数据，不重新初始化或删除数据卷。
+
+已有数据库升级告警宽度范围时，先选中巡检数据库，执行
+`migrations/20261014_alarm_width_range.sql`，再启动新版后端。
+脚本可重复执行，仅新增可为空的 `min_width`、`max_width` 两列，保留原有告警记录。
+`minimal_crack.sql` 已包含这两列；对已有表重复运行初始化脚本不会自动增加列，仍需执行迁移。

@@ -10,6 +10,9 @@ public interface CrackAlarmService {
 
     public boolean addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle);
 
+    boolean addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle,
+                     Double minWidth, Double maxWidth);
+
     boolean updateAlarmHandle(Integer id, Integer handle);
 
     List<CrackNumVo> getCountDetails();

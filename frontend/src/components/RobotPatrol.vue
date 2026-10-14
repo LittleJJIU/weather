@@ -69,14 +69,15 @@
               <span class="robot-symbol"><component :is="IconMap.VideoCamera" /></span>
               <span class="robot-copy">
                 <strong>{{ robot.name }}</strong>
-                <small>{{ robot.ip || 'IP 未配置' }}</small>
+                <small>摄像头 {{ cameraCounts[String(robot.id)]?.online ?? '—' }} / {{ cameraCounts[String(robot.id)]?.total ?? '—' }} 在线</small>
                 <small>{{ robot.location || '巡检位置待同步' }}</small>
               </span>
               <button class="connect-robot-button" type="button" @click.stop="selectRobot(robot)">点击连接</button>
               <span class="status-dot" :class="robot.status"></span>
             </div>
           </div>
-          <div v-else class="state-view">暂无机器狗设备</div>
+          <div v-else class="state-view" @click="loadRobots">{{ robotsError || '暂无机器狗设备' }}</div>
+          <div v-if="robots.length && robotsError" class="inline-warning" @click="loadRobots">{{ robotsError }}</div>
         </section>
       </aside>
 
@@ -84,6 +85,7 @@
         v-model:mode="analysisMode"
         :selected-robot="selectedRobot"
         @alarm-synced="handleUploadedAlarmSynced"
+        @cameras-state="updateCameraCounts"
       />
 
       <aside class="side-column right-column">
@@ -117,9 +119,9 @@
               @click="openAlarm(alarm)"
             >
               <span class="alert-thumbnail">
-                <component :is="IconMap.Picture" />
+                <component :is="isRobotAlarmVideo(alarm) ? IconMap.VideoPlay : IconMap.Picture" />
                 <img
-                  v-if="alarm.picSrc"
+                  v-if="alarm.picSrc && !isRobotAlarmVideo(alarm)"
                   :src="getRobotAlarmImageUrl(alarm.picSrc)"
                   :alt="alarm.type"
                   loading="lazy"
@@ -157,6 +159,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRobotUploadAnalysisStore } from '../store/robotUploadAnalysis'
 import * as echarts from 'echarts'
 import * as Icons from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -168,7 +172,10 @@ import {
   getCrackCountDetails,
   getCrackTrend,
   getRobotAlarmImageUrl,
+  isRobotAlarmVideo,
   getRobotAlarms,
+  getRobots,
+  type CameraSource,
   updateRobotAlarmHandle,
   type CrackCountDetail,
   type RobotAlarm,
@@ -177,22 +184,24 @@ import {
 
 const IconMap = Icons as any
 
-const robots = ref<RobotDevice[]>([
-  {
-    id: 'robot-01',
-    name: '机器狗 01',
-    ip: import.meta.env.VITE_ROBOT_DEVICE_IP || undefined,
-    status: 'online',
-    streamUrl: import.meta.env.VITE_ROBOT_STREAM_URL || undefined,
-    model: import.meta.env.VITE_ROBOT_MODEL_NAME || '裂缝分割模型',
-    location: import.meta.env.VITE_ROBOT_LOCATION || undefined,
-  },
-])
+const robots = ref<RobotDevice[]>([])
+const robotsError = ref('')
+const loadRobots = async () => {
+  try {
+    robots.value = await getRobots()
+    robotsError.value = ''
+    if (!robots.value.some(robot => robot.id === selectedRobotId.value)) selectedRobotId.value = robots.value[0]?.id ?? ''
+  } catch { robotsError.value = '设备服务未就绪或未登录，点击重试' }
+}
+const cameraCounts = ref<Record<string, { online: number; total: number }>>({})
+const updateCameraCounts = (robotId: string, cameras: CameraSource[]) => {
+  cameraCounts.value = { ...cameraCounts.value, [robotId]: { online: cameras.filter(c => c.status === 'online').length, total: cameras.length } }
+}
 const selectedRobotId = ref<RobotDevice['id']>(robots.value[0]?.id ?? '')
 const selectedRobot = computed(() => robots.value.find(robot => robot.id === selectedRobotId.value) || null)
 const onlineRobotCount = computed(() => robots.value.filter(robot => robot.status === 'online').length)
 const routeDialogRobot = ref<RobotDevice | null>(null)
-const analysisMode = ref<'realtime' | 'upload'>('realtime')
+const { analysisMode } = storeToRefs(useRobotUploadAnalysisStore())
 
 const selectRobot = (robot: RobotDevice) => {
   selectedRobotId.value = robot.id
@@ -459,6 +468,7 @@ const hideBrokenImage = (event: Event) => {
 let alarmRefreshTimer: ReturnType<typeof setInterval> | null = null
 
 onMounted(() => {
+  void loadRobots()
   void loadOverview()
   void loadTrend()
   void loadAlarms()

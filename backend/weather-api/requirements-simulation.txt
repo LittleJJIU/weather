@@ -1,0 +1,9 @@
+# Install together with the repository's metadrive-main (see setup script).
+# Keep the backend's NumPy/OpenCV versions when adding simulation support.
+numpy==1.26.4
+opencv-python==4.11.0.86
+imageio-ffmpeg==0.6.0
+panda3d==1.10.16
+panda3d-gltf==0.15.0
+gymnasium==1.4.0
+shapely==2.1.2

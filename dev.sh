@@ -32,6 +32,10 @@ PID_DIR="${RUNTIME_DIR}/pids"
 mkdir -p "${LOG_DIR}"
 mkdir -p "${PID_DIR}"
 
+source "${PROJECT_ROOT}/deploy/scripts/weather-runtime.sh"
+load_weather_runtime || exit 2
+weather_bypass_local_proxy
+
 
 # ============================================================
 # 检查端口
@@ -321,7 +325,31 @@ echo
 
 
 # ============================================================
-# 2. Weather FastAPI
+# 2. Weather 2D inference (start before its API consumer)
+# ============================================================
+
+if weather_url_is_local "${INFERENCE_SERVER_URL}"; then
+    start_service \
+        "Weather Inference" \
+        "${INFERENCE_PORT}" \
+        "weather-inference.pid" \
+        "weather-inference.log" \
+        '(^|[[:space:]/])(start-weather-inference\.sh|inference_server\.py)([[:space:]]|$)' \
+        "${PROJECT_ROOT}/deploy/scripts/start-weather-inference.sh"
+else
+    echo "[INFO] Weather inference is external: ${INFERENCE_SERVER_URL}"
+fi
+
+if ! weather_check_inference_health; then
+    echo "[ERROR] Weather inference health check failed; check .runtime/logs/weather-inference.log"
+    START_FAILURES=$((START_FAILURES + 1))
+fi
+
+echo
+
+
+# ============================================================
+# 3. Weather FastAPI
 # ============================================================
 
 start_service \
@@ -336,7 +364,7 @@ echo
 
 
 # ============================================================
-# 3. Inspection Spring Boot
+# 4. Inspection Spring Boot
 # ============================================================
 
 start_service \
@@ -351,7 +379,7 @@ echo
 
 
 # ============================================================
-# 4. SegMAN
+# 5. SegMAN
 # ============================================================
 
 if [[ -x "${SEGMAN_PYTHON}" ]]; then
@@ -374,7 +402,7 @@ echo
 
 
 # ============================================================
-# 5. Vue Frontend
+# 6. Vue Frontend
 # 使用 weather Conda 环境中的 Node / npm
 # ============================================================
 
@@ -416,6 +444,7 @@ printf "%-22s %-10s %-8s\n" "---------------------" "----------" "--------"
 
 for item in \
     "MySQL:13306" \
+    "Weather Inference:${INFERENCE_PORT}" \
     "Weather API:8002" \
     "Inspection API:8081" \
     "SegMAN:5001" \
@@ -434,6 +463,7 @@ done
 
 echo
 echo "Logs:"
+echo "  .runtime/logs/weather-inference.log"
 echo "  .runtime/logs/weather-api.log"
 echo "  .runtime/logs/inspection-api.log"
 echo "  .runtime/logs/segman.log"
@@ -449,6 +479,7 @@ echo "  ./stop.sh"
 
 echo
 echo "查看日志："
+echo "  tail -f .runtime/logs/weather-inference.log"
 echo "  tail -f .runtime/logs/weather-api.log"
 echo "  tail -f .runtime/logs/inspection-api.log"
 echo "  tail -f .runtime/logs/segman.log"

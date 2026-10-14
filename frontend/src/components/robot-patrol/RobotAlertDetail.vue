@@ -24,15 +24,26 @@
           <div class="snapshot-column">
             <div class="snapshot-wrap">
               <div class="snapshot-empty">
-                <component :is="IconMap.Picture" />
-                <span>暂无裂缝截图</span>
+                <component :is="isVideo ? IconMap.VideoCamera : IconMap.Picture" />
+                <span>{{ mediaError ? (isVideo ? '视频暂时无法播放' : '截图暂时无法显示') : isVideo ? '暂无告警视频' : '暂无裂缝截图' }}</span>
+                <a v-if="isVideo && imageUrl && mediaError" :href="imageUrl" download>下载视频</a>
               </div>
+              <video
+                v-if="isVideo && imageUrl && !mediaError"
+                :key="imageUrl"
+                :src="imageUrl"
+                class="snapshot-image"
+                controls
+                playsinline
+                preload="metadata"
+                @error="mediaError = true"
+              ></video>
               <img
-                v-if="imageUrl"
+                v-else-if="!isVideo && imageUrl && !mediaError"
                 :src="imageUrl"
                 :alt="`${alarm.type || '裂缝'}截图`"
                 class="snapshot-image"
-                @error="hideBrokenImage"
+                @error="mediaError = true"
               />
               <span class="snapshot-tag" :class="severityClass">{{ alarm.type || '裂缝' }}</span>
             </div>
@@ -60,8 +71,12 @@
                 <strong>{{ alarm.position || '—' }}</strong>
               </div>
               <div class="info-item">
-                <span>裂缝宽度 / SIZE</span>
-                <strong>{{ formatSize(alarm.size) }}</strong>
+                <span>{{ isVideo ? '平均裂缝宽度 / AVG WIDTH' : '裂缝宽度 / SIZE' }}</span>
+                <strong>{{ formatSize(alarm.size) }}{{ isVideo && alarm.size != null ? ' px' : '' }}</strong>
+                <div class="width-range">
+                  <div><span>最小宽度</span><strong>{{ formatWidth(alarm.minWidth) }}</strong></div>
+                  <div><span>最大宽度</span><strong>{{ formatWidth(maxWidth) }}</strong></div>
+                </div>
               </div>
               <div class="info-item">
                 <span>所属机器狗</span>
@@ -109,9 +124,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import * as Icons from '@element-plus/icons-vue'
-import { getRobotAlarmImageUrl, type RobotAlarm } from '../../api/robotPatrol'
+import { getRobotAlarmImageUrl, isRobotAlarmVideo, type RobotAlarm } from '../../api/robotPatrol'
 
 const props = defineProps<{
   alarm: RobotAlarm
@@ -126,6 +141,11 @@ defineEmits<{
 
 const IconMap = Icons as any
 const imageUrl = computed(() => getRobotAlarmImageUrl(props.alarm.picSrc))
+const isVideo = computed(() => isRobotAlarmVideo(props.alarm))
+// Legacy image alarms stored their maximum in size; video size is an average.
+const maxWidth = computed(() => props.alarm.maxWidth ?? (isVideo.value ? null : props.alarm.size))
+const mediaError = ref(false)
+watch(imageUrl, () => { mediaError.value = false })
 const severityClass = computed(() => props.alarm.type?.includes('危险') ? 'danger' : 'warning')
 const statusClass = computed(() => {
   if (props.alarm.handle === 2) return 'handled'
@@ -139,11 +159,8 @@ const statusText = computed(() => {
 })
 
 const formatSize = (size?: number | null) => size == null ? '—' : String(size)
+const formatWidth = (width?: number | null) => width != null && Number.isFinite(width) ? `${width} px` : '—'
 
-const hideBrokenImage = (event: Event) => {
-  const image = event.currentTarget as HTMLImageElement
-  image.style.display = 'none'
-}
 </script>
 
 <style scoped>
@@ -199,6 +216,7 @@ const hideBrokenImage = (event: Event) => {
 }
 .snapshot-empty { display: flex; flex-direction: column; align-items: center; gap: 9px; color: #1e3a56; font-size: 12px; }
 .snapshot-empty svg { width: 40px; height: 40px; }
+.snapshot-empty a { color: #00eaff; }
 .snapshot-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #030a14; }
 .snapshot-tag {
   position: absolute; top: 10px; left: 10px; z-index: 2;
@@ -220,6 +238,9 @@ const hideBrokenImage = (event: Event) => {
 .info-item strong.pending { color: #faad14; }
 .info-item strong.handled { color: #22c55e; }
 .info-item strong.status-one { color: #38bdf8; }
+.width-range { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.06); }
+.width-range span { margin-bottom: 3px; font-size: 9px; }
+.width-range strong { color: #94a3b8; font-size: 12px; }
 .divider { height: 1px; margin: 18px 0; background: rgba(255,255,255,.06); }
 .handle-section { margin-top: auto; }
 .handle-title { margin-bottom: 10px; color: #475569; font-size: 10px; font-weight: 700; letter-spacing: 1px; }

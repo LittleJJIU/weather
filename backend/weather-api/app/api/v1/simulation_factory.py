@@ -129,8 +129,10 @@ async def generate_simulation_video(config: GenConfig, db: Session = Depends(get
         
         if result.returncode != 0:
             print(f"CRITICAL: Sim Subprocess Failed (RC={result.returncode})")
+            print(f"STDOUT: {out_str}")
             print(f"STDERR: {err_str}")
-            raise Exception(f"Simulation Failed: {err_str[-500:]}")
+            error_detail = err_str or out_str or f"Process exited with code {result.returncode}"
+            raise Exception(f"Simulation Failed: {error_detail[-500:]}")
             
         # Parse Result
         data_main = None

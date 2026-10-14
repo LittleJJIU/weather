@@ -38,6 +38,12 @@ if [[ ! "${STOP_TIMEOUT}" =~ ^[0-9]+$ ]]; then
     exit 2
 fi
 
+source "${PROJECT_ROOT}/deploy/scripts/weather-runtime.sh"
+# Configuration errors must not prevent stopping already tracked processes.
+if ! load_weather_runtime; then
+    INFERENCE_PORT="unknown"
+fi
+
 port_in_use() {
     local port="$1"
 
@@ -308,6 +314,11 @@ stop_service \
     "weather-api.pid" \
     '(^|[[:space:]/])(start-weather-backend\.sh|run_server\.py)([[:space:]]|$)'
 
+stop_service \
+    "Weather Inference" \
+    "weather-inference.pid" \
+    '(^|[[:space:]/])(start-weather-inference\.sh|inference_server\.py)([[:space:]]|$)'
+
 echo
 echo "========================================"
 echo " Shutdown finished"
@@ -319,6 +330,7 @@ printf "%-22s %-12s %-8s\n" "---------------------" "------------" "--------"
 
 for item in \
     "MySQL:13306:UNMANAGED" \
+    "Weather Inference:${INFERENCE_PORT}:STOPPED" \
     "Weather API:8002:STOPPED" \
     "Inspection API:8081:STOPPED" \
     "SegMAN:5001:STOPPED" \

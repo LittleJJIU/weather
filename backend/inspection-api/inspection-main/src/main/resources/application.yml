@@ -8,7 +8,7 @@ spring:
     password: ${DB_PASSWORD:}
   servlet:
     multipart:
-      max-file-size: ${APP_MAX_FILE_SIZE:50MB}
+      max-file-size: ${APP_MAX_FILE_SIZE:200MB}
       max-request-size: ${APP_MAX_REQUEST_SIZE:500MB}
 
 mybatis-plus:
