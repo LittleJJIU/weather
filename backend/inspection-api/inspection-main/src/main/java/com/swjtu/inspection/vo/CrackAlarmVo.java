@@ -12,8 +12,11 @@ import lombok.NoArgsConstructor;
 public class CrackAlarmVo {
     Integer id;
     String picSrc;
+    String mediaType;
     String type;
     Double size;
+    Double minWidth;
+    Double maxWidth;
     String position;
     String createTime;
     Integer handle;

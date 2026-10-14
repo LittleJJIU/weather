@@ -40,6 +40,10 @@ backend/weather-api/static/videos/generated/
 backend/weather-api/app/static/events/
 backend/weather-api/app/static/videos/generated/
 backend/weather-api/datasets/
+metadrive-main/metadrive/assets/
+metadrive-main/metadrive/assets.zip
+metadrive-main/metadrive/assets.lock
+metadrive-main/metadrive/temp_assets/
 *.log
 *.pid
 *.pid.lock

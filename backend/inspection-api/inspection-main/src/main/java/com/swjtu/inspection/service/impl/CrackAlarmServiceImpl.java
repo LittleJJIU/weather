@@ -22,6 +22,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -82,8 +83,12 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
                     .createTime(v.getCreateTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")))
                     .handle(v.getHandle())
                     .picSrc(v.getPicSrc())
+                    .mediaType(v.getPicSrc() != null && v.getPicSrc().toLowerCase(Locale.ROOT).endsWith(".mp4")
+                            ? "video" : "image")
                     .position(pos)
                     .size(v.getSize())
+                    .minWidth(v.getMinWidth())
+                    .maxWidth(v.getMaxWidth())
                     .type(v.getTypeCode())
                     .build();
         }).collect(Collectors.toList());
@@ -102,9 +107,17 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
 
     @Override
     public boolean addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle) {
+        return addAlarm(typeCode, size, picSrc, position, handle, null, null);
+    }
+
+    @Override
+    public boolean addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle,
+                            Double minWidth, Double maxWidth) {
         Alarm alarm = Alarm.builder()
                 .typeCode(typeCode)
                 .size(size)
+                .minWidth(minWidth)
+                .maxWidth(maxWidth)
                 .picSrc(picSrc)
                 .position(position)
                 .handle(handle)

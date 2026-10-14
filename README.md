@@ -29,7 +29,7 @@ weather/
 │   │   ├── tests/
 │   │   ├── tools/
 │   │   ├── run_server.py             FastAPI 启动入口
-│   │   ├── inference_server.py       可选 YOLO 独立推理服务
+│   │   ├── inference_server.py       YOLO 2D 独立推理服务
 │   │   └── requirements.txt
 │   │
 │   └── inspection-api/               机器狗巡检 Spring Boot 后端
@@ -63,6 +63,8 @@ weather/
 ├── deploy/
 │   └── scripts/
 │       ├── start-weather-backend.sh
+│       ├── start-weather-inference.sh
+│       ├── weather-runtime.sh
 │       ├── start-inspection-backend.sh
 │       └── start-segman.sh
 │
@@ -74,6 +76,7 @@ weather/
 ├── metadrive-main/                   MetaDrive 仿真引擎
 │
 ├── dev.sh                            A6000 开发环境一键启动
+├── stop.sh                           停止 dev.sh 启动的开发服务
 ├── .env.example                      本地 Docker Compose 示例配置
 ├── setup.md                          Windows 配置说明
 ├── update.txt                        Windows 已有环境更新说明
@@ -110,7 +113,7 @@ flowchart LR
     UI -->|/robot-algorithm → /| S[SegMAN-S :5001]
 
     W --> WD[(Weather MySQL)]
-    W --> Y[可选 YOLO Service :8000]
+    W --> Y[YOLO Service：端口由 INFERENCE_SERVER_URL 配置]
     W --> M[MetaDrive]
 
     R --> DB[(Inspection MySQL)]
@@ -199,7 +202,7 @@ MySQL
 | Inspection Spring Boot | 8081 |
 | SegMAN-S | 5001 |
 | MySQL | 13306 |
-| YOLO inference（可选） | 8000 |
+| YOLO 2D inference | `INFERENCE_SERVER_URL` 指定，示例默认 8000、A6000 当前 8010 |
 
 ---
 
@@ -363,13 +366,13 @@ dev.sh
 ## 首次设置权限
 
 ```bash
-chmod +x dev.sh
+chmod +x dev.sh stop.sh
 ```
 
 检查 Shell 语法：
 
 ```bash
-bash -n dev.sh
+bash -n dev.sh stop.sh
 ```
 
 没有输出表示语法检查通过。
@@ -395,13 +398,25 @@ cd /DATACENTER2/zhengying.xian/workspace/weather
 ```text
 1. 检查 MySQL :13306
 
-2. 启动 Weather FastAPI :8002
+2. 启动 Weather YOLO 2D 推理服务（读取 INFERENCE_SERVER_URL）
 
-3. 启动 Inspection Spring Boot :8081
+3. 启动 Weather FastAPI :8002
 
-4. 启动 SegMAN-S :5001
+4. 启动 Inspection Spring Boot :8081
 
-5. 启动 Vue Frontend :5173
+5. 启动 SegMAN-S :5001
+
+6. 启动 Vue Frontend :5173
+```
+
+二维推理地址从 `backend/weather-api/.env` 的 `INFERENCE_SERVER_URL` 读取。
+本机 HTTP 地址会自动启动 `inference_server.py` 并检查 `/health`；远端地址只检查健康状态，不启动本机副本。
+Weather API 的启动脚本会为 `localhost`、`127.0.0.1` 和 `::1` 设置 `NO_PROXY` / `no_proxy`，避免本机推理请求经过代理。
+
+每个服务使用独立进程组运行。`dev.sh` 会等待对应端口实际开始监听后再报告启动成功，默认最多等待 120 秒。如果首次 Maven 构建需要更长时间，可调整：
+
+```bash
+DEV_START_TIMEOUT=300 ./dev.sh
 ```
 
 A6000 已有 MySQL 服务，因此 `dev.sh`：
@@ -442,6 +457,15 @@ conda activate segman
 ```
 
 运行 Weather FastAPI。
+
+仿真工厂也使用此 `weather` Python 环境。首次安装或重建环境后，执行以下命令安装仓库内的 MetaDrive、Panda3D 等依赖，并下载匹配版本的道路、车辆和纹理资源：
+
+```bash
+WEATHER_PYTHON=/DATACENTER2/zhengying.xian/software/miniconda3/envs/weather/bin/python \
+  bash deploy/scripts/setup-weather-simulation.sh
+```
+
+安装清单位于 `backend/weather-api/requirements-simulation.txt`。资源保存在 `metadrive-main/metadrive/assets/`，无需提交到 Git。
 
 SegMAN 使用：
 
@@ -553,6 +577,7 @@ ss -ltn | grep -E '13306|8002|8081|5001|5173'
 
 ```text
 .runtime/logs/
+├── weather-inference.log
 ├── weather-api.log
 ├── inspection-api.log
 ├── segman.log
@@ -563,6 +588,12 @@ ss -ltn | grep -E '13306|8002|8081|5001|5173'
 
 ```bash
 tail -f .runtime/logs/weather-api.log
+```
+
+查看 Weather YOLO 2D 推理服务：
+
+```bash
+tail -f .runtime/logs/weather-inference.log
 ```
 
 查看 Inspection API：
@@ -591,6 +622,7 @@ tail -f .runtime/logs/frontend.log
 
 ```text
 .runtime/pids/
+├── weather-inference.pid
 ├── weather-api.pid
 ├── inspection-api.pid
 ├── segman.pid
@@ -598,6 +630,24 @@ tail -f .runtime/logs/frontend.log
 ```
 
 这些 PID 用于判断由 `dev.sh` 启动的服务是否仍在运行。
+
+---
+
+# 一键停止
+
+停止 `dev.sh` 启动的前端、SegMAN、Inspection API、Weather API 和 YOLO 2D 推理服务：
+
+```bash
+./stop.sh
+```
+
+`stop.sh` 会按启动的相反顺序停止各服务的整个进程组，并兼容旧版 `dev.sh` 创建的父子进程树。脚本先发送 `SIGTERM`，默认等待 10 秒；仍未退出时再发送 `SIGKILL`。可按需要调整等待时间：
+
+```bash
+STOP_TIMEOUT=20 ./stop.sh
+```
+
+脚本仅会停止由 `.runtime/pids/` 记录且与本项目匹配的进程，会清理无效或陈旧的 PID 文件。A6000 上的 MySQL 由服务器统一管理，`stop.sh` 不会停止 MySQL。
 
 ---
 
@@ -718,31 +768,31 @@ http://127.0.0.1:8002/docs
 
 # YOLO 独立推理服务
 
-`dev.sh` 当前不负责启动独立 YOLO inference server。
+`dev.sh` 会自动启动本机 YOLO 2D 推理服务，`stop.sh` 会在 Weather API 停止后关闭它。
+服务使用 Weather Conda 环境、已有模型配置和独立的日志/PID 文件。
 
-需要二维检测独立推理服务时：
-
-```bash
-cd backend/weather-api
-```
-
-在 weather 环境中运行：
+需要单独启动时，在项目根目录运行：
 
 ```bash
-python inference_server.py
+WEATHER_PYTHON=/DATACENTER2/zhengying.xian/software/miniconda3/envs/weather/bin/python \
+  ./deploy/scripts/start-weather-inference.sh
 ```
 
-默认：
+端口从 `backend/weather-api/.env` 读取，例如：
 
 ```text
-8000
+INFERENCE_SERVER_URL=http://127.0.0.1:8010
 ```
+
+未设置时使用 `http://127.0.0.1:8000`。推理模型在首次检测请求时加载；`/health` 的 `not_loaded` 表示服务可达且权重文件存在，实际推理后变为 `ok`。
 
 MonoDINO 客户端默认：
 
 ```text
 8003
 ```
+
+MonoDINO 3D 服务不在本次一键启停范围内，仍需单独部署服务端。
 
 ---
 
@@ -994,7 +1044,7 @@ python check_checkpoint.py
 检查：
 
 ```bash
-bash -n dev.sh
+bash -n dev.sh stop.sh
 ```
 
 以及：
@@ -1088,3 +1138,9 @@ SegMAN
 ```text
 docs/integration-report.md
 ```
+
+## 机器狗实时视频与模拟巡检（2026-10-13 增量）
+
+现有巡检页面新增统一摄像头切换、明确标记的 DEMO 视频、实时 SegMAN 原始/掩码/叠加显示，以及 Spring Boot 路线持久化与 SIMULATION 任务。真实运动控制保持禁用。
+
+配置、非破坏性 SQL migration、新 API 示例、现有 dev.sh 启动方式、GPU 验收脚本和 Pi 视频桥接部署见 [机器狗视频与模拟巡检说明](docs/robot-patrol-realtime.md)。已有前端 `.env` 若设置 `VITE_ROBOT_ROUTE_API_ENABLED=false`，启用后端路线与模拟时需改为 `true`。

@@ -1,0 +1,2 @@
+# On Raspberry Pi use distro python3-opencv compiled with GStreamer, not pip opencv-python.
+requests>=2.28,<3

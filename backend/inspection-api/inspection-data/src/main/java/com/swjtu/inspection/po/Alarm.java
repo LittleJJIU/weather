@@ -38,6 +38,12 @@ public class Alarm implements Serializable {
     @TableField("size")
     private Double size;
 
+    @TableField("min_width")
+    private Double minWidth;
+
+    @TableField("max_width")
+    private Double maxWidth;
+
     @TableField("pic_src")
     private String picSrc;
 

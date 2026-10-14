@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS alarm (
   id INT NOT NULL AUTO_INCREMENT,
   type_code VARCHAR(32) NOT NULL,
   size DOUBLE NULL,
+  min_width DOUBLE NULL,
+  max_width DOUBLE NULL,
   pic_src VARCHAR(255) NULL,
   position VARCHAR(64) NULL,
   handle TINYINT NOT NULL DEFAULT 0 COMMENT '0=待处理, 1=误报, 2=已处理',

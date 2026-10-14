@@ -1,0 +1,2 @@
+# Starlette 0.27 TestClient requires pre-0.28 httpx API.
+httpx>=0.24,<0.25
