@@ -1,3 +1,10 @@
+cd E:\system\weather\backend\weather-api
+python inference_server.py --host 127.0.0.1 --port 8000
+cd E:\system\weather\backend\weather-api
+python run_server.py
+cd E:\system\weather\frontend
+npm.cmd run dev
+
 Weather 项目已有环境更新（Windows PowerShell）
 
 1. 拉取最新代码
