@@ -82,6 +82,10 @@ weather/
 
 模型权重、运行数据、密码、日志、PID 和本机环境文件不纳入版本管理。
 
+二维检测视频数据：
+通过网盘分享的文件：videos.zip
+链接: https://pan.baidu.com/s/132KeyEDRmjy7yVc5kzLn1w?pwd=y5fp 提取码: y5fp
+
 YOLO 权重默认放置：
 
 ```text
