@@ -119,9 +119,9 @@
               @click="openAlarm(alarm)"
             >
               <span class="alert-thumbnail">
-                <component :is="IconMap.Picture" />
+                <component :is="isRobotAlarmVideo(alarm) ? IconMap.VideoPlay : IconMap.Picture" />
                 <img
-                  v-if="alarm.picSrc"
+                  v-if="alarm.picSrc && !isRobotAlarmVideo(alarm)"
                   :src="getRobotAlarmImageUrl(alarm.picSrc)"
                   :alt="alarm.type"
                   loading="lazy"
@@ -159,6 +159,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRobotUploadAnalysisStore } from '../store/robotUploadAnalysis'
 import * as echarts from 'echarts'
 import * as Icons from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -170,6 +172,7 @@ import {
   getCrackCountDetails,
   getCrackTrend,
   getRobotAlarmImageUrl,
+  isRobotAlarmVideo,
   getRobotAlarms,
   getRobots,
   type CameraSource,
@@ -198,7 +201,7 @@ const selectedRobotId = ref<RobotDevice['id']>(robots.value[0]?.id ?? '')
 const selectedRobot = computed(() => robots.value.find(robot => robot.id === selectedRobotId.value) || null)
 const onlineRobotCount = computed(() => robots.value.filter(robot => robot.status === 'online').length)
 const routeDialogRobot = ref<RobotDevice | null>(null)
-const analysisMode = ref<'realtime' | 'upload'>('realtime')
+const { analysisMode } = storeToRefs(useRobotUploadAnalysisStore())
 
 const selectRobot = (robot: RobotDevice) => {
   selectedRobotId.value = robot.id

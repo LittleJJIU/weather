@@ -16,8 +16,11 @@ export interface CrackCountDetail {
 export interface RobotAlarm {
   id: number
   picSrc?: string
+  mediaType?: 'image' | 'video'
   type: string
   size?: number | null
+  minWidth?: number | null
+  maxWidth?: number | null
   position?: string
   createTime: string
   handle: 0 | 1 | 2
@@ -93,9 +96,33 @@ export interface ImageSegmentationResult {
   crack_pixels?: number
 }
 
-export interface VideoSegmentationResult {
+export interface VideoSegmentationMetadata {
+  average_width: number
+  min_width: number
+  max_width: number
+  width_unit: 'px'
+  type: '无裂缝' | '普通裂缝' | '危险裂缝'
+  crack_pixels: number
+  frame_count: number
+}
+
+export interface VideoSegmentationResult extends VideoSegmentationMetadata {
   blob: Blob
   filename: string
+}
+
+export interface VideoProcessingProgress {
+  stage: 'preparing' | 'processing' | 'encoding' | 'completed' | 'error'
+  processed_frames: number
+  total_frames: number | null
+  percent: number | null
+}
+
+interface SegmentationProgressOptions {
+  onUploadProgress?: (percent: number | null) => void
+  onVideoProgress?: (progress: VideoProcessingProgress) => void
+  onProgressUnavailable?: (unavailable: boolean) => void
+  signal?: AbortSignal
 }
 
 const robotService = axios.create({
@@ -185,12 +212,14 @@ async function throwAlgorithmError(error: unknown, fallback: string): Promise<ne
   throw error instanceof Error ? error : new Error(fallback)
 }
 
-export async function segmentRobotImage(file: File, onUploadComplete?: () => void): Promise<ImageSegmentationResult> {
+export async function segmentRobotImage(file: File, onUploadComplete?: () => void, options: SegmentationProgressOptions = {}): Promise<ImageSegmentationResult> {
   const formData = new FormData()
   formData.append('file', file)
   try {
     const response = await robotAlgorithmService.post<ImageSegmentationResult>('/upload_image', formData, {
+      signal: options.signal,
       onUploadProgress: event => {
+        options.onUploadProgress?.(event.total ? Math.min(100, event.loaded / event.total * 100) : null)
         if (event.total && event.loaded >= event.total) onUploadComplete?.()
       },
     })
@@ -201,13 +230,42 @@ export async function segmentRobotImage(file: File, onUploadComplete?: () => voi
   }
 }
 
-export async function segmentRobotVideo(file: File, onUploadComplete?: () => void): Promise<VideoSegmentationResult> {
+export async function segmentRobotVideo(file: File, onUploadComplete?: () => void, options: SegmentationProgressOptions = {}): Promise<VideoSegmentationResult> {
   const formData = new FormData()
   formData.append('file', file)
+  const progressId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+  const pollController = new AbortController()
+  let stopped = false
+  let pollTimer: ReturnType<typeof setTimeout> | undefined
+  let progressFailures = 0
+  const poll = async () => {
+    try {
+      const response = await robotAlgorithmService.get<VideoProcessingProgress>(`/video_progress/${progressId}`, {
+        signal: pollController.signal,
+        timeout: 5000,
+      })
+      if (!stopped) {
+        progressFailures = 0
+        options.onProgressUnavailable?.(false)
+        options.onVideoProgress?.(response.data)
+      }
+    } catch (error) {
+      if (!stopped && !axios.isCancel(error)) {
+        progressFailures += 1
+        if (progressFailures >= 3) options.onProgressUnavailable?.(true)
+      }
+    } finally {
+      if (!stopped) pollTimer = setTimeout(poll, 1000)
+    }
+  }
+  if (options.onVideoProgress) void poll()
   try {
     const response = await robotAlgorithmService.post<Blob>('/upload_video', formData, {
+      params: { progress_id: progressId },
       responseType: 'blob',
+      signal: options.signal,
       onUploadProgress: event => {
+        options.onUploadProgress?.(event.total ? Math.min(100, event.loaded / event.total * 100) : null)
         if (event.total && event.loaded >= event.total) onUploadComplete?.()
       },
     })
@@ -217,13 +275,45 @@ export async function segmentRobotVideo(file: File, onUploadComplete?: () => voi
     const disposition = String(response.headers['content-disposition'] || '')
     const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
     const plainName = disposition.match(/filename="?([^";]+)"?/i)?.[1]
+    let metadata: VideoSegmentationMetadata
+    try {
+      metadata = JSON.parse(String(response.headers['x-segmentation-metadata'] || ''))
+      if (!metadata || !Number.isFinite(metadata.average_width) || metadata.average_width < 0
+        || !Number.isFinite(metadata.min_width) || !Number.isFinite(metadata.max_width)
+        || metadata.min_width < 0 || metadata.min_width > metadata.average_width
+        || metadata.average_width > metadata.max_width
+        || !Number.isInteger(metadata.crack_pixels) || metadata.crack_pixels < 0
+        || !Number.isInteger(metadata.frame_count) || metadata.frame_count <= 0
+        || metadata.width_unit !== 'px'
+        || !['无裂缝', '普通裂缝', '危险裂缝'].includes(metadata.type)
+        || (metadata.crack_pixels === 0 ? metadata.type !== '无裂缝' || metadata.max_width !== 0
+          : metadata.type === '无裂缝' || metadata.min_width <= 0)) {
+        throw new Error('Invalid metadata')
+      }
+    } catch {
+      throw new Error('视频结果缺少有效的裂缝宽度或告警类型，请检查算法服务版本')
+    }
     return {
+      ...metadata,
       blob: response.data,
       filename: encodedName ? decodeURIComponent(encodedName) : plainName || 'segmented_video.mp4',
     }
   } catch (error) {
     return throwAlgorithmError(error, '视频分割失败')
+  } finally {
+    stopped = true
+    clearTimeout(pollTimer)
+    pollController.abort()
   }
+}
+
+function appendWidthRange(formData: FormData, minWidth?: number, maxWidth?: number) {
+  if (minWidth == null || maxWidth == null || !Number.isFinite(minWidth) || !Number.isFinite(maxWidth)
+    || minWidth <= 0 || maxWidth < minWidth) {
+    throw new Error('结果缺少有效的最小和最大裂缝宽度，请重新分析')
+  }
+  formData.append('min_width', String(minWidth))
+  formData.append('max_width', String(maxWidth))
 }
 
 export async function saveRobotSegmentedImage(
@@ -240,6 +330,7 @@ export async function saveRobotSegmentedImage(
   const formData = new FormData()
   formData.append('file', await imageResponse.blob(), 'segmented_image.png')
   formData.append('size', String(result.max_width))
+  appendWidthRange(formData, result.min_width, result.max_width)
   formData.append('position', position)
   formData.append('type', result.type)
 
@@ -273,6 +364,25 @@ export function getRobotAlarmImageUrl(picSrc?: string): string {
     .replace(/^\/+/, '')
 
   return `/robot-uploads/${relativePath.split('/').map(encodeURIComponent).join('/')}`
+}
+
+export function isRobotAlarmVideo(alarm: RobotAlarm): boolean {
+  return alarm.mediaType === 'video'
+    || (!alarm.mediaType && /\.mp4(?:[?#]|$)/i.test(alarm.picSrc || ''))
+}
+
+export function saveRobotSegmentedVideo(result: VideoSegmentationResult, position = ''): Promise<string> {
+  if (!result.crack_pixels || result.type === '无裂缝') throw new Error('未检测到裂缝，不生成告警')
+  if (!Number.isFinite(result.average_width) || result.average_width <= 0 || !result.blob.size) {
+    throw new Error('视频结果缺少可同步的视频或平均裂缝宽度')
+  }
+  const formData = new FormData()
+  formData.append('file', result.blob, result.filename)
+  formData.append('size', String(result.average_width))
+  appendWidthRange(formData, result.min_width, result.max_width)
+  formData.append('type', result.type)
+  formData.append('position', position)
+  return unwrap(robotService.post<RobotApiResponse<string>>('/save_segmented_video', formData, { timeout: 0 }))
 }
 
 

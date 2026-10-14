@@ -39,11 +39,11 @@
           </div>
         </div>
         <div class="toolbar-actions">
-          <button v-if="syncStatus === 'error' && imageResult" class="sync-action" type="button" @click="syncImageToAlarm">
+          <button v-if="syncStatus === 'error' && (imageResult || videoResult)" class="sync-action" type="button" @click="syncResultToAlarm">
             <component :is="IconMap.Upload" />重新同步
           </button>
-          <button v-if="uploadStatus === 'ready' || uploadStatus === 'error'" class="primary-action" type="button" @click="startAnalysis">
-            <component :is="IconMap.Aim" />{{ uploadStatus === 'error' ? '重新分析' : '开始分析' }}
+          <button v-if="uploadStatus === 'ready' || uploadStatus === 'error' || videoPlaybackError" class="primary-action" type="button" @click="startAnalysis">
+            <component :is="IconMap.Aim" />{{ uploadStatus === 'error' || videoPlaybackError ? '重新分析' : '开始分析' }}
           </button>
           <button class="ghost-action" type="button" :disabled="isBusy" @click="resetAnalysis">
             <component :is="IconMap.RefreshLeft" />重新上传
@@ -52,7 +52,7 @@
       </div>
 
       <div class="sync-strip" :class="syncStatus">
-        <template v-if="fileType === 'image'">
+        <template v-if="fileType">
           <label>
             <span>巡检位置（距起点米，可选）</span>
             <input v-model.trim="inspectionPosition" type="number" min="0" step="0.1" placeholder="未填写时显示未添加" :disabled="isBusy || syncStatus === 'synced'" />
@@ -62,10 +62,6 @@
             <span>{{ syncStatusText }}</span>
           </div>
         </template>
-        <div v-else class="sync-copy unsupported">
-          <component :is="IconMap.InfoFilled" />
-          <span>当前视频接口仅返回 MP4，暂无告警元数据同步接口</span>
-        </div>
       </div>
 
       <div v-if="isProcessingFile" class="processing-stage">
@@ -74,9 +70,19 @@
           <span class="scan-ring ring-two"></span>
           <component :is="fileType === 'image' ? IconMap.Picture : IconMap.VideoPlay" />
         </div>
-        <strong>{{ uploadStatus === 'uploading' ? '正在上传文件...' : fileType === 'video' ? '正在逐帧进行视频分割...' : '正在进行裂缝分割...' }}</strong>
-        <small>{{ fileType === 'video' ? '视频处理时间取决于帧数和 GPU 性能，请保持页面开启' : 'SegMAN-S 正在分析裂缝区域' }}</small>
-        <span class="indeterminate-bar"><i></i></span>
+        <strong>{{ processingTitle }}</strong>
+        <small>{{ fileType === 'video' ? '可切换其他界面，返回后继续查看进度或结果' : 'SegMAN-S 正在分析裂缝区域' }}</small>
+        <div v-if="uploadStatus === 'uploading' || fileType === 'video'" class="analysis-progress">
+          <div class="progress-labels">
+            <span>{{ progressDetail }}</span>
+            <strong>{{ progressPercent == null ? '—' : `${progressPercent.toFixed(1)}%` }}</strong>
+          </div>
+          <span class="progress-bar" role="progressbar" :aria-label="uploadStatus === 'uploading' ? '文件上传进度' : '视频分割进度'"
+            :aria-valuenow="progressPercent ?? undefined" :aria-valuemin="0" :aria-valuemax="100" :aria-valuetext="progressDetail">
+            <i :style="{ width: `${progressPercent ?? 0}%` }"></i>
+          </span>
+          <small v-if="progressUnavailable" class="progress-warning">进度暂时无法更新，正在重试；分析仍在进行。</small>
+        </div>
       </div>
 
       <div v-else-if="uploadStatus === 'completed'" class="result-stage">
@@ -92,7 +98,12 @@
             <header><span>02</span>分割结果<small>SEGMENTED</small></header>
             <div class="media-frame">
               <img v-if="fileType === 'image' && imageResult" :src="imageResult.segmented_image" alt="图片分割结果" />
-              <video v-else-if="fileType === 'video' && videoResultUrl" :src="videoResultUrl" controls preload="metadata"></video>
+              <div v-else-if="videoPlaybackError" class="missing-result playback-error" role="alert">
+                <component :is="IconMap.Warning" />
+                <span>{{ videoPlaybackError }}</span>
+                <a :href="videoResultUrl" :download="videoResultFilename">下载结果视频</a>
+              </div>
+              <video v-else-if="fileType === 'video' && videoResultUrl" :src="videoResultUrl" controls preload="metadata" @error="handleResultVideoError"></video>
               <div v-else class="missing-result"><component :is="IconMap.Warning" />结果内容缺失</div>
             </div>
           </section>
@@ -127,9 +138,15 @@
       <div><span>MODEL</span><strong>SegMAN-S</strong></div>
       <div><span>SOURCE</span><strong>{{ selectedFile ? '本地上传' : '—' }}</strong></div>
       <div><span>FILE TYPE</span><strong>{{ fileType ? fileType.toUpperCase() : '—' }}</strong></div>
-      <div><span>STATUS</span><strong :class="uploadStatus">{{ statusLabel }}</strong></div>
-      <template v-if="uploadStatus === 'completed' && fileType === 'image'">
+      <div><span>STATUS</span><strong :class="[uploadStatus, { error: !!videoPlaybackError }]">{{ statusLabel }}</strong></div>
+      <template v-if="uploadStatus === 'completed'">
         <div><span>ALERT SYNC</span><strong :class="`sync-${syncStatus}`">{{ syncStatus.toUpperCase() }}</strong></div>
+      </template>
+      <template v-if="uploadStatus === 'completed' && fileType === 'video' && videoResult">
+        <div><span>CRACK TYPE</span><strong>{{ videoResult.type }}</strong></div>
+        <div><span>AVERAGE WIDTH</span><strong>{{ metricWithUnit(videoResult.average_width, videoResult.width_unit) }}</strong></div>
+      </template>
+      <template v-if="uploadStatus === 'completed' && fileType === 'image'">
         <div><span>INFERENCE TIME</span><strong>--</strong></div>
         <div><span>CRACK TYPE</span><strong>{{ imageResult?.type || '--' }}</strong></div>
         <div><span>MAX WIDTH</span><strong>{{ metricWithUnit(imageResult?.max_width, imageResult?.width_unit) }}</strong></div>
@@ -141,44 +158,52 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import * as Icons from '@element-plus/icons-vue'
-import {
-  saveRobotSegmentedImage,
-  segmentRobotImage,
-  segmentRobotVideo,
-  type ImageSegmentationResult,
-} from '../../api/robotPatrol'
-
-type UploadStatus = 'idle' | 'ready' | 'uploading' | 'processing' | 'completed' | 'error'
-type FileType = 'image' | 'video'
-type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'unsupported' | 'no-crack'
+import { useRobotUploadAnalysisStore } from '../../store/robotUploadAnalysis'
 
 const emit = defineEmits<{
   (event: 'alarm-synced'): void
 }>()
 
-const IMAGE_LIMIT = 20 * 1024 * 1024
-const VIDEO_LIMIT = 200 * 1024 * 1024
-const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png']
-
+const analysis = useRobotUploadAnalysisStore()
+const {
+  selectedFile, fileType, previewUrl, videoResultUrl, videoResultFilename, videoPlaybackError,
+  imageResult, videoResult, uploadStatus, uploadError, uploadPercent, videoProgress,
+  progressUnavailable, inspectionPosition, syncStatus, syncError, alarmRevision,
+  isProcessingFile, isBusy,
+} = storeToRefs(analysis)
+const { selectFile, startAnalysis, syncResultToAlarm, resetAnalysis } = analysis
 const IconMap = Icons as any
 const fileInputRef = ref<HTMLInputElement | null>(null)
-const selectedFile = ref<File | null>(null)
-const fileType = ref<FileType | null>(null)
-const previewUrl = ref('')
-const videoResultUrl = ref('')
-const imageResult = ref<ImageSegmentationResult | null>(null)
-const uploadStatus = ref<UploadStatus>('idle')
-const uploadError = ref('')
 const isDragging = ref(false)
-const inspectionPosition = ref('')
-const syncStatus = ref<SyncStatus>('idle')
-const syncError = ref('')
 
-const isProcessingFile = computed(() => uploadStatus.value === 'uploading' || uploadStatus.value === 'processing')
-const isBusy = computed(() => isProcessingFile.value || syncStatus.value === 'syncing')
-const statusLabel = computed(() => ({
+// Only the mounted view emits UI refresh events. The store synchronizes alarms
+// even when this component is absent; returning to the page reloads the list.
+watch(alarmRevision, () => emit('alarm-synced'))
+
+const progressPercent = computed(() => uploadStatus.value === 'uploading' ? uploadPercent.value : videoProgress.value?.percent ?? null)
+const processingTitle = computed(() => {
+  if (uploadStatus.value === 'uploading') return '正在上传文件...'
+  if (fileType.value === 'image') return '正在进行裂缝分割...'
+  switch (videoProgress.value?.stage) {
+    case 'processing': return '正在逐帧进行视频分割...'
+    case 'encoding': return '视频分割完成，正在完成视频编码...'
+    case 'completed': return '视频处理完成，正在接收结果...'
+    case 'error': return '视频处理失败，正在获取错误信息...'
+    default: return '正在读取视频信息...'
+  }
+})
+const progressDetail = computed(() => {
+  if (uploadStatus.value === 'uploading') return '文件上传'
+  const progress = videoProgress.value
+  if (!progress || progress.stage === 'preparing') return '等待视频帧信息'
+  return progress.total_frames
+    ? `${progress.processed_frames} / ${progress.total_frames} 帧`
+    : `已处理 ${progress.processed_frames} 帧（总帧数未知）`
+})
+const statusLabel = computed(() => videoPlaybackError.value ? 'PLAYBACK ERROR' : ({
   idle: 'IDLE', ready: 'READY', uploading: 'UPLOADING', processing: 'PROCESSING', completed: 'COMPLETED', error: 'ERROR',
 }[uploadStatus.value]))
 const syncStatusText = computed(() => ({
@@ -186,7 +211,6 @@ const syncStatusText = computed(() => ({
   syncing: '正在同步到近期裂缝概览...',
   synced: '已同步到近期裂缝概览',
   error: syncError.value || '同步失败，可点击重新同步',
-  unsupported: '当前结果暂不支持同步',
   'no-crack': '未检测到裂缝，不生成告警',
 }[syncStatus.value]))
 const syncStatusIcon = computed(() => ({
@@ -194,57 +218,8 @@ const syncStatusIcon = computed(() => ({
   syncing: IconMap.Loading,
   synced: IconMap.CircleCheck,
   error: IconMap.Warning,
-  unsupported: IconMap.InfoFilled,
   'no-crack': IconMap.CircleCheck,
 }[syncStatus.value]))
-
-const revokeUrl = (url: string) => {
-  if (url.startsWith('blob:')) URL.revokeObjectURL(url)
-}
-
-const clearObjectUrls = () => {
-  revokeUrl(previewUrl.value)
-  revokeUrl(videoResultUrl.value)
-  previewUrl.value = ''
-  videoResultUrl.value = ''
-}
-
-const detectFileType = (file: File): FileType | null => {
-  const extension = file.name.split('.').pop()?.toLowerCase() || ''
-  if (IMAGE_EXTENSIONS.includes(extension) && ['image/jpeg', 'image/png', ''].includes(file.type)) return 'image'
-  if (extension === 'mp4' && ['video/mp4', ''].includes(file.type)) return 'video'
-  return null
-}
-
-const validateFile = (file: File) => {
-  const detectedType = detectFileType(file)
-  if (!detectedType) return { error: '仅支持 JPG、JPEG、PNG 或 MP4 文件' }
-  const limit = detectedType === 'image' ? IMAGE_LIMIT : VIDEO_LIMIT
-  if (file.size > limit) {
-    return { error: detectedType === 'image' ? '图片大小不能超过 20MB' : '视频大小不能超过 200MB' }
-  }
-  if (file.size === 0) return { error: '不能上传空文件' }
-  return { type: detectedType }
-}
-
-const selectFile = (file: File) => {
-  const validation = validateFile(file)
-  if (!validation.type) {
-    uploadError.value = validation.error || '文件校验失败'
-    uploadStatus.value = 'error'
-    return
-  }
-
-  clearObjectUrls()
-  selectedFile.value = file
-  fileType.value = validation.type
-  previewUrl.value = URL.createObjectURL(file)
-  imageResult.value = null
-  syncStatus.value = validation.type === 'video' ? 'unsupported' : 'idle'
-  syncError.value = ''
-  uploadError.value = ''
-  uploadStatus.value = 'ready'
-}
 
 const openFilePicker = () => fileInputRef.value?.click()
 
@@ -266,63 +241,8 @@ const handleDragLeave = (event: DragEvent) => {
   if (!current.contains(event.relatedTarget as Node | null)) isDragging.value = false
 }
 
-const markProcessing = () => {
-  if (uploadStatus.value === 'uploading') uploadStatus.value = 'processing'
-}
-
-const startAnalysis = async () => {
-  if (!selectedFile.value || !fileType.value || isBusy.value) return
-  uploadError.value = ''
-  uploadStatus.value = 'uploading'
-
-  try {
-    if (fileType.value === 'image') {
-      imageResult.value = await segmentRobotImage(selectedFile.value, markProcessing)
-      uploadStatus.value = 'completed'
-      await syncImageToAlarm()
-    } else {
-      const result = await segmentRobotVideo(selectedFile.value, markProcessing)
-      revokeUrl(videoResultUrl.value)
-      videoResultUrl.value = URL.createObjectURL(result.blob)
-      syncStatus.value = 'unsupported'
-      uploadStatus.value = 'completed'
-    }
-  } catch (error) {
-    console.error('[UploadAnalysis] Segmentation failed:', error)
-    uploadError.value = error instanceof Error ? error.message : '分析失败，请检查算法服务'
-    uploadStatus.value = 'error'
-  }
-}
-
-const syncImageToAlarm = async () => {
-  if (!imageResult.value || syncStatus.value === 'syncing') return
-  if (imageResult.value.crack_pixels === 0 || imageResult.value.type === '无裂缝') {
-    syncStatus.value = 'no-crack'
-    return
-  }
-  syncStatus.value = 'syncing'
-  syncError.value = ''
-  try {
-    await saveRobotSegmentedImage(imageResult.value, inspectionPosition.value)
-    syncStatus.value = 'synced'
-    emit('alarm-synced')
-  } catch (error) {
-    console.error('[UploadAnalysis] Failed to sync alarm:', error)
-    syncError.value = error instanceof Error ? error.message : '分割结果同步失败'
-    syncStatus.value = 'error'
-  }
-}
-
-const resetAnalysis = () => {
-  clearObjectUrls()
-  selectedFile.value = null
-  fileType.value = null
-  imageResult.value = null
-  inspectionPosition.value = ''
-  syncStatus.value = 'idle'
-  syncError.value = ''
-  uploadError.value = ''
-  uploadStatus.value = 'idle'
+const handleResultVideoError = () => {
+  videoPlaybackError.value = '结果视频无法播放，请下载后查看，或点击“重新分析”重试。'
 }
 
 const formatFileSize = (bytes: number) => {
@@ -332,7 +252,6 @@ const formatFileSize = (bytes: number) => {
 
 const metricWithUnit = (value?: number, unit?: string) => value == null ? '--' : `${value} ${unit || ''}`.trim()
 
-onBeforeUnmount(clearObjectUrls)
 </script>
 
 <style scoped>
@@ -361,12 +280,13 @@ onBeforeUnmount(clearObjectUrls)
 .sync-copy { min-width: 0; display: flex; align-items: center; gap: 5px; color: #5d879d; font-size: 8px; }.sync-copy svg { width: 11px; flex-shrink: 0; }.sync-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.sync-strip.syncing .sync-copy { color: #faad14; }.sync-strip.syncing .sync-copy svg { animation: spin .9s linear infinite; }.sync-strip.synced .sync-copy { color: #22c55e; }.sync-strip.error .sync-copy { color: #ff7a7c; }.sync-copy.unsupported { width: 100%; justify-content: center; color: #55798d; }
 .ready-stage,.processing-stage,.analysis-error { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .ready-stage { gap: 22px; padding: 15px; }.ready-preview { width: 52%; height: 100%; min-height: 150px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid rgba(0,180,255,.18); border-radius: 5px; background: #020b16; }.ready-preview img,.ready-preview video { width: 100%; height: 100%; object-fit: contain; }.ready-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; color: #50778e; }.ready-copy > svg { width: 25px; color: #22c55e; }.ready-copy strong { color: #bfeaff; font-size: 13px; }.ready-copy span { max-width: 220px; font-size: 10px; line-height: 1.6; }
-.processing-stage { flex-direction: column; gap: 11px; background: radial-gradient(circle,rgba(0,140,255,.09),transparent 56%); }.processing-visual { position: relative; width: 84px; height: 84px; display: grid; place-items: center; color: #00eaff; }.processing-visual > svg { width: 26px; z-index: 2; }.scan-ring { position: absolute; inset: 8px; border: 1px solid rgba(0,234,255,.45); border-radius: 50%; border-top-color: transparent; animation: spin 1.2s linear infinite; }.scan-ring.ring-two { inset: 0; border-color: rgba(0,128,255,.25); border-bottom-color: transparent; animation-direction: reverse; animation-duration: 2s; }.processing-stage strong { color: #bcefff; font-size: 13px; }.processing-stage small { color: #49718a; font-size: 9px; }.indeterminate-bar { width: 210px; height: 2px; margin-top: 5px; overflow: hidden; background: rgba(0,234,255,.08); }.indeterminate-bar i { display: block; width: 40%; height: 100%; background: #00eaff; box-shadow: 0 0 7px #00eaff; animation: indeterminate 1.5s ease-in-out infinite; }
+.processing-stage { flex-direction: column; gap: 11px; background: radial-gradient(circle,rgba(0,140,255,.09),transparent 56%); }.processing-visual { position: relative; width: 84px; height: 84px; display: grid; place-items: center; color: #00eaff; }.processing-visual > svg { width: 26px; z-index: 2; }.scan-ring { position: absolute; inset: 8px; border: 1px solid rgba(0,234,255,.45); border-radius: 50%; border-top-color: transparent; animation: spin 1.2s linear infinite; }.scan-ring.ring-two { inset: 0; border-color: rgba(0,128,255,.25); border-bottom-color: transparent; animation-direction: reverse; animation-duration: 2s; }.processing-stage strong { color: #bcefff; font-size: 13px; }.processing-stage small { color: #49718a; font-size: 9px; }.analysis-progress { width: 280px; max-width: 80%; margin-top: 5px; }.progress-labels { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: #79abc1; font-size: 10px; }.progress-labels strong { color: #00eaff; font: 11px Consolas,monospace; }.progress-bar { display: block; height: 4px; overflow: hidden; background: rgba(0,234,255,.1); border-radius: 2px; }.progress-bar i { display: block; height: 100%; background: #00eaff; box-shadow: 0 0 7px #00eaff; transition: width .2s ease; }.processing-stage .progress-warning { display: block; margin-top: 9px; color: #faad14; line-height: 1.6; }
 .analysis-error { flex-direction: column; gap: 8px; padding: 20px; text-align: center; }.analysis-error > svg { width: 34px; color: #ff4d4f; }.analysis-error strong { color: #ff9c9c; font-size: 14px; }.analysis-error p { max-width: 520px; margin: 0; color: #e17e7e; font-size: 10px; line-height: 1.6; }.analysis-error small { color: #624c5a; font-size: 9px; }
 .result-stage { flex: 1; min-height: 0; padding: 7px 0; }.result-grid { width: 100%; height: 100%; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }.result-card { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; border: 1px solid rgba(0,150,255,.18); border-radius: 5px; background: rgba(1,13,29,.58); }.result-card.segmented { border-color: rgba(0,234,255,.28); }.result-card header { height: 28px; flex-shrink: 0; padding: 0 8px; display: flex; align-items: center; gap: 6px; color: #8fcadd; border-bottom: 1px solid rgba(0,180,255,.12); font-size: 10px; }.result-card header > span { color: #00eaff; font: 700 8px Consolas,monospace; }.result-card header small { margin-left: auto; color: #345b73; font: 8px Consolas,monospace; }.media-frame { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #020914; }.media-frame img,.media-frame video { width: 100%; height: 100%; object-fit: contain; }.missing-result { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #a5696e; font-size: 10px; }.missing-result svg { width: 22px; }
 .analysis-metadata { min-height: 48px; flex-shrink: 0; padding: 5px 11px; display: flex; align-items: center; gap: 18px; overflow-x: auto; border-top: 1px solid rgba(0,234,255,.14); background: linear-gradient(90deg,rgba(0,8,20,.92),rgba(0,20,44,.66)); }.analysis-metadata div { min-width: 68px; display: flex; flex-direction: column; gap: 2px; }.analysis-metadata span { color: #42677c; font-size: 7px; letter-spacing: .8px; }.analysis-metadata strong { color: #d1edf7; font: 10px Consolas,monospace; white-space: nowrap; }.analysis-metadata strong.ready { color: #00eaff; }.analysis-metadata strong.uploading,.analysis-metadata strong.processing { color: #faad14; }.analysis-metadata strong.completed { color: #22c55e; }.analysis-metadata strong.error,.analysis-metadata strong.sync-error { color: #ff4d4f; }.analysis-metadata strong.sync-synced { color: #22c55e; }.analysis-metadata strong.sync-syncing { color: #faad14; }
+.playback-error { padding: 16px; text-align: center; line-height: 1.6; }.playback-error a { color: #00eaff; }
 ::-webkit-scrollbar { height: 3px; width: 3px; } ::-webkit-scrollbar-thumb { border-radius: 2px; background: rgba(0,234,255,.2); } ::-webkit-scrollbar-track { background: transparent; }
-@keyframes spin { to { transform: rotate(360deg); } } @keyframes indeterminate { 0% { transform: translateX(-110%); } 100% { transform: translateX(360%); } }
+@keyframes spin { to { transform: rotate(360deg); } }
 @container (max-width: 650px) { .result-grid { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }.ready-stage { flex-direction: column; }.ready-preview { width: 100%; }.analysis-metadata { gap: 12px; } }
 @media (max-width: 820px) { .result-grid { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }.ready-stage { flex-direction: column; }.ready-preview { width: 100%; }.analysis-metadata { gap: 12px; } }
 </style>

@@ -1,6 +1,8 @@
 import base64
 import io
+import json
 import os
+import re
 import tempfile
 import threading
 import time
@@ -8,6 +10,7 @@ import hmac
 from typing import Any, Dict, Tuple
 
 import cv2
+import imageio_ffmpeg
 import numpy as np
 from flask import Flask, jsonify, request, send_file
 from flask_cors import CORS
@@ -38,11 +41,57 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = (
     int(os.environ.get("SEGMAN_MAX_UPLOAD_MB", "200")) * 1024 * 1024
 )
-CORS(app)
+CORS(app, expose_headers=["Content-Disposition", "X-Segmentation-Metadata"])
 
 _service = None
 _load_error = None
 _service_lock = threading.Lock()
+_video_progress = {}
+_video_progress_lock = threading.Lock()
+
+
+def register_video_progress(progress_id):
+    if progress_id is None:
+        return
+    if not re.fullmatch(r"[0-9a-f]{32}", progress_id):
+        raise ValueError("Invalid video progress ID")
+    now = time.monotonic()
+    with _video_progress_lock:
+        for key, value in list(_video_progress.items()):
+            ttl = 600 if value["stage"] in ("completed", "error") else 3600
+            if now - value["updated_at"] > ttl:
+                del _video_progress[key]
+        if progress_id in _video_progress:
+            raise FileExistsError("Video progress ID already exists")
+        if len(_video_progress) >= 128:
+            raise BlockingIOError("Too many tracked video requests")
+        _video_progress[progress_id] = {
+            "stage": "preparing", "processed_frames": 0, "total_frames": None,
+            "percent": None, "updated_at": now,
+        }
+
+
+def update_video_progress(progress_id, **values):
+    if progress_id is None:
+        return
+    with _video_progress_lock:
+        state = _video_progress[progress_id]
+        state.update(values, updated_at=time.monotonic())
+        total = state["total_frames"]
+        state["percent"] = round(min(1, state["processed_frames"] / total) * 100, 1) if total else None
+
+
+@app.get("/video_progress/<progress_id>")
+def video_progress(progress_id):
+    with _video_progress_lock:
+        state = _video_progress.get(progress_id)
+        if state is None:
+            response = jsonify({"error": "Video progress is not available"})
+            response.status_code = 404
+        else:
+            response = jsonify({key: value for key, value in state.items() if key != "updated_at"})
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def decode_image(image_bytes: bytes) -> np.ndarray:
@@ -53,13 +102,17 @@ def decode_image(image_bytes: bytes) -> np.ndarray:
     return image
 
 
-def estimate_widths(binary_mask: np.ndarray) -> Tuple[float, float]:
+def estimate_widths(binary_mask: np.ndarray) -> Tuple[float, float, float]:
     if not np.any(binary_mask):
-        return 0.0, 0.0
-    distance = cv2.distanceTransform(binary_mask, cv2.DIST_L2, 5)
+        return 0.0, 0.0, 0.0
+    # Treat the area outside the image as background, including all-crack masks.
+    padded = cv2.copyMakeBorder(binary_mask, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0)
+    distance = cv2.distanceTransform(padded, cv2.DIST_L2, 5)[1:-1, 1:-1]
     widths = distance[binary_mask > 0] * 2.0
-    return round(float(np.max(widths)), 2), round(
-        float(np.percentile(widths, 10)), 2
+    return (
+        round(float(np.max(widths)), 2),
+        round(float(np.min(widths)), 2),
+        float(np.mean(widths, dtype=np.float64)),
     )
 
 
@@ -81,7 +134,7 @@ def build_result(image_bgr: np.ndarray, label_map: np.ndarray, include_mask=Fals
         (image_bgr.shape[1], image_bgr.shape[0]),
         interpolation=cv2.INTER_NEAREST,
     )
-    max_width, min_width = estimate_widths(binary)
+    max_width, min_width, average_width = estimate_widths(binary)
     if max_width == 0:
         crack_type = "无裂缝"
     elif max_width >= DANGER_WIDTH_PX:
@@ -92,6 +145,7 @@ def build_result(image_bgr: np.ndarray, label_map: np.ndarray, include_mask=Fals
         "segmented_image": render_overlay(image_bgr, binary),
         "max_width": max_width,
         "min_width": min_width,
+        "average_width": average_width,
         "width_unit": "px",
         "type": crack_type,
         "crack_pixels": int(np.count_nonzero(binary)),
@@ -326,8 +380,22 @@ def upload_batch():
 
 @app.post("/upload_video")
 def upload_video():
-    file = request.files.get("file")
+    progress_id = request.args.get("progress_id")
+    try:
+        register_video_progress(progress_id)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except FileExistsError as exc:
+        return jsonify({"error": str(exc)}), 409
+    except BlockingIOError as exc:
+        return jsonify({"error": str(exc)}), 503
+    try:
+        file = request.files.get("file")
+    except Exception:
+        update_video_progress(progress_id, stage="error")
+        raise
     if file is None or not file.filename:
+        update_video_progress(progress_id, stage="error")
         return jsonify({"error": "multipart field 'file' is required"}), 400
 
     safe_name = secure_filename(file.filename) or "inspection_video.mp4"
@@ -348,53 +416,97 @@ def upload_video():
             width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
             height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
             fps = capture.get(cv2.CAP_PROP_FPS)
+            frame_count = capture.get(cv2.CAP_PROP_FRAME_COUNT)
+            total_frames = int(frame_count) if np.isfinite(frame_count) and frame_count > 0 else None
             if width <= 0 or height <= 0:
                 capture.release()
                 raise ValueError("The uploaded video has invalid dimensions")
-            if not fps or fps <= 0:
+            if not np.isfinite(fps) or fps <= 0:
                 fps = 25.0
 
-            writer = cv2.VideoWriter(
-                output_path,
-                cv2.VideoWriter_fourcc(*"mp4v"),
-                fps,
-                (width, height),
-            )
-            if not writer.isOpened():
-                capture.release()
-                raise RuntimeError("Failed to initialize the MP4 video writer")
-
+            # H.264/yuv420p requires even dimensions. Pad only the final row or
+            # column so the segmentation stays aligned with the source image.
+            pad_right, pad_bottom = width % 2, height % 2
+            writer = None
             processed_frames = 0
-            service = get_service()
+            crack_pixels = 0
+            width_sum = 0.0
+            min_width = float("inf")
+            max_width = 0.0
+            update_video_progress(progress_id, stage="processing", total_frames=total_frames)
             try:
+                writer = imageio_ffmpeg.write_frames(
+                    output_path,
+                    (width + pad_right, height + pad_bottom),
+                    fps=float(fps),
+                    codec="libx264",
+                    pix_fmt_in="bgr24",
+                    pix_fmt_out="yuv420p",
+                    macro_block_size=2,
+                    ffmpeg_log_level="error",
+                    output_params=["-preset", "veryfast", "-crf", "23", "-movflags", "+faststart"],
+                )
+                writer.send(None)
+                service = get_service()
                 while True:
                     ok, frame = capture.read()
                     if not ok:
                         break
                     result = service.infer_array(frame)
+                    frame_pixels = result["crack_pixels"]
+                    width_sum += result["average_width"] * frame_pixels
+                    crack_pixels += frame_pixels
+                    if frame_pixels:
+                        min_width = min(min_width, result["min_width"])
+                        max_width = max(max_width, result["max_width"])
                     segmented_frame = decode_rendered_image(
                         result["segmented_image"]
                     )
-                    writer.write(segmented_frame)
+                    if pad_right or pad_bottom:
+                        segmented_frame = cv2.copyMakeBorder(
+                            segmented_frame, 0, pad_bottom, 0, pad_right,
+                            cv2.BORDER_REPLICATE,
+                        )
+                    writer.send(np.ascontiguousarray(segmented_frame))
                     processed_frames += 1
+                    update_video_progress(progress_id, processed_frames=processed_frames)
+                update_video_progress(progress_id, stage="encoding", total_frames=processed_frames)
             finally:
                 capture.release()
-                writer.release()
+                if writer is not None:
+                    writer.close()
 
             if processed_frames == 0:
                 raise ValueError("The uploaded video contains no readable frames")
             with open(output_path, "rb") as output_file:
                 video_bytes = output_file.read()
 
-        return send_file(
+        average_width = round(width_sum / crack_pixels, 2) if crack_pixels else 0.0
+        metadata = {
+            "average_width": average_width,
+            "min_width": min_width if crack_pixels else 0.0,
+            "max_width": max_width,
+            "width_unit": "px",
+            "type": "无裂缝" if not crack_pixels else (
+                "危险裂缝" if average_width >= DANGER_WIDTH_PX else "普通裂缝"
+            ),
+            "crack_pixels": crack_pixels,
+            "frame_count": processed_frames,
+        }
+        response = send_file(
             io.BytesIO(video_bytes),
             mimetype="video/mp4",
             as_attachment=True,
             download_name=download_name,
         )
+        response.headers["X-Segmentation-Metadata"] = json.dumps(metadata, separators=(",", ":"))
+        update_video_progress(progress_id, stage="completed")
+        return response
     except ValueError as exc:
+        update_video_progress(progress_id, stage="error")
         return error_response(exc, 400)
     except Exception as exc:
+        update_video_progress(progress_id, stage="error")
         return error_response(exc)
 
 
