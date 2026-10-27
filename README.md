@@ -85,6 +85,10 @@ weather/
 
 模型权重、运行数据、密码、日志、PID 和本机环境文件不纳入版本管理。
 
+二维检测视频数据：
+通过网盘分享的文件：videos.zip
+链接: https://pan.baidu.com/s/132KeyEDRmjy7yVc5kzLn1w?pwd=y5fp 提取码: y5fp
+
 YOLO 权重默认放置：
 
 ```text
@@ -155,6 +159,15 @@ VITE_ROBOT_ROUTE_API_ENABLED=false
 | `/ws` | Weather FastAPI `:8002` | WebSocket |
 
 这些代理由 Vite 开发服务器提供。
+
+如果默认的 `8002` 被其他项目占用，可在 `backend/weather-api/.env` 设置
+`WEATHER_API_PORT=18002`。`dev.sh` 会让 Weather 和前端代理使用该端口。
+同时在 `backend/inspection-api/.env` 设置
+`WEATHER_AUTH_URL=http://127.0.0.1:18002/api/v1/auth/me`，并重启 Inspection。
+单独启动前端时，还需在 `frontend/.env` 设置
+`VITE_WEATHER_API_BASE_URL=http://127.0.0.1:18002` 和
+`VITE_ROBOT_VIDEO_BASE_URL=http://127.0.0.1:18002`。
+启动脚本会校验 Weather API 身份，其他服务占用端口时会报错，状态表显示 `IN USE`。
 
 生产部署时，应由 Nginx 或其他反向代理提供相同路由。
 

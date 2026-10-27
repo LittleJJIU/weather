@@ -12,6 +12,8 @@ import cv2
 import numpy as np
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocket
+from websockets.exceptions import ConnectionClosedError
 
 from app.robot_video.capture import CaptureWorker, create_demo, offer
 from app.robot_video.manager import RobotVideoManager
@@ -131,6 +133,97 @@ class RobotVideoTest(unittest.TestCase):
             time.sleep(.7);self.manager.stop_event.set();thread.join(2)
             self.assertNotIn('left',self.manager.results)
             self.assertEqual(self.manager.results['right']['cameraId'],'right')
+
+
+class RobotVideoDisconnectTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.manager = RobotVideoManager()
+        self.manager.sources = {
+            'right': {'id': 'right', 'robotId': 'r1', 'sourceType': 'udp-bridge', 'enabled': True},
+        }
+        self.incoming = asyncio.Queue()
+        self.incoming.put_nowait({'type': 'websocket.connect'})
+        self.disconnect_received = threading.Event()
+        self.messages = []
+        self.send_error = None
+        self.receiver_cancelled = False
+        self.ticket = 'test-disconnect-ticket'
+        api.tickets[self.ticket] = {'camera': 'right', 'expires': time.time()+30, 'ai': True}
+
+        async def receive():
+            try:
+                message = await self.incoming.get()
+            except asyncio.CancelledError:
+                self.receiver_cancelled = True
+                raise
+            if message['type'] == 'websocket.disconnect':
+                self.disconnect_received.set()
+            return message
+
+        async def send(message):
+            self.messages.append(message)
+            if message['type'] in {'websocket.send', 'websocket.close'} and self.send_error:
+                raise self.send_error
+
+        self.ws = WebSocket({'type': 'websocket', 'query_string': ('ticket='+self.ticket).encode()}, receive, send)
+
+    async def asyncTearDown(self):
+        api.tickets.pop(self.ticket, None)
+        self.manager.close()
+
+    async def run_stream(self):
+        with patch.object(api, 'manager', self.manager):
+            try:
+                await asyncio.wait_for(api.stream(self.ws), timeout=2)
+            finally:
+                self.assertFalse(self.manager.subscribers)
+                self.assertFalse(self.manager.ai_clients)
+                self.assertIsNone(self.manager.ai_camera)
+
+    async def test_disconnect_during_snapshot_does_not_send_or_close_again(self):
+        loop = asyncio.get_running_loop()
+        snapshot = self.manager.snapshot
+
+        def disconnect_during_snapshot(*args):
+            loop.call_soon_threadsafe(self.incoming.put_nowait, {'type': 'websocket.disconnect', 'code': 1000})
+            if not self.disconnect_received.wait(1):
+                raise AssertionError('Disconnect was not received while preparing the snapshot')
+            return snapshot(*args)
+
+        with patch.object(self.manager, 'snapshot', side_effect=disconnect_during_snapshot):
+            await self.run_stream()
+        self.assertEqual([m['type'] for m in self.messages], ['websocket.accept'])
+
+    async def test_uvicorn_close_race_releases_subscription(self):
+        self.send_error = RuntimeError("Unexpected ASGI message 'websocket.send', after sending 'websocket.close'.")
+        await self.run_stream()
+        self.assertTrue(self.receiver_cancelled)
+
+    async def test_starlette_close_race_releases_subscription(self):
+        self.send_error = RuntimeError('Cannot call "send" once a close message has been sent.')
+        await self.run_stream()
+        self.assertTrue(self.receiver_cancelled)
+
+    async def test_transport_disconnect_releases_subscription(self):
+        self.send_error = ConnectionResetError('Connection reset by peer')
+        await self.run_stream()
+        self.assertTrue(self.receiver_cancelled)
+
+    async def test_websockets_disconnect_releases_subscription(self):
+        self.send_error = ConnectionClosedError(None, None)
+        await self.run_stream()
+        self.assertTrue(self.receiver_cancelled)
+
+    async def test_send_timeout_releases_subscription(self):
+        self.send_error = asyncio.TimeoutError()
+        await self.run_stream()
+        self.assertTrue(self.receiver_cancelled)
+
+    async def test_unrelated_runtime_error_is_not_suppressed(self):
+        self.send_error = RuntimeError('Unexpected serialization failure')
+        with self.assertRaisesRegex(RuntimeError, 'Unexpected serialization failure'):
+            await self.run_stream()
+        self.assertTrue(self.receiver_cancelled)
 
 
 if __name__ == '__main__': unittest.main()

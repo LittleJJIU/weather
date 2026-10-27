@@ -42,6 +42,7 @@ source "${PROJECT_ROOT}/deploy/scripts/weather-runtime.sh"
 # Configuration errors must not prevent stopping already tracked processes.
 if ! load_weather_runtime; then
     INFERENCE_PORT="unknown"
+    WEATHER_API_PORT="unknown"
 fi
 
 port_in_use() {
@@ -331,7 +332,7 @@ printf "%-22s %-12s %-8s\n" "---------------------" "------------" "--------"
 for item in \
     "MySQL:13306:UNMANAGED" \
     "Weather Inference:${INFERENCE_PORT}:STOPPED" \
-    "Weather API:8002:STOPPED" \
+    "Weather API:${WEATHER_API_PORT}:STOPPED" \
     "Inspection API:8081:STOPPED" \
     "SegMAN:5001:STOPPED" \
     "Frontend:5173:STOPPED"
