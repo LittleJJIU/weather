@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { handleRequestError } from '../utils/request'
 
 export interface RobotApiResponse<T> {
   code: number
@@ -135,6 +136,7 @@ robotService.interceptors.request.use(config => {
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
+robotService.interceptors.response.use(response => response, handleRequestError)
 
 const robotAlgorithmService = axios.create({
   baseURL: '/robot-algorithm',
@@ -440,6 +442,7 @@ robotVideo.interceptors.request.use(config => {
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
+robotVideo.interceptors.response.use(response => response, handleRequestError)
 export function getRobots(): Promise<RobotDevice[]> {
   return unwrap(robotService.get('/robots'))
 }

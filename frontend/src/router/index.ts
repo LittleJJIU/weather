@@ -37,7 +37,7 @@ router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('token');
   // Check if route requires auth (all routes except those with meta.public=true)
   if (!to.meta.public && !token) {
-    next('/login');
+    next({ path: '/login', query: { redirect: to.fullPath } });
   } else {
     next();
   }

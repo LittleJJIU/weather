@@ -8,6 +8,8 @@ import uuid
 import cv2
 import numpy as np
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocketState
+from websockets.exceptions import ConnectionClosed
 
 from app.api.v1.auth import get_current_user
 from .manager import manager
@@ -67,11 +69,25 @@ async def stream(ws: WebSocket):
         connected_at = time.monotonic()
         while not receiver.done() and time.monotonic()-connected_at < 1800:
             snapshot = await asyncio.to_thread(manager.snapshot, cid, ai)
+            # A disconnect may arrive while the snapshot is being prepared.
+            if (receiver.done() or ws.client_state != WebSocketState.CONNECTED
+                    or ws.application_state != WebSocketState.CONNECTED):
+                break
             signature = (snapshot.get("frameId"), snapshot.get("status"), str(snapshot.get("model")),
                          snapshot.get("inference", {}).get("frameId"), ai)
             if signature != last:
                 # No outbound queue: backpressure naturally replaces old frames.
-                await asyncio.wait_for(ws.send_json(snapshot), timeout=3)
+                try:
+                    await asyncio.wait_for(ws.send_json(snapshot), timeout=3)
+                except (WebSocketDisconnect, OSError, ConnectionClosed):
+                    break
+                except RuntimeError as exc:
+                    # Uvicorn 0.21 / Starlette 0.27 can report a transport
+                    # closure before the receiver has observed the disconnect.
+                    if ("after sending 'websocket.close'" not in str(exc)
+                            and 'once a close message has been sent' not in str(exc)):
+                        raise
+                    break
                 last = signature
             await asyncio.sleep(1/manager.preview_fps)
     except (WebSocketDisconnect, asyncio.TimeoutError, ValueError):
@@ -82,8 +98,10 @@ async def stream(ws: WebSocket):
             await asyncio.gather(receiver, return_exceptions=True)
         await asyncio.to_thread(manager.unsubscribe, cid, client)
         try:
-            await ws.close()
-        except RuntimeError:
+            if (ws.client_state == WebSocketState.CONNECTED
+                    and ws.application_state == WebSocketState.CONNECTED):
+                await asyncio.wait_for(ws.close(), timeout=3)
+        except (RuntimeError, WebSocketDisconnect, asyncio.TimeoutError, OSError, ConnectionClosed):
             pass
 
 

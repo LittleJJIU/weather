@@ -2,6 +2,11 @@ import uvicorn
 import os
 import sys
 import asyncio
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # [CRITICAL] FORCE WINDOWS PROACTOR EVENT LOOP
 # This MUST run before any async loop starts.
@@ -23,7 +28,7 @@ if __name__ == "__main__":
     uvicorn.run(
         "app.main:app", 
         host="0.0.0.0", 
-        port=8002,
+        port=int(os.getenv("WEATHER_API_PORT", "8002")),
         reload=True, 
         log_level="info",
         loop="asyncio" 
