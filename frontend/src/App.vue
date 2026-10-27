@@ -21,7 +21,7 @@
 
           <!-- Nav Items -->
           <div class="nav-group">
-             <router-link v-for="item in leftNavs" :key="item.path" :to="item.path" class="top-nav-btn" :class="{active: route.path===item.path}">
+             <router-link v-for="item in leftNavs" :key="item.path" :to="item.path" class="top-nav-btn" :class="{active: isNavActive(item.path)}">
                 <component :is="IconMap[item.icon]" class="nav-icon" />
                 <span>{{ item.label }}</span>
                 <div class="active-bar"></div>
@@ -54,7 +54,7 @@
        <div class="nav-wing right">
           <!-- Nav Items -->
           <div class="nav-group">
-             <router-link v-for="item in rightNavs" :key="item.path" :to="item.path" class="top-nav-btn" :class="{active: route.path===item.path}">
+             <router-link v-for="item in rightNavs" :key="item.path" :to="item.path" class="top-nav-btn" :class="{active: isNavActive(item.path)}">
                 <component :is="IconMap[item.icon]" class="nav-icon" />
                 <span>{{ item.label }}</span>
                 <div class="active-bar"></div>
@@ -73,7 +73,7 @@
     </div>
 
     <!-- Main Content Area (Full Width) -->
-    <div class="meta-main-layout" :class="{ 'full-page': isLoginPage }">
+    <div class="meta-main-layout" :class="{ 'full-page': isLoginPage, 'agent-page': isAgentPage }">
        <main class="meta-main">
           <router-view v-slot="{ Component }">
              <transition name="fade" mode="out-in">
@@ -89,13 +89,13 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import * as Icons from '@element-plus/icons-vue';
-import { useAuthStore } from './store/auth';
 
 const IconMap = Icons as any; 
 const route = useRoute();
-const authStore = useAuthStore();
 
 const isLoginPage = computed(() => route.path === '/login');
+const isAgentPage = computed(() => route.path === '/agent' || route.path.startsWith('/agent/'));
+const isNavActive = (path: string) => path === '/agent' ? isAgentPage.value : route.path === path;
 
 const navs = [
   { path: '/', label: '智能监控', icon: 'DataAnalysis' },
@@ -103,10 +103,11 @@ const navs = [
   { path: '/robot-patrol', label: '机器狗巡检', icon: 'VideoCamera' },
   { path: '/simulation', label: '仿真工厂', icon: 'Cpu' },
   { path: '/data-center', label: '数据中心', icon: 'Platform' },
+  { path: '/agent', label: '智能体', icon: 'ChatDotRound' },
 ];
 
-const leftNavs = computed(() => navs.slice(0, 2));
-const rightNavs = computed(() => navs.slice(2));
+const leftNavs = computed(() => navs.slice(0, 3));
+const rightNavs = computed(() => navs.slice(3));
 
 const now = new Date();
 const timeStr = ref(now.toLocaleTimeString('zh-CN', { hour12: false }));
@@ -525,5 +526,45 @@ onUnmounted(() => {
     .date-group, .info-separator { display: none; }
     .top-nav-btn { min-width: 82px; font-size: 13px; }
     .nav-icon { display: none; }
+}
+
+/* Six navigation entries: keep the title centered and move navigation below it
+   when the wings no longer have enough room. */
+.agent-page .meta-main { overflow: hidden; }
+.meta-main-layout { min-height: 0; }
+.nav-group { gap: 12px; }
+@media (min-width: 1501px) {
+    .center-title-section { width: clamp(360px, 26vw, 540px); }
+    .side-panel.left-info { width: auto; }
+    .top-nav-btn { min-width: 84px; padding: 0 8px; font-size: 14px; }
+}
+@media (min-width: 1501px) and (max-width: 1700px) {
+    .date-group, .info-separator { display: none; }
+}
+@media (max-width: 1500px) {
+    .meta-top-bar { height: 112px; padding: 60px 20px 0; gap: 18px; }
+    .center-title-section { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(650px, 90vw); }
+    .nav-wing.left, .nav-wing.right { flex: 1; }
+    .nav-wing.left { justify-content: flex-end; }
+    .nav-wing.right { justify-content: flex-start; }
+    .side-panel { display: none; }
+    .side-panel.right-info { display: flex; width: 32px; }
+    .top-nav-btn { min-width: 82px; padding: 0 6px; }
+}
+@media (max-width: 760px) {
+    .meta-top-bar { gap: 4px; padding-left: 8px; padding-right: 8px; }
+    .nav-group { gap: 2px; }
+    .nav-wing.left, .nav-wing.right { gap: 4px; }
+    .top-nav-btn { min-width: 0; padding: 0 6px; margin: 0 1px; font-size: 12px; letter-spacing: 0; transform: none; }
+    .top-nav-btn span, .top-nav-btn .nav-icon { transform: none; }
+    .top-nav-btn:hover { transform: translateY(-2px); }
+    .nav-icon { display: none; }
+    .main-title { font-size: 20px; letter-spacing: 2px; }
+}
+@media (max-width: 480px) {
+    .meta-top-bar { height: 148px; padding-top: 58px; flex-wrap: wrap; align-content: start; gap: 0; }
+    .nav-wing.left, .nav-wing.right { flex-basis: 100%; height: 44px; justify-content: center; }
+    .top-nav-btn { height: 34px; min-width: 88px; }
+    .side-panel.right-info { position: absolute; right: 0; }
 }
 </style>
