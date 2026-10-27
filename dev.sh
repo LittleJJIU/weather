@@ -245,7 +245,9 @@ start_service() {
     # --------------------------------------------------------
 
     if port_in_use "${port}"; then
-        echo "[SKIP] ${name} port ${port} is already in use"
+        echo "[ERROR] ${name} port ${port} is already in use by an untracked service"
+        echo "        Refusing to treat another listener as this project's service"
+        START_FAILURES=$((START_FAILURES + 1))
         return
     fi
 
@@ -354,11 +356,16 @@ echo
 
 start_service \
     "Weather API" \
-    "8002" \
+    "${WEATHER_API_PORT}" \
     "weather-api.pid" \
     "weather-api.log" \
     '(^|[[:space:]/])(start-weather-backend\.sh|run_server\.py)([[:space:]]|$)' \
     "${PROJECT_ROOT}/deploy/scripts/start-weather-backend.sh"
+
+if ! weather_check_api_health; then
+    echo "[ERROR] Weather API check failed; check the configured port and .runtime/logs/weather-api.log"
+    START_FAILURES=$((START_FAILURES + 1))
+fi
 
 echo
 
@@ -417,6 +424,8 @@ if [[ -x "${WEATHER_ENV}/bin/node" && -x "${WEATHER_ENV}/bin/npm" ]]; then
         bash -c \
         "export PATH='${WEATHER_ENV}/bin':\"\$PATH\" && \
          cd '${PROJECT_ROOT}/frontend' && \
+         VITE_WEATHER_API_BASE_URL=http://127.0.0.1:${WEATHER_API_PORT} \
+         VITE_ROBOT_VIDEO_BASE_URL=http://127.0.0.1:${WEATHER_API_PORT} \
          VITE_ROBOT_API_BASE_URL=http://127.0.0.1:8081 \
          VITE_ROBOT_ALGORITHM_BASE_URL=http://127.0.0.1:5001 \
          npm run dev -- --host 0.0.0.0 --port 5173 --strictPort"
@@ -443,18 +452,25 @@ printf "%-22s %-10s %-8s\n" "Service" "Status" "Port"
 printf "%-22s %-10s %-8s\n" "---------------------" "----------" "--------"
 
 for item in \
-    "MySQL:13306" \
-    "Weather Inference:${INFERENCE_PORT}" \
-    "Weather API:8002" \
-    "Inspection API:8081" \
-    "SegMAN:5001" \
-    "Frontend:5173"
+    "MySQL:13306:" \
+    "Weather Inference:${INFERENCE_PORT}:weather-inference.pid" \
+    "Weather API:${WEATHER_API_PORT}:weather-api.pid" \
+    "Inspection API:8081:inspection-api.pid" \
+    "SegMAN:5001:segman.pid" \
+    "Frontend:5173:frontend.pid"
 do
-    name="${item%:*}"
-    port="${item##*:}"
+    name="${item%%:*}"
+    rest="${item#*:}"
+    port="${rest%%:*}"
+    pid_file="${PID_DIR}/${rest#*:}"
 
     if port_in_use "${port}"; then
-        printf "%-22s %-10s %-8s\n" "${name}" "RUNNING" "${port}"
+        if [[ "${name}" == "MySQL" ]] || \
+           { [[ -f "${pid_file}" ]] && started_service_alive "$(<"${pid_file}")"; }; then
+            printf "%-22s %-10s %-8s\n" "${name}" "RUNNING" "${port}"
+        else
+            printf "%-22s %-10s %-8s\n" "${name}" "IN USE" "${port}"
+        fi
     else
         printf "%-22s %-10s %-8s\n" "${name}" "STOPPED" "${port}"
     fi

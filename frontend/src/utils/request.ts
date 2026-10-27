@@ -1,5 +1,16 @@
 import axios from 'axios'
 
+export const handleRequestError = (error: any) => {
+    if (error.response?.status === 401) {
+        localStorage.removeItem('token')
+        if (window.location.pathname !== '/login') {
+            const redirect = window.location.pathname + window.location.search + window.location.hash
+            window.location.replace('/login?redirect=' + encodeURIComponent(redirect))
+        }
+    }
+    return Promise.reject(error)
+}
+
 // Create axios instance
 const service = axios.create({
     baseURL: '', // If proxy is used in vite
@@ -27,14 +38,7 @@ service.interceptors.response.use(
     response => {
         return response.data
     },
-    error => {
-        if (error.response && error.response.status === 401) {
-            // Handle unauthorized (e.g., clear token and redirect to login)
-            localStorage.removeItem('token')
-            window.location.href = '/login'
-        }
-        return Promise.reject(error)
-    }
+    handleRequestError
 )
 
 export default service

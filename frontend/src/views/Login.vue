@@ -51,11 +51,12 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../store/auth'
 import { User, Lock, Warning } from '@element-plus/icons-vue'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 
 const loginForm = ref({
@@ -74,7 +75,9 @@ const handleLoginSubmit = async () => {
   loading.value = false
   
   if (success) {
-    router.push('/') // Redirect to dashboard
+    const redirect = route.query.redirect
+    router.replace(typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+      ? redirect : '/')
   } else {
     errorMsg.value = '用户名或密码不正确，请重新输入。'
   }
