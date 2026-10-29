@@ -1,10 +1,40 @@
-"""Read legacy backend file references after the service-directory migration."""
+"""Shared project paths and compatibility helpers for migrated local data."""
 
+import shutil
 from pathlib import Path
 
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BACKEND_ROOT.parent.parent
+RUNTIME_ROOT = PROJECT_ROOT / ".runtime" / "weather-api"
+CONFIG_ROOT = RUNTIME_ROOT / "config"
+
+
+def runtime_config_path(filename: str) -> Path:
+    """Return an orderly runtime config path, migrating the old root file once."""
+    if Path(filename).name != filename:
+        raise ValueError("runtime config filename must not contain a directory")
+
+    target = CONFIG_ROOT / filename
+    legacy = BACKEND_ROOT / filename
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    if not target.exists() and legacy.is_file():
+        try:
+            legacy.replace(target)
+        except FileNotFoundError:
+            # Another service process may have completed the same migration.
+            if not target.exists():
+                raise
+        except OSError:
+            # Cross-volume moves are uncommon but possible in development setups.
+            try:
+                shutil.copy2(legacy, target)
+                legacy.unlink()
+            except FileNotFoundError:
+                if not target.exists():
+                    raise
+    return target
 
 
 def migrated_backend_path(value: str) -> str:

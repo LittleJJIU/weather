@@ -1,8 +1,9 @@
 import sys
 import os
+from pathlib import Path
 
-# Add current directory to path so we can import app modules
-sys.path.append(os.getcwd())
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.core.database import SessionLocal, redis_client
 from app.models.models import Event
@@ -40,7 +41,7 @@ def clear_events():
         print("[Redis] Client not initialized, skipping.")
 
     # 3. Clear Static Images
-    static_events_dir = os.path.join(os.getcwd(), "app", "static", "events")
+    static_events_dir = str(BACKEND_ROOT / "app" / "static" / "events")
     if os.path.exists(static_events_dir):
         count = 0
         try:

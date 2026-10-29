@@ -6,6 +6,7 @@ import json
 import numpy as np
 import cv2
 import imageio_ffmpeg
+from pathlib import Path
 
 try:
     from metadrive import MetaDriveEnv
@@ -336,13 +337,13 @@ def run_simulation(config):
     except Exception:
         pass
 
-    base_dir   = os.path.dirname(os.path.abspath(__file__))
-    static_dir = os.path.join(base_dir, "app/static/videos/generated")
-    os.makedirs(static_dir, exist_ok=True)
+    backend_root = Path(__file__).resolve().parents[2]
+    static_dir = backend_root / "app" / "static" / "videos" / "generated"
+    static_dir.mkdir(parents=True, exist_ok=True)
 
     ts       = int(time.time())
     filename = f"sim_{view_mode}_{ts}.mp4"
-    output_path = os.path.join(static_dir, filename)
+    output_path = str(static_dir / filename)
 
     print(f"INFO: Initializing MetaDrive  annotate={annotate}  export_labels={export_labels}")
 

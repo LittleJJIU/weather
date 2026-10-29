@@ -1,11 +1,11 @@
-import os
 import sys
+from pathlib import Path
 
 # Setup Paths
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-METADRIVE_PATH = os.path.abspath(os.path.join(BASE_DIR, "../../metadrive-main"))
-if os.path.exists(METADRIVE_PATH) and METADRIVE_PATH not in sys.path:
-    sys.path.append(METADRIVE_PATH)
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
+METADRIVE_PATH = PROJECT_ROOT / "metadrive-main"
+if METADRIVE_PATH.exists() and str(METADRIVE_PATH) not in sys.path:
+    sys.path.append(str(METADRIVE_PATH))
 
 print(f"PYTHON: {sys.version}")
 print(f"PLATFORM: {sys.platform}")

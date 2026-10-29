@@ -1,12 +1,13 @@
 import sys
-import os
 import random
 import time
 import cv2
 import numpy as np
+from pathlib import Path
 
 # Ensure metadrive is in path
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../metadrive-main")))
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
+sys.path.append(str(PROJECT_ROOT / "metadrive-main"))
 
 try:
     from metadrive.envs.metadrive_env import MetaDriveEnv

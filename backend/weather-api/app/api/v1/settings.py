@@ -1,23 +1,22 @@
 import json
-import os
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, root_validator, validator
 from typing import Any, Dict, List, Literal, Optional
 
+from app.core.paths import runtime_config_path
+
 router = APIRouter()
 
 # Config file path — persists across backend restarts
-_CONFIG_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__)
-))), "anomaly_config.json")
+_CONFIG_FILE = runtime_config_path("anomaly_config.json")
 
 
 def _load_from_file():
     """Load config from file, merging into the global anomaly_config dict."""
     from app.core.rules import anomaly_config
-    if os.path.exists(_CONFIG_FILE):
+    if _CONFIG_FILE.is_file():
         try:
-            with open(_CONFIG_FILE, "r") as f:
+            with _CONFIG_FILE.open("r", encoding="utf-8") as f:
                 saved = json.load(f)
             anomaly_config.update(saved)
         except Exception as e:
@@ -28,7 +27,7 @@ def _save_to_file():
     """Persist current anomaly_config to JSON file."""
     from app.core.rules import anomaly_config
     try:
-        with open(_CONFIG_FILE, "w") as f:
+        with _CONFIG_FILE.open("w", encoding="utf-8") as f:
             json.dump(anomaly_config, f, indent=2, ensure_ascii=False)
     except Exception as e:
         print(f"[Settings] Failed to save config file: {e}")
