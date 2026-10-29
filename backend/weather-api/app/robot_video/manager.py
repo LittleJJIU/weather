@@ -7,7 +7,24 @@ from pathlib import Path
 
 import requests
 
-from .capture import CaptureWorker, create_demo
+from .capture import CaptureWorker, TcpJpegHubWorker, create_demo
+
+
+class _TcpSlot:
+    def __init__(self, hub, index):
+        self._hub = hub
+        self._index = index
+
+    @property
+    def slot(self):
+        return self._hub.slots[self._index]
+
+    @property
+    def process(self):
+        return self._hub.process
+
+    def close(self):
+        return None
 
 
 def data_image(jpeg):
@@ -20,6 +37,8 @@ class RobotVideoManager:
         self.lock = threading.RLock()
         self.stop_event = threading.Event()
         self.sources, self.states, self.workers, self.subscribers = {}, {}, {}, {}
+        self.tcp_hubs = {}
+        self.tcp_idle_timers = {}
         self.ai_clients = {}
         self.ai_camera = None
         self.ai_epoch = 0
@@ -47,6 +66,12 @@ class RobotVideoManager:
             for worker in self.workers.values():
                 worker.close()
             self.workers.clear()
+            for timer in self.tcp_idle_timers.values():
+                timer.cancel()
+            self.tcp_idle_timers.clear()
+            for hub in self.tcp_hubs.values():
+                hub["worker"].close()
+            self.tcp_hubs.clear()
             self.subscribers.clear()
             self.ai_clients.clear()
             self.ai_camera = None
@@ -75,8 +100,13 @@ class RobotVideoManager:
                         raise RuntimeError("巡检元数据未就绪；请检查 migration 和服务身份配置")
                     sources = {c["id"]: c for c in payload["data"]}
                     with self.lock:
-                        for cid in set(self.sources) | set(sources):
-                            if self.sources.get(cid) != sources.get(cid):
+                        old_sources = self.sources
+                        changed_endpoints = set()
+                        for cid in set(old_sources) | set(sources):
+                            if old_sources.get(cid) != sources.get(cid):
+                                for camera in (old_sources.get(cid), sources.get(cid)):
+                                    if camera and camera.get("sourceType") == "tcp-jpeg":
+                                        changed_endpoints.add(self._tcp_endpoint(camera))
                                 worker = self.workers.pop(cid, None)
                                 if worker:
                                     worker.close()
@@ -84,6 +114,8 @@ class RobotVideoManager:
                                 self.results.pop(cid, None)
                         self.sources = sources
                         self.metadata_error = ""
+                        for endpoint in changed_endpoints:
+                            self._sync_tcp_hub(endpoint, restart=True)
                         for cid in self.subscribers:
                             if self.subscribers[cid]:
                                 self._ensure_worker(cid)
@@ -94,6 +126,12 @@ class RobotVideoManager:
                         for worker in self.workers.values():
                             worker.close()
                         self.workers.clear()
+                        for timer in self.tcp_idle_timers.values():
+                            timer.cancel()
+                        self.tcp_idle_timers.clear()
+                        for hub in self.tcp_hubs.values():
+                            hub["worker"].close()
+                        self.tcp_hubs.clear()
                         self.sources.clear()
                         self.states.clear()
                         self.results.clear()
@@ -103,6 +141,68 @@ class RobotVideoManager:
         return self.states.setdefault(cid, {"status": "offline", "reason": "尚未订阅视频", "lastFrameAt": None,
                                             "frame": None, "frameId": None, "count": 0, "inputFps": 0., "windowAt": time.monotonic(), "windowCount": 0})
 
+    def _tcp_endpoint(self, camera):
+        cfg = camera.get("sourceConfig") or {}
+        return (str(cfg.get("host") or "127.0.0.1"), int(cfg.get("port") or 5611))
+
+    def _tcp_group(self, endpoint):
+        members, crops = [], []
+        for cid, src in self.sources.items():
+            if not src.get("enabled") or src.get("sourceType") != "tcp-jpeg":
+                continue
+            if self._tcp_endpoint(src) != endpoint:
+                continue
+            members.append(cid)
+            crops.append(str((src.get("sourceConfig") or {}).get("crop") or "full").lower())
+        return members, crops
+
+    def _cancel_tcp_idle(self, endpoint):
+        timer = self.tcp_idle_timers.pop(endpoint, None)
+        if timer:
+            timer.cancel()
+
+    def _teardown_tcp_hub(self, endpoint):
+        self._cancel_tcp_idle(endpoint)
+        existing = self.tcp_hubs.pop(endpoint, None)
+        if not existing:
+            return
+        existing["worker"].close()
+        for cid in existing["members"]:
+            self.workers.pop(cid, None)
+
+    def _sync_tcp_hub(self, endpoint, restart=False):
+        members, crops = self._tcp_group(endpoint)
+        existing = self.tcp_hubs.get(endpoint)
+        self._cancel_tcp_idle(endpoint)
+        if not members:
+            self._teardown_tcp_hub(endpoint)
+            return
+        if (
+            existing and not restart
+            and existing["members"] == members
+            and existing["crops"] == crops
+            and existing["worker"].process.is_alive()
+        ):
+            return
+        if existing:
+            existing["worker"].close()
+            for cid in existing["members"]:
+                self.workers.pop(cid, None)
+            self.tcp_hubs.pop(endpoint, None)
+        hub = TcpJpegHubWorker(endpoint[0], endpoint[1], self.preview_fps, crops)
+        self.tcp_hubs[endpoint] = {"worker": hub, "members": members, "crops": crops}
+        for i, cid in enumerate(members):
+            self.workers[cid] = _TcpSlot(hub, i)
+            self._state(cid).update(status="connecting", reason="正在连接视频源")
+
+    def _release_worker(self, cid):
+        src = self.sources.get(cid, {})
+        if src.get("sourceType") == "tcp-jpeg":
+            return
+        worker = self.workers.pop(cid, None)
+        if worker:
+            worker.close()
+
     def _ensure_worker(self, cid):
         c = self.sources.get(cid)
         if not c or not c["enabled"]:
@@ -111,6 +211,9 @@ class RobotVideoManager:
         if c["sourceType"] == "udp-bridge":
             if s["frame"] is None:
                 s.update(status="connecting", reason="等待认证的边缘视频桥接；待真机联调")
+            return
+        if c["sourceType"] == "tcp-jpeg":
+            self._sync_tcp_hub(self._tcp_endpoint(c))
             return
         if cid not in self.workers:
             config = dict(c, demoPath=self.demo_path)
@@ -150,20 +253,23 @@ class RobotVideoManager:
             clients.discard(client)
             if not clients:
                 self.subscribers.pop(cid, None)
-                worker = self.workers.pop(cid, None)
-                if worker:
-                    worker.close()
+                self._release_worker(cid)
                 if self.sources.get(cid, {}).get("sourceType") != "udp-bridge":
                     self.states.pop(cid, None)
                 self.results.pop(cid, None)
 
     def reconnect(self, cid):
         with self.lock:
+            src = self.sources.get(cid, {})
+            self.states.pop(cid, None)
+            self.results.pop(cid, None)
+            if src.get("sourceType") == "tcp-jpeg":
+                if self.subscribers.get(cid):
+                    self._sync_tcp_hub(self._tcp_endpoint(src), restart=True)
+                return
             worker = self.workers.pop(cid, None)
             if worker:
                 worker.close()
-            self.states.pop(cid, None)
-            self.results.pop(cid, None)
             if self.subscribers.get(cid):
                 self._ensure_worker(cid)
 
@@ -187,6 +293,7 @@ class RobotVideoManager:
     def _collect_loop(self):
         while not self.stop_event.wait(.02):
             with self.lock:
+                rebuilt = set()
                 for cid, worker in list(self.workers.items()):
                     try:
                         item = worker.slot.get_nowait()
@@ -200,10 +307,17 @@ class RobotVideoManager:
                     except queue.Empty:
                         pass
                     if not worker.process.is_alive():
-                        worker.close()
-                        self.workers.pop(cid, None)
+                        src = self.sources.get(cid, {})
                         self._state(cid).update(status="error", reason="视频 worker 异常退出，正在重连", frame=None)
                         self.results.pop(cid, None)
+                        if src.get("sourceType") == "tcp-jpeg":
+                            endpoint = self._tcp_endpoint(src)
+                            if endpoint not in rebuilt:
+                                rebuilt.add(endpoint)
+                                self._sync_tcp_hub(endpoint, restart=True)
+                            continue
+                        worker.close()
+                        self.workers.pop(cid, None)
                         self._ensure_worker(cid)
 
     def public_camera(self, cid):

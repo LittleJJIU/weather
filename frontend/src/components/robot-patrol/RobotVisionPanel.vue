@@ -82,7 +82,7 @@ import UploadAnalysis from './UploadAnalysis.vue'
 import { getRobotCameras, getRobotVideoTicket, type RobotDevice, type CameraSource, type RealtimeFrame } from '../../api/robotPatrol'
 
 type RobotAnalysisMode = 'realtime' | 'upload'
-const props = defineProps<{ selectedRobot: RobotDevice | null; mode: RobotAnalysisMode }>()
+const props = defineProps<{ selectedRobot: RobotDevice | null; mode: RobotAnalysisMode; connectNonce?: number }>()
 const emit = defineEmits<{
   (event: 'update:mode', mode: RobotAnalysisMode): void
   (event: 'alarm-synced'): void
@@ -181,7 +181,10 @@ const reloadCameras = async () => {
     cameras.value = result.cameras.sort((a, b) => ['left', 'right', 'front', 'chin', 'bottom'].indexOf(a.position) - ['left', 'right', 'front', 'chin', 'bottom'].indexOf(b.position))
     publishCameras()
     if (result.error) { streamError.value = result.error; return }
-    if (!cameras.value.some(c => c.id === selectedCameraId.value)) selectedCameraId.value = cameras.value.find(c => c.enabled)?.id || cameras.value[0]?.id || ''
+    if (!cameras.value.some(c => c.id === selectedCameraId.value)) {
+      const live = cameras.value.find(c => c.enabled && c.sourceType && c.sourceType !== 'demo')
+      selectedCameraId.value = live?.id || cameras.value.find(c => c.enabled)?.id || cameras.value[0]?.id || ''
+    }
   } catch {
     if (!controller.signal.aborted) streamError.value = '摄像头服务不可达或未登录；请检查服务连接和登录状态'
   }
@@ -190,7 +193,7 @@ watch(() => props.selectedRobot?.id, () => {
   release(); listAbort?.abort(); cameras.value = []; selectedCameraId.value = ''; streamError.value = ''
   void reloadCameras()
 }, { immediate: true })
-watch([selectedCameraId, () => props.mode], () => { void connect() })
+watch([selectedCameraId, () => props.mode, () => props.connectNonce], () => { void connect() })
 watch(aiEnabled, enabled => {
   if (currentFrame.value) currentFrame.value = { ...currentFrame.value, inference: undefined }
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ai', enabled }))

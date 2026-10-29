@@ -62,9 +62,9 @@
               :class="{ selected: robot.id === selectedRobotId }"
               role="button"
               tabindex="0"
-              @click="openRouteDialog(robot)"
-              @keydown.enter.prevent="openRouteDialog(robot)"
-              @keydown.space.prevent="openRouteDialog(robot)"
+              @click="selectRobot(robot)"
+              @keydown.enter.prevent="selectRobot(robot)"
+              @keydown.space.prevent="selectRobot(robot)"
             >
               <span class="robot-symbol"><component :is="IconMap.VideoCamera" /></span>
               <span class="robot-copy">
@@ -72,7 +72,8 @@
                 <small>摄像头 {{ cameraCounts[String(robot.id)]?.online ?? '—' }} / {{ cameraCounts[String(robot.id)]?.total ?? '—' }} 在线</small>
                 <small>{{ robot.location || '巡检位置待同步' }}</small>
               </span>
-              <button class="connect-robot-button" type="button" @click.stop="selectRobot(robot)">点击连接</button>
+              <button class="connect-robot-button" type="button" @click.stop="selectRobot(robot)">连接画面</button>
+              <button class="connect-robot-button" type="button" @click.stop="openRouteDialog(robot)">路线</button>
               <span class="status-dot" :class="robot.status"></span>
             </div>
           </div>
@@ -84,6 +85,7 @@
       <RobotVisionPanel
         v-model:mode="analysisMode"
         :selected-robot="selectedRobot"
+        :connect-nonce="robotConnectNonce"
         @alarm-synced="handleUploadedAlarmSynced"
         @cameras-state="updateCameraCounts"
       />
@@ -201,10 +203,13 @@ const selectedRobotId = ref<RobotDevice['id']>(robots.value[0]?.id ?? '')
 const selectedRobot = computed(() => robots.value.find(robot => robot.id === selectedRobotId.value) || null)
 const onlineRobotCount = computed(() => robots.value.filter(robot => robot.status === 'online').length)
 const routeDialogRobot = ref<RobotDevice | null>(null)
+const robotConnectNonce = ref(0)
 const { analysisMode } = storeToRefs(useRobotUploadAnalysisStore())
 
 const selectRobot = (robot: RobotDevice) => {
   selectedRobotId.value = robot.id
+  robotConnectNonce.value += 1
+  ElMessage.success(`已连接 ${robot.name}，请看中间预览；真机在前方相机`)
 }
 const openRouteDialog = (robot: RobotDevice) => {
   routeDialogRobot.value = robot
@@ -586,9 +591,9 @@ onUnmounted(() => {
 .robot-copy strong { grid-column: 1 / -1; overflow: hidden; color: #d6f4ff; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .robot-copy small { overflow: hidden; color: #527891; font: 9px Consolas,monospace; text-overflow: ellipsis; white-space: nowrap; }
 .connect-robot-button {
-  flex-shrink: 0; padding: 3px 6px; color: #71bfd7; cursor: pointer;
+  flex-shrink: 0; padding: 4px 8px; color: #71bfd7; cursor: pointer;
   border: 1px solid rgba(0,234,255,.22); border-radius: 3px;
-  background: rgba(0,234,255,.05); font-size: 8px; font-weight: 700; white-space: nowrap;
+  background: rgba(0,234,255,.05); font-size: 11px; font-weight: 700; white-space: nowrap;
 }
 .connect-robot-button:hover,.selected .connect-robot-button {
   color: #e8feff; border-color: rgba(0,234,255,.55); background: rgba(0,234,255,.15);

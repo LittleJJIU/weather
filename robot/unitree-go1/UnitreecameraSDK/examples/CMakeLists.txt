@@ -17,6 +17,12 @@ target_link_libraries(example_putImagetrans ${SDKLIBS})
 add_executable(example_getimagetrans ./example_getimagetrans.cc)
 target_link_libraries(example_getimagetrans ${SDKLIBS})
 
+add_executable(example_tcpJpegStream ./example_tcpJpegStream.cc)
+target_link_libraries(example_tcpJpegStream ${SDKLIBS})
+
+add_executable(example_tcpJpegStreamBoth ./example_tcpJpegStreamBoth.cc)
+target_link_libraries(example_tcpJpegStreamBoth ${SDKLIBS})
+
 # add_executable(example_share ./example_share.cc)
 # target_link_libraries(example_share ${SDKLIBS})
 

@@ -73,6 +73,14 @@ class PatrolServiceTest {
         assertTrue(service.cameras("go1-01",false).stream().noneMatch(x->x.containsKey("sourceConfig")));
         assertTrue(service.cameras(null,true).stream().anyMatch(x->x.containsKey("sourceConfig")));
         c.setRobotId("different");assertThrows(IllegalArgumentException.class,()->service.saveCamera("go1-01",c.getId(),c));
+        Camera tcp=new Camera();tcp.setId("go1-front");tcp.setRobotId("go1-01");tcp.setName("Front TCP");tcp.setPosition("front");
+        tcp.setSourceType("tcp-jpeg");tcp.setEnabled(true);
+        Map<String,Object> cfg=new LinkedHashMap<>();cfg.put("host","127.0.0.1");cfg.put("port",5611);cfg.put("crop","left");
+        tcp.setSourceConfig(cfg);service.saveCamera("go1-01",tcp.getId(),tcp);
+        Map<String,Object> stored=service.cameras(null,true).stream().filter(x->"go1-front".equals(x.get("id"))).findFirst().orElseThrow();
+        assertEquals("tcp-jpeg",stored.get("sourceType"));
+        assertEquals(5611,((Map)stored.get("sourceConfig")).get("port"));
+        assertFalse(service.cameras("go1-01",false).stream().anyMatch(x->x.containsKey("sourceConfig")));
     }
     @Test void authenticatedHttpContracts() throws Exception {
         PatrolAuthConfig auth=new PatrolAuthConfig();

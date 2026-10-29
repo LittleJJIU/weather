@@ -56,7 +56,7 @@ public class PatrolService {
         requireRobot(robot);
         if (!robot.equals(c.getRobotId()) || !id.equals(c.getId())) throw new IllegalArgumentException("摄像头归属不一致");
         if (!Arrays.asList("left","right","front","chin","bottom").contains(c.getPosition()) ||
-            !Arrays.asList("demo","http-mjpeg","rtsp","udp-bridge").contains(c.getSourceType()))
+            !Arrays.asList("demo","http-mjpeg","rtsp","udp-bridge","tcp-jpeg").contains(c.getSourceType()))
             throw new IllegalArgumentException("无效的视频源类型或位置");
         if (c.getName() == null || c.getName().trim().isEmpty() || c.getName().length()>100)
             throw new IllegalArgumentException("请填写摄像头名称");

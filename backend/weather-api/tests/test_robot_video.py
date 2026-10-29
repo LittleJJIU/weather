@@ -1,6 +1,8 @@
 import asyncio
 import os
 import queue
+import socket
+import struct
 import tempfile
 import threading
 import time
@@ -15,7 +17,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocket
 from websockets.exceptions import ConnectionClosedError
 
-from app.robot_video.capture import CaptureWorker, create_demo, offer
+from app.robot_video.capture import CaptureWorker, crop_frame, create_demo, offer
 from app.robot_video.manager import RobotVideoManager
 from app.robot_video import api
 
@@ -84,6 +86,136 @@ class RobotVideoTest(unittest.TestCase):
             self.assertFalse(worker.process.is_alive())
             self.assertFalse(self.manager.workers)
             self.manager.stop_event.set(); collector.join(1)
+
+    def test_crop_top_bottom(self):
+        frame = np.zeros((40, 20, 3), np.uint8)
+        frame[:20] = (0, 0, 255)
+        frame[20:] = (255, 0, 0)
+        self.assertTrue(np.array_equal(crop_frame(frame, 'top')[0, 0], (0, 0, 255)))
+        self.assertTrue(np.array_equal(crop_frame(frame, 'bottom')[0, 0], (255, 0, 0)))
+        quad = np.zeros((40, 40, 3), np.uint8)
+        quad[:20, :20] = (1, 0, 0)
+        quad[:20, 20:] = (2, 0, 0)
+        quad[20:, :20] = (3, 0, 0)
+        quad[20:, 20:] = (4, 0, 0)
+        self.assertEqual(tuple(crop_frame(quad, 'top-left')[0, 0]), (1, 0, 0))
+        self.assertEqual(tuple(crop_frame(quad, 'bottom-left')[0, 0]), (3, 0, 0))
+
+    def test_tcp_jpeg_worker_decodes_length_prefixed_frames(self):
+        jpeg = self.jpeg()
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind(('127.0.0.1', 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+        stop = threading.Event()
+
+        def serve():
+            try:
+                server.settimeout(3)
+                conn, _ = server.accept()
+                with conn:
+                    payload = struct.pack('!I', len(jpeg)) + jpeg
+                    while not stop.is_set():
+                        try:
+                            conn.sendall(payload)
+                        except OSError:
+                            break
+                        time.sleep(.05)
+            except OSError:
+                pass
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        try:
+            self.manager.sources['front'] = {
+                'id': 'front', 'robotId': 'r1', 'name': 'Front TCP', 'position': 'front',
+                'sourceType': 'tcp-jpeg', 'sourceConfig': {'host': '127.0.0.1', 'port': port}, 'enabled': True,
+            }
+            collector = threading.Thread(target=self.manager._collect_loop, daemon=True)
+            collector.start()
+            self.manager.subscribe('front', 'a')
+            deadline = time.monotonic() + 8
+            while self.manager.public_camera('front')['status'] != 'online' and time.monotonic() < deadline:
+                time.sleep(.05)
+            frame = self.manager.snapshot('front')
+            self.assertEqual(frame['status'], 'online')
+            self.assertTrue(frame['original'].startswith('data:image/jpeg;base64,'))
+            self.assertFalse(frame['isDemo'])
+            worker = self.manager.workers['front']
+            self.manager.unsubscribe('front', 'a')
+            self.assertFalse(worker.process.is_alive())
+            self.manager.stop_event.set(); collector.join(1)
+        finally:
+            stop.set()
+            server.close()
+            thread.join(1)
+
+    def test_tcp_jpeg_hub_splits_top_and_bottom(self):
+        frame = np.zeros((40, 20, 3), np.uint8)
+        frame[:20] = (0, 0, 200)
+        frame[20:] = (200, 0, 0)
+        jpeg = cv2.imencode('.jpg', frame)[1].tobytes()
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind(('127.0.0.1', 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+        stop = threading.Event()
+
+        def serve():
+            try:
+                server.settimeout(4)
+                conn, _ = server.accept()
+                with conn:
+                    payload = struct.pack('!I', len(jpeg)) + jpeg
+                    while not stop.is_set():
+                        try:
+                            conn.sendall(payload)
+                        except OSError:
+                            break
+                        time.sleep(.05)
+            except OSError:
+                pass
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        try:
+            self.manager.sources = {
+                'left': {
+                    'id': 'left', 'robotId': 'r1', 'name': 'Left', 'position': 'left',
+                    'sourceType': 'tcp-jpeg',
+                    'sourceConfig': {'host': '127.0.0.1', 'port': port, 'crop': 'top'},
+                    'enabled': True,
+                },
+                'right': {
+                    'id': 'right', 'robotId': 'r1', 'name': 'Right', 'position': 'right',
+                    'sourceType': 'tcp-jpeg',
+                    'sourceConfig': {'host': '127.0.0.1', 'port': port, 'crop': 'bottom'},
+                    'enabled': True,
+                },
+            }
+            collector = threading.Thread(target=self.manager._collect_loop, daemon=True)
+            collector.start()
+            self.manager.subscribe('left', 'a')
+            self.manager.subscribe('right', 'b')
+            deadline = time.monotonic() + 8
+            while (
+                (self.manager.public_camera('left')['status'] != 'online'
+                 or self.manager.public_camera('right')['status'] != 'online')
+                and time.monotonic() < deadline
+            ):
+                time.sleep(.05)
+            self.assertEqual(self.manager.public_camera('left')['status'], 'online')
+            self.assertEqual(self.manager.public_camera('right')['status'], 'online')
+            self.assertEqual(len(self.manager.tcp_hubs), 1)
+            self.manager.unsubscribe('left', 'a')
+            self.manager.unsubscribe('right', 'b')
+            self.manager.stop_event.set(); collector.join(1)
+        finally:
+            stop.set()
+            server.close()
+            thread.join(1)
 
     def client(self, authenticated=True):
         app = FastAPI(); app.include_router(api.router, prefix='/robot-video')

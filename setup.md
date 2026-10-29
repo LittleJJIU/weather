@@ -324,3 +324,103 @@ npm.cmd ci
 停止服务：在对应终端按 `Ctrl+C`。
 
 更完整的说明和故障处理见 `README.md`。
+
+## 9. 接入 Go1 摄像头（TCP JPEG）
+
+巡检页实时画面走 Weather 的 `/robot-video`。浏览器不直接打开 SDK 或 `/dev/video*`。
+
+`ROBOT_VIDEO_SERVICE_TOKEN` 不是登录密码，是 Weather 向 Inspection 拉取摄像头配置的服务口令。两边 `.env` 必须填同一串且至少 32 字符：
+
+- `backend/weather-api/.env`
+- `backend/inspection-api/.env`
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+登录网页仍用天气库账号（默认 `admin` / `admin`）。
+
+本机巡检库在 **MySQL 3306 的 `crack`**（不要用文档示例里的 13306，除非你自己起了 Docker）。Windows 下 `java -jar` **不会**自动读 Inspection 的 `.env`，启动前必须先导入环境变量。
+增量 SQL（按顺序执行；后一条把 Both 推流的上半/下半拆到左/右相机）：
+
+```powershell
+Get-Content d:\weather\database\inspection\migrations\20261013_robot_patrol.sql | mysql -h 127.0.0.1 -P 3306 -u root -p crack
+Get-Content d:\weather\database\inspection\migrations\20261029_go1_tcp_jpeg.sql | mysql -h 127.0.0.1 -P 3306 -u root -p crack
+Get-Content d:\weather\database\inspection\migrations\20261029_go1_tcp_jpeg_split.sql | mysql -h 127.0.0.1 -P 3306 -u root -p crack
+```
+
+密码用仓库根目录 `.env` 的 `MYSQL_ROOT_PASSWORD`。没有 `crack` 库时先建库再跑上述脚本，或先执行 `database/inspection/minimal_crack.sql`。
+
+
+### 9.1 只看网页真机画面：开 5 个终端（顺序固定）
+
+推流必须先于 SSH 转发，否则转发窗口会刷 `Connection refused`，网页会掉回 DEMO。
+
+树莓派：`pi@192.168.12.1`。有相机的 Nano 实测为 **`192.168.123.14`**（`.13` 不通，不要用 `-J unitree@192.168.123.13`）。
+
+**终端 1 — Inspection :8081**
+
+```powershell
+cd d:\weather\backend\inspection-api
+Get-Content .env | ForEach-Object {
+  $line = $_.Trim()
+  if (-not $line -or $line.StartsWith('#') -or $line -notmatch '=') { return }
+  $i = $line.IndexOf('=')
+  Set-Item -Path ("Env:" + $line.Substring(0,$i)) -Value $line.Substring($i+1).Trim().Trim("'").Trim('"')
+}
+& "C:\Users\ppxy\AppData\Local\Programs\Eclipse Adoptium\jdk-17.0.20.101-hotspot\bin\java.exe" -jar inspection-main\target\inspection-main-1.0.jar
+```
+
+**终端 2 — Weather :8002**
+
+```powershell
+conda activate weather
+cd d:\weather\backend\weather-api
+python run_server.py
+```
+
+**终端 3 — 前端 :5173**
+
+```powershell
+conda activate weather
+cd d:\weather\frontend
+npm.cmd run dev
+```
+
+**终端 4 — 狗上推流（在 Nano 上跑，先于转发）**
+
+本机：
+
+```bat
+ssh pi@192.168.12.1
+```
+
+树莓派上再进 Nano：
+
+```bash
+ssh unitree@192.168.123.14
+```
+
+释放摄像：
+sudo pkill -f example_tcpJpegStream 2>/dev/null
+sudo fuser -k 5000/tcp 5611/tcp 2>/dev/null
+bash ~/UnitreecameraSDK-main/kill-camera.sh 2>/dev/null
+
+```bash
+cd ~/UnitreecameraSDK-main
+./bins/example_tcpJpegStreamBoth 5611 50
+```
+
+看到 `Waiting TCP clients` 再开终端 5。
+
+单路测试可用 `./bins/example_tcpJpegStream 0 5611 60`（只要 `/dev/video0`）。`Both` 为上 video0、下 video1。
+
+**终端 5 — 本机端口转发（推流起来后再开）**
+
+```bat
+ssh -L 5611:192.168.123.14:5611 pi@192.168.12.1
+```
+
+登录后不要再输入命令。刷 `Connection refused` 说明 Nano 上 5611 没有在听。
+
+`example_tcpJpegStreamBoth` 上半是 video0、下半是 video1。当前映射：左相机 `bottom-left`，右相机 `top-left`（每路一张图）。
