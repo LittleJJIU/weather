@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { Paperclip, Top } from '@element-plus/icons-vue'
-const props = defineProps<{ modelValue: string; ready: boolean; attachmentLabel?: string }>()
+const props = defineProps<{ modelValue: string; ready: boolean; attachmentLabel?: string; remote?: boolean; sending?: boolean }>()
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void; (event: 'send'): void }>()
 const textarea = ref<HTMLTextAreaElement>()
 function resize() {
@@ -40,14 +40,14 @@ defineExpose({ fillPrompt })
   <div class="composer-area">
     <form class="composer-box" @submit.prevent="send">
       <label class="sr-only" for="agent-message-input">消息内容</label>
-      <textarea id="agent-message-input" ref="textarea" :value="modelValue" :disabled="!ready" rows="2" maxlength="20000"
-        placeholder="输入你的问题，在本地保存会话…" @input="onInput" @keydown="onKeydown"></textarea>
+      <textarea id="agent-message-input" ref="textarea" :value="modelValue" :disabled="!ready" rows="2" :maxlength="remote ? 4000 : 20000"
+        :placeholder="remote ? '输入交通问题，查询或分析业务数据…' : '输入你的问题，在本地保存会话…'" @input="onInput" @keydown="onKeydown"></textarea>
       <div class="composer-toolbar">
         <button type="button" class="attachment-entry" disabled :title="`${attachmentLabel || '附件上传'}待接入`"><Paperclip />{{ attachmentLabel || '附件上传' }} <span>待接入</span></button>
-        <button type="submit" class="send-button" :disabled="!ready || !modelValue.trim()" aria-label="发送消息（仅本地保存）"><Top /><span>发送</span></button>
+        <button type="submit" class="send-button" :disabled="!ready || !modelValue.trim()" :aria-label="remote ? '发送消息' : '发送消息（仅本地保存）'"><Top /><span>{{ sending ? '分析中' : '发送' }}</span></button>
       </div>
     </form>
-    <div class="composer-caption"><span>模型待接入 · 消息仅保存在本地</span><span>Enter 发送 · Shift + Enter 换行</span></div>
+    <div class="composer-caption"><span>{{ remote ? '会话保存在本机 · 问题及必要上下文会发送至模型，请勿输入密钥' : '模型待接入 · 消息仅保存在本地' }}</span><span>Enter 发送 · Shift + Enter 换行</span></div>
   </div>
 </template>
 

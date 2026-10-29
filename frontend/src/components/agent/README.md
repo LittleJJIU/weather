@@ -1,5 +1,13 @@
 # 智能体工作台
 
+## 当前 Traffic 接入
+
+Traffic 已通过 `api/agent/traffic.ts` 调用 Weather 的统一后端 Agent 接口，支持文本问答、有限历史、只读工具和手动重试。请求只发送至 `/api/v1/agent/*`，模型 Key 不进入前端。当前会话仍保存在本机，只有问答所需上下文发送到后端；身份切换或删除会话后的迟到回复会被丢弃。
+
+Inspection 保持原有仅本地发送。下文中“当前无模型请求”“仅本地发送”和 EchoMind 待接入描述适用于 Inspection，Traffic 以 [统一说明](../../../../docs/traffic-agent.md) 为准。公共组件通过可选 Props 扩展，Inspection 的默认行为不变。
+
+验证命令：`npm run test:agent`、`npm run build`；前者覆盖请求超时、失败重试、身份隔离、删除会话和 Inspection 回归。
+
 入口：`/agent` 重定向至 `/agent/inspection`。两个具体路由沿用现有全局登录守卫。
 
 ## 文件职责与后续接入

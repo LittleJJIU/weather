@@ -6,7 +6,8 @@ import { trafficConfig } from './trafficConfig'
 import { useTrafficAgentStore } from '../../../store/agent/traffic'
 
 const store = useTrafficAgentStore()
-const { conversations, currentConversation, currentId, draft, ready, storageNotice } = storeToRefs(store)
+const { conversations, currentConversation, currentId, draft, ready, storageNotice,
+  busy, error, canSend, modelStatus, connected } = storeToRefs(store)
 onMounted(() => { void store.initialize() })
 </script>
 
@@ -14,7 +15,8 @@ onMounted(() => { void store.initialize() })
   <AgentWorkbench :config="trafficConfig" :conversations="conversations"
     :conversation="currentConversation" :current-id="currentId" :draft="draft"
     :ready="ready" :storage-notice="storageNotice"
+    remote :sending="busy" :send-enabled="canSend" :model-status="modelStatus" :connected="connected" :error="error"
     @new-conversation="store.newConversation" @select="store.selectConversation"
     @rename="store.renameConversation" @delete="store.deleteConversation"
-    @update:draft="store.setDraft" @send="store.sendLocalMessage" />
+    @update:draft="store.setDraft" @send="store.sendMessage" @retry="store.retryMessage" @refresh="store.initialize" />
 </template>

@@ -29,8 +29,11 @@ function readConversation(value: unknown, workspace: WorkspaceType): AgentConver
     return {
       id: item.id, role: item.role as AgentMessage['role'], content: item.content,
       createdAt: item.createdAt, type: item.type as AgentMessage['type'],
-      status: item.status as AgentMessage['status'],
+      // A browser reload cannot resume an in-flight model request.
+      status: item.status === 'pending' ? 'error' : item.status as AgentMessage['status'],
       clientRequestId: typeof item.clientRequestId === 'string' ? item.clientRequestId : undefined,
+      error: item.status === 'pending' ? '上次请求未完成，可重试。' : typeof item.error === 'string' ? item.error.slice(0, 300) : undefined,
+      warning: typeof item.warning === 'string' ? item.warning.slice(0, 300) : undefined,
     }
   })
   return {
@@ -47,13 +50,14 @@ export function createConversationState(workspace: WorkspaceType) {
   const drafts = ref<Record<string, string>>(Object.create(null))
   const ready = ref(false)
   const storageNotice = ref('')
+  const verifiedToken = ref('')
   let storageKey: string | null = null
   let initializing: Promise<void> | null = null
 
   // Use the existing /auth/me identity, never a token-derived storage key or
   // shared anonymous bucket. If identity is unavailable, keep data in memory.
   const userId = computed(() => {
-    if (!auth.token) return null
+    if (!auth.token || verifiedToken.value !== auth.token) return null
     const id: unknown = auth.user?.id
     return (typeof id === 'number' && Number.isSafeInteger(id)) || (typeof id === 'string' && id.trim())
       ? String(id) : null
@@ -97,6 +101,7 @@ export function createConversationState(workspace: WorkspaceType) {
     }
   }
 
+  watch(() => auth.token, () => { verifiedToken.value = ''; ready.value = false }, { flush: 'sync' })
   watch([() => auth.token, userId], loadIdentity, { immediate: true, flush: 'sync' })
 
   async function initialize() {
@@ -105,9 +110,12 @@ export function createConversationState(workspace: WorkspaceType) {
     initializing = (async () => {
       const tokenAtStart = auth.token
       try {
-        if (!userId.value && tokenAtStart) {
+        if (tokenAtStart) {
           const identity = await getUserInfo()
-          if (auth.token === tokenAtStart) auth.user = identity
+          if (auth.token === tokenAtStart) {
+            auth.user = identity
+            verifiedToken.value = tokenAtStart
+          }
         }
       } catch {
         // The existing request interceptor still handles 401 as usual. Network
@@ -188,13 +196,15 @@ export function createConversationState(workspace: WorkspaceType) {
     conversations.value.sort((a, b) => b.updatedAt - a.updatedAt)
     delete drafts.value[conversation.id]
     persist()
-    // Model intentionally disconnected: no HTTP call, assistant reply or
-    // artificial pending/success state. Future workspace adapters own requests.
+    // Local append only; Traffic's adapter owns network and completion states.
+    // Inspection continues using this operation without a transport.
+    return { conversation, message: conversation.messages[conversation.messages.length - 1] }
   }
 
   return {
     conversations, currentId, currentConversation, draft, ready, storageNotice,
     initialize, setDraft, newConversation, selectConversation, renameConversation,
     deleteConversation, sendLocalMessage,
+    persist, userId,
   }
 }

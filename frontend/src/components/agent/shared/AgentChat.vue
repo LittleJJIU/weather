@@ -3,8 +3,8 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChatDotRound, Right, Bottom } from '@element-plus/icons-vue'
 import AgentMessageView from './AgentMessage.vue'
 import type { AgentConversation, AgentWorkspaceConfig } from '../../../types/agent'
-const props = defineProps<{ config: AgentWorkspaceConfig; conversation: AgentConversation | null; ready: boolean }>()
-defineEmits<{ (event: 'suggestion', prompt: string): void }>()
+const props = defineProps<{ config: AgentWorkspaceConfig; conversation: AgentConversation | null; ready: boolean; retryEnabled?: boolean }>()
+defineEmits<{ (event: 'suggestion', prompt: string): void; (event: 'retry', id: string): void }>()
 const scroller = ref<HTMLElement>()
 const content = ref<HTMLElement>()
 const nearBottom = ref(true)
@@ -59,7 +59,8 @@ onBeforeUnmount(() => observer?.disconnect())
           <small>选择推荐问题填入输入框，编辑后自行发送</small>
         </div>
         <div v-else class="message-list" aria-live="polite" aria-relevant="additions">
-          <AgentMessageView v-for="message in conversation.messages" :key="message.id" :message="message" :label="config.label" />
+          <AgentMessageView v-for="(message, index) in conversation.messages" :key="message.id" :message="message" :label="config.label"
+            :retry-enabled="retryEnabled && conversation.messages.slice(index + 1).every(item => item.role !== 'user')" @retry="$emit('retry', $event)" />
         </div>
       </div>
     </div>

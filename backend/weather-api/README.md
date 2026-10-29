@@ -20,3 +20,9 @@ startup. The `.runtime/` directory is local and is not committed to Git.
 
 Run command modules from this directory. See [`scripts/README.md`](scripts/README.md)
 for administration and maintenance examples.
+
+Traffic Agent uses backend-only LLM configuration and the existing `requests`
+dependency. Its client lives in `app/llm/`, orchestration and read-only tools in
+`app/agent/`, and routes in `app/api/v1/agent.py`. See
+[`docs/traffic-agent.md`](../../docs/traffic-agent.md) for configuration, permissions,
+extension points and short validation commands. Inspection remains independent.

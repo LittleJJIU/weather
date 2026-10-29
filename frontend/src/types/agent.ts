@@ -11,6 +11,8 @@ export interface AgentMessage {
   status?: MessageStatus
   clientRequestId?: string
   metadata?: Record<string, unknown>
+  error?: string
+  warning?: string
 }
 
 export interface AgentConversation {
@@ -26,9 +28,10 @@ export interface AgentConversation {
 
 export interface AgentChatRequest {
   workspace: WorkspaceType
-  conversationId?: string // Backend conversation id, NOT the local conversation id.
+  conversationId?: string // Opaque correlation id; Traffic history is browser-managed.
   clientRequestId: string // Retain the same value when retrying a future request.
   message: string
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>
 }
 
 export interface AgentChatResponse {
@@ -41,6 +44,9 @@ export interface AgentChatResponse {
   routingConfidence?: number
   toolsUsed?: string[]
   latencyMs?: number
+  model?: string
+  truncated?: boolean
+  warning?: string
 }
 
 export type AgentChatTransport = (request: AgentChatRequest) => Promise<AgentChatResponse>
