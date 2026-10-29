@@ -5,7 +5,7 @@ PE-MONODINO 3D Detection SDK
 
 用法示例：
 
-    from monodino_sdk import MonoDINOClient
+    from app.inference.monodino_client import MonoDINOClient
 
     # 初始化客户端（只需一次）
     client = MonoDINOClient("http://127.0.0.1:8003")

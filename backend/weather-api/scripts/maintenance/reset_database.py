@@ -1,9 +1,9 @@
 
 import sys
-import os
+from pathlib import Path
 
-# Add backend to path so we can import app modules
-sys.path.append(os.path.join(os.path.dirname(__file__), "app"))
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(BACKEND_ROOT))
 
 from sqlalchemy import create_engine, MetaData
 from sqlalchemy.orm import sessionmaker

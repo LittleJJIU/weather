@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import yaml
-from app.core.paths import migrated_backend_path
+from app.core.paths import migrated_backend_path, runtime_config_path
 
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BACKEND_ROOT.parent.parent
-CONFIG_FILE = BACKEND_ROOT / "detection_config.json"
+CONFIG_FILE = runtime_config_path("detection_config.json")
 DEFAULT_CLASSES_FILE = BACKEND_ROOT / "models" / "2Ddetect" / "classes.yaml"
 
 TRAFFIC_ACTOR_CLASSES = {"car", "bus", "truck", "micromobility", "bicycle", "motorcycle"}
