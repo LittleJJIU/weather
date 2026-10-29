@@ -20,15 +20,16 @@ export interface AgentConversation {
   messages: AgentMessage[]
   createdAt: number
   updatedAt: number
-  // Local id is never replaced by the Python service's conv_id.
+  // Local id is never replaced by the backend conversationId.
   backendConversationId?: string
 }
 
 export interface AgentChatRequest {
   workspace: WorkspaceType
   conversationId?: string // Backend conversation id, NOT the local conversation id.
-  clientRequestId: string // Retain the same value when retrying a future request.
+  clientRequestId: string // Retain the same value when retrying a failed request.
   message: string
+  history?: { role: 'user' | 'assistant'; content: string }[]
 }
 
 export interface AgentChatResponse {
@@ -41,7 +42,10 @@ export interface AgentChatResponse {
   routingConfidence?: number
   toolsUsed?: string[]
   latencyMs?: number
+  model?: string
 }
+
+export type AgentModelStatus = 'not-connected' | 'configured' | 'pending' | 'connected' | 'error'
 
 export type AgentChatTransport = (request: AgentChatRequest) => Promise<AgentChatResponse>
 

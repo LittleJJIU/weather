@@ -21,16 +21,73 @@
 .agent-workbench .icon-button:hover { color: var(--meta-primary); background: var(--meta-primary-dim); }
 .agent-workbench .workbench-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .agent-workbench .workbench-header { display: flex; align-items: center; gap: 20px; min-height: 74px; padding: 12px 24px; border-bottom: 1px solid var(--meta-primary-dim); flex-shrink: 0; }
-.agent-workbench .model-status { display: flex; align-items: center; gap: 7px; margin-left: auto; color: var(--meta-text-sub); white-space: nowrap; font-size: 12px; }
-.agent-workbench .model-status > span { width: 6px; height: 6px; border-radius: 50%; background: var(--meta-accent-warning); }
+.agent-workbench .workbench-notice button { margin-left: 12px; padding: 4px 8px; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; }
 .agent-workbench .session-heading { display: flex; align-items: center; gap: 8px; padding: 16px 28px 6px; font-size: 12px; color: var(--meta-text-sub); min-width: 0; }
 .agent-workbench .session-heading > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .agent-workbench .session-heading > svg { width: 14px; height: 14px; flex-shrink: 0; }
-.agent-workbench .session-heading > small { margin-left: auto; font-size: 11px; opacity: .7; white-space: nowrap; }
 .agent-workbench .workbench-notice { flex-shrink: 0; padding: 10px 28px; font-size: 12px; line-height: 1.6; color: var(--meta-text-sub); }
 .agent-workbench .workbench-notice.warning { color: var(--meta-accent-warning); background: rgba(0, 25, 60, .2); }
 .agent-workbench .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .agent-workbench .sidebar-scrim { display: none; }
+
+/* MessageBox is teleported to body, so use its own class rather than a
+   workbench descendant selector. Match the system's device dialogs. */
+.el-overlay.agent-session-overlay { background: rgba(0, 30, 80, .85); backdrop-filter: blur(6px); }
+.el-message-box.agent-session-dialog {
+  --el-messagebox-title-color: var(--meta-text-main);
+  --el-messagebox-content-color: var(--meta-text-sub);
+  --el-color-primary: var(--meta-primary);
+  --el-color-info: var(--meta-text-sub);
+  --el-color-warning: var(--meta-accent-warning);
+  --el-color-error: #ff8e91;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  color: var(--meta-text-main);
+  font-family: var(--font-main), 'Microsoft YaHei', sans-serif;
+  background: linear-gradient(160deg, #0d1f3c 0%, #071428 100%);
+  border: 1px solid var(--meta-primary-dim);
+  border-radius: 12px;
+  box-shadow: 0 0 60px rgba(0, 234, 255, .08), 0 24px 48px rgba(0, 0, 0, .6);
+}
+.agent-session-dialog::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--meta-primary) 40%, #0080ff 70%, transparent); }
+.agent-session-dialog .el-message-box__header { padding: 22px 48px 16px 24px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.agent-session-dialog .el-message-box__title { font-size: 16px; font-weight: 600; letter-spacing: .5px; }
+.agent-session-dialog .el-message-box__headerbtn { top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 6px; }
+.agent-session-dialog .el-message-box__headerbtn:hover { background: rgba(255, 255, 255, .08); }
+.agent-session-dialog .el-message-box__content { padding: 20px 24px; font-size: 13px; }
+.agent-session-dialog .el-input {
+  --el-input-bg-color: rgba(255, 255, 255, .04);
+  --el-input-text-color: var(--meta-text-main);
+  --el-input-border-color: rgba(255, 255, 255, .16);
+  --el-input-hover-border-color: var(--meta-border);
+  --el-input-focus-border-color: var(--meta-primary);
+  --el-input-border-radius: 6px;
+  --el-input-height: 38px;
+}
+.agent-session-dialog .el-input__inner { font-family: inherit; font-size: 13px; }
+.agent-session-dialog .el-message-box__input .invalid .el-input__wrapper { box-shadow: 0 0 0 1px var(--el-color-error) inset; }
+.agent-session-dialog .el-message-box__errormsg { padding-top: 6px; }
+.agent-session-dialog .el-message-box__btns { padding: 16px 24px 20px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.agent-session-dialog .el-button {
+  --el-button-bg-color: rgba(255, 255, 255, .06);
+  --el-button-text-color: var(--meta-text-sub);
+  --el-button-border-color: rgba(255, 255, 255, .16);
+  --el-button-hover-bg-color: rgba(255, 255, 255, .1);
+  --el-button-hover-text-color: var(--meta-text-main);
+  --el-button-hover-border-color: var(--meta-border);
+  --el-button-active-bg-color: rgba(255, 255, 255, .14);
+  --el-button-active-text-color: var(--meta-text-main);
+  --el-button-active-border-color: var(--meta-primary);
+  min-height: 36px;
+  padding: 9px 20px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-weight: 600;
+}
+.agent-session-dialog .el-button--primary { color: #00182e; background: linear-gradient(135deg, var(--meta-primary), #0080ff); border-color: transparent; }
+.agent-session-dialog .el-button--primary:hover { filter: brightness(1.12); }
+.agent-session-dialog .el-button--primary:active { filter: brightness(.9); }
+.agent-session-dialog button:focus-visible { outline: 2px solid var(--meta-primary); outline-offset: 3px; }
 @media (max-width: 900px) {
   .agent-workbench { margin: 12px; height: calc(100% - 24px); }
   .agent-workbench .sidebar-scrim { display: block; position: absolute; top: 74px; bottom: 0; left: 0; right: 0; z-index: 4; border: none; background: rgba(0, 12, 40, .45); }
@@ -38,8 +95,6 @@
 @media (max-width: 600px) {
   .agent-workbench { margin: 6px; height: calc(100% - 12px); border-radius: 10px; }
   .agent-workbench .workbench-header { padding: 12px; gap: 6px; }
-  .agent-workbench .model-status { font-size: 10px; gap: 4px; }
   .agent-workbench .session-heading { padding: 12px 16px 4px; }
-  .agent-workbench .session-heading > small { display: none; }
   .agent-workbench .workbench-notice { padding: 8px 16px; }
 }

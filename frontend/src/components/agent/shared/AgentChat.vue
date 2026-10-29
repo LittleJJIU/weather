@@ -49,14 +49,13 @@ onBeforeUnmount(() => observer?.disconnect())
           <div class="welcome-icon"><ChatDotRound /></div>
           <div class="workspace-eyebrow">{{ config.label }} Agent</div>
           <h1>{{ config.title }}</h1>
-          <p>{{ config.description }}</p>
+          <p v-if="config.description">{{ config.description }}</p>
           <div class="suggestion-grid">
             <button v-for="(suggestion, index) in config.suggestions" :key="suggestion" :disabled="!ready"
               @click="$emit('suggestion', suggestion)">
               <span class="suggestion-number">0{{ index + 1 }}</span><span>{{ suggestion }}</span><Right />
             </button>
           </div>
-          <small>选择推荐问题填入输入框，编辑后自行发送</small>
         </div>
         <div v-else class="message-list" aria-live="polite" aria-relevant="additions">
           <AgentMessageView v-for="message in conversation.messages" :key="message.id" :message="message" :label="config.label" />
