@@ -1,3 +1,6 @@
+.agent-workbench .model-status { max-width: 360px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.agent-workbench .model-status.connected > span { background: var(--meta-accent-success, #49d6ad); }
+.agent-workbench .retry-service { margin-left: 8px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
 .agent-workbench {
   height: calc(100% - 32px);
   margin: 16px 24px;

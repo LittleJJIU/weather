@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:agent": "node --test tests/traffic-agent.test.cjs"
   },
   "dependencies": {
     "axios": "^1.13.6",

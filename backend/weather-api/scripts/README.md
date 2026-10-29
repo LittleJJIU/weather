@@ -19,6 +19,13 @@ python -m scripts.data.generate_demo_data --clean
 
 ## Maintenance
 
+Read-only synthetic LLM connectivity and tool-protocol check (uses the local
+backend `.env`, prints no credentials or business data):
+
+```powershell
+python -B -m scripts.maintenance.check_llm --tools --timeout 30
+```
+
 These commands delete runtime data and must be invoked explicitly.
 
 ```powershell

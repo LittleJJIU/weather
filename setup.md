@@ -4,6 +4,9 @@
 
 适用环境：Windows 10/11、PowerShell、Miniconda、MySQL 8.0、Node.js 18+。
 
+Traffic 智能体复用本页配置的 Weather 环境，无需新建模型环境或安装 SDK。
+已有环境接入服务器模型时，见 [Traffic 智能体配置与验证](docs/traffic-agent.md)。
+
 项目目录示例：
 
 ```text

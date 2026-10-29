@@ -8,7 +8,7 @@ import AgentChat from './AgentChat.vue'
 import AgentComposer from './AgentComposer.vue'
 import type { AgentConversation, AgentWorkspaceConfig } from '../../../types/agent'
 import './agent.css'
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   config: AgentWorkspaceConfig
   conversations: AgentConversation[]
   conversation: AgentConversation | null
@@ -16,7 +16,13 @@ const props = defineProps<{
   draft: string
   ready: boolean
   storageNotice: string
-}>()
+  remote?: boolean
+  sending?: boolean
+  sendEnabled?: boolean
+  modelStatus?: string
+  connected?: boolean
+  error?: string
+}>(), { sendEnabled: true })
 const emit = defineEmits<{
   (event: 'new-conversation'): void
   (event: 'select', id: string): void
@@ -24,6 +30,8 @@ const emit = defineEmits<{
   (event: 'delete', id: string): void
   (event: 'update:draft', value: string): void
   (event: 'send'): void
+  (event: 'retry', id: string): void
+  (event: 'refresh'): void
 }>()
 const collapsed = ref(window.matchMedia('(max-width: 900px)').matches)
 const composer = ref<InstanceType<typeof AgentComposer>>()
@@ -66,13 +74,15 @@ async function remove(conversation: AgentConversation) {
           <Expand v-if="collapsed" /><Fold v-else />
         </button>
         <AgentWorkspaceSwitch :workspace="config.workspace" />
-        <span class="model-status"><span></span>模型待接入</span>
+        <span class="model-status" :class="{ connected }" :title="modelStatus"><span></span>{{ modelStatus || '模型待接入' }}</span>
       </header>
       <div class="session-heading"><ChatDotRound /><span>{{ conversation?.title || '新对话' }}</span><small>{{ config.label }} 工作空间</small></div>
       <p v-if="!ready" class="workbench-notice" role="status">正在恢复当前用户的本地会话…</p>
       <p v-if="storageNotice" class="workbench-notice warning" role="status">{{ storageNotice }}</p>
-      <AgentChat :config="config" :conversation="conversation" :ready="ready" @suggestion="composer?.fillPrompt($event)" />
-      <AgentComposer ref="composer" :model-value="draft" :ready="ready" :attachment-label="config.attachmentLabel"
+      <p v-if="error" class="workbench-notice warning" role="alert">{{ error }} <button v-if="remote && !sending" class="retry-service" @click="emit('refresh')">重新检查服务</button></p>
+      <AgentChat :config="config" :conversation="conversation" :ready="ready" :retry-enabled="remote && !!sendEnabled"
+        @retry="emit('retry', $event)" @suggestion="composer?.fillPrompt($event)" />
+      <AgentComposer ref="composer" :model-value="draft" :ready="ready && sendEnabled" :remote="remote" :sending="sending" :attachment-label="config.attachmentLabel"
         @update:model-value="emit('update:draft', $event)" @send="emit('send')" />
     </div>
   </section>
