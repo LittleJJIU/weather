@@ -6,12 +6,11 @@ import copy
 import json
 import threading
 from datetime import datetime
-from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from app.core.paths import runtime_config_path
 
-BACKEND_ROOT = Path(__file__).resolve().parents[2]
-CONFIG_FILE = BACKEND_ROOT / "camera_rules.json"
+CONFIG_FILE = runtime_config_path("camera_rules.json")
 
 REGION_TYPES = {"lane"}
 LINE_TYPES = {"solid_boundary", "lane_direction"}

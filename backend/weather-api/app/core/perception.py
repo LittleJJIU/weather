@@ -103,12 +103,10 @@ def _get_monodino_client():
     global _monodino_client
     if _monodino_client is None:
         try:
-            import sys
-            sys.path.append(os.path.dirname(os.path.abspath(__file__)) + "/../..")
-            from monodino_sdk import MonoDINOClient
+            from app.inference.monodino_client import MonoDINOClient
             _monodino_client = MonoDINOClient(MONODINO_SERVER_URL)
         except ImportError:
-            print("[Perception] monodino_sdk not found, 3D mode unavailable")
+            print("[Perception] MonoDINO client not available; 3D mode is disabled")
     return _monodino_client
 
 # COCO Class Names (标准 91 类)
@@ -338,7 +336,7 @@ class PerceptionEngine:
         client = _get_monodino_client()
         if client is None:
             return {"detections": [], "timestamp": time.time(),
-                    "model": "Unavailable", "error": "monodino_sdk not installed"}
+                    "model": "Unavailable", "error": "MonoDINO client is not installed"}
 
         orig_calib = get_calib_for_video(video_path)
 

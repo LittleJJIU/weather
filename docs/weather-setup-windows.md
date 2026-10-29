@@ -17,9 +17,7 @@ weather/
 │   ├── models/                按推理任务分类的模型目录
 │   │   └── 2Ddetect/          YOLO 权重、类别表和校验值
 │   ├── run_server.py          主后端启动脚本
-│   ├── create_db.py           创建 MySQL 数据库
-│   ├── init_admin.py          创建默认管理员
-│   ├── generate_demo_data.py  生成演示统计和事件
+│   ├── scripts/               管理、演示数据、维护和仿真脚本
 │   ├── requirements.txt       Python 基础依赖
 │   └── .env                   本地服务配置，不应提交真实密码
 ├── frontend/                  Vue 3 + TypeScript + Vite 前端
@@ -266,9 +264,9 @@ SECRET_KEY=替换为上述命令生成的随机字符串
 conda activate weather
 cd E:\system\weather\backend\weather-api
 
-python create_db.py
+python -m scripts.admin.create_db
 python -c "from app.core.database import init_db; init_db()"
-python init_admin.py
+python -m scripts.admin.init_admin
 ```
 
 预期输出包括：
@@ -471,7 +469,7 @@ Demo Camera 4 → demo4 → 192.168.1.104
 ```powershell
 conda activate weather
 cd E:\system\weather\backend\weather-api
-python generate_demo_data.py
+python -m scripts.data.generate_demo_data
 ```
 
 不要反复执行，否则会重复写入演示数据。脚本提示未找到事件截图源时，统计和事件数据仍可以生成。

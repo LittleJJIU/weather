@@ -50,10 +50,10 @@ weather/
 │   │   ├── uploads/              本机运行数据，忽略
 │   │   ├── tests/
 │   │   ├── tools/
+│   │   ├── scripts/
 │   │   ├── run_server.py
 │   │   ├── inference_server.py
-│   │   ├── requirements.txt
-│   │   └── schema.sql
+│   │   └── requirements.txt
 │   └── inspection-api/
 │       ├── inspection-main/
 │       ├── inspection-common/
@@ -79,10 +79,12 @@ weather/
 │   ├── unitree_ultrasonic_sdk/
 │   ├── images/
 │   └── 当前控制/采集代码
-├── database/inspection/
-│   ├── minimal_crack.sql
-│   ├── docker-compose.yml
-│   └── README.md
+├── database/
+│   ├── weather/schema.sql
+│   └── inspection/
+│       ├── minimal_crack.sql
+│       ├── docker-compose.yml
+│       └── README.md
 ├── deploy/scripts/
 │   ├── start-weather-backend.sh
 │   ├── start-inspection-backend.sh
@@ -160,7 +162,7 @@ frontend/traffic-fe-master、robot_dog_sys：运行配置、源码、shell 示�
 | 组件 | 检查 | 结果 |
 | --- | --- | --- |
 | frontend | npm install；npm run build | 通过，Vite 2123 模块；仅已有大 chunk 提示 |
-| weather FastAPI | compileall 覆盖 app/tests/tools/根脚本 | 通过 |
+| weather FastAPI | compileall 覆盖 app/tests/tools/scripts/入口脚本 | 通过 |
 | weather FastAPI | from app.main import app | 通过，MetaWebSystem API |
 | weather FastAPI | 旧/新模型与类别路径、4 个内置视频、static/uploads、MetaDrive 根路径 | 通过 |
 | weather FastAPI | unittest discover，21 项 | 18 通过，2 错误，1 失败；原有三项问题在重构前 17 项测试中同样出现 |
@@ -201,7 +203,7 @@ Python 两项错误均为现有 weather 环境缺 lap>=0.5.12；
 docker compose -f database/inspection/docker-compose.yml up -d
 
 # weather 首次初始化，在 weather Python 环境内
-(cd backend/weather-api && python create_db.py && python init_admin.py)
+(cd backend/weather-api && python -m scripts.admin.create_db && python -m scripts.admin.init_admin)
 
 # 2. FastAPI :8002，在 weather Python 环境内
 ./deploy/scripts/start-weather-backend.sh

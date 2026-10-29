@@ -15,7 +15,6 @@
 """
 
 import os
-import sys
 import base64
 import threading
 import time
@@ -39,20 +38,17 @@ CROWD_THRESHOLD = 5      # 同帧检测到超过 N 个目标视为拥挤
 CONF_THRESHOLD  = float(os.getenv("INFERENCE_CONF_THRESHOLD", "0.25"))
 
 # ── MonoDINO SDK（延迟导入，不影响2D模式启动）────────────────────────────────
-# monodino_sdk.py 放在 backend/weather-api/ 根目录
-# 本文件位于 backend/weather-api/app/api/v1/，往上三级到达 backend/weather-api/
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 _monodino_client = None
 
 def _get_monodino_client():
     global _monodino_client
     if _monodino_client is None:
         try:
-            from monodino_sdk import MonoDINOClient
+            from app.inference.monodino_client import MonoDINOClient
             url = os.getenv("MONODINO_SERVER_URL", "http://127.0.0.1:8003")
             _monodino_client = MonoDINOClient(url)
         except ImportError:
-            print("[detect] monodino_sdk not found，3D模式不可用")
+            print("[detect] MonoDINO client not available; 3D mode is disabled")
     return _monodino_client
 
 # ── 各视频对应的 KITTI 相机内参（P0 左侧相机）───────────────────────────────

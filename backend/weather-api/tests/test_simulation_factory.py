@@ -5,7 +5,13 @@ from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
 
-from app.api.v1.simulation_factory import GenConfig, generate_simulation_video
+from app.api.v1.simulation_factory import (
+    BACKEND_ROOT,
+    GenConfig,
+    SIMULATION_MODULE,
+    SIMULATION_SCRIPT,
+    generate_simulation_video,
+)
 
 
 class SimulationFailureTests(unittest.TestCase):
@@ -28,6 +34,18 @@ class SimulationFailureTests(unittest.TestCase):
 
     def test_silent_exit_reports_return_code(self):
         self.assert_failure_detail(None, None, "Process exited with code 1")
+
+    def test_factory_uses_packaged_simulation_module(self):
+        result = subprocess.CompletedProcess([], 1, stdout="", stderr="failed")
+        db = Mock()
+        with patch("app.api.v1.simulation_factory.subprocess.run", return_value=result) as run:
+            with self.assertRaises(HTTPException):
+                asyncio.run(generate_simulation_video(GenConfig(mode="factory"), db))
+
+        command = run.call_args.args[0]
+        self.assertEqual(command[1:4], ["-u", "-m", SIMULATION_MODULE])
+        self.assertEqual(run.call_args.kwargs["cwd"], str(BACKEND_ROOT))
+        self.assertTrue(SIMULATION_SCRIPT.is_file())
 
 
 if __name__ == "__main__":

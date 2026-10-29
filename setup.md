@@ -145,9 +145,9 @@ Test-NetConnection localhost -Port 3306
 conda activate weather
 cd E:\system\weather\backend\weather-api
 
-python create_db.py
+python -m scripts.admin.create_db
 python -c "from app.core.database import init_db; init_db()"
-python init_admin.py
+python -m scripts.admin.init_admin
 ```
 
 默认账号：
@@ -286,7 +286,7 @@ AI 调度：开启
 ```powershell
 conda activate weather
 cd E:\system\weather\backend\weather-api
-python generate_demo_data.py
+python -m scripts.data.generate_demo_data
 ```
 
 刷新前端即可查看视频、统计和事件数据。
