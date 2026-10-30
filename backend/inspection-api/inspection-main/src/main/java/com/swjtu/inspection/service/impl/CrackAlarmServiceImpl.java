@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.swjtu.inspection.mapper.AlarmMapper;
 import com.swjtu.inspection.mapper.CrackTypeMapper;
 import com.swjtu.inspection.po.Alarm;
+import com.swjtu.inspection.domain.AlarmType;
+import com.swjtu.inspection.domain.AlarmMetadata;
 import com.swjtu.inspection.po.CrackType;
 import com.swjtu.inspection.service.CrackAlarmService;
 import com.swjtu.inspection.vo.CrackAlarmVo;
@@ -36,11 +38,20 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
 
     @Override
     public PageVO getAlarm(String startTime, String endTime, Integer handle, String type, Integer page, Integer size) {
+        return getAlarm(startTime, endTime, handle, type, page, size, false);
+    }
+
+    @Override
+    public PageVO getAlarm(String startTime, String endTime, Integer handle, String type, Integer page, Integer size,
+                           boolean cracksOnly) {
 
         page = Optional.ofNullable(page).orElse(1);
         size = Optional.ofNullable(size).orElse(10);
 
         LambdaQueryWrapper<Alarm> queryWrapper = new LambdaQueryWrapper<>();
+        if (cracksOnly) {
+            queryWrapper.in(Alarm::getTypeCode, AlarmType.crackStorageValues());
+        }
         DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
         // 添加时间范围条件
@@ -60,7 +71,7 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
 
         // 类型条件 (假设type的默认值是 -1，表示不过滤)
         if (type != null && !type.equals("")) {
-            queryWrapper.eq(Alarm::getTypeCode, type);
+            queryWrapper.in(Alarm::getTypeCode, AlarmType.from(type).storageValues());
         }
 
         // 按创建时间降序排序
@@ -72,12 +83,8 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
 
 
         List<CrackAlarmVo> collect = records.stream().map(v -> {
-            String pos = "";
-            if (v.getPosition() == null || v.getPosition().equals("")) {
-                pos = "未添加";
-            } else {
-                pos = v.getPosition() + "米";
-            }
+            AlarmType canonical = null;
+            try { canonical = AlarmType.from(v.getTypeCode()); } catch (IllegalArgumentException ignored) {}
             return CrackAlarmVo.builder()
                     .id(v.getId())
                     .createTime(v.getCreateTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")))
@@ -85,11 +92,14 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
                     .picSrc(v.getPicSrc())
                     .mediaType(v.getPicSrc() != null && v.getPicSrc().toLowerCase(Locale.ROOT).endsWith(".mp4")
                             ? "video" : "image")
-                    .position(pos)
-                    .size(v.getSize())
+                    .locationDesc(v.getLocationDesc())
+                    .distanceM(v.getDistanceM())
+                    .avgWidthPx(v.getAvgWidthPx())
+                    .widthUnit(v.getMinWidth() != null || v.getMaxWidth() != null || v.getAvgWidthPx() != null ? "px" : null)
                     .minWidth(v.getMinWidth())
                     .maxWidth(v.getMaxWidth())
-                    .type(v.getTypeCode())
+                    .type(canonical == null ? v.getTypeCode() : canonical.displayName())
+                    .typeCode(canonical == null ? v.getTypeCode() : canonical.name())
                     .build();
         }).collect(Collectors.toList());
 
@@ -106,20 +116,19 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
     }
 
     @Override
-    public boolean addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle) {
-        return addAlarm(typeCode, size, picSrc, position, handle, null, null);
-    }
-
-    @Override
-    public boolean addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle,
-                            Double minWidth, Double maxWidth) {
+    public boolean addAlarm(String typeCode, String picSrc, Integer handle, Double minWidth, Double maxWidth,
+                            Double avgWidthPx, String locationDesc, Double distanceM) {
+        AlarmMetadata.validate(locationDesc, distanceM, minWidth, maxWidth, avgWidthPx);
+        if ((minWidth != null && maxWidth != null && minWidth > maxWidth)
+                || (avgWidthPx != null && minWidth != null && avgWidthPx < minWidth)
+                || (avgWidthPx != null && maxWidth != null && avgWidthPx > maxWidth))
+            throw new IllegalArgumentException("最小、最大、平均宽度范围冲突");
         Alarm alarm = Alarm.builder()
-                .typeCode(typeCode)
-                .size(size)
+                .typeCode(AlarmType.from(typeCode).name())
+                .avgWidthPx(avgWidthPx).locationDesc(locationDesc).distanceM(distanceM)
                 .minWidth(minWidth)
                 .maxWidth(maxWidth)
                 .picSrc(picSrc)
-                .position(position)
                 .handle(handle)
                 .createTime(LocalDateTime.now())
                 .build();
@@ -143,23 +152,23 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
         LocalDateTime monthStart = now.with(TemporalAdjusters.firstDayOfMonth()).toLocalDate().atStartOfDay();
 
         // 裂缝类型
-        String[] crackTypes = {"无裂缝", "普通裂缝", "危险裂缝"};
+        AlarmType[] crackTypes = AlarmType.values();
 
-        for (String type : crackTypes) {
+        for (AlarmType type : crackTypes) {
             LambdaQueryWrapper<Alarm> todayWrapper = new LambdaQueryWrapper<>();
-            todayWrapper.eq(Alarm::getTypeCode, type).ge(Alarm::getCreateTime, todayStart);
+            todayWrapper.in(Alarm::getTypeCode, type.storageValues()).ge(Alarm::getCreateTime, todayStart);
             long todayNum = alarmMapper.selectCount(todayWrapper);
 
             LambdaQueryWrapper<Alarm> weekWrapper = new LambdaQueryWrapper<>();
-            weekWrapper.eq(Alarm::getTypeCode, type).ge(Alarm::getCreateTime, weekStart);
+            weekWrapper.in(Alarm::getTypeCode, type.storageValues()).ge(Alarm::getCreateTime, weekStart);
             long weekNum = alarmMapper.selectCount(weekWrapper);
 
             LambdaQueryWrapper<Alarm> monthWrapper = new LambdaQueryWrapper<>();
-            monthWrapper.eq(Alarm::getTypeCode, type).ge(Alarm::getCreateTime, monthStart);
+            monthWrapper.in(Alarm::getTypeCode, type.storageValues()).ge(Alarm::getCreateTime, monthStart);
             long monthNum = alarmMapper.selectCount(monthWrapper);
 
             // 添加到结果列表
-            res.add(new CrackNumVo(type, String.valueOf(todayNum), String.valueOf(weekNum), String.valueOf(monthNum)));
+            res.add(new CrackNumVo(type.displayName(), String.valueOf(todayNum), String.valueOf(weekNum), String.valueOf(monthNum)));
         }
 
         return res;
@@ -171,7 +180,7 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
         List<Integer> crackTrend = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now();
         // 裂缝类型
-        List<String> crackTypes = Arrays.asList("普通裂缝", "危险裂缝");
+        List<String> crackTypes = AlarmType.crackStorageValues();
 
         // 计算过去 7 天的起始时间
         for (int i = 6; i >= 0; i--) {
@@ -199,7 +208,7 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
 
         // 统计当天的裂缝数量
         LambdaQueryWrapper<Alarm> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.in(Alarm::getTypeCode, Arrays.asList("普通裂缝", "危险裂缝"))
+        queryWrapper.in(Alarm::getTypeCode, AlarmType.crackStorageValues())
                 .ge(Alarm::getCreateTime, todayStart);
 
         int count = alarmMapper.selectCount(queryWrapper);
@@ -208,7 +217,7 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
 
         // 统计当天的裂缝数量
         LambdaQueryWrapper<Alarm> queryWrapperAll = new LambdaQueryWrapper<>();
-        queryWrapperAll.in(Alarm::getTypeCode, Arrays.asList("普通裂缝", "危险裂缝"));
+        queryWrapperAll.in(Alarm::getTypeCode, AlarmType.crackStorageValues());
 
         int count2 = alarmMapper.selectCount(queryWrapperAll);
         num.add(count2);

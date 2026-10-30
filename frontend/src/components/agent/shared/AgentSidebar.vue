@@ -30,7 +30,6 @@ const formatDate = (timestamp: number) => new Date(timestamp).toLocaleDateString
       </div>
       <p v-if="!conversations.length" class="history-empty">暂无历史会话<br>第一条消息将在本地创建会话</p>
     </div>
-    <div class="sidebar-footer"><span class="local-dot"></span>本地会话 · 当前浏览器保存</div>
   </aside>
 </template>
 
@@ -52,7 +51,5 @@ const formatDate = (timestamp: number) => new Date(timestamp).toLocaleDateString
 .conversation-actions { display: flex; justify-content: end; gap: 4px; }
 .conversation-actions .icon-button { width: 26px; height: 26px; padding: 5px; }
 .history-empty { text-align: center; line-height: 2; padding: 28px 0; font-size: 12px; color: var(--meta-text-sub); }
-.sidebar-footer { display: flex; gap: 8px; align-items: center; padding: 18px 6px 0; font-size: 11px; color: var(--meta-text-sub); }
-.local-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--meta-primary); }
 @media (max-width: 900px) { .agent-sidebar { position: absolute; top: 74px; bottom: 0; left: 0; z-index: 5; background: rgba(0, 35, 88, .98); box-shadow: 12px 0 32px rgba(0, 15, 50, .4); } }
 </style>

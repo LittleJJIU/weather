@@ -50,7 +50,7 @@
             <div class="analysis-card">
               <span>巡检识别结果</span>
               <p>
-                机器狗在 <strong>{{ alarm.position || '未知位置' }}</strong>
+                机器狗在 <strong>{{ formatAlarmLocation(alarm) }}</strong>
                 识别到 <strong>{{ alarm.type || '裂缝' }}</strong>，结果已记录至告警中心。
               </p>
             </div>
@@ -68,14 +68,14 @@
               </div>
               <div class="info-item">
                 <span>巡检位置</span>
-                <strong>{{ alarm.position || '—' }}</strong>
+                <strong>{{ formatAlarmLocation(alarm) }}</strong>
               </div>
               <div class="info-item">
-                <span>{{ isVideo ? '平均裂缝宽度 / AVG WIDTH' : '裂缝宽度 / SIZE' }}</span>
-                <strong>{{ formatSize(alarm.size) }}{{ isVideo && alarm.size != null ? ' px' : '' }}</strong>
+                <span>裂缝宽度（px）</span>
                 <div class="width-range">
-                  <div><span>最小宽度</span><strong>{{ formatWidth(alarm.minWidth) }}</strong></div>
-                  <div><span>最大宽度</span><strong>{{ formatWidth(maxWidth) }}</strong></div>
+                  <div><span>最小宽度</span><strong>{{ formatAlarmWidth(alarm.minWidth, alarm.widthUnit) }}</strong></div>
+                  <div><span>最大宽度</span><strong>{{ formatAlarmWidth(alarm.maxWidth, alarm.widthUnit) }}</strong></div>
+                  <div><span>平均宽度</span><strong>{{ formatAlarmWidth(alarm.avgWidthPx, alarm.widthUnit) }}</strong></div>
                 </div>
               </div>
               <div class="info-item">
@@ -126,7 +126,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import * as Icons from '@element-plus/icons-vue'
-import { getRobotAlarmImageUrl, isRobotAlarmVideo, type RobotAlarm } from '../../api/robotPatrol'
+import { getRobotAlarmImageUrl, isRobotAlarmVideo, formatAlarmLocation, formatAlarmWidth, type RobotAlarm } from '../../api/robotPatrol'
 
 const props = defineProps<{
   alarm: RobotAlarm
@@ -142,8 +142,6 @@ defineEmits<{
 const IconMap = Icons as any
 const imageUrl = computed(() => getRobotAlarmImageUrl(props.alarm.picSrc))
 const isVideo = computed(() => isRobotAlarmVideo(props.alarm))
-// Legacy image alarms stored their maximum in size; video size is an average.
-const maxWidth = computed(() => props.alarm.maxWidth ?? (isVideo.value ? null : props.alarm.size))
 const mediaError = ref(false)
 watch(imageUrl, () => { mediaError.value = false })
 const severityClass = computed(() => props.alarm.type?.includes('危险') ? 'danger' : 'warning')
@@ -158,8 +156,6 @@ const statusText = computed(() => {
   return '待处理'
 })
 
-const formatSize = (size?: number | null) => size == null ? '—' : String(size)
-const formatWidth = (width?: number | null) => width != null && Number.isFinite(width) ? `${width} px` : '—'
 
 </script>
 

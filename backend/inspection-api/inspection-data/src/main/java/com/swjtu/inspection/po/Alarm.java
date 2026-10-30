@@ -35,20 +35,23 @@ public class Alarm implements Serializable {
     @TableField("type_code")
     private String typeCode;
 
-    @TableField("size")
-    private Double size;
-
     @TableField("min_width")
     private Double minWidth;
 
     @TableField("max_width")
     private Double maxWidth;
 
+    @TableField("avg_width_px")
+    private Double avgWidthPx;
+
+    @TableField("location_desc")
+    private String locationDesc;
+
+    @TableField("distance_m")
+    private Double distanceM;
+
     @TableField("pic_src")
     private String picSrc;
-
-    @TableField("position")
-    private String position;
 
     @TableField("handle")
     private Integer handle;

@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:alarms": "node --test tests/alarm-contract.test.cjs",
     "test:agent": "node --test tests/traffic-agent.test.cjs"
   },
   "dependencies": {

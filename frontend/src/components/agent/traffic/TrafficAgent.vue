@@ -15,7 +15,8 @@ onMounted(() => { void store.initialize() })
   <AgentWorkbench :config="trafficConfig" :conversations="conversations"
     :conversation="currentConversation" :current-id="currentId" :draft="draft"
     :ready="ready" :storage-notice="storageNotice"
-    remote :sending="busy" :send-enabled="canSend" :model-status="modelStatus" :connected="connected" :error="error"
+    remote :sending="busy" :send-enabled="canSend" :model-status="modelStatus" :connected="connected" :error="error" refresh-enabled
+    placeholder="输入交通问题，查询或分析业务数据…"
     @new-conversation="store.newConversation" @select="store.selectConversation"
     @rename="store.renameConversation" @delete="store.deleteConversation"
     @update:draft="store.setDraft" @send="store.sendMessage" @retry="store.retryMessage" @refresh="store.initialize" />

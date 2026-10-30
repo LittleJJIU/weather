@@ -8,10 +8,11 @@ import java.util.List;
 public interface CrackAlarmService {
     public PageVO getAlarm(String startTime, String endTime, Integer handle, String type, Integer page, Integer size);
 
-    public boolean addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle);
+    PageVO getAlarm(String startTime, String endTime, Integer handle, String type, Integer page, Integer size,
+                    boolean cracksOnly);
 
-    boolean addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle,
-                     Double minWidth, Double maxWidth);
+    boolean addAlarm(String typeCode, String picSrc, Integer handle, Double minWidth, Double maxWidth,
+                     Double avgWidthPx, String locationDesc, Double distanceM);
 
     boolean updateAlarmHandle(Integer id, Integer handle);
 

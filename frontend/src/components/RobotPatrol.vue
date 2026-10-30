@@ -133,7 +133,7 @@
               <span class="alert-copy">
                 <strong>{{ alarm.type || '裂缝告警' }}</strong>
                 <small class="alarm-time">{{ alarm.createTime || '—' }}</small>
-                <small><component :is="IconMap.Location" /> {{ alarm.position || '未知位置' }}</small>
+                <small><component :is="IconMap.Location" /> {{ formatAlarmLocation(alarm) }}</small>
               </span>
               <span class="alarm-status" :class="alarmStatusClass(alarm.handle)">{{ alarmStatusText(alarm.handle) }}</span>
             </button>
@@ -174,6 +174,7 @@ import {
   getCrackCountDetails,
   getCrackTrend,
   getRobotAlarmImageUrl,
+  formatAlarmLocation,
   isRobotAlarmVideo,
   getRobotAlarms,
   getRobots,

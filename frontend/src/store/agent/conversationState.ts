@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '../auth'
 import { getUserInfo } from '../../api/auth'
-import type { AgentConversation, AgentMessage, WorkspaceType } from '../../types/agent'
+import type { AgentChatTransport, AgentConversation, AgentMessage, AgentModelStatus, WorkspaceType } from '../../types/agent'
 
 const VERSION = 1
 const NEW_DRAFT = 'new'
@@ -43,13 +43,20 @@ function readConversation(value: unknown, workspace: WorkspaceType): AgentConver
   }
 }
 
-export function createConversationState(workspace: WorkspaceType) {
+export function createConversationState(workspace: WorkspaceType, transport?: {
+  chat: AgentChatTransport
+  errorMessage: (error: unknown) => string
+}) {
   const auth = useAuthStore()
   const conversations = ref<AgentConversation[]>([])
   const currentId = ref<string | null>(null)
   const drafts = ref<Record<string, string>>(Object.create(null))
   const ready = ref(false)
   const storageNotice = ref('')
+  const requestErrors = ref<Record<string, string>>(Object.create(null))
+  const connectionStatus = ref<AgentModelStatus>(transport ? 'configured' : 'not-connected')
+  const modelStatus = computed<AgentModelStatus>(() => conversations.value.some(conversation =>
+    conversation.messages.some(message => message.status === 'pending')) ? 'pending' : connectionStatus.value)
   const verifiedToken = ref('')
   let storageKey: string | null = null
   let initializing: Promise<void> | null = null
@@ -65,12 +72,22 @@ export function createConversationState(workspace: WorkspaceType) {
   const currentConversation = computed(() => conversations.value.find(item => item.id === currentId.value) ?? null)
   const draftKey = () => currentId.value ?? NEW_DRAFT
   const draft = computed(() => drafts.value[draftKey()] ?? '')
+  const pending = computed(() => currentConversation.value?.messages.some(item => item.status === 'pending') ?? false)
+  const requestError = computed(() => currentId.value ? requestErrors.value[currentId.value] ?? '' : '')
+  // Retry only the latest failed user message, never an earlier turn after new
+  // messages have been sent. Reuse its message and request IDs without appending.
+  const retryMessageId = computed(() => {
+    const last = currentConversation.value?.messages.at(-1)
+    return !pending.value && last?.role === 'user' && last.status === 'error' ? last.id : undefined
+  })
 
   function reset() {
     conversations.value = []
     currentId.value = null
     drafts.value = Object.create(null)
     storageNotice.value = ''
+    requestErrors.value = Object.create(null)
+    connectionStatus.value = transport ? 'configured' : 'not-connected'
   }
 
   function loadIdentity() {
@@ -85,6 +102,16 @@ export function createConversationState(workspace: WorkspaceType) {
         throw new Error('Invalid storage')
       }
       const restored = data.conversations.map(item => readConversation(item, workspace))
+      if (transport) {
+        for (const conversation of restored) {
+          for (const message of conversation.messages) {
+            if (message.status === 'pending') message.status = 'error'
+          }
+          if (conversation.messages.at(-1)?.status === 'error') {
+            requestErrors.value[conversation.id] = '上次请求未完成，可重试最后一条消息。'
+          }
+        }
+      }
       const ids = new Set(restored.map(item => item.id))
       if (ids.size !== restored.length) throw new Error('Duplicate conversation')
       const restoredDrafts: Record<string, string> = Object.create(null)
@@ -170,6 +197,7 @@ export function createConversationState(workspace: WorkspaceType) {
     if (!ready.value) return
     conversations.value = conversations.value.filter(item => item.id !== id)
     delete drafts.value[id]
+    delete requestErrors.value[id]
     if (currentId.value === id) currentId.value = conversations.value[0]?.id ?? null
     persist()
   }
@@ -188,23 +216,93 @@ export function createConversationState(workspace: WorkspaceType) {
       currentId.value = conversation.id
       conversation = currentConversation.value!
     }
-    conversation.messages.push({
+    const message: AgentMessage = {
       id: makeId(), role: 'user', type: 'text', content, createdAt: timestamp,
       status: 'local', clientRequestId: makeId(),
-    })
+    }
+    conversation.messages.push(message)
     conversation.updatedAt = timestamp
     conversations.value.sort((a, b) => b.updatedAt - a.updatedAt)
     delete drafts.value[conversation.id]
     persist()
-    // Local append only; Traffic's adapter owns network and completion states.
-    // Inspection continues using this operation without a transport.
+    // Append locally first; each workspace's transport owns request completion.
     return { conversation, message: conversation.messages[conversation.messages.length - 1] }
+  }
+
+  async function dispatch(conversation: AgentConversation, message: AgentMessage) {
+    if (!transport || conversation.messages.some(item => item.status === 'pending')) return
+    const tokenAtStart = auth.token
+    const userAtStart = userId.value
+    // Match backend limits: newest 20 user/assistant messages, 4000 chars each,
+    // 5000 total including this turn. Never send system/tool/error messages.
+    let budget = 5000 - message.content.length
+    const history: { role: 'user' | 'assistant'; content: string }[] = []
+    const contextMessages: AgentMessage[] = []
+    const previous = conversation.messages.slice(0, conversation.messages.indexOf(message))
+    for (const item of previous.reverse()) {
+      if ((item.role !== 'user' && item.role !== 'assistant') ||
+          (item.type && item.type !== 'text') || item.status === 'error' || item.status === 'pending' || !item.content.trim()) continue
+      if (history.length >= 20 || item.content.length > 4000 || item.content.length > budget) break
+      history.unshift({ role: item.role, content: item.content })
+      contextMessages.push(item)
+      budget -= item.content.length
+    }
+    message.clientRequestId ??= makeId()
+    message.status = 'pending'
+    delete requestErrors.value[conversation.id]
+    persist()
+    // Deletion, logout or identity changes must discard late responses. A
+    // selected conversation can change while its own request is in flight.
+    const isCurrentOwner = () => auth.token === tokenAtStart && userId.value === userAtStart &&
+      conversations.value.includes(conversation)
+    try {
+      const response = await transport.chat({
+        workspace, message: message.content, history,
+        conversationId: conversation.backendConversationId,
+        clientRequestId: message.clientRequestId,
+      })
+      if (!isCurrentOwner()) return
+      message.status = 'completed'
+      // Older local-only messages are now actually sent as context. Update
+      // their label only after a successful model response.
+      for (const item of contextMessages) if (item.status === 'local') item.status = 'completed'
+      conversation.backendConversationId = response.conversationId
+      conversation.messages.push({
+        id: makeId(), role: 'assistant', type: 'text', content: response.message,
+        createdAt: Date.now(), status: 'completed', clientRequestId: message.clientRequestId,
+      })
+      connectionStatus.value = 'connected'
+    } catch (error) {
+      if (!isCurrentOwner()) return
+      message.status = 'error'
+      requestErrors.value[conversation.id] = transport.errorMessage(error)
+      connectionStatus.value = 'error'
+    } finally {
+      if (isCurrentOwner()) {
+        conversation.updatedAt = Date.now()
+        conversations.value.sort((a, b) => b.updatedAt - a.updatedAt)
+        persist()
+      }
+    }
+  }
+
+  async function sendMessage() {
+    if (pending.value) return
+    const sent = sendLocalMessage()
+    if (sent) await dispatch(sent.conversation, sent.message)
+  }
+
+  async function retryMessage(id: string) {
+    if (!ready.value || retryMessageId.value !== id || !currentConversation.value) return
+    const conversation = currentConversation.value
+    await dispatch(conversation, conversation.messages.at(-1)!)
   }
 
   return {
     conversations, currentId, currentConversation, draft, ready, storageNotice,
     initialize, setDraft, newConversation, selectConversation, renameConversation,
     deleteConversation, sendLocalMessage,
+    sendMessage, retryMessage, pending, requestError, retryMessageId, modelStatus,
     persist, userId,
   }
 }

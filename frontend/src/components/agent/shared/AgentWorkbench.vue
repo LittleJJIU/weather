@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { Fold, Expand, ChatDotRound } from '@element-plus/icons-vue'
 import AgentSidebar from './AgentSidebar.vue'
@@ -16,13 +16,15 @@ const props = withDefaults(defineProps<{
   draft: string
   ready: boolean
   storageNotice: string
-  remote?: boolean
-  sending?: boolean
-  sendEnabled?: boolean
   modelStatus?: string
+  remote: boolean
+  sending: boolean
+  placeholder: string
+  sendEnabled?: boolean
+  refreshEnabled?: boolean
   connected?: boolean
   error?: string
-}>(), { sendEnabled: true })
+}>(), { sendEnabled: true, refreshEnabled: false })
 const emit = defineEmits<{
   (event: 'new-conversation'): void
   (event: 'select', id: string): void
@@ -33,6 +35,7 @@ const emit = defineEmits<{
   (event: 'retry', id: string): void
   (event: 'refresh'): void
 }>()
+const canSubmit = computed(() => props.ready && props.sendEnabled && !props.sending)
 const collapsed = ref(window.matchMedia('(max-width: 900px)').matches)
 const composer = ref<InstanceType<typeof AgentComposer>>()
 function closeOnSmallScreen() {
@@ -40,10 +43,14 @@ function closeOnSmallScreen() {
 }
 function select(id: string) { emit('select', id); closeOnSmallScreen() }
 function newConversation() { emit('new-conversation'); closeOnSmallScreen() }
+function send() { if (canSubmit.value) emit('send') }
+function retry(id: string) { if (props.remote && canSubmit.value) emit('retry', id) }
+function refresh() { if (props.ready && !props.sending) emit('refresh') }
 async function rename(conversation: AgentConversation) {
   const workspace = props.config.workspace
   try {
     const { value } = await ElMessageBox.prompt('请输入会话名称（最多 80 字）', '重命名会话', {
+      customClass: 'agent-session-dialog', modalClass: 'agent-session-overlay',
       inputValue: conversation.title,
       inputValidator: value => !!value?.trim() && value.trim().length <= 80 || '请输入 1–80 字的会话名称',
       confirmButtonText: '保存', cancelButtonText: '取消',
@@ -55,6 +62,7 @@ async function remove(conversation: AgentConversation) {
   const workspace = props.config.workspace
   try {
     await ElMessageBox.confirm('删除后无法恢复该会话及消息，是否继续？', '删除会话', {
+      customClass: 'agent-session-dialog', modalClass: 'agent-session-overlay',
       confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning',
     })
     if (workspace === props.config.workspace) emit('delete', conversation.id)
@@ -74,16 +82,20 @@ async function remove(conversation: AgentConversation) {
           <Expand v-if="collapsed" /><Fold v-else />
         </button>
         <AgentWorkspaceSwitch :workspace="config.workspace" />
-        <span class="model-status" :class="{ connected }" :title="modelStatus"><span></span>{{ modelStatus || '模型待接入' }}</span>
+        <span v-if="modelStatus" class="model-status" :class="{ connected }" :title="modelStatus"><span></span>{{ modelStatus }}</span>
       </header>
-      <div class="session-heading"><ChatDotRound /><span>{{ conversation?.title || '新对话' }}</span><small>{{ config.label }} 工作空间</small></div>
+      <div class="session-heading"><ChatDotRound /><span>{{ conversation?.title || '新对话' }}</span></div>
       <p v-if="!ready" class="workbench-notice" role="status">正在恢复当前用户的本地会话…</p>
       <p v-if="storageNotice" class="workbench-notice warning" role="status">{{ storageNotice }}</p>
-      <p v-if="error" class="workbench-notice warning" role="alert">{{ error }} <button v-if="remote && !sending" class="retry-service" @click="emit('refresh')">重新检查服务</button></p>
-      <AgentChat :config="config" :conversation="conversation" :ready="ready" :retry-enabled="remote && !!sendEnabled"
-        @retry="emit('retry', $event)" @suggestion="composer?.fillPrompt($event)" />
-      <AgentComposer ref="composer" :model-value="draft" :ready="ready && sendEnabled" :remote="remote" :sending="sending" :attachment-label="config.attachmentLabel"
-        @update:model-value="emit('update:draft', $event)" @send="emit('send')" />
+      <p v-if="error" class="workbench-notice warning" role="alert">
+        {{ error }}
+        <button v-if="refreshEnabled" class="retry-service" :disabled="!ready || sending" @click="refresh">重新检查服务</button>
+      </p>
+      <AgentChat :config="config" :conversation="conversation" :ready="ready" :retry-enabled="remote && canSubmit"
+        @retry="retry" @suggestion="composer?.fillPrompt($event)" />
+      <AgentComposer ref="composer" :model-value="draft" :ready="ready && sendEnabled" :attachment-label="config.attachmentLabel"
+        :remote="remote" :sending="sending" :placeholder="placeholder"
+        @update:model-value="emit('update:draft', $event)" @send="send" />
     </div>
   </section>
 </template>

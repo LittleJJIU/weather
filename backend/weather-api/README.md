@@ -26,3 +26,8 @@ dependency. Its client lives in `app/llm/`, orchestration and read-only tools in
 `app/agent/`, and routes in `app/api/v1/agent.py`. See
 [`docs/traffic-agent.md`](../../docs/traffic-agent.md) for configuration, permissions,
 extension points and short validation commands. Inspection remains independent.
+
+Inspection's phase-one OpenAI tool loop is in `app/services/inspection_agent/`.
+Its only tool reads authorized crack alarms from Spring Boot. See the
+[experiment report](../../docs/experiments/inspection-agent-phase1.md) for the
+schema, time defaults, role settings, traces, tests, and live integration status.

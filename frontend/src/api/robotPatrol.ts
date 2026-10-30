@@ -19,10 +19,13 @@ export interface RobotAlarm {
   picSrc?: string
   mediaType?: 'image' | 'video'
   type: string
-  size?: number | null
+  typeCode?: 'NONE' | 'NORMAL' | 'DANGER' | string
+  avgWidthPx?: number | null
+  widthUnit?: 'px' | null
+  locationDesc?: string | null
+  distanceM?: number | null
   minWidth?: number | null
   maxWidth?: number | null
-  position?: string
   createTime: string
   handle: 0 | 1 | 2
   robotId?: string | number
@@ -318,9 +321,30 @@ function appendWidthRange(formData: FormData, minWidth?: number, maxWidth?: numb
   formData.append('max_width', String(maxWidth))
 }
 
+export interface AlarmLocation { locationDesc?: string; distanceM?: number }
+
+function appendAlarmLocation(formData: FormData, location: AlarmLocation) {
+  if (location.locationDesc) formData.append('location_desc', location.locationDesc)
+  if (location.distanceM != null) {
+    if (!Number.isFinite(location.distanceM) || location.distanceM < 0) throw new Error('距起点米数无效')
+    formData.append('distance_m', String(location.distanceM))
+  }
+}
+
+export function formatAlarmLocation(alarm: RobotAlarm): string {
+  const parts: string[] = []
+  if (alarm.locationDesc) parts.push(alarm.locationDesc)
+  if (alarm.distanceM != null) parts.push(`距巡检起点 ${alarm.distanceM} 米`)
+  return parts.join(' · ') || '未知位置'
+}
+
+export function formatAlarmWidth(value?: number | null, unit?: string | null): string {
+  return value != null && Number.isFinite(value) && unit === 'px' ? `${value} px` : '未知'
+}
+
 export async function saveRobotSegmentedImage(
   result: ImageSegmentationResult,
-  position = '',
+  location: AlarmLocation = {},
 ): Promise<string> {
   if (result.crack_pixels === 0 || result.type === '无裂缝') throw new Error('未检测到裂缝，不生成告警')
   if (!result.segmented_image) throw new Error('缺少可同步的分割结果图片')
@@ -331,9 +355,8 @@ export async function saveRobotSegmentedImage(
 
   const formData = new FormData()
   formData.append('file', await imageResponse.blob(), 'segmented_image.png')
-  formData.append('size', String(result.max_width))
   appendWidthRange(formData, result.min_width, result.max_width)
-  formData.append('position', position)
+  appendAlarmLocation(formData, location)
   formData.append('type', result.type)
 
   try {
@@ -373,17 +396,17 @@ export function isRobotAlarmVideo(alarm: RobotAlarm): boolean {
     || (!alarm.mediaType && /\.mp4(?:[?#]|$)/i.test(alarm.picSrc || ''))
 }
 
-export function saveRobotSegmentedVideo(result: VideoSegmentationResult, position = ''): Promise<string> {
+export function saveRobotSegmentedVideo(result: VideoSegmentationResult, location: AlarmLocation = {}): Promise<string> {
   if (!result.crack_pixels || result.type === '无裂缝') throw new Error('未检测到裂缝，不生成告警')
   if (!Number.isFinite(result.average_width) || result.average_width <= 0 || !result.blob.size) {
     throw new Error('视频结果缺少可同步的视频或平均裂缝宽度')
   }
   const formData = new FormData()
   formData.append('file', result.blob, result.filename)
-  formData.append('size', String(result.average_width))
+  formData.append('average_width', String(result.average_width))
   appendWidthRange(formData, result.min_width, result.max_width)
   formData.append('type', result.type)
-  formData.append('position', position)
+  appendAlarmLocation(formData, location)
   return unwrap(robotService.post<RobotApiResponse<string>>('/save_segmented_video', formData, { timeout: 0 }))
 }
 

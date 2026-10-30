@@ -1,0 +1,23 @@
+{
+  "requested_at": "2026-10-30T16:30:17+08:00",
+  "real_business_query_succeeded": false,
+  "model_tool_probe": {
+    "status": 503,
+    "error": {
+      "code": "model_tools_unavailable",
+      "message": "巡检模型尚未启用工具调用，请联系管理员配置 vLLM。",
+      "requestId": "phase1-capability-probe"
+    },
+    "diagnosis": "Upstream HTTP 400 explicitly required --enable-auto-tool-choice / --tool-call-parser; mapped to 503 model_tools_unavailable."
+  },
+  "plain_chat_probe": {
+    "success": true,
+    "model": "inspection-qwen3-8b",
+    "answer": "你好。"
+  },
+  "spring_probe": {
+    "error": "ConnectionError",
+    "authenticated": false,
+    "diagnosis": "No listener at configured local port 8081."
+  }
+}

@@ -360,7 +360,7 @@ start_service \
     "weather-api.pid" \
     "weather-api.log" \
     '(^|[[:space:]/])(start-weather-backend\.sh|run_server\.py)([[:space:]]|$)' \
-    "${PROJECT_ROOT}/deploy/scripts/start-weather-backend.sh"
+    "${PROJECT_ROOT}/deploy/scripts/start-weather-backend.sh" --reload
 
 if ! weather_check_api_health; then
     echo "[ERROR] Weather API check failed; check the configured port and .runtime/logs/weather-api.log"

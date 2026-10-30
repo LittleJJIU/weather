@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { Paperclip, Top } from '@element-plus/icons-vue'
-const props = defineProps<{ modelValue: string; ready: boolean; attachmentLabel?: string; remote?: boolean; sending?: boolean }>()
+const props = defineProps<{
+  modelValue: string
+  ready: boolean
+  attachmentLabel?: string
+  remote: boolean
+  sending: boolean
+  placeholder: string
+}>()
+
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void; (event: 'send'): void }>()
 const textarea = ref<HTMLTextAreaElement>()
 function resize() {
@@ -12,7 +20,7 @@ function resize() {
   element.style.overflowY = element.scrollHeight > 160 ? 'auto' : 'hidden'
 }
 function send() {
-  if (!props.ready || !props.modelValue.trim()) return
+  if (!props.ready || props.sending || !props.modelValue.trim()) return
   emit('send')
   void nextTick(() => textarea.value?.focus())
 }
@@ -40,14 +48,40 @@ defineExpose({ fillPrompt })
   <div class="composer-area">
     <form class="composer-box" @submit.prevent="send">
       <label class="sr-only" for="agent-message-input">消息内容</label>
-      <textarea id="agent-message-input" ref="textarea" :value="modelValue" :disabled="!ready" rows="2" :maxlength="remote ? 4000 : 20000"
-        :placeholder="remote ? '输入交通问题，查询或分析业务数据…' : '输入你的问题，在本地保存会话…'" @input="onInput" @keydown="onKeydown"></textarea>
+      <textarea
+        id="agent-message-input"
+        ref="textarea"
+        :value="modelValue"
+        :disabled="!ready"
+        rows="2"
+        :maxlength="remote ? 4000 : 20000"
+        :placeholder="placeholder"
+        @input="onInput"
+        @keydown="onKeydown"
+      ></textarea>
+
       <div class="composer-toolbar">
-        <button type="button" class="attachment-entry" disabled :title="`${attachmentLabel || '附件上传'}待接入`"><Paperclip />{{ attachmentLabel || '附件上传' }} <span>待接入</span></button>
-        <button type="submit" class="send-button" :disabled="!ready || !modelValue.trim()" :aria-label="remote ? '发送消息' : '发送消息（仅本地保存）'"><Top /><span>{{ sending ? '分析中' : '发送' }}</span></button>
+        <button
+          type="button"
+          class="attachment-entry"
+          disabled
+          :title="`${attachmentLabel || '附件上传'}待接入`"
+        >
+          <Paperclip />{{ attachmentLabel || '附件上传' }}
+          <span>待接入</span>
+        </button>
+
+        <button
+          type="submit"
+          class="send-button"
+          :disabled="!ready || sending || !modelValue.trim()"
+          :aria-label="remote ? '发送消息' : '发送消息（仅本地保存）'"
+        >
+          <Top /><span>{{ sending ? '等待中' : '发送' }}</span>
+        </button>
       </div>
     </form>
-    <div class="composer-caption"><span>{{ remote ? '会话保存在本机 · 问题及必要上下文会发送至模型，请勿输入密钥' : '模型待接入 · 消息仅保存在本地' }}</span><span>Enter 发送 · Shift + Enter 换行</span></div>
+
   </div>
 </template>
 
@@ -61,6 +95,5 @@ textarea::placeholder { color: var(--meta-text-sub); opacity: .65; }
 .attachment-entry { display: flex; align-items: center; gap: 6px; font-size: 12px; background: none; border: none; color: var(--meta-text-sub); }
 .attachment-entry span { border: 1px solid var(--meta-primary-dim); border-radius: 4px; padding: 2px 5px; font-size: 10px; }
 .send-button { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; background: linear-gradient(135deg, rgba(0, 195, 255, .55), rgba(0, 115, 245, .7)); color: var(--meta-text-main); border: 1px solid var(--meta-primary-dim); }
-.composer-caption { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--meta-text-sub); opacity: .8; padding: 10px 4px 0; }
-@media (max-width: 600px) { .composer-area { padding: 8px 12px 12px; } .composer-caption { flex-wrap: wrap; font-size: 10px; } }
+@media (max-width: 600px) { .composer-area { padding: 8px 12px 12px; } }
 </style>
