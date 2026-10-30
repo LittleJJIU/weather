@@ -1,0 +1,200 @@
+{
+  "mode": "mock",
+  "real_model": false,
+  "real_business_data": false,
+  "request_time": "2026-10-30T16:29:26+08:00",
+  "examples": [
+    {
+      "scenario": "default",
+      "user_message": "查一下裂缝告警。",
+      "spring_response": {
+        "code": 200,
+        "message": "OK",
+        "data": {
+          "total": 12,
+          "size": 5,
+          "current": 1,
+          "pages": 3,
+          "records": [
+            {
+              "id": 42,
+              "type": "危险裂缝",
+              "createTime": "2026-10-30 16:29:26",
+              "position": "12米",
+              "size": 3.2,
+              "handle": 0,
+              "picSrc": "excluded-from-tool.png"
+            }
+          ]
+        }
+      },
+      "model": "synthetic-qwen",
+      "trace": [
+        {
+          "event": "model",
+          "round": 1,
+          "message": {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call-default",
+                "type": "function",
+                "function": {
+                  "name": "get_recent_alarms",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "event": "tool",
+          "tool_call_id": "call-default",
+          "name": "get_recent_alarms",
+          "raw_arguments": "{}",
+          "validated_arguments": {
+            "days": 7,
+            "start_time": "2026-10-23 16:29:26",
+            "end_time": "2026-10-30 16:29:26",
+            "timezone": "Asia/Shanghai",
+            "limit": 5,
+            "default_time_range_applied": true
+          },
+          "result": {
+            "success": true,
+            "source": "inspection-api /api/getAlarms",
+            "days": 7,
+            "start_time": "2026-10-23 16:29:26",
+            "end_time": "2026-10-30 16:29:26",
+            "timezone": "Asia/Shanghai",
+            "limit": 5,
+            "default_time_range_applied": true,
+            "total": 12,
+            "returned_count": 1,
+            "records": [
+              {
+                "id": 42,
+                "type": "危险裂缝",
+                "createTime": "2026-10-30 16:29:26",
+                "position": "12米",
+                "size": 3.2,
+                "handle": 0
+              }
+            ]
+          }
+        },
+        {
+          "event": "model",
+          "round": 2,
+          "message": {
+            "role": "assistant",
+            "content": "根据巡检系统返回的数据，最近7天共有12条裂缝告警。"
+          }
+        },
+        {
+          "event": "final",
+          "model_final_answer": "根据巡检系统返回的数据，最近7天共有12条裂缝告警。",
+          "final_answer": "你想查询哪个时间范围的裂缝告警？我先按最近 7 天为你查询。\n\n查询范围：2026-10-23 16:29:26 至 2026-10-30 16:29:26（Asia/Shanghai）。根据巡检系统返回的数据，共有 12 条裂缝告警，以下为最近 1 条明细：\n- 告警 42：2026-10-30 16:29:26，危险裂缝。"
+        }
+      ],
+      "answer": "你想查询哪个时间范围的裂缝告警？我先按最近 7 天为你查询。\n\n查询范围：2026-10-23 16:29:26 至 2026-10-30 16:29:26（Asia/Shanghai）。根据巡检系统返回的数据，共有 12 条裂缝告警，以下为最近 1 条明细：\n- 告警 42：2026-10-30 16:29:26，危险裂缝。"
+    },
+    {
+      "scenario": "explicit",
+      "user_message": "查询最近三天的裂缝告警。",
+      "spring_response": {
+        "code": 200,
+        "message": "OK",
+        "data": {
+          "total": 12,
+          "size": 5,
+          "current": 1,
+          "pages": 3,
+          "records": [
+            {
+              "id": 42,
+              "type": "危险裂缝",
+              "createTime": "2026-10-30 16:29:26",
+              "position": "12米",
+              "size": 3.2,
+              "handle": 0,
+              "picSrc": "excluded-from-tool.png"
+            }
+          ]
+        }
+      },
+      "model": "synthetic-qwen",
+      "trace": [
+        {
+          "event": "model",
+          "round": 1,
+          "message": {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call-explicit",
+                "type": "function",
+                "function": {
+                  "name": "get_recent_alarms",
+                  "arguments": "{\"days\":3}"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "event": "tool",
+          "tool_call_id": "call-explicit",
+          "name": "get_recent_alarms",
+          "raw_arguments": "{\"days\":3}",
+          "validated_arguments": {
+            "days": 3,
+            "start_time": "2026-10-27 16:29:26",
+            "end_time": "2026-10-30 16:29:26",
+            "timezone": "Asia/Shanghai",
+            "limit": 5,
+            "default_time_range_applied": false
+          },
+          "result": {
+            "success": true,
+            "source": "inspection-api /api/getAlarms",
+            "days": 3,
+            "start_time": "2026-10-27 16:29:26",
+            "end_time": "2026-10-30 16:29:26",
+            "timezone": "Asia/Shanghai",
+            "limit": 5,
+            "default_time_range_applied": false,
+            "total": 12,
+            "returned_count": 1,
+            "records": [
+              {
+                "id": 42,
+                "type": "危险裂缝",
+                "createTime": "2026-10-30 16:29:26",
+                "position": "12米",
+                "size": 3.2,
+                "handle": 0
+              }
+            ]
+          }
+        },
+        {
+          "event": "model",
+          "round": 2,
+          "message": {
+            "role": "assistant",
+            "content": "根据巡检系统返回的数据，最近3天共有12条裂缝告警。"
+          }
+        },
+        {
+          "event": "final",
+          "model_final_answer": "根据巡检系统返回的数据，最近3天共有12条裂缝告警。",
+          "final_answer": "查询范围：2026-10-27 16:29:26 至 2026-10-30 16:29:26（Asia/Shanghai）。根据巡检系统返回的数据，共有 12 条裂缝告警，以下为最近 1 条明细：\n- 告警 42：2026-10-30 16:29:26，危险裂缝。"
+        }
+      ],
+      "answer": "查询范围：2026-10-27 16:29:26 至 2026-10-30 16:29:26（Asia/Shanghai）。根据巡检系统返回的数据，共有 12 条裂缝告警，以下为最近 1 条明细：\n- 告警 42：2026-10-30 16:29:26，危险裂缝。"
+    }
+  ]
+}

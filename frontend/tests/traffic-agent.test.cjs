@@ -335,7 +335,7 @@ test('shared workbench renders Inspection input enabled by default and Traffic d
   assert.ok(inspection.includes('仅本地保存'))
   const inspectionConnected = await renderWorkbench({ modelStatus: 'configured' })
   assert.ok(inspectionConnected.includes('巡检辅助智能体'))
-  assert.ok(inspectionConnected.includes('问题及必要上下文会发送至模型'))
+  assert.ok(!inspectionConnected.includes('composer-caption'))
   assert.ok(!inspectionConnected.match(/<textarea[^>]*disabled/))
   const inspectionPending = await renderWorkbench({ modelStatus: 'pending', pending: true,
     requestError: '巡检请求失败', retryMessageId: 'failed-inspection-message' })

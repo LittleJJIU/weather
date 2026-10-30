@@ -74,7 +74,7 @@ npm run dev -- --host 0.0.0.0 --port 5173
 
 成功返回 `message`、`conversationId`、`requestId`、`model`。前端本地会话 `id` 不替换，单独保存 `backendConversationId`。后端无服务端会话记录，conversationId 只用于关联；每次都必须提交需要的上下文。
 
-后端只接受 user/assistant 历史，拒绝额外字段（包括 user_id、system 和客户端模型配置）；system prompt 仅由后端创建，明确尚未接入设备操作、数据库查询或裂缝分割工具，禁止虚构操作和数据。历史最多 20 条，单条及当前消息最多 4000 字符，合计最多 5000 字符。前端按同样上限选取最近历史，过滤 system、非文本、pending 和 error 消息。当前部署的上下文为 8192 tokens，字符预算为 system prompt 和回复预留空间；字符数并不等于 token 数，超出模型限制时会明确提示缩短消息或新建对话。
+后端只接受 user/assistant 历史，拒绝额外字段（包括 user_id、system 和客户端模型配置）；system prompt 仅由后端创建。阶段一新增只读 `get_recent_alarms` 工具，查询经过授权的 Spring 裂缝告警，仍不能操作设备或运行裂缝分割。未指定时间时后端查询最近 7 天，并先询问用户时间范围、再说明默认查询、最后给出真实结果。历史最多 20 条，单条及当前消息最多 4000 字符，合计最多 5000 字符。前端按同样上限选取最近历史，过滤 system、非文本、pending 和 error 消息。当前部署的上下文为 8192 tokens；字符数并不等于 token 数，超出模型限制时会明确提示缩短消息或新建对话。
 
 未登录返回 401；输入校验或上游拒绝当前请求（例如上下文过长）422；上游连接失败 503；超时 504；上游认证失败或其他异常 502（上游忙碌 503）。错误位于 `detail`，含 `code`、`message`、`requestId`。上游 401 不转为 Weather 401，以免错误退出当前用户。服务端 HTTP 连接/读取超时分别为 3/100 秒，不自动重试。
 
@@ -95,12 +95,12 @@ npm run build
 
 ```bash
 cd backend/weather-api
-python -m unittest discover -s tests -p test_inspection_agent.py -v
+python -m unittest discover -s tests -p 'test_inspection_agent*.py' -v
 ```
 
 浏览器检查 `/agent/inspection` 的真实回答、多轮记忆、pending、错误后重试、刷新恢复、会话操作及隔离；检查 `/agent/traffic` 仍仅本地保存且不发起聊天请求。断开上游后应提示模型不可用，不应追加 assistant 消息。
 
-本阶段没有接入 RAG、Tool Calling、意图识别、真实上传或新的数据库表。
+阶段一 Tool Calling 实现、配置与真实联调状态见 [实验报告](../../../../docs/experiments/inspection-agent-phase1.md)。本阶段没有引入 RAG、多 Agent、真实上传或新的数据库表。以下记录为此前纯聊天阶段的验证历史。
 
 本次验证：`npm run build`、Agent 模块严格 TypeScript 检查、12 项后端测试通过。浏览器经真实 Weather 鉴权和本地 vLLM 完成“你好”、连续追问记忆、pending 防重复发送、失败重试、会话操作与隔离、删除及身份切换后的迟到回复丢弃、v1 历史和中断请求恢复验证。Traffic 保持无模型请求。构建仍有原有的大包体积提示。
 

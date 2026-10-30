@@ -43,9 +43,10 @@ public class CrackAlarmController {
     @ApiResponses({
             @ApiResponse(code = 200, message = "ok")
     })
-    public ResultVO getAll(String startTime, String endTime, Integer handle, String type, Integer page, Integer size) {
+    public ResultVO getAll(String startTime, String endTime, Integer handle, String type, Integer page, Integer size,
+                          @RequestParam(defaultValue = "false") boolean cracksOnly) {
         try {
-            PageVO pageVO = crackAlarmService.getAlarm(startTime, endTime, handle, type, page, size);
+            PageVO pageVO = crackAlarmService.getAlarm(startTime, endTime, handle, type, page, size, cracksOnly);
             return ResultVO.success(MessageEnum.MSG_OK, pageVO);
         } catch (Exception e) {
             e.printStackTrace();

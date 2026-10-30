@@ -26,6 +26,12 @@ java -jar inspection-main/target/inspection-main-1.0.jar
 
 上传结果保存在 `APP_UPLOAD_DIR`，并通过 `/uploads/**` 暴露；日志目录由 `APP_LOG_DIR` 指定；业务接口统一位于 `/api/**`。
 
+阶段一巡检 Agent 复用 `GET /api/getAlarms`，新增可选 `cracksOnly=true`，只统计普通/危险裂缝，默认保留原查询口径。
+该查询现在必须携带 Weather 登录 Bearer Token；Spring 通过 `WEATHER_AUTH_URL` 实时验证身份，
+按 `INSPECTION_ALARM_ALLOWED_ROLES` 授权（默认 `admin`，需与 Weather 配置一致）。机器人服务 Token 不能绕过此检查。
+查询范围仍使用上海本地时间 `yyyy-MM-dd HH:mm:ss` 的闭区间，分页总数来自 `data.total`。
+实验过程及尚未完成的真实联调见 [阶段一报告](../../docs/experiments/inspection-agent-phase1.md)。
+
 视频告警使用 `POST /api/save_segmented_video`，multipart 字段为 `file`（分割 MP4）、
 `size`（平均裂缝宽度，px）、`type`（算法按平均宽度给出的普通/危险裂缝）、
 `position`（可选，距起点米数）。返回标准 `ResultVO`；无裂缝视频不提交告警。

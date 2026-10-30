@@ -36,11 +36,20 @@ public class CrackAlarmServiceImpl implements CrackAlarmService {
 
     @Override
     public PageVO getAlarm(String startTime, String endTime, Integer handle, String type, Integer page, Integer size) {
+        return getAlarm(startTime, endTime, handle, type, page, size, false);
+    }
+
+    @Override
+    public PageVO getAlarm(String startTime, String endTime, Integer handle, String type, Integer page, Integer size,
+                           boolean cracksOnly) {
 
         page = Optional.ofNullable(page).orElse(1);
         size = Optional.ofNullable(size).orElse(10);
 
         LambdaQueryWrapper<Alarm> queryWrapper = new LambdaQueryWrapper<>();
+        if (cracksOnly) {
+            queryWrapper.in(Alarm::getTypeCode, Arrays.asList("普通裂缝", "危险裂缝"));
+        }
         DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
         // 添加时间范围条件

@@ -1,0 +1,67 @@
+"""Explicit tool specifications and dispatch; no reflection or model-selected URLs."""
+import json
+from dataclasses import dataclass
+from typing import Callable
+
+from .time_ranges import ToolInputError, normalize_range
+from .tools.alarms import get_recent_alarms
+
+
+@dataclass(frozen=True)
+class AgentToolSpec:
+    name: str
+    description: str
+    input_schema: dict
+    handler: Callable
+
+    def openai_schema(self):
+        return {'type': 'function', 'function': {
+            'name': self.name, 'description': self.description, 'parameters': self.input_schema,
+        }}
+
+
+def make_tool(name, description, properties, handler):
+    return AgentToolSpec(name, description, {
+        'type': 'object', 'properties': properties, 'additionalProperties': False,
+    }, handler)
+
+
+ALARM_TOOL = make_tool(
+    'get_recent_alarms',
+    '只读查询授权的真实裂缝告警。没有时间要求时省略时间参数，后端默认最近7天；不可猜测日期。',
+    {
+        'days': {'type': 'integer', 'description': '用户明确要求的最近天数；未指定时间则省略', 'minimum': 1, 'maximum': 90},
+        'start_time': {'type': 'string', 'description': '用户指定的起始日期或时间，YYYY-MM-DD 或 YYYY-MM-DD HH:mm:ss，上海时区'},
+        'end_time': {'type': 'string', 'description': '用户指定的结束日期或时间；日期包含当天23:59:59，须与start_time一起使用'},
+        'limit': {'type': 'integer', 'description': '返回的明细条数，默认5，总数另见total', 'minimum': 1, 'maximum': 20},
+    }, get_recent_alarms,
+)
+TOOLS = {ALARM_TOOL.name: ALARM_TOOL}
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ToolInputError('JSON 参数不能有重复字段。')
+        result[key] = value
+    return result
+
+
+def validate_arguments(spec, raw, user_message, now):
+    try:
+        args = json.loads(raw, object_pairs_hook=unique_object,
+                          parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+    except (ValueError, TypeError, RecursionError):
+        raise ToolInputError('工具参数必须是合法 JSON 对象，且无重复字段。')
+    if not isinstance(args, dict) or set(args) - set(spec.input_schema['properties']):
+        raise ToolInputError('工具参数必须为对象且不能包含未注册字段。')
+    for name, value in args.items():
+        rule = spec.input_schema['properties'][name]
+        if rule['type'] == 'integer':
+            if type(value) is not int or not rule['minimum'] <= value <= rule['maximum']:
+                raise ToolInputError(f'{name} 必须为 {rule["minimum"]} 到 {rule["maximum"]} 的整数。')
+        elif not isinstance(value, str):
+            raise ToolInputError(f'{name} 必须是字符串。')
+    # Parse even if mismatched so malformed values never reach a handler.
+    return normalize_range(args, user_message, now)

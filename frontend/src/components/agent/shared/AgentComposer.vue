@@ -89,13 +89,6 @@ defineExpose({ fillPrompt })
       </div>
     </form>
 
-    <div class="composer-caption">
-      <span>{{ isRemote
-        ? '会话保存在本机 · 问题及必要上下文会发送至模型，请勿输入密钥'
-        : '模型待接入 · 消息仅保存在本地'
-      }}</span>
-      <span>Enter 发送 · Shift + Enter 换行</span>
-    </div>
   </div>
 </template>
 

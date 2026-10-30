@@ -5,9 +5,9 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, constr, root_validator, validator
 
-from app.api.v1.auth import get_current_user
+from app.api.v1.auth import get_current_user, oauth2_scheme
 from app.models.schemas import UserResponse
-from app.services.inspection_llm import complete_chat
+from app.services.inspection_agent.orchestrator import run_agent
 
 
 router = APIRouter(prefix="/agent/inspection", tags=["inspection-agent"])
@@ -58,13 +58,14 @@ class ChatResponse(BaseModel):
 
 
 @router.post("/chat", response_model=ChatResponse)
-def chat(body: ChatRequest, current_user: UserResponse = Depends(get_current_user)):
+def chat(body: ChatRequest, current_user: UserResponse = Depends(get_current_user),
+         token: str = Depends(oauth2_scheme)):
     # Identity is resolved by the existing login dependency. No frontend user_id
     # is accepted. This stateless adapter neither reads nor stores server chats;
     # conversationId is correlation metadata, never a resource authorization key.
     messages = [item.dict() for item in body.history]
     messages.append({"role": "user", "content": body.message})
-    message, model = complete_chat(messages, body.clientRequestId)
+    message, model = run_agent(messages, body.clientRequestId, current_user, token)
     return ChatResponse(
         message=message, conversationId=body.conversationId or str(uuid4()),
         requestId=body.clientRequestId, model=model,
