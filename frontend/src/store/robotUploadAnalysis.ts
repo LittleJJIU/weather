@@ -27,6 +27,7 @@ export const useRobotUploadAnalysisStore = defineStore('robot-upload-analysis', 
   const videoProgress = shallowRef<VideoProcessingProgress | null>(null)
   const progressUnavailable = ref(false)
   const inspectionPosition = ref('')
+  const inspectionLocation = ref('')
   const syncStatus = ref<SyncStatus>('idle')
   const syncError = ref('')
   const alarmRevision = ref(0)
@@ -74,6 +75,7 @@ export const useRobotUploadAnalysisStore = defineStore('robot-upload-analysis', 
     imageResult.value = null
     videoResult.value = null
     inspectionPosition.value = ''
+    inspectionLocation.value = ''
     syncStatus.value = 'idle'
     syncError.value = ''
     uploadError.value = ''
@@ -91,10 +93,12 @@ export const useRobotUploadAnalysisStore = defineStore('robot-upload-analysis', 
     syncStatus.value = 'syncing'
     syncError.value = ''
     try {
+      const location = { locationDesc: inspectionLocation.value || undefined,
+        distanceM: inspectionPosition.value === '' ? undefined : Number(inspectionPosition.value) }
       if (fileType.value === 'video' && videoResult.value) {
-        await saveRobotSegmentedVideo(videoResult.value, inspectionPosition.value)
+        await saveRobotSegmentedVideo(videoResult.value, location)
       } else if (imageResult.value) {
-        await saveRobotSegmentedImage(imageResult.value, inspectionPosition.value)
+        await saveRobotSegmentedImage(imageResult.value, location)
       }
       syncStatus.value = 'synced'
       alarmRevision.value += 1
@@ -158,6 +162,7 @@ export const useRobotUploadAnalysisStore = defineStore('robot-upload-analysis', 
     imageResult.value = null
     videoResult.value = null
     inspectionPosition.value = ''
+    inspectionLocation.value = ''
     syncStatus.value = 'idle'
     syncError.value = ''
     uploadError.value = ''
@@ -173,7 +178,7 @@ export const useRobotUploadAnalysisStore = defineStore('robot-upload-analysis', 
   return {
     analysisMode, selectedFile, fileType, previewUrl, videoResultUrl, videoResultFilename,
     videoPlaybackError, imageResult, videoResult, uploadStatus, uploadError, uploadPercent,
-    videoProgress, progressUnavailable, inspectionPosition, syncStatus, syncError,
+    videoProgress, progressUnavailable, inspectionPosition, inspectionLocation, syncStatus, syncError,
     alarmRevision, isProcessingFile, isBusy, selectFile, startAnalysis, syncResultToAlarm, resetAnalysis,
   }
 })

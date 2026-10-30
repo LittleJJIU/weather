@@ -12,7 +12,17 @@ Inspection 已通过 Weather 后端接入 Qwen vLLM，支持模型问答、对�
 
 ## 当前接入
 
-Inspection 已通过 Weather FastAPI 调用 Qwen3-8B 的 OpenAI-compatible 聊天接口。浏览器只请求 `POST /api/v1/agent/inspection/chat`，复用 `utils/request.ts` 的 Bearer 认证拦截器，单次聊天超时 120 秒，全局超时仍为 5 秒。Traffic 保持原有仅本地保存行为，没有模型请求。
+共享 UI 使用单一输入接口：`remote`、`sending`、`ready`、`placeholder`；Workbench 额外接收
+`sendEnabled` 和统一的 `error`。Inspection 页面显式传 `remote=true`，将 Store 的 `pending`
+映射为 `sending`、`requestError` 映射为 `error`，已确认用户身份后允许发送。Traffic 页面将
+`busy` 映射为 `sending`、`canSend` 映射为 `sendEnabled`，并独立提供服务重新检查入口。
+两个页面各自提供 placeholder。`modelStatus` 只负责可选状态展示，不决定远程模式或发送权限。
+
+Workbench 每次只渲染一个 AgentComposer，组件内只有一个 textarea；发送和消息重试统一受
+`ready && sendEnabled && !sending` 约束。两个工作空间都使用最新失败用户消息旁的重试按钮，
+不再保留巡检专用的第二套重试/错误 Props。Store、API、请求生命周期及按用户和工作空间隔离的会话仍独立。
+
+Inspection 已通过 Weather FastAPI 调用 Qwen3-8B 的 OpenAI-compatible 聊天接口。浏览器只请求 `POST /api/v1/agent/inspection/chat`，复用 `utils/request.ts` 的 Bearer 认证拦截器，单次聊天超时 120 秒，全局超时仍为 5 秒。Traffic 独立调用 `/api/v1/agent/chat`，模型配置从 `/api/v1/agent/status` 获取；两者不共用请求状态。
 
 - `inspection/InspectionAgent.vue`、`inspectionConfig.ts`：Inspection 页面及推荐问题。
 - `../../api/agent/inspection.ts`：真实请求、响应校验和错误提示。

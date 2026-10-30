@@ -53,10 +53,10 @@ class AgentToolTest(unittest.TestCase):
         self.env.start()
         self.addCleanup(self.env.stop)
 
-    def run_loop(self, text, arguments='{}', session=None, replies=None, user=USER):
+    def run_loop(self, text, arguments='{}', session=None, replies=None, user=USER, expect_incomplete=False):
         session = session if session is not None else http_session()
         trace, wire = [], []
-        answers = iter(replies or [call(arguments), final()])
+        answers = iter(replies or [call(arguments), final(), final()])
         def model(messages, request_id, tools=None):
             wire.append(copy.deepcopy(messages))
             self.assertEqual(tools[0]['type'], 'function')
@@ -64,7 +64,15 @@ class AgentToolTest(unittest.TestCase):
         with patch.object(agent, 'complete_turn', side_effect=model) as model_mock, \
                 patch.object(agent, 'now_shanghai', return_value=NOW), \
                 patch.object(alarms.requests, 'Session', return_value=session):
-            result = agent.run_agent([{'role': 'user', 'content': text}], 'r1', user, 'user-token', trace)
+            if expect_incomplete:
+                with self.assertRaises(HTTPException) as error:
+                    agent.run_agent([{'role': 'user', 'content': text}], 'r1', user, 'user-token', trace)
+                result = error.exception
+                self.assertEqual(result.status_code, 502)
+                self.assertEqual(result.detail['code'], 'alarm_query_incomplete')
+                self.assertEqual(result.detail['requestId'], 'r1')
+            else:
+                result = agent.run_agent([{'role': 'user', 'content': text}], 'r1', user, 'user-token', trace)
         return result, trace, wire, session, model_mock
 
     def test_plain_chat_does_not_execute_tool(self):
@@ -73,6 +81,31 @@ class AgentToolTest(unittest.TestCase):
         session.get.assert_not_called()
         self.assertEqual(model.call_count, 1)
 
+    def test_knowledge_questions_do_not_require_business_queries(self):
+        for question in ['危险裂缝是什么？', '裂缝怎么修复？',
+                         '危险裂缝如何排查？', '裂缝告警数量怎么统计？']:
+            with self.subTest(question=question):
+                self.assertFalse(agent.requires_alarm_query(question))
+                result, _, _, session, model = self.run_loop(question, replies=[final()])
+                self.assertEqual(result[0], MODEL_ANSWER)
+                session.get.assert_not_called()
+                self.assertEqual(model.call_count, 1)
+
+    def test_count_queries_without_alarm_keyword_require_success(self):
+        for question, raw in [('最近一周有多少条危险裂缝？', '{"days":7}'),
+                              ('今天检测到了多少条裂缝？', '{}')]:
+            with self.subTest(question=question):
+                self.assertTrue(agent.requires_alarm_query(question))
+                result, trace, _, session, model = self.run_loop(question, raw)
+                self.assertEqual(result[0], MODEL_ANSWER)
+                self.assertTrue(trace[1]['alarm_query_succeeded'])
+                session.get.assert_called_once()
+                self.assertEqual(model.call_count, 2)
+                _, failed_trace, _, failed_session, _ = self.run_loop(
+                    question, replies=[final('有 9999 条裂缝。')]*3, expect_incomplete=True)
+                failed_session.get.assert_not_called()
+                self.assertFalse(failed_trace[-1]['has_successful_alarm_query'])
+
     def test_default_range_total_and_openai_wire_with_model_answer(self):
         result, trace, wire, session, model = self.run_loop('查一下裂缝告警。')
         args = trace[1]['validated_arguments']
@@ -80,6 +113,8 @@ class AgentToolTest(unittest.TestCase):
         self.assertEqual(args['start_time'], '2026-10-23 12:30:00')
         self.assertEqual(args['end_time'], '2026-10-30 12:30:00')
         self.assertTrue(args['default_time_range_applied'])
+        self.assertTrue(trace[1]['handler_executed'])
+        self.assertTrue(trace[1]['alarm_query_succeeded'])
         self.assertEqual(result[0], MODEL_ANSWER)
         self.assertEqual(trace[-1]['model_final_answer'], MODEL_ANSWER)
         self.assertEqual(trace[-1]['final_answer'], MODEL_ANSWER)
@@ -149,9 +184,10 @@ class AgentToolTest(unittest.TestCase):
         original = registry.TOOLS['get_recent_alarms']
         with patch.dict(registry.TOOLS, {'get_recent_alarms': replace(original,
                 handler=MagicMock(side_effect=RuntimeError('private-secret')))}):
-            result, trace, *_ = self.run_loop('查询裂缝告警')
-        self.assertEqual(result[0], MODEL_ANSWER)
+            result, trace, *_ = self.run_loop('查询裂缝告警', expect_incomplete=True)
         self.assertEqual(trace[1]['result']['code'], 'alarm_tool_error')
+        self.assertTrue(trace[1]['handler_executed'])
+        self.assertFalse(trace[1]['alarm_query_succeeded'])
         self.assertNotIn('private-secret', str(trace))
 
     def test_empty_success_default_and_explicit(self):
@@ -161,6 +197,7 @@ class AgentToolTest(unittest.TestCase):
                 self.assertEqual(result[0], MODEL_ANSWER)
                 tool = json.loads(wire[1][-1]['content'])
                 self.assertTrue(tool['success'])
+                self.assertTrue(trace[1]['alarm_query_succeeded'])
                 self.assertEqual(tool['total'], 0)
                 self.assertEqual(tool['records'], [])
                 self.assertEqual(tool['default_time_range_applied'], raw == '{}')
@@ -176,31 +213,66 @@ class AgentToolTest(unittest.TestCase):
             sessions.append(session)
         for session in sessions:
             with self.subTest(session=session):
-                result, trace, wire, *_ = self.run_loop('查询裂缝告警', session=session)
-                self.assertEqual(result[0], MODEL_ANSWER)
+                result, trace, wire, _, model = self.run_loop('查询裂缝告警', session=session, expect_incomplete=True)
                 tool = json.loads(wire[1][-1]['content'])
                 self.assertFalse(tool['success'])
                 self.assertNotIn('total', tool)
                 self.assertNotIn('secret', wire[1][-1]['content'])
                 self.assertEqual(tool, trace[1]['result'])
+                self.assertTrue(trace[1]['handler_executed'])
+                self.assertFalse(trace[1]['alarm_query_succeeded'])
+                self.assertTrue(trace[-1]['has_executed_tool'])
+                self.assertFalse(trace[-1]['has_successful_alarm_query'])
+                self.assertEqual(model.call_count, 3)
 
     def test_no_permission_never_queries(self):
-        result, trace, wire, session, _ = self.run_loop('查询裂缝告警', user=SimpleNamespace(role='user'))
+        result, trace, wire, session, _ = self.run_loop(
+            '查询裂缝告警', user=SimpleNamespace(role='user'), expect_incomplete=True)
         session.get.assert_not_called()
         self.assertEqual(trace[1]['result']['code'], 'alarm_forbidden')
-        self.assertEqual(result[0], MODEL_ANSWER)
+        self.assertFalse(trace[1]['alarm_query_succeeded'])
         self.assertEqual(json.loads(wire[1][-1]['content'])['code'], 'alarm_forbidden')
 
     def test_unknown_tool_and_invalid_json_never_queries(self):
         for reply in [call(name='os.system'), call('{'), call('[]'), call('null'),
                       call('{"days":NaN}'), call('{"limit":2,"limit":3}')]:
             with self.subTest(reply=reply):
-                result, trace, wire, session, _ = self.run_loop('查询裂缝告警', replies=[reply, final()])
+                result, trace, wire, session, _ = self.run_loop(
+                    '查询裂缝告警', replies=[reply, final(), final()], expect_incomplete=True)
                 session.get.assert_not_called()
                 self.assertFalse(trace[1]['result']['success'])
                 self.assertEqual(wire[1][-1]['tool_call_id'], 'call-1')
-                self.assertEqual(result[0], MODEL_ANSWER)
                 self.assertFalse(json.loads(wire[1][-1]['content'])['success'])
+                self.assertFalse(trace[1]['handler_executed'])
+                self.assertFalse(trace[1]['alarm_query_succeeded'])
+                self.assertTrue(trace[-1]['has_requested_tools'])
+                self.assertFalse(trace[-1]['has_executed_tool'])
+
+    def test_invalid_parameters_are_not_successful_execution(self):
+        _, trace, wire, session, model = self.run_loop('查询裂缝告警', '{"limit":21}', expect_incomplete=True)
+        self.assertEqual(trace[1]['result']['code'], 'invalid_tool_arguments')
+        self.assertFalse(trace[1]['handler_executed'])
+        self.assertFalse(trace[1]['alarm_query_succeeded'])
+        self.assertEqual(wire[1][-1]['tool_call_id'], 'call-1')
+        session.get.assert_not_called()
+        self.assertEqual(model.call_count, 3)
+
+    def test_truthy_success_values_do_not_count_as_success(self):
+        original = registry.TOOLS['get_recent_alarms']
+        for value in [False, None, 1, 'true']:
+            with self.subTest(success=value), patch.dict(registry.TOOLS, {
+                    'get_recent_alarms': replace(original, handler=MagicMock(return_value={'success':value}))}):
+                _, trace, _, _, _ = self.run_loop('查询裂缝告警', expect_incomplete=True)
+                self.assertTrue(trace[1]['handler_executed'])
+                self.assertFalse(trace[1]['alarm_query_succeeded'])
+
+    def test_model_requested_query_needs_success_even_without_keyword_intent(self):
+        question = '帮我看看吧'
+        self.assertFalse(agent.requires_alarm_query(question))
+        _, trace, _, session, _ = self.run_loop(question, '{"limit":21}', expect_incomplete=True)
+        session.get.assert_not_called()
+        self.assertTrue(trace[-1]['has_requested_tools'])
+        self.assertFalse(trace[-1]['has_successful_alarm_query'])
 
     def test_strict_parameter_validation(self):
         invalid = [({'days': True}, '最近一天'), ({'days':'3'}, '最近三天'),
@@ -241,6 +313,32 @@ class AgentToolTest(unittest.TestCase):
         self.assertEqual(result[0], MODEL_ANSWER)
         self.assertFalse(json.loads(wire[1][-1]['content'])['success'])
         self.assertTrue(json.loads(wire[2][-1]['content'])['success'])
+        self.assertFalse(trace[1]['alarm_query_succeeded'])
+        self.assertTrue(trace[3]['handler_executed'])
+        self.assertTrue(trace[3]['alarm_query_succeeded'])
+
+    def test_failed_business_query_can_be_retried_successfully(self):
+        session = http_session()
+        first_response = MagicMock(status_code=500)
+        successful_response = session.get.return_value
+        session.get.side_effect = [first_response, successful_response]
+        result, trace, wire, session, model = self.run_loop('查询裂缝告警', session=session, replies=[
+            call(), call(ident='call-2'), final()])
+        self.assertFalse(trace[1]['alarm_query_succeeded'])
+        self.assertTrue(trace[3]['alarm_query_succeeded'])
+        self.assertEqual(result[0], MODEL_ANSWER)
+        self.assertEqual(session.get.call_count, 2)
+        self.assertEqual(model.call_count, 3)
+        self.assertEqual(wire[2][-1]['tool_call_id'], 'call-2')
+
+    def test_failed_query_cannot_execute_past_round_limit(self):
+        result, trace, wire, session, model = self.run_loop('查询裂缝告警', replies=[
+            call('{"limit":21}'), final('有 9999 条告警。'), call(ident='call-3')], expect_incomplete=True)
+        # The third round is reserved for a final answer; no fourth model call.
+        session.get.assert_not_called()
+        self.assertEqual(model.call_count, 3)
+        self.assertEqual(trace[-2]['result']['code'], 'tool_round_limit')
+        self.assertFalse(trace[-1]['has_successful_alarm_query'])
 
     def test_round_limit_stops_at_three_and_no_third_query(self):
         with patch.object(agent, 'complete_turn', side_effect=[(call(ident=f'c{i}'),'m') for i in range(3)]) as model, \
@@ -259,12 +357,15 @@ class AgentToolTest(unittest.TestCase):
         session.get.assert_called_once()
         self.assertEqual(result[0], MODEL_ANSWER)
 
-    def test_no_tool_final_content_is_not_rewritten_after_retries(self):
+    def test_no_tool_after_three_rounds_returns_query_incomplete(self):
         content = '最后一轮模型原文，保留数字 9999。'
-        result, _, _, session, model = self.run_loop('查询裂缝告警', replies=[final(), final(), final(content)])
+        result, trace, _, session, model = self.run_loop(
+            '查询裂缝告警', replies=[final(), final(), final(content)], expect_incomplete=True)
         self.assertEqual(model.call_count, 3)
         session.get.assert_not_called()
-        self.assertEqual(result[0], content)
+        self.assertNotIn('9999', result.detail['message'])
+        self.assertEqual(trace[-1], {'event':'alarm_query_incomplete', 'has_requested_tools':False,
+            'has_executed_tool':False, 'has_successful_alarm_query':False})
 
 
 class ToolWireAPITest(unittest.TestCase):
@@ -295,6 +396,45 @@ class ToolWireAPITest(unittest.TestCase):
             response = self.post({**self.body, 'message':'查询裂缝告警'})
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()['detail']['code'], 'model_tools_unavailable')
+
+    def test_uncompleted_queries_use_api_error_structure_without_final_answer(self):
+        self.db.query.return_value.filter.return_value.first.return_value.role = 'admin'
+        for failure in ['no_call', 'invalid_arguments', 'timeout', '403', '500', 'business_error']:
+            with self.subTest(failure=failure):
+                session = self.mock_http()
+                generated_count = final('模型编造：共有 9999 条告警。')
+                business = http_session()
+                if failure == 'no_call':
+                    replies = [generated_count]*3
+                    sessions = [session]*3
+                elif failure == 'invalid_arguments':
+                    replies = [call('{"limit":21}'), generated_count, generated_count]
+                    sessions = [session]*3
+                else:
+                    replies = [call(), generated_count, generated_count]
+                    sessions = [session, business, session, session]
+                    if failure == 'timeout':
+                        business.get.side_effect = requests.Timeout('private-secret')
+                    elif failure == 'business_error':
+                        business.get.return_value.json.return_value = {'code':400,'message':'private-secret'}
+                    else:
+                        business.get.return_value.status_code = int(failure)
+                session.post.return_value.json.side_effect = [{'choices':[{'message':reply}]} for reply in replies]
+                with patch.object(llm.requests, 'Session', side_effect=sessions), \
+                        patch.object(agent, 'now_shanghai', return_value=NOW), \
+                        patch.dict(os.environ, {'INSPECTION_ALARM_ALLOWED_ROLES':'admin'}):
+                    response = self.post({**self.body, 'message':'最近一周有多少条危险裂缝？'})
+                self.assertEqual(response.status_code, 502)
+                self.assertEqual(set(response.json()), {'detail'})
+                self.assertEqual(response.json()['detail']['code'], 'alarm_query_incomplete')
+                self.assertEqual(response.json()['detail']['requestId'], 'request-1')
+                self.assertIn('查询未完成', response.json()['detail']['message'])
+                self.assertNotIn('9999', response.text)
+                self.assertNotIn('private-secret', response.text)
+                self.assertEqual(session.post.call_count, 3)
+                if failure in {'no_call', 'invalid_arguments'}:
+                    business.get.assert_not_called()
+
     def test_null_content_tool_call_and_tool_result_are_accepted(self):
         self.db.query.return_value.filter.return_value.first.return_value.role = 'admin'
         session = self.mock_http()

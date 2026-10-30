@@ -29,8 +29,8 @@ class VideoAlarmTest {
 
     @BeforeEach void setup() {
         service = mock(CrackAlarmService.class);
-        when(service.addAlarm(anyString(), anyDouble(), anyString(), anyString(), anyInt(),
-                nullable(Double.class), nullable(Double.class))).thenReturn(true);
+        when(service.addAlarm(anyString(), anyString(), anyInt(),
+                nullable(Double.class), nullable(Double.class), nullable(Double.class), nullable(String.class), nullable(Double.class))).thenReturn(true);
         CrackAlarmController controller = new CrackAlarmController();
         ReflectionTestUtils.setField(controller, "crackAlarmService", service);
         ReflectionTestUtils.setField(controller, "uploadDir", uploads.toString());
@@ -47,7 +47,7 @@ class VideoAlarmTest {
         String filename = new ObjectMapper().readTree(response).get("data").asText();
         assertTrue(filename.matches("[a-f0-9-]+\\.mp4"));
         assertArrayEquals(mp4Header, Files.readAllBytes(uploads.resolve(filename)));
-        verify(service).addAlarm("危险裂缝", 23.5, filename, "12", 0, 2.0, 40.0);
+        verify(service).addAlarm("危险裂缝", filename, 0, 2.0, 40.0, 23.5, "12", null);
     }
 
     @Test void rejectsMissingOrInvalidCrackMeasurements() throws Exception {
@@ -73,8 +73,8 @@ class VideoAlarmTest {
     }
 
     @Test void removesVideoWhenAlarmInsertFails() throws Exception {
-        when(service.addAlarm(anyString(), anyDouble(), anyString(), anyString(), anyInt(),
-                nullable(Double.class), nullable(Double.class))).thenReturn(false);
+        when(service.addAlarm(anyString(), anyString(), anyInt(),
+                nullable(Double.class), nullable(Double.class), nullable(Double.class), nullable(String.class), nullable(Double.class))).thenReturn(false);
         mvc.perform(multipart("/api/save_segmented_video")
                 .file(new MockMultipartFile("file", "sample.mp4", "video/mp4", mp4Header))
                 .param("size", "5").param("type", "普通裂缝"))
@@ -92,7 +92,7 @@ class VideoAlarmTest {
                     .param("min_width", "2").param("max_width", "9.5"))
                     .andExpect(status().isOk()).andExpect(content().string(containsString("文件已保存")));
         }
-        verify(service, times(2)).addAlarm(eq("普通裂缝"), eq(9.5), anyString(), eq(""), eq(0), eq(2.0), eq(9.5));
+        verify(service, times(2)).addAlarm(eq("普通裂缝"), anyString(), eq(0), eq(2.0), eq(9.5), isNull(), isNull(), isNull());
     }
 
     @Test void oldClientsMayOmitWidthRanges() throws Exception {
@@ -104,7 +104,8 @@ class VideoAlarmTest {
                 .file(new MockMultipartFile("file", "sample.png", "image/png", new byte[24]))
                 .param("size", "5").param("type", "普通裂缝").param("position", ""))
                 .andExpect(content().string(containsString("文件已保存")));
-        verify(service, times(2)).addAlarm(eq("普通裂缝"), eq(5.0), anyString(), eq(""), eq(0), isNull(), isNull());
+        verify(service).addAlarm(eq("普通裂缝"), anyString(), eq(0), isNull(), isNull(), eq(5.0), isNull(), isNull());
+        verify(service).addAlarm(eq("普通裂缝"), anyString(), eq(0), isNull(), eq(5.0), isNull(), isNull(), isNull());
     }
 
     @Test void rejectsNonfiniteReversedOrIncompleteRangesBeforeSaving() throws Exception {
@@ -130,4 +131,41 @@ class VideoAlarmTest {
             assertEquals(0, files.count());
         }
     }
+    @Test void acceptsExplicitVideoAverageAndTextLocationWithoutInferringDistance() throws Exception {
+        mvc.perform(multipart("/api/save_segmented_video")
+                .file(new MockMultipartFile("file", "sample.mp4", "video/mp4", mp4Header))
+                .param("size", "2.5").param("average_width", "2.5").param("type", "DANGER")
+                .param("min_width", "0.8").param("max_width", "4.6")
+                .param("location_desc", "巡检点B-桥面中央").param("distance_m", "12.5"))
+                .andExpect(jsonPath("$.code").value(200));
+        verify(service).addAlarm(eq("DANGER"), anyString(), eq(0),
+                eq(0.8), eq(4.6), eq(2.5), eq("巡检点B-桥面中央"), eq(12.5));
+    }
+    @Test void rejectsInvalidExplicitMetadataBeforeWritingFilesOrAlarm() throws Exception {
+        mvc.perform(multipart("/api/save_segmented_video")
+                .file(new MockMultipartFile("file", "sample.mp4", "video/mp4", mp4Header))
+                .param("size", "2.5").param("average_width", "3.2").param("type", "DANGER"))
+                .andExpect(jsonPath("$.code").value(400));
+        mvc.perform(multipart("/api/save_segmented_image")
+                .file(new MockMultipartFile("file", "sample.png", "image/png", new byte[24]))
+                .param("size", "3.2").param("type", "NORMAL").param("distance_m", "-1"))
+                .andExpect(content().string(containsString("失败")));
+        verifyNoInteractions(service);
+    }
+
+    @Test void newUploadsWorkWithoutSizeAndPositionParameters() throws Exception {
+        mvc.perform(multipart("/api/save_segmented_image")
+                .file(new MockMultipartFile("file", "sample.png", "image/png", new byte[24]))
+                .param("type", "NORMAL").param("min_width", "0.8").param("max_width", "3.2")
+                .param("location_desc", "巡检点B-桥面中央"))
+                .andExpect(content().string(containsString("文件已保存")));
+        verify(service).addAlarm(eq("NORMAL"), anyString(), eq(0), eq(0.8), eq(3.2), isNull(), eq("巡检点B-桥面中央"), isNull());
+        mvc.perform(multipart("/api/save_segmented_video")
+                .file(new MockMultipartFile("file", "sample.mp4", "video/mp4", mp4Header))
+                .param("type", "DANGER").param("average_width", "2.5")
+                .param("min_width", "0.8").param("max_width", "4.6").param("distance_m", "12.5"))
+                .andExpect(jsonPath("$.code").value(200));
+        verify(service).addAlarm(eq("DANGER"), anyString(), eq(0), eq(0.8), eq(4.6), eq(2.5), isNull(), eq(12.5));
+    }
+
 }

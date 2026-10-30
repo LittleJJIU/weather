@@ -20,3 +20,9 @@ SQL 挂载 `./minimal_crack.sql` 相对本 Compose 文件所在目录解析。�
 `migrations/20261014_alarm_width_range.sql`，再启动新版后端。
 脚本可重复执行，仅新增可为空的 `min_width`、`max_width` 两列，保留原有告警记录。
 `minimal_crack.sql` 已包含这两列；对已有表重复运行初始化脚本不会自动增加列，仍需执行迁移。
+
+告警类型编码、平均宽度和位置字段的兼容升级见
+[完整部署与回滚说明](../../docs/inspection-alarm-contract.md)。
+当前初始化表已不含 size/position 两列。对当前无旧列结构，使用该目录的
+`06_verify_without_legacy_columns.sql` 做只读核查；02–05 是保留旧列时的历史迁移工具，不能用于当前结构。
+SQL 不会随应用自动执行；不要用初始化脚本代替已有库迁移。

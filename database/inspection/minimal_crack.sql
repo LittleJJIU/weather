@@ -9,11 +9,12 @@ USE crack;
 CREATE TABLE IF NOT EXISTS alarm (
   id INT NOT NULL AUTO_INCREMENT,
   type_code VARCHAR(32) NOT NULL,
-  size DOUBLE NULL,
   min_width DOUBLE NULL,
   max_width DOUBLE NULL,
+  avg_width_px DOUBLE NULL,
+  location_desc VARCHAR(128) NULL,
+  distance_m DOUBLE NULL,
   pic_src VARCHAR(255) NULL,
-  position VARCHAR(64) NULL,
   handle TINYINT NOT NULL DEFAULT 0 COMMENT '0=待处理, 1=误报, 2=已处理',
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -42,13 +43,9 @@ CREATE TABLE IF NOT EXISTS sys_user (
   UNIQUE KEY uk_sys_user_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-DELETE FROM crack_type
-WHERE type IS NULL OR type = '' OR code IN ('NONE', 'NORMAL', 'DANGER');
-
+-- Existing dictionary values/thresholds must be reviewed, never reset by initialization.
 INSERT INTO crack_type (type, threshold, code) VALUES
   ('无裂缝', 0, 'NONE'),
   ('普通裂缝', 1, 'NORMAL'),
   ('危险裂缝', 20, 'DANGER')
-ON DUPLICATE KEY UPDATE
-  type = VALUES(type),
-  threshold = VALUES(threshold);
+ON DUPLICATE KEY UPDATE code = code;

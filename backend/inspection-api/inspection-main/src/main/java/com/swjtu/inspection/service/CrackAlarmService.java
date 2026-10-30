@@ -11,10 +11,8 @@ public interface CrackAlarmService {
     PageVO getAlarm(String startTime, String endTime, Integer handle, String type, Integer page, Integer size,
                     boolean cracksOnly);
 
-    public boolean addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle);
-
-    boolean addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle,
-                     Double minWidth, Double maxWidth);
+    boolean addAlarm(String typeCode, String picSrc, Integer handle, Double minWidth, Double maxWidth,
+                     Double avgWidthPx, String locationDesc, Double distanceM);
 
     boolean updateAlarmHandle(Integer id, Integer handle);
 

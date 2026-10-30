@@ -14,10 +14,13 @@ public class CrackAlarmVo {
     String picSrc;
     String mediaType;
     String type;
-    Double size;
+    String typeCode;
+    Double avgWidthPx;
+    String widthUnit;
+    String locationDesc;
+    Double distanceM;
     Double minWidth;
     Double maxWidth;
-    String position;
     String createTime;
     Integer handle;
 }

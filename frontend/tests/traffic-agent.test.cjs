@@ -295,62 +295,252 @@ test('partial final replies stay visible and preserve the incomplete-answer warn
   assert.equal(calls.filter(c => c.url.endsWith('/chat')).length, 1)
 })
 
-test('shared workbench renders Inspection input enabled by default and Traffic disabled while busy', async () => {
-  const { parse, compileScript } = localRequire('@vue/compiler-sfc')
-  const result = await build({
-    stdin: { contents: `export { default as Workbench } from './src/components/agent/shared/AgentWorkbench.vue'`,
-      resolveDir: path.resolve(__dirname, '..'), loader: 'ts' },
-    bundle: true, platform: 'node', format: 'cjs', packages: 'external', write: false,
-    loader: { '.css': 'empty' },
-    plugins: [{ name: 'vue-component-test', setup(builder) {
-      builder.onLoad({ filter: /\.vue$/ }, args => {
-        const { descriptor } = parse(fs.readFileSync(args.path, 'utf8'), { filename: args.path })
-        const script = compileScript(descriptor, { id: args.path, inlineTemplate: true })
-        return { contents: script.content, loader: 'ts', resolveDir: path.dirname(args.path) }
-      })
-    } }],
-  })
-  const module = { exports: {} }
-  // Dialog event handlers are outside this render test; avoid loading a DOM
-  // implementation just for Element Plus's browser-dependent message box.
-  const renderRequire = id => id === 'element-plus' ? { ElMessageBox: {} } : localRequire(id)
-  new Function('require', 'module', 'exports', result.outputFiles[0].text)(renderRequire, module, module.exports)
+let vueComponentsPromise
+function vueComponents() {
+  return vueComponentsPromise ??= (async () => {
+    const { parse, compileScript } = localRequire('@vue/compiler-sfc')
+    const result = await build({
+      stdin: { contents: `export { default as Workbench } from './src/components/agent/shared/AgentWorkbench.vue'; export { default as Composer } from './src/components/agent/shared/AgentComposer.vue'; export { default as InspectionPage } from './src/components/agent/inspection/InspectionAgent.vue'; export { default as TrafficPage } from './src/components/agent/traffic/TrafficAgent.vue'`,
+        resolveDir: path.resolve(__dirname, '..'), loader: 'ts' },
+      bundle: true, platform: 'node', format: 'cjs', packages: 'external', write: false,
+      loader: { '.css': 'empty' },
+      plugins: [{ name: 'vue-component-test', setup(builder) {
+        builder.onLoad({ filter: /\.vue$/ }, args => {
+          const { descriptor } = parse(fs.readFileSync(args.path, 'utf8'), { filename: args.path })
+          const script = compileScript(descriptor, { id: args.path, inlineTemplate: true })
+          return { contents: script.content, loader: 'ts', resolveDir: path.dirname(args.path) }
+        })
+      } }],
+    })
+    const module = { exports: {} }
+    // Dialog event handlers are outside this render test; avoid loading a DOM
+    // implementation just for Element Plus's browser-dependent message box.
+    const renderRequire = id => id === 'element-plus' ? { ElMessageBox: {} } : localRequire(id)
+    new Function('require', 'module', 'exports', result.outputFiles[0].text)(renderRequire, module, module.exports)
+    return module.exports
+  })()
+}
+
+async function renderAgent(component, props = {}) {
   const { createSSRApp } = localRequire('vue')
   const { renderToString } = localRequire('vue/server-renderer')
   const { createRouter, createMemoryHistory } = localRequire('vue-router')
-  const props = { config: { workspace: 'inspection', label: 'Inspection', title: '巡检', description: '', suggestions: [] },
-    conversations: [], conversation: null, currentId: null, draft: '测试消息', ready: true, storageNotice: '' }
-  async function renderWorkbench(extra = {}) {
-    const app = createSSRApp(module.exports.Workbench, { ...props, ...extra })
-    const router = createRouter({ history: createMemoryHistory(), routes: [
-      { path: '/agent/inspection', component: { render: () => null } },
-      { path: '/agent/traffic', component: { render: () => null } },
-    ] })
-    app.use(router)
-    await router.push('/agent/inspection')
-    return renderToString(app)
+  const app = createSSRApp(component, props)
+  app.use(pinia)
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: '/agent/inspection', component: { render: () => null } },
+    { path: '/agent/traffic', component: { render: () => null } },
+  ] })
+  app.use(router)
+  await router.push('/agent/inspection')
+  return renderToString(app)
+}
+
+function assertSingleComposer(html) {
+  assert.equal((html.match(/class="composer-area"/g) || []).length, 1)
+  assert.equal((html.match(/<textarea\b/g) || []).length, 1)
+}
+
+const workbenchProps = () => ({ config: { workspace: 'inspection', label: 'Inspection', title: '巡检', description: '', suggestions: [] },
+  conversations: [], conversation: null, currentId: null, draft: '测试消息', ready: true, storageNotice: '',
+  remote: true, sending: false, placeholder: '页面提供的输入提示' })
+
+test('shared workbench uses explicit remote mode and a single composer regardless of model status', async () => {
+  const { Workbench } = await vueComponents()
+  for (const modelStatus of [undefined, 'not-connected', 'configured', 'connected', 'error']) {
+    const remote = await renderAgent(Workbench, { ...workbenchProps(), modelStatus })
+    assertSingleComposer(remote)
+    assert.ok(remote.includes('maxlength="4000"'))
+    assert.ok(remote.includes('页面提供的输入提示'))
+    assert.ok(!remote.match(/<textarea[^>]*disabled/))
+    const local = await renderAgent(Workbench, { ...workbenchProps(), remote: false, modelStatus })
+    assert.ok(local.includes('maxlength="20000"'))
+    assert.ok(local.includes('发送消息（仅本地保存）'))
   }
-  const inspection = await renderWorkbench()
-  assert.ok(!inspection.match(/<textarea[^>]*disabled/))
-  assert.ok(inspection.includes('仅本地保存'))
-  const inspectionConnected = await renderWorkbench({ modelStatus: 'configured' })
-  assert.ok(inspectionConnected.includes('巡检辅助智能体'))
-  assert.ok(!inspectionConnected.includes('composer-caption'))
-  assert.ok(!inspectionConnected.match(/<textarea[^>]*disabled/))
-  const inspectionPending = await renderWorkbench({ modelStatus: 'pending', pending: true,
-    requestError: '巡检请求失败', retryMessageId: 'failed-inspection-message' })
-  assert.ok(inspectionPending.match(/<button[^>]*class="send-button"[^>]*disabled/))
-  assert.ok(inspectionPending.includes('等待中'))
-  assert.ok(inspectionPending.includes('重试最后一条消息'))
-  const traffic = await renderWorkbench({ config: { ...props.config, workspace: 'traffic', label: 'Traffic' },
-    remote: true, sendEnabled: false, sending: true, modelStatus: 'qwen3-vl · 已配置' })
-  assert.ok(traffic.match(/<textarea[^>]*disabled/))
-  assert.ok(traffic.includes('等待中'))
-  assert.ok(traffic.includes('输入交通问题'))
-  assert.ok(!traffic.includes('巡检辅助智能体'))
-  const partial = await renderWorkbench({ remote: true, conversation: { id: 'partial-conversation', title: '部分回答',
-    messages: [{ id: 'partial-reply', role: 'assistant', type: 'text', content: '部分交通信息', createdAt: 1,
-      status: 'completed', warning: '回答可能不完整 <script>test</script>' }] } })
-  assert.ok(partial.includes('回答可能不完整'))
-  assert.ok(!partial.includes('<script>test</script>'))
+  const pending = await renderAgent(Workbench, { ...workbenchProps(), sending: true, error: '巡检请求失败' })
+  assertSingleComposer(pending)
+  assert.ok(pending.match(/<button[^>]*class="send-button"[^>]*disabled/))
+  assert.ok(pending.includes('等待中'))
+  assert.ok(pending.includes('巡检请求失败'))
+  assert.ok(!pending.match(/<textarea[^>]*disabled/)) // Draft editing remains available when permitted.
+  const disabled = await renderAgent(Workbench, { ...workbenchProps(), sendEnabled: false })
+  assert.ok(disabled.match(/<textarea[^>]*disabled/))
+})
+
+test('both workspaces share the same guarded message retry and error UI', async () => {
+  const { Workbench } = await vueComponents()
+  const conversation = { id: 'failed-conversation', title: '失败消息', messages: [
+    { id: 'old-failure', role: 'user', content: '早期问题', status: 'error', createdAt: 1 },
+    { id: 'latest-failure', role: 'user', content: '最新问题', status: 'error', createdAt: 2 },
+  ] }
+  for (const workspace of ['inspection', 'traffic']) {
+    for (const extra of [{}, { sending: true }, { sendEnabled: false }, { ready: false }]) {
+      const props = { ...workbenchProps(), config: { ...workbenchProps().config, workspace },
+        conversation, error: '服务请求失败', refreshEnabled: workspace === 'traffic', ...extra }
+      const html = await renderAgent(Workbench, props)
+      assertSingleComposer(html)
+      assert.ok(html.includes('服务请求失败'))
+      const allowed = !extra.sending && extra.sendEnabled !== false && extra.ready !== false
+      assert.equal((html.match(/class="retry-button"/g) || []).length, allowed ? 1 : 0)
+      assert.equal(html.includes('重新检查服务'), workspace === 'traffic')
+    }
+  }
+  const html = await renderAgent(Workbench, { ...workbenchProps(), conversation: { ...conversation, messages: [
+    { id: 'partial', role: 'assistant', content: '部分交通信息', createdAt: 1,
+      status: 'completed', warning: '回答可能不完整 <script>test</script>' },
+  ] } })
+  assert.ok(html.includes('回答可能不完整'))
+  assert.ok(!html.includes('<script>test</script>'))
+})
+
+test('Inspection pending and Traffic busy are mapped by the actual pages without sharing requests or drafts', async () => {
+  const { InspectionPage, TrafficPage } = await vueComponents()
+  const inspection = useInspectionAgentStore()
+  const traffic = useTrafficAgentStore()
+  await inspection.initialize()
+  await traffic.initialize()
+  inspection.setDraft('巡检独立草稿')
+  traffic.setDraft('交通独立草稿')
+  for (const [component, placeholder] of [[InspectionPage, '巡检辅助智能体'], [TrafficPage, '输入交通问题']]) {
+    const html = await renderAgent(component)
+    assertSingleComposer(html)
+    assert.ok(html.includes(placeholder))
+    assert.ok(!html.match(/<textarea[^>]*disabled/))
+  }
+  let finishInspection
+  const successfulInspection = inspectionHandler
+  inspectionHandler = (config, body) => new Promise(resolve => {
+    finishInspection = () => resolve(successfulInspection(config, body))
+  })
+  const inspectionRequest = inspection.sendMessage()
+  await turn()
+  inspection.setDraft('巡检发送中保留的草稿')
+  const inspectionBusy = await renderAgent(InspectionPage)
+  const trafficIdle = await renderAgent(TrafficPage)
+  assertSingleComposer(inspectionBusy)
+  assert.ok(inspectionBusy.match(/<button[^>]*class="send-button"[^>]*disabled/))
+  assert.ok(inspectionBusy.includes('巡检发送中保留的草稿'))
+  assert.ok(!trafficIdle.match(/<button[^>]*class="send-button"[^>]*disabled/))
+  assert.ok(trafficIdle.includes('交通独立草稿'))
+  finishInspection()
+  await inspectionRequest
+  let finishTraffic
+  chatHandler = (config, body) => new Promise(resolve => { finishTraffic = () => resolve(successful(config, body)) })
+  const trafficRequest = traffic.sendMessage()
+  await turn()
+  assert.ok((await renderAgent(TrafficPage)).match(/<button[^>]*class="send-button"[^>]*disabled/))
+  assert.ok(!(await renderAgent(InspectionPage)).match(/<button[^>]*class="send-button"[^>]*disabled/))
+  finishTraffic()
+  await trafficRequest
+  assert.equal(calls.filter(c => c.url === '/api/v1/agent/chat').length, 1)
+  assert.equal(calls.filter(c => c.url === '/api/v1/agent/inspection/chat').length, 1)
+})
+
+test('both actual pages disable sends for an unverified login and display their own request failures', async () => {
+  const { InspectionPage, TrafficPage } = await vueComponents()
+  const inspection = useInspectionAgentStore()
+  const traffic = useTrafficAgentStore()
+  identityFails = true
+  await inspection.initialize()
+  await traffic.initialize()
+  for (const component of [InspectionPage, TrafficPage]) {
+    const html = await renderAgent(component)
+    assertSingleComposer(html)
+    assert.ok(html.match(/<textarea[^>]*disabled/))
+  }
+  identityFails = false
+  await inspection.initialize()
+  await traffic.initialize()
+  inspectionHandler = async () => { throw { response: { status: 503, data: { detail: { message: '巡检专属错误' } } } } }
+  chatHandler = async () => { throw { response: { status: 502, data: { detail: { message: '交通专属错误' } } } } }
+  for (const [store, component, message, refresh] of [[inspection, InspectionPage, '巡检专属错误', false],
+    [traffic, TrafficPage, '交通专属错误', true]]) {
+    store.setDraft('失败请求')
+    await store.sendMessage()
+    const html = await renderAgent(component)
+    assertSingleComposer(html)
+    assert.ok(html.includes(message))
+    assert.equal((html.match(/class="retry-button"/g) || []).length, 1)
+    assert.equal(html.includes('重新检查服务'), refresh)
+  }
+})
+
+test('both workspaces restore separate drafts when switching conversations', async () => {
+  for (const store of [useInspectionAgentStore(), useTrafficAgentStore()]) {
+    await store.initialize()
+    store.setDraft('建立第一段会话')
+    await store.sendMessage()
+    const first = store.currentId
+    store.setDraft('第一段未发送的草稿')
+    store.newConversation()
+    store.setDraft('建立第二段会话')
+    await store.sendMessage()
+    const second = store.currentId
+    store.setDraft('第二段未发送的草稿')
+    store.selectConversation(first)
+    assert.equal(store.draft, '第一段未发送的草稿')
+    store.selectConversation(second)
+    assert.equal(store.draft, '第二段未发送的草稿')
+  }
+})
+
+test('Composer guards submit and Enter while sending, unready, empty or composing', async () => {
+  const { Composer } = await vueComponents()
+  const { createRenderer, h, reactive, nextTick } = localRequire('vue')
+  const node = tag => ({ tag, children: [], parent: null, props: {}, style: {}, scrollHeight: 48, focus() {} })
+  const remove = child => {
+    if (child.parent) child.parent.children.splice(child.parent.children.indexOf(child), 1)
+    child.parent = null
+  }
+  const renderer = createRenderer({
+    createElement: node, createText: text => ({ ...node('#text'), text }), createComment: text => ({ ...node('#comment'), text }),
+    setText: (element, text) => { element.text = text },
+    setElementText: (element, text) => { element.text = text; element.children = [] },
+    patchProp: (element, key, _previous, value) => { element.props[key] = value },
+    insert: (child, parent, anchor) => {
+      remove(child)
+      const index = anchor ? parent.children.indexOf(anchor) : parent.children.length
+      parent.children.splice(index, 0, child)
+      child.parent = parent
+    }, remove, parentNode: child => child.parent,
+    nextSibling: child => child.parent?.children[child.parent.children.indexOf(child) + 1] ?? null,
+  })
+  let sends = 0
+  const updates = []
+  const props = reactive({ modelValue: '准备发送', ready: true, remote: true, sending: false,
+    placeholder: '页面传入提示', onSend: () => { sends += 1 },
+    'onUpdate:modelValue': value => { updates.push(value); props.modelValue = value } })
+  const root = node('root')
+  const app = renderer.createApp({ render: () => h(Composer, props) })
+  app.mount(root)
+  const find = (tag, current = root) => current.tag === tag ? current : current.children.map(child => find(tag, child)).find(Boolean)
+  const enter = extra => find('textarea').props.onKeydown({ key: 'Enter', keyCode: 13, shiftKey: false,
+    isComposing: false, preventDefault() {}, ...extra })
+  const submit = () => find('form').props.onSubmit({ preventDefault() {} })
+  try {
+    await nextTick()
+    assert.equal(find('textarea').props.placeholder, '页面传入提示')
+    enter({ shiftKey: true })
+    enter({ isComposing: true })
+    enter({ keyCode: 229 })
+    assert.equal(sends, 0)
+    enter()
+    assert.equal(sends, 1)
+    for (const state of [{ sending: true, ready: true, modelValue: '发送中' },
+      { sending: false, ready: false, modelValue: '未就绪' },
+      { sending: false, ready: true, modelValue: '   ' }]) {
+      Object.assign(props, state)
+      await nextTick()
+      submit()
+      enter()
+      assert.equal(sends, 1)
+    }
+    Object.assign(props, { ready: true, sending: false })
+    find('textarea').props.onInput({ target: { value: '新的草稿' } })
+    await nextTick()
+    assert.equal(updates.at(-1), '新的草稿')
+    assert.equal(find('textarea').props.value, '新的草稿')
+    submit()
+    assert.equal(sends, 2)
+  } finally { app.unmount() }
 })

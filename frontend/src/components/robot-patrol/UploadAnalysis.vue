@@ -53,9 +53,10 @@
 
       <div class="sync-strip" :class="syncStatus">
         <template v-if="fileType">
+          <label><span>位置描述（可选）</span><input v-model.trim="inspectionLocation" maxlength="128" placeholder="例如：巡检点B-桥面中央" :disabled="isBusy || syncStatus === 'synced'" /></label>
           <label>
             <span>巡检位置（距起点米，可选）</span>
-            <input v-model.trim="inspectionPosition" type="number" min="0" step="0.1" placeholder="未填写时显示未添加" :disabled="isBusy || syncStatus === 'synced'" />
+            <input v-model.trim="inspectionPosition" type="number" min="0" step="0.1" placeholder="未填写则距离未知" :disabled="isBusy || syncStatus === 'synced'" />
           </label>
           <div class="sync-copy">
             <component :is="syncStatusIcon" />
@@ -171,7 +172,7 @@ const analysis = useRobotUploadAnalysisStore()
 const {
   selectedFile, fileType, previewUrl, videoResultUrl, videoResultFilename, videoPlaybackError,
   imageResult, videoResult, uploadStatus, uploadError, uploadPercent, videoProgress,
-  progressUnavailable, inspectionPosition, syncStatus, syncError, alarmRevision,
+  progressUnavailable, inspectionPosition, inspectionLocation, syncStatus, syncError, alarmRevision,
   isProcessingFile, isBusy,
 } = storeToRefs(analysis)
 const { selectFile, startAnalysis, syncResultToAlarm, resetAnalysis } = analysis
@@ -275,7 +276,7 @@ const metricWithUnit = (value?: number, unit?: string) => value == null ? '--' :
 .file-identity { min-width: 0; display: flex; align-items: center; gap: 9px; }.file-icon { width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; color: #00eaff; border: 1px solid rgba(0,234,255,.25); border-radius: 5px; background: rgba(0,234,255,.07); }.file-icon svg { width: 15px; }
 .file-identity div { min-width: 0; }.file-identity strong,.file-identity small { display: block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.file-identity strong { color: #cceefa; font-size: 11px; }.file-identity small { margin-top: 3px; color: #456f88; font: 9px Consolas,monospace; }
 .toolbar-actions { display: flex; gap: 6px; }.toolbar-actions button { height: 27px; padding: 0 9px; display: flex; align-items: center; gap: 4px; cursor: pointer; border-radius: 4px; font-size: 9px; font-weight: 600; }.toolbar-actions svg { width: 11px; }.primary-action { color: #00182a; border: 1px solid #00eaff; background: linear-gradient(90deg,#00eaff,#4aaeff); }.sync-action { color: #faad14; border: 1px solid rgba(250,173,20,.35); background: rgba(250,173,20,.08); }.ghost-action { color: #79abc1; border: 1px solid rgba(0,180,255,.2); background: rgba(0,80,140,.12); }.toolbar-actions button:disabled { opacity: .35; cursor: not-allowed; }
-.sync-strip { min-height: 37px; flex-shrink: 0; padding: 4px 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid rgba(0,180,255,.1); background: rgba(0,20,46,.38); }
+.sync-strip { flex-wrap: wrap; min-height: 37px; flex-shrink: 0; padding: 4px 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid rgba(0,180,255,.1); background: rgba(0,20,46,.38); }
 .sync-strip label { min-width: 0; display: flex; align-items: center; gap: 7px; }.sync-strip label > span { color: #50788f; font-size: 8px; white-space: nowrap; }.sync-strip input { width: 135px; height: 24px; padding: 0 7px; color: #cceefa; outline: 0; border: 1px solid rgba(0,180,255,.2); border-radius: 3px; background: rgba(0,30,65,.65); font-size: 9px; }.sync-strip input:focus { border-color: rgba(0,234,255,.55); }.sync-strip input:disabled { opacity: .45; }
 .sync-copy { min-width: 0; display: flex; align-items: center; gap: 5px; color: #5d879d; font-size: 8px; }.sync-copy svg { width: 11px; flex-shrink: 0; }.sync-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.sync-strip.syncing .sync-copy { color: #faad14; }.sync-strip.syncing .sync-copy svg { animation: spin .9s linear infinite; }.sync-strip.synced .sync-copy { color: #22c55e; }.sync-strip.error .sync-copy { color: #ff7a7c; }.sync-copy.unsupported { width: 100%; justify-content: center; color: #55798d; }
 .ready-stage,.processing-stage,.analysis-error { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }

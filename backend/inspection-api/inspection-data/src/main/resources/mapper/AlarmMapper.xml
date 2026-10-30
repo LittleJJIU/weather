@@ -6,17 +6,18 @@
         <resultMap id="BaseResultMap" type="com.swjtu.inspection.po.Alarm">
                     <id column="id" property="id" />
                     <result column="type_code" property="typeCode" />
-                    <result column="size" property="size" />
                     <result column="min_width" property="minWidth" />
                     <result column="max_width" property="maxWidth" />
+                    <result column="avg_width_px" property="avgWidthPx" />
+                    <result column="location_desc" property="locationDesc" />
+                    <result column="distance_m" property="distanceM" />
                     <result column="pic_src" property="picSrc" />
-                    <result column="position" property="position" />
                     <result column="handle" property="handle" />
                     <result column="create_time" property="createTime" />
         </resultMap>
 
         <!-- 通用查询结果列 -->
         <sql id="Base_Column_List">
-            id, type_code, size, min_width, max_width, pic_src, position, handle, create_time
+            id, type_code, min_width, max_width, avg_width_px, location_desc, distance_m, pic_src, handle, create_time
         </sql>
 </mapper>

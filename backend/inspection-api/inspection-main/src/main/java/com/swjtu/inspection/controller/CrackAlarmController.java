@@ -3,6 +3,8 @@ package com.swjtu.inspection.controller;
 import com.swjtu.inspection.common.enums.MessageEnum;
 import com.swjtu.inspection.common.vo.ResultVO;
 import com.swjtu.inspection.service.CrackAlarmService;
+import com.swjtu.inspection.domain.AlarmType;
+import com.swjtu.inspection.domain.AlarmMetadata;
 import com.swjtu.inspection.vo.CrackNumVo;
 import com.swjtu.inspection.vo.PageVO;
 import io.swagger.annotations.Api;
@@ -56,17 +58,15 @@ public class CrackAlarmController {
     }
 
     @GetMapping("addAlarm")
-    @ApiOperation(value = "添加告警")
-    @ApiResponses({
-            @ApiResponse(code = 200, message = "ok")
-    })
-    public ResultVO addAlarm(String typeCode, Double size, String picSrc, String position, Integer handle) {
+    @ApiOperation(value = "添加告警，使用明确宽度和位置字段")
+    public ResultVO addAlarm(String typeCode, String picSrc, Integer handle, Double minWidth, Double maxWidth,
+                             Double avgWidthPx, String locationDesc, Double distanceM) {
         try {
-            boolean res = crackAlarmService.addAlarm(typeCode, size, picSrc, position, handle);
-            return ResultVO.success(MessageEnum.MSG_OK, true);
-        } catch (Exception e) {
-            e.printStackTrace();
-            return ResultVO.error(e.getMessage());
+            boolean saved = crackAlarmService.addAlarm(typeCode, picSrc, handle, minWidth, maxWidth,
+                    avgWidthPx, locationDesc, distanceM);
+            return saved ? ResultVO.success(MessageEnum.MSG_OK, true) : ResultVO.error("告警写入失败");
+        } catch (IllegalArgumentException error) {
+            return ResultVO.error(error.getMessage());
         }
     }
 
@@ -89,13 +89,15 @@ public class CrackAlarmController {
     })
     public String saveSegmentedImage(
             @RequestParam("file") MultipartFile file,
-            @RequestParam("size") double size,   // 文件大小
-            @RequestParam("position") String position, // 裂缝位置信息
+            @RequestParam(value = "size", required = false) Double legacySize,   // 图片最大裂缝宽度，px（旧兼容参数）
+            @RequestParam(value = "position", required = false) String legacyPosition, // 裂缝位置信息
             @RequestParam("type") String type,
             @RequestParam(value = "min_width", required = false) Double minWidth,
-            @RequestParam(value = "max_width", required = false) Double maxWidth
+            @RequestParam(value = "max_width", required = false) Double maxWidth,
+            @RequestParam(value = "location_desc", required = false) String locationDesc,
+            @RequestParam(value = "distance_m", required = false) Double distanceM
     ) {
-        return saveAlarmImage(file, size, position, type, minWidth, maxWidth);
+        return saveAlarmImage(file, legacySize, legacyPosition, type, minWidth, maxWidth, locationDesc, distanceM);
     }
 
     @PostMapping(value = "/saveBatchSegmentedImage", produces = "text/plain;charset=UTF-8")
@@ -105,13 +107,24 @@ public class CrackAlarmController {
     })
     public String saveBatchSegmentedImage(
             @RequestParam("file") MultipartFile file,
-            @RequestParam("size") double size,   // 文件大小
-            @RequestParam("position") String position, // 裂缝位置信息
+            @RequestParam(value = "size", required = false) Double legacySize,   // 图片最大裂缝宽度，px（旧兼容参数）
+            @RequestParam(value = "position", required = false) String legacyPosition, // 裂缝位置信息
             @RequestParam("type") String type,
             @RequestParam(value = "min_width", required = false) Double minWidth,
-            @RequestParam(value = "max_width", required = false) Double maxWidth
+            @RequestParam(value = "max_width", required = false) Double maxWidth,
+            @RequestParam(value = "location_desc", required = false) String locationDesc,
+            @RequestParam(value = "distance_m", required = false) Double distanceM
     ) {
-        return saveAlarmImage(file, size, position, type, minWidth, maxWidth);
+        return saveAlarmImage(file, legacySize, legacyPosition, type, minWidth, maxWidth, locationDesc, distanceM);
+    }
+
+    private double explicitWidth(Double value, Double legacySize) {
+        if (value != null && legacySize != null && Double.compare(value, legacySize) != 0)
+            throw new IllegalArgumentException("宽度参数冲突");
+        Double width = value == null ? legacySize : value;
+        if (width == null || !Double.isFinite(width) || width <= 0)
+            throw new IllegalArgumentException("需要明确的正数宽度（px）");
+        return width;
     }
 
     private boolean validWidthRange(Double minWidth, Double maxWidth, double size) {
@@ -121,13 +134,15 @@ public class CrackAlarmController {
                 && minWidth > 0 && minWidth <= maxWidth && minWidth <= size && size <= maxWidth;
     }
 
-    private String saveAlarmImage(MultipartFile file, double size, String position, String type,
-                                  Double minWidth, Double maxWidth) {
-        if (!validWidthRange(minWidth, maxWidth, size)) {
-            return "文件保存失败：最小和最大宽度无效";
-        }
+    private String saveAlarmImage(MultipartFile file, Double legacySize, String legacyPosition, String type,
+                                  Double minWidth, Double maxWidth, String locationDesc, Double distanceM) {
         Path destination = null;
         try {
+            double maximum = explicitWidth(maxWidth, legacySize);
+            locationDesc = AlarmMetadata.location(locationDesc, legacyPosition);
+            if (!validWidthRange(minWidth, maxWidth, maximum) || AlarmType.from(type) == AlarmType.NONE)
+                throw new IllegalArgumentException("裂缝类型或最小/最大宽度无效");
+            AlarmMetadata.validate(locationDesc, distanceM, minWidth, maximum);
             Path directory = Paths.get(uploadDir).toAbsolutePath().normalize();
             Files.createDirectories(directory);
             String originalName = file.getOriginalFilename() == null
@@ -141,10 +156,10 @@ public class CrackAlarmController {
             try (InputStream input = file.getInputStream()) {
                 Files.copy(input, destination, StandardCopyOption.REPLACE_EXISTING);
             }
-            if (!crackAlarmService.addAlarm(type, size, fileName, position, 0, minWidth, maxWidth)) {
+            if (!crackAlarmService.addAlarm(type, fileName, 0, minWidth, maximum, null, locationDesc, distanceM)) {
                 throw new IOException("告警写入失败");
             }
-            return "文件已保存: " + fileName + " | 裂缝宽度: " + size + " | 位置: " + position;
+            return "文件已保存: " + fileName;
         } catch (IOException | RuntimeException e) {
             if (destination != null) {
                 try {
@@ -162,24 +177,27 @@ public class CrackAlarmController {
     @ApiOperation(value = "保存分割视频，按平均裂缝宽度添加告警")
     public ResultVO saveSegmentedVideo(
             @RequestParam("file") MultipartFile file,
-            @RequestParam("size") double size,
-            @RequestParam(value = "position", defaultValue = "") String position,
+            @RequestParam(value = "size", required = false) Double legacySize,
+            @RequestParam(value = "position", required = false) String legacyPosition,
             @RequestParam("type") String type,
             @RequestParam(value = "min_width", required = false) Double minWidth,
-            @RequestParam(value = "max_width", required = false) Double maxWidth
+            @RequestParam(value = "max_width", required = false) Double maxWidth,
+            @RequestParam(value = "location_desc", required = false) String locationDesc,
+            @RequestParam(value = "distance_m", required = false) Double distanceM,
+            @RequestParam(value = "average_width", required = false) Double averageWidth
     ) {
-        if (!Double.isFinite(size) || size <= 0
-                || !("普通裂缝".equals(type) || "危险裂缝".equals(type))) {
-            return ResultVO.error("需要有效的平均裂缝宽度和告警类型");
-        }
-        if (!validWidthRange(minWidth, maxWidth, size)) {
-            return ResultVO.error("最小和最大宽度无效");
+        final double average;
+        try {
+            average = explicitWidth(averageWidth, legacySize);
+            locationDesc = AlarmMetadata.location(locationDesc, legacyPosition);
+            if (AlarmType.from(type) == AlarmType.NONE || !validWidthRange(minWidth, maxWidth, average))
+                throw new IllegalArgumentException("无效的裂缝类型或宽度范围");
+            AlarmMetadata.validate(locationDesc, distanceM, average, minWidth, maxWidth);
+        } catch (IllegalArgumentException error) {
+            return ResultVO.error("无效的裂缝类型、宽度或位置");
         }
         if (file.isEmpty() || file.getSize() > 200L * 1024 * 1024) {
             return ResultVO.error("结果视频不能为空且不能超过 200MB");
-        }
-        if (position.length() > 64) {
-            return ResultVO.error("巡检位置过长");
         }
         // Persist a server-generated .mp4 path so retrieval has the right MIME
         // type while sharing media retrieval with existing image records.
@@ -201,7 +219,8 @@ public class CrackAlarmController {
             try (InputStream input = file.getInputStream()) {
                 Files.copy(input, destination);
             }
-            if (!crackAlarmService.addAlarm(type, size, fileName, position, 0, minWidth, maxWidth)) {
+            if (!crackAlarmService.addAlarm(type, fileName, 0, minWidth, maxWidth,
+                    average, locationDesc, distanceM)) {
                 throw new IOException("告警写入失败");
             }
             return ResultVO.success(MessageEnum.MSG_OK, fileName);

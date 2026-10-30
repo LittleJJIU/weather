@@ -78,7 +78,7 @@ def normalize_range(args, user_message, now):
     if ('start_time' in args) != ('end_time' in args):
         raise ToolInputError('start_time 与 end_time 必须同时提供。')
     expected = explicit_time(user_message, now)
-    supplied = {k: v for k, v in args.items() if k != 'limit'}
+    supplied = {k: v for k, v in args.items() if k in {'days', 'start_time', 'end_time'}}
     if expected is None and supplied:
         raise ToolInputError('用户未指定时间，必须省略时间参数，不能猜测日期或天数。')
     chosen = expected if expected is not None else {'days': 7}

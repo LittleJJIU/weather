@@ -17,15 +17,14 @@ const props = withDefaults(defineProps<{
   ready: boolean
   storageNotice: string
   modelStatus?: string
-  pending?: boolean
-  requestError?: string
-  retryMessageId?: string
-  remote?: boolean
-  sending?: boolean
+  remote: boolean
+  sending: boolean
+  placeholder: string
   sendEnabled?: boolean
+  refreshEnabled?: boolean
   connected?: boolean
   error?: string
-}>(), { sendEnabled: true })
+}>(), { sendEnabled: true, refreshEnabled: false })
 const emit = defineEmits<{
   (event: 'new-conversation'): void
   (event: 'select', id: string): void
@@ -36,8 +35,7 @@ const emit = defineEmits<{
   (event: 'retry', id: string): void
   (event: 'refresh'): void
 }>()
-const remoteChat = computed(() => props.config.workspace === 'inspection' &&
-  !!props.modelStatus && props.modelStatus !== 'not-connected')
+const canSubmit = computed(() => props.ready && props.sendEnabled && !props.sending)
 const collapsed = ref(window.matchMedia('(max-width: 900px)').matches)
 const composer = ref<InstanceType<typeof AgentComposer>>()
 function closeOnSmallScreen() {
@@ -45,6 +43,9 @@ function closeOnSmallScreen() {
 }
 function select(id: string) { emit('select', id); closeOnSmallScreen() }
 function newConversation() { emit('new-conversation'); closeOnSmallScreen() }
+function send() { if (canSubmit.value) emit('send') }
+function retry(id: string) { if (props.remote && canSubmit.value) emit('retry', id) }
+function refresh() { if (props.ready && !props.sending) emit('refresh') }
 async function rename(conversation: AgentConversation) {
   const workspace = props.config.workspace
   try {
@@ -81,22 +82,20 @@ async function remove(conversation: AgentConversation) {
           <Expand v-if="collapsed" /><Fold v-else />
         </button>
         <AgentWorkspaceSwitch :workspace="config.workspace" />
-        <span v-if="remote" class="model-status" :class="{ connected }" :title="modelStatus"><span></span>{{ modelStatus || '模型待接入' }}</span>
+        <span v-if="modelStatus" class="model-status" :class="{ connected }" :title="modelStatus"><span></span>{{ modelStatus }}</span>
       </header>
       <div class="session-heading"><ChatDotRound /><span>{{ conversation?.title || '新对话' }}</span></div>
       <p v-if="!ready" class="workbench-notice" role="status">正在恢复当前用户的本地会话…</p>
       <p v-if="storageNotice" class="workbench-notice warning" role="status">{{ storageNotice }}</p>
-      <p v-if="error" class="workbench-notice warning" role="alert">{{ error }} <button v-if="remote && !sending" class="retry-service" @click="emit('refresh')">重新检查服务</button></p>
-      <AgentChat :config="config" :conversation="conversation" :ready="ready" :retry-enabled="remote && sendEnabled"
-        @retry="emit('retry', $event)" @suggestion="composer?.fillPrompt($event)" />
-      <p v-if="requestError" class="workbench-notice warning" role="alert">
-        {{ requestError }}
-        <button v-if="retryMessageId" type="button" :disabled="pending" @click="emit('retry', retryMessageId)">重试最后一条消息</button>
+      <p v-if="error" class="workbench-notice warning" role="alert">
+        {{ error }}
+        <button v-if="refreshEnabled" class="retry-service" :disabled="!ready || sending" @click="refresh">重新检查服务</button>
       </p>
+      <AgentChat :config="config" :conversation="conversation" :ready="ready" :retry-enabled="remote && canSubmit"
+        @retry="retry" @suggestion="composer?.fillPrompt($event)" />
       <AgentComposer ref="composer" :model-value="draft" :ready="ready && sendEnabled" :attachment-label="config.attachmentLabel"
-        :remote-chat="remoteChat" :pending="pending"
-        :remote="remote" :sending="sending"
-        @update:model-value="emit('update:draft', $event)" @send="emit('send')" />
+        :remote="remote" :sending="sending" :placeholder="placeholder"
+        @update:model-value="emit('update:draft', $event)" @send="send" />
     </div>
   </section>
 </template>

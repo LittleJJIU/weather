@@ -1,18 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { Paperclip, Top } from '@element-plus/icons-vue'
 const props = defineProps<{
   modelValue: string
   ready: boolean
   attachmentLabel?: string
-  remoteChat?: boolean
-  pending?: boolean
-  remote?: boolean
-  sending?: boolean
+  remote: boolean
+  sending: boolean
+  placeholder: string
 }>()
 
-const isRemote = computed(() => !!(props.remoteChat || props.remote))
-const isSending = computed(() => !!(props.pending || props.sending))
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void; (event: 'send'): void }>()
 const textarea = ref<HTMLTextAreaElement>()
 function resize() {
@@ -23,7 +20,7 @@ function resize() {
   element.style.overflowY = element.scrollHeight > 160 ? 'auto' : 'hidden'
 }
 function send() {
-  if (!props.ready || isSending.value || !props.modelValue.trim()) return
+  if (!props.ready || props.sending || !props.modelValue.trim()) return
   emit('send')
   void nextTick(() => textarea.value?.focus())
 }
@@ -57,12 +54,8 @@ defineExpose({ fillPrompt })
         :value="modelValue"
         :disabled="!ready"
         rows="2"
-        :maxlength="isRemote ? 4000 : 20000"
-        :placeholder="remoteChat
-          ? '输入你的问题，与巡检辅助智能体对话…'
-          : remote
-            ? '输入交通问题，查询或分析业务数据…'
-            : '输入你的问题，在本地保存会话…'"
+        :maxlength="remote ? 4000 : 20000"
+        :placeholder="placeholder"
         @input="onInput"
         @keydown="onKeydown"
       ></textarea>
@@ -81,10 +74,10 @@ defineExpose({ fillPrompt })
         <button
           type="submit"
           class="send-button"
-          :disabled="!ready || isSending || !modelValue.trim()"
-          :aria-label="isRemote ? '发送消息' : '发送消息（仅本地保存）'"
+          :disabled="!ready || sending || !modelValue.trim()"
+          :aria-label="remote ? '发送消息' : '发送消息（仅本地保存）'"
         >
-          <Top /><span>{{ isSending ? '等待中' : '发送' }}</span>
+          <Top /><span>{{ sending ? '等待中' : '发送' }}</span>
         </button>
       </div>
     </form>
