@@ -20,6 +20,7 @@ from typing import Dict, Iterable, List, Optional, Set
 
 import cv2
 import numpy as np
+from app.core.event_types import CONGESTION_WARNING, TRAFFIC_STATE_EVENT_TITLES
 
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -167,6 +168,21 @@ class EventClipRecorder:
         if not batch:
             return next(iter(existing_paths), None)
 
+        def is_congestion(event):
+            meta = getattr(event, "meta_data", None) or {}
+            return (meta.get("event_code") == CONGESTION_WARNING
+                    or getattr(event, "title", None) == TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING])
+
+        congestion = [event for event in batch if is_congestion(event)]
+        violations = [event for event in batch if not is_congestion(event)]
+        if congestion and violations:
+            # Congestion needs an unobstructed scene even when a vehicle
+            # violation occurs in the same frame and needs its own marked clip.
+            self.prepare_event_clip(congestion)
+            self.prepare_event_clip(violations)
+            return getattr(batch[0], "video_path", None)
+        annotated = not bool(congestion)
+
         now = datetime.now().astimezone()
         relative_dir = Path(now.strftime("%Y-%m-%d"))
         filename = (
@@ -182,6 +198,7 @@ class EventClipRecorder:
             "post_seconds": self.post_seconds,
             "fps": self.fps,
             "manifest_path": manifest_url,
+            "annotated": annotated,
         }
 
         manifest_events = []
@@ -221,8 +238,7 @@ class EventClipRecorder:
             event.meta_data["evidence"] = evidence.copy()
 
         # A shared clip with at least one track-specific violation should focus
-        # on those offending tracks. Only pure system events (for example,
-        # congestion) annotate every participating detection.
+        # on those offending tracks. Congestion clips remain unannotated.
         system_event = not target_track_ids
 
         manifest = {
@@ -234,7 +250,7 @@ class EventClipRecorder:
             "pre_seconds": self.pre_seconds,
             "post_seconds": self.post_seconds,
             "fps": self.fps,
-            "annotated": True,
+            "annotated": annotated,
             "target_track_ids": sorted(target_track_ids),
             "events": manifest_events,
         }
@@ -437,14 +453,15 @@ class EventClipRecorder:
                     continue
                 if frame.shape[1] != width or frame.shape[0] != height:
                     frame = cv2.resize(frame, (width, height))
-                cls._annotate_frame(
-                    frame,
-                    buffered,
-                    target_track_ids,
-                    target_labels,
-                    system_event,
-                    trigger_boxes if frame_index == trigger_frame_index else None,
-                )
+                if manifest.get("annotated", True):
+                    cls._annotate_frame(
+                        frame,
+                        buffered,
+                        target_track_ids,
+                        target_labels,
+                        system_event,
+                        trigger_boxes if frame_index == trigger_frame_index else None,
+                    )
                 writer.send(np.ascontiguousarray(frame))
                 written_frames += 1
             writer.close()

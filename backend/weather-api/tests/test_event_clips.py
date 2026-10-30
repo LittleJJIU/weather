@@ -165,6 +165,35 @@ class EventClipRecorderTests(unittest.TestCase):
             self.assertEqual(second_url, first_url)
             self.assertEqual(len(list(Path(temp_dir).rglob("*.mp4"))), 1)
 
+    def test_congestion_and_simultaneous_violation_get_separate_raw_and_marked_clips(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            recorder = EventClipRecorder('camera/mixed', fps=2, pre_seconds=.5, post_seconds=.5, dataset_root=root)
+            congestion = SimpleNamespace(video_path=None, snapshot_path=None, meta_data={
+                'event_code': 'congestion_warning', 'trigger_val': 'sys'})
+            violation = SimpleNamespace(video_path=None, snapshot_path=None, meta_data={
+                'event_code': 'wrong_way', 'trigger_val': 7, 'bbox': [10, 10, 40, 35]})
+            frame = np.full((48, 64, 3), 80, dtype=np.uint8)
+            detections = [{'track_id': 7, 'bbox': [10, 10, 40, 35], 'class': 'car'}]
+            recorder.add_frame(frame, detections)
+            recorder.prepare_event_clip([congestion, violation])
+            recorder.add_frame(frame, detections)
+            recorder.close()
+            self.assertNotEqual(congestion.video_path, violation.video_path)
+            for event, annotated in [(congestion, False), (violation, True)]:
+                output = root / event.video_path.removeprefix('/datasets/events/')
+                manifest = json.loads(output.with_suffix('.json').read_text('utf-8'))
+                self.assertEqual(manifest['annotated'], annotated)
+                self.assertEqual(event.meta_data['evidence']['annotated'], annotated)
+                capture = cv2.VideoCapture(str(output))
+                try:
+                    ok, image = capture.read()
+                    self.assertTrue(ok)
+                    red = (image[:, :, 2] > 150) & (image[:, :, 2] > image[:, :, 1] * 1.5)
+                    self.assertGreater(int(red.sum()), 20) if annotated else self.assertEqual(int(red.sum()), 0)
+                finally:
+                    capture.release()
+
 
 if __name__ == "__main__":
     unittest.main()

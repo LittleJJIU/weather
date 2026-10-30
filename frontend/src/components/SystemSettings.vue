@@ -139,24 +139,60 @@
 
             <div class="form-row">
               <div class="form-group">
-                <div class="fg-label">拥堵车辆阈值 (辆)</div>
-                <div class="fg-hint">区域内车辆数超过此值且平均速度低时触发拥堵预警</div>
+                <div class="fg-label">车道画面占用率 (%)</div>
+                <div class="fg-hint">车辆框覆盖车道区域的比例，按各车道分别计算；需同时满足低速与持续时间</div>
                 <el-input-number
-                  v-model="anomaly.congestion_threshold"
-                  :min="3" :max="50" :step="1"
+                  v-model="anomaly.congestion_occupancy_percent"
+                  :min="5" :max="95" :step="5"
                   :disabled="!anomaly.enabled || !anomaly.detect_congestion"
                   class="sci-fi-number full-width"
                 />
               </div>
               <div class="form-group">
                 <div class="fg-label">告警冷却时间 (秒)</div>
-                <div class="fg-hint">同一目标同类事件的最小间隔，避免重复告警</div>
+                <div class="fg-hint">同一目标同类事件的最小间隔，可设至 86400 秒（24小时）；持续同一事件仅记录一次</div>
                 <el-input-number
                   v-model="anomaly.trigger_cooldown"
-                  :min="1" :max="60" :step="1"
+                  :min="1" :max="86400" :step="1"
                   :disabled="!anomaly.enabled"
                   class="sci-fi-number full-width"
                 />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <div class="fg-label">低速车辆比例 (%)</div>
+                <div class="fg-hint">有效轨迹中低速车辆所占比例，短暂出现的新目标不直接视作静止</div>
+                <el-input-number v-model="anomaly.congestion_slow_ratio_percent" :min="10" :max="100" :step="5"
+                  :disabled="!anomaly.enabled || !anomaly.detect_congestion" class="sci-fi-number full-width" />
+              </div>
+              <div class="form-group">
+                <div class="fg-label">低速相对位移阈值 (框高/秒)</div>
+                <div class="fg-hint">每秒位移相对目标框高度的比例；数值越大，越多车辆被视为低速，不代表 km/h</div>
+                <el-input-number v-model="anomaly.congestion_motion_threshold" :min="0.01" :max="2" :step="0.05" :precision="2"
+                  :disabled="!anomaly.enabled || !anomaly.detect_congestion" class="sci-fi-number full-width" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <div class="fg-label">普通路段拥堵持续时间 (秒)</div>
+                <div class="fg-hint">连续满足占用率和低速条件后才告警，短暂车多不立即判拥堵</div>
+                <el-input-number v-model="anomaly.congestion_confirm_seconds" :min="1" :max="3600" :step="5"
+                  :disabled="!anomaly.enabled || !anomaly.detect_congestion" class="sci-fi-number full-width" />
+              </div>
+              <div class="form-group">
+                <div class="fg-label">信号灯路口排队持续时间 (秒)</div>
+                <div class="fg-hint">应长于正常红灯排队时长；在摄像头规则编辑器选择监控场景</div>
+                <el-input-number v-model="anomaly.congestion_intersection_seconds" :min="1" :max="3600" :step="10"
+                  :disabled="!anomaly.enabled || !anomaly.detect_congestion" class="sci-fi-number full-width" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <div class="fg-label">拥堵恢复确认时间 (秒)</div>
+                <div class="fg-hint">连续恢复后才解除拥堵状态，避免检测结果波动导致频繁切换</div>
+                <el-input-number v-model="anomaly.congestion_clear_seconds" :min="1" :max="300" :step="5"
+                  :disabled="!anomaly.enabled || !anomaly.detect_congestion" class="sci-fi-number full-width" />
               </div>
             </div>
           </div>
@@ -164,6 +200,7 @@
           <!-- Event evidence video -->
           <div class="threshold-section" :class="{ disabled: !anomaly.enabled }">
             <div class="ts-header">事件证据录像</div>
+            <div class="fg-hint">拥堵预警保存无检测框的画面片段；车辆违规证据保留违规目标标注。</div>
             <div class="form-row">
               <div class="form-group">
                 <div class="fg-label">事件发生前录像 (秒)</div>
@@ -407,7 +444,7 @@ const defaultConfig = {
 const config = reactive({ ...defaultConfig });
 
 /* ─── Anomaly Detection Config (synced with backend) ─── */
-const anomaly = reactive({
+const defaultAnomaly = {
   enabled: true,
   popup_notify: true,
   detect_speeding: true,
@@ -417,11 +454,17 @@ const anomaly = reactive({
   detect_congestion: true,
   speed_limit_kmh: 80,
   parking_limit: 30,
-  congestion_threshold: 12,
+  congestion_occupancy_percent: 30,
+  congestion_slow_ratio_percent: 70,
+  congestion_motion_threshold: 0.15,
+  congestion_confirm_seconds: 30,
+  congestion_intersection_seconds: 180,
+  congestion_clear_seconds: 10,
   trigger_cooldown: 5,
   event_clip_pre_seconds: 5,
   event_clip_post_seconds: 5,
-});
+};
+const anomaly = reactive({ ...defaultAnomaly });
 const anomalyLoaded = ref(false);
 
 async function loadAnomalyConfig() {
@@ -671,21 +714,7 @@ function resetConfig() {
     return;
   }
   if (currentTab.value === 'anomaly') {
-    Object.assign(anomaly, {
-      enabled: true,
-      popup_notify: true,
-      detect_speeding: true,
-      detect_wrong_way: false,
-      detect_lane_change: false,
-      detect_parking: true,
-      detect_congestion: true,
-      speed_limit_kmh: 80,
-      parking_limit: 30,
-      congestion_threshold: 12,
-      trigger_cooldown: 5,
-      event_clip_pre_seconds: 5,
-      event_clip_post_seconds: 5,
-    });
+    Object.assign(anomaly, defaultAnomaly);
     ElMessage.info('异常检测配置已重置为默认值（点击保存生效）');
     return;
   }

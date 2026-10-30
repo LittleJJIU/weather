@@ -23,6 +23,7 @@ def empty_camera_rules(device_id: str) -> Dict[str, Any]:
     return {
         "version": 2,
         "device_id": str(device_id),
+        "traffic_scene": "road",
         "regions": [],
         "lines": [],
         "updated_at": None,
@@ -104,6 +105,7 @@ def normalise_camera_rules(device_id: str, payload: Optional[Dict[str, Any]]) ->
     return {
         "version": 2,
         "device_id": str(device_id),
+        "traffic_scene": source.get("traffic_scene") if source.get("traffic_scene") in {"road", "signalized"} else "road",
         "regions": regions,
         "lines": lines,
         "updated_at": source.get("updated_at"),
