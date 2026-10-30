@@ -1,6 +1,6 @@
 <template>
   <teleport to="body">
-    <div v-if="modelValue" class="cre-mask" @click.self="closeEditor">
+    <div v-if="modelValue" ref="editorMaskRef" class="cre-mask" @click.self="closeEditor">
       <div class="cre-dialog">
         <header class="cre-header">
           <div>
@@ -79,6 +79,12 @@
 
           <aside class="rule-panel">
             <div class="rule-note">
+              <label for="camera-traffic-scene">监控场景</label>
+              <select id="camera-traffic-scene" v-model="config.traffic_scene">
+                <option value="road">普通路段 / 高速</option>
+                <option value="signalized">信号灯路口</option>
+              </select>
+              <span>场景决定拥堵持续时间；路口采用系统设置中的较长排队门槛。</span>
               <strong>三步完成配置</strong>
               <span>绘制车道区域 → 设置车道方向 → 按需绘制禁止跨越的实线。</span>
               <span>所有车道的并集参与统计；总流量计数截面由系统自动生成，无需手工绘制。</span>
@@ -139,6 +145,7 @@ interface RuleShape {
 interface CameraRuleConfig {
   version: number;
   device_id: string;
+  traffic_scene: 'road' | 'signalized';
   regions: RuleShape[];
   lines: RuleShape[];
   updated_at?: string | null;
@@ -165,6 +172,7 @@ const tools: ToolDefinition[] = [
 const emptyConfig = (): CameraRuleConfig => ({
   version: 2,
   device_id: props.device?.id || '',
+  traffic_scene: 'road',
   regions: [],
   lines: [],
   updated_at: null,
@@ -179,6 +187,7 @@ const previewAspect = ref('16 / 9');
 const previewLoading = ref(false);
 const previewError = ref('');
 const saving = ref(false);
+const editorMaskRef = ref<HTMLElement | null>(null);
 const stageRef = ref<HTMLElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 let resizeObserver: ResizeObserver | null = null;
@@ -219,7 +228,7 @@ const loadRules = async () => {
     const response = await axios.get(
       `/api/v1/settings/camera-rules/${encodeURIComponent(props.device.id)}`,
     );
-    config.value = response.data;
+    config.value = { ...emptyConfig(), ...response.data };
     if (!laneRegions.value.some(item => item.id === selectedLaneId.value)) {
       selectedLaneId.value = laneRegions.value[0]?.id || '';
     }
@@ -347,6 +356,8 @@ const clearAll = async () => {
   if (!allShapes.value.length) return;
   try {
     await ElMessageBox.confirm('确认清空该摄像头的全部规则区域？', '清空规则', {
+      // Keep the confirmation inside the editor's elevated stacking context.
+      appendTo: editorMaskRef.value || document.body,
       type: 'warning',
       confirmButtonText: '清空',
       cancelButtonText: '取消',
@@ -383,6 +394,7 @@ const saveRules = async () => {
       `/api/v1/settings/camera-rules/${encodeURIComponent(props.device.id)}`,
       {
         version: 2,
+        traffic_scene: config.value.traffic_scene,
         regions: config.value.regions,
         lines: config.value.lines,
       },

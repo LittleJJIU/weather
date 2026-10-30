@@ -1,3 +1,4 @@
+conda activate weather
 cd E:\system\weather\backend\weather-api
 python inference_server.py --host 127.0.0.1 --port 8000
 cd E:\system\weather\backend\weather-api

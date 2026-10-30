@@ -24,6 +24,7 @@ from app.core.event_types import (
 )
 from app.models.models import Event, TrafficStats
 from datetime import datetime
+from app.core.congestion import CongestionMonitor, DEFAULT_CONGESTION_SETTINGS
 
 # Global anomaly detection configuration (shared across all AnomalyDetector instances)
 anomaly_config = {
@@ -36,7 +37,7 @@ anomaly_config = {
     "detect_congestion": True,
     "speed_limit_kmh": 80.0,
     "parking_limit": 30.0,
-    "congestion_threshold": 12,
+    **DEFAULT_CONGESTION_SETTINGS,
     "trigger_cooldown": 5.0,
     "event_clip_pre_seconds": 5.0,
     "event_clip_post_seconds": 5.0,
@@ -64,7 +65,8 @@ class AnomalyDetector:
         self.parking_dist_m    = 0.5     # 3D 静止锚点允许的定位抖动（米）
         self.stationary_confirm_seconds = 2.0
         self.parking_gap_reset_seconds = 3.0
-        self.congestion_threshold = 12   # 区域内超过 12 辆车触发拥堵
+        self.congestion_monitor = CongestionMonitor()
+        self.congestion_metrics = {"occupancy": 0.0, "slow_ratio": 0.0, "score": 0.0}
         
         # State: { track_id: { 'history': [(t, x, y)], 'class': str, 'first_seen': t,
         #                       'hist_3d': [(t, x_m, z_m)] } }
@@ -98,6 +100,8 @@ class AnomalyDetector:
         self.tracks.clear()
         self.cooldowns.clear()
         self.active_violations.clear()
+        self.congestion_monitor.reset()
+        self.congestion_metrics = {"occupancy": 0.0, "slow_ratio": 0.0, "score": 0.0}
         self.current_vehicle_count = 0
         self.current_stopped_count = 0
         self.current_stopped_ratio = 0.0
@@ -172,7 +176,6 @@ class AnomalyDetector:
         # Sync thresholds from global config
         self.speed_limit_kmh = anomaly_config.get("speed_limit_kmh", 80.0)
         self.parking_limit = anomaly_config.get("parking_limit", 30.0)
-        self.congestion_threshold = anomaly_config.get("congestion_threshold", 12)
         self.trigger_cooldown = anomaly_config.get("trigger_cooldown", 5.0)
 
         triggered_events = []
@@ -254,9 +257,11 @@ class AnomalyDetector:
         self.current_stopped_ratio = (
             self.current_stopped_count / len(current_ids) if current_ids else 0.0
         )
-        self.traffic_state = self._classify_traffic_state(
-            len(current_ids), self.current_stopped_ratio
+        self.congestion_metrics = self.congestion_monitor.update(
+            self.tracks, current_ids, lanes, frame_size, timestamp, anomaly_config,
+            scene=spatial_rules.get("traffic_scene", "road"),
         )
+        self.traffic_state = self.congestion_metrics["traffic_state"]
 
         # 2. Calculate Scene Stats
         avg_sys_speed = np.mean([self._calculate_speed(tid) * self.pixels_to_kmh for tid in current_ids]) if current_ids else 0
@@ -266,6 +271,7 @@ class AnomalyDetector:
             "stopped_count": self.current_stopped_count,
             "stopped_ratio": round(self.current_stopped_ratio, 3),
             "traffic_state": self.traffic_state,
+            "congestion": self.congestion_metrics.copy(),
         }
 
         # 3. Rule Checks (Second Pass)
@@ -353,8 +359,9 @@ class AnomalyDetector:
             congestion_title = TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING]
             evt = self._trigger(
                 "sys", "warning", congestion_title,
-                f"当前区域车辆数 {len(current_ids)}，持续停滞占比 "
-                f"{self.current_stopped_ratio:.0%}",
+                f"车道画面占用率 {self.congestion_metrics['occupancy']:.0%}，低速车辆占比 "
+                f"{self.congestion_metrics['slow_ratio']:.0%}，持续至少 "
+                f"{self.congestion_metrics['confirm_seconds']:g} 秒",
                 timestamp, stats=current_stats,
                 event_code=CONGESTION_WARNING,
             )
@@ -485,16 +492,6 @@ class AnomalyDetector:
             and now - stationary_since >= self.parking_limit
             and not track.get('parking_reported', False)
         )
-
-    def _classify_traffic_state(self, vehicle_count, stopped_ratio) -> str:
-        threshold = max(int(self.congestion_threshold), 1)
-        if vehicle_count >= threshold and stopped_ratio >= 0.5:
-            return "拥堵"
-        slow_count_threshold = max(3, math.ceil(threshold * 0.5))
-        if vehicle_count >= slow_count_threshold and stopped_ratio >= 0.25:
-            return "缓行"
-        return "畅通"
-
 
     @staticmethod
     def _detection_in_regions(detection, regions, frame_width, frame_height) -> bool:
@@ -768,7 +765,7 @@ class AnomalyDetector:
             for active_key, state in list(self.active_violations.items()):
                 if active_key[1] != incident_code:
                     continue
-                if ts - state["last_true"] >= max(1.0, self.trigger_cooldown):
+                if ts - state["last_true"] >= 3.0:
                     continue
                 if not self._boxes_are_spatially_continuous(state.get("bbox"), bbox):
                     continue
@@ -808,7 +805,8 @@ class AnomalyDetector:
 
     def _expire_inactive_violations(self, timestamp: float) -> None:
         """Re-arm a rule only after its condition has stayed false."""
-        rearm_seconds = max(1.0, float(self.trigger_cooldown))
+        # Track continuity must not grow to hours when alert cooldown does.
+        rearm_seconds = 2.0
         self.active_violations = {
             key: state
             for key, state in self.active_violations.items()
@@ -962,12 +960,8 @@ class AnomalyDetector:
                         redis_client.expire(speed_key, 120)
 
                 # B. Congestion & Alerts (Set current state). Congestion now
-                # combines density with continuously stationary vehicles.
-                density = min(
-                    len(current_ids) / max(float(self.congestion_threshold), 1.0),
-                    1.0,
-                )
-                cong_level = (density * 0.4 + self.current_stopped_ratio * 0.6) * 10
+                # Use the same lane-based metric as the local dashboard.
+                cong_level = self.congestion_metrics["score"]
                 redis_client.set(
                     f"{self.redis_stats_prefix}:congestion",
                     f"{cong_level:.1f}",
@@ -1037,13 +1031,7 @@ class AnomalyDetector:
         # But for now, let's just use what we have.
         local_flow = self.total_flow_accumulator + current_window_flow
         
-        local_density = min(
-            self.current_vehicle_count / max(float(self.congestion_threshold), 1.0),
-            1.0,
-        )
-        local_cong = (
-            local_density * 0.4 + self.current_stopped_ratio * 0.6
-        ) * 10
+        local_cong = self.congestion_metrics["score"]
         local_alerts = len(self.active_violations)
         
         # Initialize final variables
@@ -1104,6 +1092,7 @@ class AnomalyDetector:
             "stopped_ratio": self.current_stopped_ratio,
             "traffic_state": self.traffic_state,
             "analytics_configured": True,
+            "congestion_metrics": self.congestion_metrics.copy(),
         }
 
 # Singleton
