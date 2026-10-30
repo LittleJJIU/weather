@@ -16,8 +16,9 @@ X/Y 始终是 `SCHEMATIC` 示意坐标；speed/action 仅保存配置。模拟�
 flowchart LR
   UI[现有 Vue 巡检页 :5173] -->|路线 / 任务 / 脱敏设备| JAVA[Inspection Spring Boot :8081]
   JAVA --> DB[(独立新增巡检表)]
-  VIDEO[本地 DEMO / HTTP MJPEG / RTSP] --> WORKER[独立 Python 解码进程]
+  VIDEO[本地 DEMO / HTTP MJPEG / RTSP / TCP JPEG] --> WORKER[独立 Python 解码进程]
   PI[Pi 可选 RTP 视频桥接] -->|认证 JPEG 帧| PY[Weather 内的 robot_video :8002]
+  GO1[Go1 example_tcpJpegStream] -->|SSH -L 长度前缀 JPEG| WORKER
   WORKER -->|每路容量 1| PY
   JAVA -->|仅服务凭据可读的视频源配置| PY
   PY -->|全局单线程 / 限 FPS / 最新帧| SEG[已有 SegMAN-S 单例 :5001]
@@ -30,7 +31,7 @@ flowchart LR
 - 摄像头配置由 Spring Boot / MySQL 管理。浏览器不接收 `sourceConfig`、流地址、设备凭据或内部文件路径。
 - 按预览订阅启动解码进程。每路进程 Queue `maxsize=1`，Python 内存只留最新 JPEG；最后一个订阅离开时停止、必要时终止解码进程。
 - 演示源使用可配置本地文件循环；默认生成明确标注 DEMO 的小型测试视频，不依赖 GPU、Go1 SDK 或实际相机。左右源可以配置不同文件。
-- 真实源支持后端解码 RTSP / HTTP MJPEG，或使用 Pi 上传的 JPEG。原始 RTP/UDP/RTSP 从不成为浏览器 video src。
+- 真实源支持后端解码 RTSP / HTTP MJPEG、Go1 `tcp-jpeg`（SSH 转发后的长度前缀 JPEG），或使用 Pi 上传的 JPEG。原始 RTP/UDP/RTSP/TCP 从不成为浏览器 video src。
 - 实时推理全局只有一个处理中请求，默认 2 FPS；其他摄像头可以原始预览，但会显示 AI busy。没有推理待处理队列，不积压历史帧。
 - SegMAN 复用 `get_service()` / `infer_array()` 及原锁。实时请求遇到上传占用返回 429，不等待模型锁；不创建每路模型。
 - 原始视频独立于推理。分割 / 叠加显示服务端生成的完整对应画面，携带 cameraId/frameId/timestamp，不在新原始帧上套旧掩码。
@@ -184,7 +185,16 @@ Content-Type: application/json
 {"id":"go1-left","robotId":"go1-01","name":"左相机 · 演示","position":"left","sourceType":"demo","sourceConfig":{"path":"/absolute/server/path/left-demo.mp4"},"enabled":true}
 ```
 
-本地 path 是 Weather 服务器的文件路径。RTSP 示例 sourceType=rtsp、sourceConfig={"url":"rtsp://<device>/..."}，HTTP MJPEG 同理；凭据只存在后端配置与保护后的内部接口。URL/路径由维护者授权配置，不开放公共源 URL 提交。
+本地 path 是 Weather 服务器的文件路径。RTSP 示例 sourceType=rtsp、sourceConfig={"url":"rtsp://<device>/..."}，HTTP MJPEG 同理。Go1 机身相机（Windows 本机经 SSH 转发）使用：
+
+```json
+{"id":"go1-front","robotId":"go1-01","name":"前方相机 · TCP JPEG","position":"front",
+ "sourceType":"tcp-jpeg","sourceConfig":{"host":"127.0.0.1","port":5611,"crop":"full"},"enabled":true}
+```
+
+`crop` 可为 `full`、`left`、`right`（双目并排图取左半或右半）。凭据只存在后端配置与保护后的内部接口。URL/路径由维护者授权配置，不开放公共源 URL 提交。
+
+增量 SQL `database/inspection/migrations/20261029_go1_tcp_jpeg.sql` 只会把仍是种子状态（禁用的 `udp-bridge`）的 `go1-front` 改成上述 TCP JPEG 配置；已手工改过的摄像头不会被覆盖。
 
 ## 开发和生产代理
 
@@ -314,7 +324,7 @@ python3 robot/unitree-go1/video_bridge/bridge.py --camera-id go1-right --udp-por
 
 可选 `--bind-address <Pi本地机器人网地址>`、`--payload-type 96`、`--clock-rate 90000`、`--fps 8`、`--frame-timeout 8`。HTTP 请求失败后重试，解码器超过超时无帧则终止并重启；队列仍只一帧。SIGINT/SIGTERM 释放进程和端口。停止一个相机桥接后应在超时内显示离线，另一相机仍可预览；恢复桥接后下一帧恢复状态。请在真实网络条件满足时完成该验收。
 
-Nano 1 前方/下巴与 Nano 3 腹部继续禁用。Nano 3 恢复后只需把 `go1-bottom` sourceType 配为 udp-bridge、enabled=true、更新离线原因并配置 Pi `--camera-id go1-bottom --udp-port 9205`；若采用 RTSP/HTTP 则仅修改对应 sourceConfig。Vue、模型和运动服务都不需修改。
+Nano 1 下巴与 Nano 3 腹部默认仍禁用。Windows 本机接入 Go1 画面不必走 Pi 桥接：在机器人上运行 `example_tcpJpegStream`，PC 上 SSH 转发 `5611`，Weather 按 `tcp-jpeg` 拉流。Nano 3 恢复后只需把 `go1-bottom` sourceType 配为 udp-bridge、enabled=true、更新离线原因并配置 Pi `--camera-id go1-bottom --udp-port 9205`；若采用 RTSP/HTTP/TCP JPEG 则仅修改对应 sourceConfig。Vue、模型和运动服务都不需修改。
 
 ## 实际验证与限制
 

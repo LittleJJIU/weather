@@ -1,0 +1,8 @@
+class AgentError(Exception):
+    """Only these curated messages may cross the API boundary."""
+
+    def __init__(self, code: str, message: str, status_code: int = 502):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status_code = status_code

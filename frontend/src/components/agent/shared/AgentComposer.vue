@@ -1,7 +1,18 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Paperclip, Top } from '@element-plus/icons-vue'
-const props = defineProps<{ modelValue: string; ready: boolean; attachmentLabel?: string; remoteChat?: boolean; pending?: boolean }>()
+const props = defineProps<{
+  modelValue: string
+  ready: boolean
+  attachmentLabel?: string
+  remoteChat?: boolean
+  pending?: boolean
+  remote?: boolean
+  sending?: boolean
+}>()
+
+const isRemote = computed(() => !!(props.remoteChat || props.remote))
+const isSending = computed(() => !!(props.pending || props.sending))
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void; (event: 'send'): void }>()
 const textarea = ref<HTMLTextAreaElement>()
 function resize() {
@@ -12,7 +23,7 @@ function resize() {
   element.style.overflowY = element.scrollHeight > 160 ? 'auto' : 'hidden'
 }
 function send() {
-  if (!props.ready || props.pending || !props.modelValue.trim()) return
+  if (!props.ready || isSending.value || !props.modelValue.trim()) return
   emit('send')
   void nextTick(() => textarea.value?.focus())
 }
@@ -40,13 +51,51 @@ defineExpose({ fillPrompt })
   <div class="composer-area">
     <form class="composer-box" @submit.prevent="send">
       <label class="sr-only" for="agent-message-input">消息内容</label>
-      <textarea id="agent-message-input" ref="textarea" :value="modelValue" :disabled="!ready" rows="2" :maxlength="remoteChat ? 4000 : 20000"
-        :placeholder="remoteChat ? '输入你的问题，与巡检辅助智能体对话…' : '输入你的问题，在本地保存会话…'" @input="onInput" @keydown="onKeydown"></textarea>
+      <textarea
+        id="agent-message-input"
+        ref="textarea"
+        :value="modelValue"
+        :disabled="!ready"
+        rows="2"
+        :maxlength="isRemote ? 4000 : 20000"
+        :placeholder="remoteChat
+          ? '输入你的问题，与巡检辅助智能体对话…'
+          : remote
+            ? '输入交通问题，查询或分析业务数据…'
+            : '输入你的问题，在本地保存会话…'"
+        @input="onInput"
+        @keydown="onKeydown"
+      ></textarea>
+
       <div class="composer-toolbar">
-        <button type="button" class="attachment-entry" disabled :title="`${attachmentLabel || '附件上传'}待接入`"><Paperclip />{{ attachmentLabel || '附件上传' }} <span>待接入</span></button>
-        <button type="submit" class="send-button" :disabled="!ready || pending || !modelValue.trim()" :aria-label="remoteChat ? '发送消息' : '发送消息（仅本地保存）'"><Top /><span>{{ pending ? '等待中' : '发送' }}</span></button>
+        <button
+          type="button"
+          class="attachment-entry"
+          disabled
+          :title="`${attachmentLabel || '附件上传'}待接入`"
+        >
+          <Paperclip />{{ attachmentLabel || '附件上传' }}
+          <span>待接入</span>
+        </button>
+
+        <button
+          type="submit"
+          class="send-button"
+          :disabled="!ready || isSending || !modelValue.trim()"
+          :aria-label="isRemote ? '发送消息' : '发送消息（仅本地保存）'"
+        >
+          <Top /><span>{{ isSending ? '等待中' : '发送' }}</span>
+        </button>
       </div>
     </form>
+
+    <div class="composer-caption">
+      <span>{{ isRemote
+        ? '会话保存在本机 · 问题及必要上下文会发送至模型，请勿输入密钥'
+        : '模型待接入 · 消息仅保存在本地'
+      }}</span>
+      <span>Enter 发送 · Shift + Enter 换行</span>
+    </div>
   </div>
 </template>
 

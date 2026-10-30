@@ -55,6 +55,8 @@ backend/weather-api/detection_config.json
 backend/weather-api/detection_config.json.tmp
 backend/weather-api/camera_rules.json
 backend/weather-api/camera_rules.json.tmp
+# Current location is .runtime/weather-api/config; entries above protect
+# installations that have not yet performed the automatic one-time migration.
 
 # Local model weights and checkpoints
 *.pt

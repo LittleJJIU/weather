@@ -11,6 +11,10 @@ weather 是交通感知、仿真、异常监测与机器狗裂缝巡检的唯一
 
 各服务代码统一维护在本仓库中，但运行时仍保持相互独立。
 
+Traffic 智能体通过 Weather 后端接入服务器大模型，沿用现有 Python 环境。
+配置、只读工具、权限与短时验证见 [Traffic 智能体说明](docs/traffic-agent.md)。
+Inspection 智能体和第二模型由后续工作接入。
+
 ---
 
 ## 项目结构
@@ -28,6 +32,7 @@ weather/
 │   │   ├── uploads/
 │   │   ├── tests/
 │   │   ├── tools/
+│   │   ├── scripts/                   管理、维护、演示数据与仿真脚本
 │   │   ├── run_server.py             FastAPI 启动入口
 │   │   ├── inference_server.py       YOLO 2D 独立推理服务
 │   │   └── requirements.txt
@@ -55,6 +60,8 @@ weather/
 │   └── unitree-go1/                  Unitree Go1 控制代码与 SDK
 │
 ├── database/
+│   ├── weather/                      Weather 数据库参考结构
+│   │   └── schema.sql
 │   └── inspection/                   巡检数据库初始化与 Docker Compose
 │       ├── minimal_crack.sql
 │       ├── docker-compose.yml
@@ -70,7 +77,8 @@ weather/
 │
 ├── .runtime/                         开发运行时目录，不提交 Git
 │   ├── logs/                         各服务运行日志
-│   └── pids/                         后台进程 PID
+│   ├── pids/                         后台进程 PID
+│   └── weather-api/config/           Weather 本地运行配置
 │
 ├── docs/                             配置说明与迁移报告
 ├── metadrive-main/                   MetaDrive 仿真引擎
@@ -571,7 +579,9 @@ ss -ltn | grep -E '13306|8002|8081|5001|5173'
 ```text
 .runtime/
 ├── logs/
-└── pids/
+├── pids/
+└── weather-api/
+    └── config/                        摄像头区域、检测与异常设置
 ```
 
 该目录仅保存运行时文件，不提交 Git。
@@ -960,8 +970,8 @@ cd backend/weather-api
 执行：
 
 ```bash
-python create_db.py
-python init_admin.py
+python -m scripts.admin.create_db
+python -m scripts.admin.init_admin
 ```
 
 然后：

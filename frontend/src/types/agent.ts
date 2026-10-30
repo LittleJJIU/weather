@@ -11,6 +11,8 @@ export interface AgentMessage {
   status?: MessageStatus
   clientRequestId?: string
   metadata?: Record<string, unknown>
+  error?: string
+  warning?: string
 }
 
 export interface AgentConversation {
@@ -43,6 +45,8 @@ export interface AgentChatResponse {
   toolsUsed?: string[]
   latencyMs?: number
   model?: string
+  truncated?: boolean
+  warning?: string
 }
 
 export type AgentModelStatus = 'not-connected' | 'configured' | 'pending' | 'connected' | 'error'

@@ -393,7 +393,7 @@ export interface CameraSource {
   robotId: string
   name: string
   position: 'front' | 'chin' | 'left' | 'right' | 'bottom'
-  sourceType: 'demo' | 'http-mjpeg' | 'rtsp' | 'udp-bridge'
+  sourceType: 'demo' | 'http-mjpeg' | 'rtsp' | 'udp-bridge' | 'tcp-jpeg'
   status: 'online' | 'offline' | 'connecting' | 'error'
   lastFrameAt: number | null
   enabled: boolean

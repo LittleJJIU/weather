@@ -9,18 +9,20 @@
 
 使用方法：
   cd backend/weather-api
-  python3 generate_demo_data.py          # 注入数据
-  python3 generate_demo_data.py --clean  # 清空后重新注入
+  python -m scripts.data.generate_demo_data          # 注入数据
+  python -m scripts.data.generate_demo_data --clean  # 清空后重新注入
 """
 
 import sys
 import os
 import random
 import cv2
+from pathlib import Path
 from datetime import datetime, timedelta
 
-# 使 app 模块可导入
-sys.path.insert(0, os.path.dirname(__file__))
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = BACKEND_ROOT.parent.parent
+sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.core.database import SessionLocal, engine
 from app.core.event_types import (
@@ -40,14 +42,13 @@ NUM_EVENTS = 35            # 事件总数（适中，不过多）
 HOURS_BACK = 8             # 事件最早分布到今天多少小时前
 
 # 源视频目录（用于提取截图）
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
 SOURCE_VIDEO_DIRS = [
-    os.path.join(PROJECT_ROOT, "frontend", "public", "rtsp_videos", "compressed"),  # 带标注
-    os.path.join(PROJECT_ROOT, "frontend", "public", "rtsp_videos", "source-2d"),   # 无标注
+    str(PROJECT_ROOT / "frontend" / "public" / "rtsp_videos" / "compressed"),  # 带标注
+    str(PROJECT_ROOT / "frontend" / "public" / "rtsp_videos" / "source-2d"),   # 无标注
 ]
 
 # 截图保存目录
-SNAPSHOT_DIR = os.path.join(os.path.dirname(__file__), "app", "static", "events")
+SNAPSHOT_DIR = str(BACKEND_ROOT / "app" / "static" / "events")
 
 # 违规事件模板（保持原有标题不变）
 VIOLATION_TEMPLATES = [

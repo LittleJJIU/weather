@@ -7,13 +7,16 @@ import sys
 import json
 import asyncio
 import time
+from pathlib import Path
 from datetime import datetime
 from app.core.database import get_db
 from app.models.models import SimulationRecord
 
 router = APIRouter(tags=["Simulation Factory"])
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BACKEND_ROOT = Path(__file__).resolve().parents[3]
+SIMULATION_MODULE = "scripts.simulation.generate_sim_video"
+SIMULATION_SCRIPT = BACKEND_ROOT / "scripts" / "simulation" / "generate_sim_video.py"
 
 # Data Models
 class GenConfig(BaseModel):
@@ -58,11 +61,8 @@ async def generate_simulation_video(config: GenConfig, db: Session = Depends(get
     # We now use Subprocess CLI exclusively for stability.
     # checking file existence instead of importing
     
-    backend_root = os.path.abspath(os.path.join(BASE_DIR, "../../../"))
-    script_path = os.path.join(backend_root, "generate_sim_video.py")
-    
-    if not os.path.exists(script_path):
-         print(f"CRITICAL: Generation script not found at {script_path}")
+    if not SIMULATION_SCRIPT.is_file():
+         print(f"CRITICAL: Generation script not found at {SIMULATION_SCRIPT}")
          raise HTTPException(status_code=500, detail="Backend Misconfiguration: Gen Script Missing")
 
     try:
@@ -70,8 +70,8 @@ async def generate_simulation_video(config: GenConfig, db: Session = Depends(get
         PYTHON_EXE = sys.executable
 
         # Locate metadrive-main at the repository root.
-        backend_root = os.path.abspath(os.path.join(BASE_DIR, "../../../"))
-        project_root = os.path.abspath(os.path.join(backend_root, "..", ".."))
+        backend_root = str(BACKEND_ROOT)
+        project_root = str(BACKEND_ROOT.parent.parent)
         metadrive_path = os.path.join(project_root, "metadrive-main")
 
         env = os.environ.copy()
@@ -85,7 +85,7 @@ async def generate_simulation_video(config: GenConfig, db: Session = Depends(get
         env["PYTHONIOENCODING"] = "utf-8"
 
         cmd = [
-            PYTHON_EXE, "-u", script_path,
+            PYTHON_EXE, "-u", "-m", SIMULATION_MODULE,
             "--density",      str(config.density),
             "--map",          config.map,
             "--duration",     str(config.duration),
@@ -116,6 +116,7 @@ async def generate_simulation_video(config: GenConfig, db: Session = Depends(get
                 encoding='utf-8',
                 errors='replace',
                 env=env,
+                cwd=backend_root,
                 timeout=600,  # 最长 10 分钟，防止 MetaDrive 崩溃后永久阻塞
             )
             

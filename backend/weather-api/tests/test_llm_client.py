@@ -1,0 +1,130 @@
+import json
+import time
+import unittest
+from unittest.mock import MagicMock, patch
+
+import requests
+from urllib3.exceptions import ReadTimeoutError
+
+from app.llm.client import LLMClient
+from app.llm.config import LLMConfig
+from app.llm.errors import AgentError
+
+
+class ConfigTests(unittest.TestCase):
+    def config(self, **values):
+        with patch.dict('os.environ', values, clear=True), patch('app.llm.config.load_dotenv'):
+            return LLMConfig.from_env()
+
+    def test_missing_or_explicitly_disabled_config_does_not_block_startup(self):
+        self.assertFalse(self.config().enabled)
+        self.assertFalse(self.config(LLM_ENABLED='false', LLM_BASE_URL='invalid', LLM_TIMEOUT_SECONDS='invalid').enabled)
+
+    def test_existing_three_field_configuration_is_supported_without_rewriting_secrets(self):
+        config = self.config(LLM_BASE_URL='http://127.0.0.1:4000/v1', LLM_API_KEY='private-test', LLM_MODEL='qwen3-vl-8b-thinking')
+        self.assertTrue(config.enabled)
+        self.assertEqual(config.allowed_roles, ('admin',))
+        self.assertEqual(config.max_tokens, 4096)
+        self.assertNotIn('private-test', repr(config))
+
+    def test_bad_or_unsafe_enabled_config_has_only_curated_error(self):
+        for url in ['http://remote.example/v1', 'http://user:password@127.0.0.1/v1', 'http://127.0.0.1/v1?key=secret', 'http://127.0.0.1:bad/v1']:
+            with self.subTest(url=url), self.assertRaises(AgentError) as raised:
+                self.config(LLM_ENABLED='true', LLM_BASE_URL=url, LLM_API_KEY='private-test', LLM_MODEL='model')
+            self.assertEqual(raised.exception.status_code, 503)
+            self.assertNotIn('private-test', str(raised.exception))
+            self.assertNotIn(url, str(raised.exception))
+
+
+class ClientTests(unittest.TestCase):
+    def setUp(self):
+        self.config = LLMConfig('http://127.0.0.1:4000/v1', 'private-test', enabled=True)
+        self.session = MagicMock()
+        self.session.__enter__.return_value = self.session
+        self.response = MagicMock(status_code=200)
+        self.response.__enter__.return_value = self.response
+        self.session.post.return_value = self.response
+        self.client = LLMClient(self.config, lambda: self.session)
+        self.data = {'choices': [{'finish_reason': 'stop', 'message': {'role': 'assistant', 'content': '回答'}}]}
+
+    def complete(self):
+        self.response.iter_content.return_value = [json.dumps(self.data).encode()]
+        return self.client.complete([{'role': 'user', 'content': 'test'}], deadline=time.monotonic() + 10)
+
+    def test_request_is_backend_only_bounded_and_does_not_follow_redirects(self):
+        self.assertEqual(self.complete()['content'], '回答')
+        self.assertFalse(self.session.trust_env)
+        kwargs = self.session.post.call_args.kwargs
+        self.assertFalse(kwargs['allow_redirects'])
+        self.assertFalse(kwargs['json']['stream'])
+        self.assertNotIn('tools', kwargs['json'])
+
+    def test_upstream_errors_do_not_leak_keys_or_expire_weather_login(self):
+        for status, code, local_status in [(401, 'upstream_auth_error', 502), (403, 'upstream_auth_error', 502),
+                                          (429, 'upstream_rate_limited', 503), (503, 'upstream_unavailable', 502),
+                                          (504, 'timeout', 504), (302, 'upstream_unavailable', 502)]:
+            self.response.status_code = status
+            with self.subTest(status=status), self.assertRaises(AgentError) as raised:
+                self.complete()
+            self.assertEqual((raised.exception.code, raised.exception.status_code), (code, local_status))
+            self.assertNotIn('private-test', str(raised.exception))
+
+    def test_connection_and_timeout_errors_are_safe(self):
+        for error, code in [(requests.Timeout('private-test'), 'timeout'), (requests.ConnectionError('private-test'), 'connection_failed')]:
+            self.session.post.side_effect = error
+            with self.assertRaises(AgentError) as raised:
+                self.complete()
+            self.assertEqual(raised.exception.code, code)
+            self.assertNotIn('private-test', str(raised.exception))
+
+    def test_malformed_truncated_and_oversized_outputs_are_not_success(self):
+        for data in [{}, {'choices': []}, {'choices': [{'finish_reason': 'length', 'message': {'role': 'assistant'}}]}]:
+            self.data = data
+            with self.assertRaises(AgentError):
+                self.complete()
+        self.response.iter_content.return_value = [b'x' * (2 * 1024 * 1024 + 1)]
+        with self.assertRaises(AgentError):
+            self.client.complete([], deadline=time.monotonic() + 10)
+
+    def test_expired_deadline_never_calls_gateway(self):
+        with self.assertRaises(AgentError):
+            self.client.complete([], deadline=time.monotonic() - 1)
+        self.session.post.assert_not_called()
+
+    def test_timeout_while_reading_response_is_not_misclassified_as_connection_failure(self):
+        self.response.iter_content.side_effect = requests.ConnectionError(ReadTimeoutError(None, None, 'private-test'))
+        with self.assertRaises(AgentError) as raised:
+            self.complete()
+        self.assertEqual((raised.exception.code, raised.exception.status_code), ('timeout', 504))
+        self.assertNotIn('private-test', str(raised.exception))
+
+    def test_partial_final_answer_is_preserved_and_marked_without_retry(self):
+        self.data = {'choices': [{'finish_reason': 'length', 'message': {
+            'role': 'assistant', 'content': '<think>private-reasoning</think>当前没有足够的交通采样',
+            'reasoning_content': 'private-reasoning'}}]}
+        result = self.complete()
+        self.assertEqual(result['content'], '当前没有足够的交通采样')
+        self.assertTrue(result['_truncated'])
+        self.session.post.assert_called_once()
+        self.assertEqual(self.session.post.call_args.kwargs['json']['max_tokens'], 4096)
+
+    def test_reasoning_only_output_limit_does_not_become_a_visible_answer(self):
+        for content in [None, '<think>private-incomplete', '<think>private-reasoning</think>']:
+            self.data = {'choices': [{'finish_reason': 'length', 'message': {
+                'role': 'assistant', 'content': content, 'reasoning_content': 'private-reasoning'}}]}
+            with self.subTest(content=content), self.assertRaises(AgentError) as raised:
+                self.complete()
+            self.assertEqual(raised.exception.code, 'output_limit')
+            self.assertNotIn('private-', str(raised.exception))
+
+    def test_truncated_tool_call_is_rejected_even_with_parseable_arguments(self):
+        self.data = {'choices': [{'finish_reason': 'length', 'message': {
+            'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': 'call-1', 'type': 'function', 'function': {'name': 'safe_query', 'arguments': '{}'}}]}}]}
+        with self.assertRaises(AgentError) as raised:
+            self.complete()
+        self.assertEqual(raised.exception.code, 'output_limit')
+
+
+if __name__ == '__main__':
+    unittest.main()
