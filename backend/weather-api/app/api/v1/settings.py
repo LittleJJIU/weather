@@ -48,7 +48,13 @@ class AnomalySettings(BaseModel):
     speed_limit_kmh: Optional[float] = None
     parking_limit: Optional[float] = None
     congestion_threshold: Optional[int] = None
-    trigger_cooldown: Optional[float] = None
+    congestion_occupancy_percent: Optional[float] = Field(None, ge=5, le=95, allow_inf_nan=False)
+    congestion_slow_ratio_percent: Optional[float] = Field(None, ge=10, le=100, allow_inf_nan=False)
+    congestion_motion_threshold: Optional[float] = Field(None, ge=0.01, le=2, allow_inf_nan=False)
+    congestion_confirm_seconds: Optional[float] = Field(None, ge=1, le=3600, allow_inf_nan=False)
+    congestion_intersection_seconds: Optional[float] = Field(None, ge=1, le=3600, allow_inf_nan=False)
+    congestion_clear_seconds: Optional[float] = Field(None, ge=1, le=300, allow_inf_nan=False)
+    trigger_cooldown: Optional[float] = Field(None, ge=1, le=86400, allow_inf_nan=False)
     event_clip_pre_seconds: Optional[float] = Field(None, ge=0, le=30)
     event_clip_post_seconds: Optional[float] = Field(None, ge=1, le=120)
 
@@ -136,6 +142,7 @@ class RuleLine(BaseModel):
 
 class CameraRulesUpdate(BaseModel):
     version: int = 2
+    traffic_scene: Literal["road", "signalized"] = "road"
     regions: List[RuleRegion] = Field(default_factory=list, max_items=100)
     lines: List[RuleLine] = Field(default_factory=list, max_items=200)
 

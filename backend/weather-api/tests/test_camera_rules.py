@@ -38,6 +38,7 @@ class CameraRulePersistenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             config_path = Path(temp_dir) / "camera_rules.json"
             payload = {
+                "traffic_scene": "signalized",
                 "regions": [
                     _polygon("lane-1", "lane", [(0, 0), (1, 0), (1, 1), (0, 1)]),
                 ],
@@ -60,6 +61,7 @@ class CameraRulePersistenceTests(unittest.TestCase):
                 camera_rules._configs = None
 
             self.assertEqual(restored["device_id"], "camera-a")
+            self.assertEqual(restored["traffic_scene"], "signalized")
             direction = lane_direction_for_id(restored, "lane-1")
             self.assertIsNotNone(direction)
             self.assertAlmostEqual(direction[0], 0.0)
