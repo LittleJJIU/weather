@@ -1,6 +1,6 @@
 export type WorkspaceType = 'traffic' | 'inspection'
 export type MessageRole = 'user' | 'assistant' | 'system'
-export type MessageStatus = 'local' | 'pending' | 'completed' | 'error'
+export type MessageStatus = 'local' | 'pending' | 'completed' | 'error' | 'unknown' | 'failed'
 
 export interface AgentMessage {
   id: string
@@ -24,6 +24,7 @@ export interface AgentConversation {
   updatedAt: number
   // Local id is never replaced by the backend conversationId.
   backendConversationId?: string
+  messageCount?: number
 }
 
 export interface AgentChatRequest {

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { Plus, ChatDotRound, EditPen, Delete } from '@element-plus/icons-vue'
 import type { AgentConversation } from '../../../types/agent'
-defineProps<{ label: string; conversations: AgentConversation[]; currentId: string | null; ready: boolean }>()
+defineProps<{ label: string; conversations: AgentConversation[]; currentId: string | null; ready: boolean;
+  serverHistory?: boolean; hasMore?: boolean; loading?: boolean }>()
 defineEmits<{
   (event: 'new-conversation'): void
   (event: 'select', id: string): void
   (event: 'rename', conversation: AgentConversation): void
   (event: 'delete', conversation: AgentConversation): void
+  (event: 'load-more'): void
 }>()
 const formatDate = (timestamp: number) => new Date(timestamp).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' })
 </script>
@@ -21,14 +23,15 @@ const formatDate = (timestamp: number) => new Date(timestamp).toLocaleDateString
         :class="{ active: currentId === conversation.id }">
         <button class="conversation-select" :title="conversation.title" :aria-current="currentId === conversation.id ? 'true' : undefined"
           @click="$emit('select', conversation.id)">
-          <ChatDotRound /><span><strong>{{ conversation.title }}</strong><small>{{ formatDate(conversation.updatedAt) }} · {{ conversation.messages.length }} 条消息</small></span>
+          <ChatDotRound /><span><strong>{{ conversation.title }}</strong><small>{{ formatDate(conversation.updatedAt) }} · {{ conversation.messageCount ?? conversation.messages.length }} 条消息</small></span>
         </button>
         <div class="conversation-actions">
           <button class="icon-button" :aria-label="`重命名：${conversation.title}`" title="重命名" @click="$emit('rename', conversation)"><EditPen /></button>
           <button class="icon-button" :aria-label="`删除：${conversation.title}`" title="删除" @click="$emit('delete', conversation)"><Delete /></button>
         </div>
       </div>
-      <p v-if="!conversations.length" class="history-empty">暂无历史会话<br>第一条消息将在本地创建会话</p>
+      <button v-if="hasMore" class="new-conversation" :disabled="loading" @click="$emit('load-more')">{{ loading ? '正在加载…' : '更多会话' }}</button>
+      <p v-if="!conversations.length" class="history-empty">暂无历史会话<br>{{ serverHistory ? '新建对话将保存到服务器' : '第一条消息将在本地创建会话' }}</p>
     </div>
   </aside>
 </template>

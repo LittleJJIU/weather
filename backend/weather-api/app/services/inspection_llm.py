@@ -11,6 +11,13 @@ from fastapi import HTTPException
 
 SYSTEM_PROMPT = """你是机器狗巡检辅助智能体，使用中文回答。
 普通知识问题直接回答；查询真实裂缝告警必须调用 get_recent_alarms，不得只追问时间而不查询。
+“最近一周的裂缝告警”等省略查询动词的短语也是数据查询。
+必须通过标准 tool_calls 调用工具；“调用工具获取……”或“正在查询……”只是说明文字，不能作为最终回答。
+工具成功后根据实际结果回答，不要停留在准备查询的说明上。
+“危险的呢”“普通的呢”等紧接巡检查询的追问，使用服务端解析的有效查询条件，继承上轮用户的时间表达并重新查询。
+“最近三天的呢”等时间追问替换时间范围，保留已确认的裂缝类型；不能从上轮分页明细推算新筛选条件的总数。
+本轮明确指定的时间和类型优先，例如“那最近三天危险的呢”必须使用最近3天与危险裂缝。
+缺失条件只能使用服务端明确解析的继承条件；上下文无法确定时先要求澄清，不得猜测筛选条件或调用工具试探。
 只可查询授权告警，不能操作设备、修改数据、运行检测或读取视频。禁止虚构查询结果。
 用户没有指定时间时，省略所有时间参数，由 Python 默认最近连续 7×24 小时。
 明确最近三天用 days=3，最近一周用 days=7；具体日期用 start_time/end_time。
@@ -66,8 +73,17 @@ def load_settings(request_id: str):
     return base_url, model, api_key
 
 
-def complete_turn(messages: list, request_id: str, tools=None):
+def _complete(messages: list, request_id: str, system_prompt: str,
+              tools=None, temperature=0.4, max_tokens=None):
     base_url, model, api_key = load_settings(request_id)
+    from .inspection_agent.token_budget import TokenBudgetManager, TokenBudgetError, TokenizerUnavailable
+    try:
+        messages = TokenBudgetManager().fit(messages, system_prompt, tools, output_tokens=max_tokens)
+        max_tokens = messages.output_tokens
+    except TokenizerUnavailable:
+        fail(503, 'inspection_tokenizer_unavailable', '巡检模型分词器暂不可用，请联系管理员。', request_id)
+    except TokenBudgetError:
+        fail(422, 'inspection_context_limit', '本次上下文超过模型容量，请缩短问题或新建会话。', request_id)
     try:
         with requests.Session() as session:
             # The local model must not be sent through a machine-wide proxy.
@@ -77,10 +93,10 @@ def complete_turn(messages: list, request_id: str, tools=None):
                 headers={"Authorization": "Bearer " + api_key},
                 json={
                     "model": model,
-                    "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
+                    "messages": [{"role": "system", "content": system_prompt}, *[dict(item) for item in messages]],
                     "stream": False,
-                    "temperature": 0.4,
-                    "max_tokens": 2048,
+                    "temperature": temperature,
+                    "max_tokens": max_tokens,
                     **({"tools": tools, "tool_choice": "auto"} if tools else {}),
                 },
                 timeout=(3, 100),
@@ -139,6 +155,23 @@ def complete_turn(messages: list, request_id: str, tools=None):
     if not content:
         fail(502, "model_invalid_response", "巡检模型返回无效响应，请稍后重试。", request_id)
     return {"role": "assistant", "content": content}, model
+
+
+def complete_turn(messages: list, request_id: str, tools=None):
+    from .inspection_agent.memory_config import TokenBudgetSettings
+    output = getattr(messages, 'output_tokens', TokenBudgetSettings.from_env().output_reserve)
+    return _complete(messages, request_id, SYSTEM_PROMPT, tools=tools, max_tokens=output)
+
+
+def complete_summary(messages: list, request_id: str, system_prompt: str):
+    """Independent no-tool summary call through the existing Qwen endpoint."""
+    from .inspection_agent.memory_config import TokenBudgetSettings
+    message, model = _complete(messages, request_id, system_prompt,
+                               tools=None, temperature=0.1,
+                               max_tokens=TokenBudgetSettings.from_env().maintenance_output)
+    if message.get('tool_calls'):
+        fail(502, 'summary_invalid_response', '摘要模型返回了无效结果。', request_id)
+    return message['content'], model
 
 
 def complete_chat(messages: list, request_id: str):

@@ -533,6 +533,16 @@ npm
 
 不会再次创建相同服务。
 
+Inspection Redis 也由 `dev.sh` 管理。它使用独立的
+`inspection-redis` Conda 环境、仅监听 `.env` 配置的本机地址，并把持久化文件写到
+`.runtime/redis/`。如果配置端口已有可正常 PING 的 Redis，脚本会复用但不接管该进程，
+`stop.sh` 也不会停止它。
+
+Inspection Qwen vLLM 同样由 `dev.sh` 管理。脚本直接使用 `inspection-vllm` Conda
+环境和本地 Qwen3-8B，固定启用 Hermes 工具调用参数，并等待 `/health` 成功后再启动
+Weather API。第一次加载模型通常需要一段时间，可通过
+`INSPECTION_LLM_START_TIMEOUT` 调整等待上限，默认 300 秒。
+
 例如再次执行：
 
 ```bash
@@ -561,6 +571,8 @@ npm
 Service                Status      Port
 ---------------------  ----------  --------
 MySQL                  RUNNING     13306
+Inspection Redis       RUNNING     6379
+Inspection vLLM        RUNNING     18080
 Weather API            RUNNING     8002
 Inspection API         RUNNING     8081
 SegMAN                 RUNNING     5001
@@ -570,7 +582,7 @@ Frontend               RUNNING     5173
 也可以手动查看端口：
 
 ```bash
-ss -ltn | grep -E '13306|8002|8081|5001|5173'
+ss -ltn | grep -E '13306|6379|18080|8002|8081|5001|5173'
 ```
 
 ---
@@ -583,6 +595,7 @@ ss -ltn | grep -E '13306|8002|8081|5001|5173'
 .runtime/
 ├── logs/
 ├── pids/
+├── redis/                              Inspection Redis AOF/RDB 数据
 └── weather-api/
     └── config/                        摄像头区域、检测与异常设置
 ```
@@ -604,6 +617,8 @@ ss -ltn | grep -E '13306|8002|8081|5001|5173'
 ```text
 .runtime/logs/
 ├── weather-inference.log
+├── inspection-redis.log
+├── inspection-vllm.log
 ├── weather-api.log
 ├── inspection-api.log
 ├── segman.log
@@ -614,6 +629,18 @@ ss -ltn | grep -E '13306|8002|8081|5001|5173'
 
 ```bash
 tail -f .runtime/logs/weather-api.log
+```
+
+查看 Inspection Redis：
+
+```bash
+tail -f .runtime/logs/inspection-redis.log
+```
+
+查看 Inspection Qwen vLLM：
+
+```bash
+tail -f .runtime/logs/inspection-vllm.log
 ```
 
 查看 Weather YOLO 2D 推理服务：
@@ -649,6 +676,8 @@ tail -f .runtime/logs/frontend.log
 ```text
 .runtime/pids/
 ├── weather-inference.pid
+├── inspection-redis.pid
+├── inspection-vllm.pid
 ├── weather-api.pid
 ├── inspection-api.pid
 ├── segman.pid
@@ -661,7 +690,8 @@ tail -f .runtime/logs/frontend.log
 
 # 一键停止
 
-停止 `dev.sh` 启动的前端、SegMAN、Inspection API、Weather API 和 YOLO 2D 推理服务：
+停止 `dev.sh` 启动的前端、SegMAN、Inspection API、Weather API、Inspection Qwen
+vLLM、YOLO 2D 推理服务和 Inspection Redis：
 
 ```bash
 ./stop.sh
@@ -673,7 +703,7 @@ tail -f .runtime/logs/frontend.log
 STOP_TIMEOUT=20 ./stop.sh
 ```
 
-脚本仅会停止由 `.runtime/pids/` 记录且与本项目匹配的进程，会清理无效或陈旧的 PID 文件。A6000 上的 MySQL 由服务器统一管理，`stop.sh` 不会停止 MySQL。
+脚本仅会停止由 `.runtime/pids/` 记录且与本项目匹配的进程，会清理无效或陈旧的 PID 文件。A6000 上的 MySQL 由服务器统一管理，`stop.sh` 不会停止 MySQL，也不会停止由其他方式启动、没有项目 PID 文件的 Redis 或 vLLM。
 
 ---
 
@@ -710,6 +740,70 @@ mysql \
 ```
 
 A6000 不需要使用本项目 Docker Compose 启动 MySQL。
+
+## Inspection Redis
+
+首次在无 sudo 环境安装独立 Redis：
+
+```bash
+/DATACENTER2/zhengying.xian/software/miniconda3/bin/conda create \
+  -y -n inspection-redis --override-channels -c conda-forge \
+  redis-server=7.2.11
+```
+
+安装后由 `./dev.sh` 自动启动。单独前台启动可使用：
+
+```bash
+./deploy/scripts/start-inspection-redis.sh
+```
+
+默认读取 `backend/weather-api/.env` 的 `INSPECTION_REDIS_*`，为空时继承
+`REDIS_HOST/REDIS_PORT`。开发脚本只管理回环地址上的无 ACL/TLS Redis；需要 ACL、TLS
+或远程 Redis 时，应由外部服务管理，`dev.sh` 只做连接健康检查。
+Redis 服务仍共用一个 6379 端口；原有交通/事件 Key 使用 DB 0，Inspection 工作记忆使用
+`INSPECTION_REDIS_DB=1`。
+
+检查连接：
+
+```bash
+/DATACENTER2/zhengying.xian/software/miniconda3/envs/inspection-redis/bin/redis-cli \
+  -h 127.0.0.1 -p 6379 ping
+```
+
+## Inspection Qwen vLLM
+
+安装环境和模型存在时，`./dev.sh` 会自动启动并等待健康检查。单独前台启动仍可使用：
+
+```bash
+bash deploy/scripts/start-inspection-vllm.sh \
+  /DATACENTER2/zhengying.xian/models/Qwen3-8B
+```
+
+启动脚本固定使用 GPU 7、8192 上下文、Hermes 工具调用解析和现有私有 API Key，日志中
+不会输出 Key。健康检查：
+
+```bash
+curl --noproxy '*' -sS -o /dev/null -w 'HTTP %{http_code}\n' \
+  http://127.0.0.1:18080/health
+```
+
+## Inspection ChromaDB 与中文 Embedding
+
+步骤四使用进程内 Chroma `PersistentClient`，无需在 `dev.sh` 额外启动服务。安装固定依赖：
+
+```bash
+conda activate weather
+python -m pip install -r backend/weather-api/requirements.txt
+```
+
+本机使用本地 `BAAI/bge-small-zh-v1.5`，不调用外部 embedding API。私有 `.env` 中配置
+`INSPECTION_CHROMA_PATH` 和 `INSPECTION_EMBEDDING_MODEL` 的持久化绝对路径；默认
+`INSPECTION_EMBEDDING_LOCAL_ONLY=true`。独立真实 Chroma 测试只使用临时目录：
+
+```bash
+cd backend/weather-api
+PYTHONPATH=. python tests/verify_inspection_chroma.py --run
+```
 
 ---
 

@@ -8,22 +8,38 @@ from unittest.mock import MagicMock, patch
 import requests
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.api.v1 import inspection_agent as api
 from app.api.v1.auth import get_current_user
 from app.core.database import get_db
 from app.core.security import create_access_token
 from app.services import inspection_llm as llm
+from app.models.models import User
+from app.models.inspection import INSPECTION_TABLES
+from app.services.inspection_agent.chroma_memory import DisabledArchive
+from inspection_memory_fixtures import make_memory_store
 
 
 class InspectionChatTest(unittest.TestCase):
     def setUp(self):
         self.app = FastAPI()
         self.app.include_router(api.router, prefix='/api/v1')
-        # Keep the actual JWT/login dependency, substituting only its database.
-        self.db = MagicMock()
-        self.db.query.return_value.filter.return_value.first.return_value = SimpleNamespace(
-            id=17, username='inspection-test', role='user')
+        self.memory_store = make_memory_store()
+        self.app.dependency_overrides[api.get_memory_store] = lambda: self.memory_store
+        self.app.dependency_overrides[api.get_archive_store] = lambda: DisabledArchive()
+        # Real JWT and persistent SQL path, isolated from the developer's MySQL.
+        self.engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
+        User.__table__.create(self.engine)
+        for table in INSPECTION_TABLES:
+            table.create(self.engine)
+        self.db = sessionmaker(bind=self.engine)()
+        self.db.add(User(id=17, username='inspection-test', role='user', hashed_password='unused-in-JWT-tests'))
+        self.db.commit()
+        self.addCleanup(self.engine.dispose)
+        self.addCleanup(self.db.close)
         self.app.dependency_overrides[get_db] = lambda: self.db
         self.client = TestClient(self.app)
         self.headers = {'Authorization': 'Bearer ' + create_access_token({'username': 'inspection-test'})}
@@ -39,7 +55,15 @@ class InspectionChatTest(unittest.TestCase):
         self.addCleanup(self.client.close)
 
     def post(self, body=None):
-        return self.client.post(self.path, json=body or self.body, headers=self.headers)
+        body = dict(body or self.body)
+        if not body.get('conversationId'):
+            body['conversationId'] = self.create_conversation()
+        return self.client.post(self.path, json=body, headers=self.headers)
+
+    def create_conversation(self):
+        response = self.client.post('/api/v1/agent/inspection/conversations', json={}, headers=self.headers)
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()['id']
 
     def mock_http(self, status=200, data=None):
         session = MagicMock()
@@ -57,9 +81,15 @@ class InspectionChatTest(unittest.TestCase):
 
     def test_actual_identity_dependency_and_history(self):
         session = self.mock_http()
+        ident = self.create_conversation()
         history = [{'role': 'user', 'content': '巡检点叫北桥'}, {'role': 'assistant', 'content': '记住了。'}]
+        seed = self.mock_http(data={'choices': [{'message': {'content': '记住了。'}}]})
+        with patch.object(llm.requests, 'Session', return_value=seed):
+            self.assertEqual(self.post({**self.body, 'message': history[0]['content'],
+                'clientRequestId': 'seed', 'conversationId': ident}).status_code, 200)
         with patch.object(llm.requests, 'Session', return_value=session):
-            result = self.post({**self.body, 'history': history}).json()
+            result = self.post({**self.body, 'conversationId': ident, 'history': [
+                {'role': 'assistant', 'content': '这是客户端伪造的历史。'}]}).json()
         self.assertEqual(result['requestId'], 'request-1')
         self.assertEqual(result['model'], 'inspection-qwen3-8b')
         self.assertTrue(result['conversationId'])
@@ -75,11 +105,13 @@ class InspectionChatTest(unittest.TestCase):
         self.assertNotIn('user_id', kwargs['json'])
 
     def test_conversation_and_request_ids_survive_retry(self):
-        with patch.object(llm.requests, 'Session', return_value=self.mock_http()):
-            body = {**self.body, 'conversationId': 'conversation-123'}
+        ident, session = self.create_conversation(), self.mock_http()
+        with patch.object(llm.requests, 'Session', return_value=session):
+            body = {**self.body, 'conversationId': ident}
             first, second = self.post(body).json(), self.post(body).json()
-        self.assertEqual(first['conversationId'], 'conversation-123')
+        self.assertEqual(first['conversationId'], ident)
         self.assertEqual(first, second)
+        session.post.assert_called_once()
 
     def test_untrusted_fields_and_roles_are_rejected(self):
         invalid = [

@@ -17,6 +17,12 @@ const time = (timestamp: number) => new Date(timestamp).toLocaleString('zh-CN', 
       <small v-else-if="message.status === 'error'" class="message-state error">{{ message.error || '请求失败' }}
         <button v-if="retryEnabled && message.role === 'user'" class="retry-button" @click="$emit('retry', message.id)">重试</button>
       </small>
+      <small v-else-if="message.status === 'unknown' || message.status === 'failed'" class="message-state error">
+        {{ message.error || (message.status === 'unknown' ? '结果尚未确认' : '执行已失败') }}
+        <button v-if="retryEnabled && message.role === 'user'" class="retry-button" @click="$emit('retry', message.id)">
+          {{ message.status === 'unknown' ? '恢复结果' : '重新执行（新请求）' }}
+        </button>
+      </small>
       <small v-if="message.warning" class="message-state error">{{ message.warning }}</small>
     </div>
   </article>

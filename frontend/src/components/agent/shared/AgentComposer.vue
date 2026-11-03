@@ -8,6 +8,7 @@ const props = defineProps<{
   remote: boolean
   sending: boolean
   placeholder: string
+  submitDisabled?: boolean
 }>()
 
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void; (event: 'send'): void }>()
@@ -20,7 +21,7 @@ function resize() {
   element.style.overflowY = element.scrollHeight > 160 ? 'auto' : 'hidden'
 }
 function send() {
-  if (!props.ready || props.sending || !props.modelValue.trim()) return
+  if (!props.ready || props.sending || props.submitDisabled || !props.modelValue.trim()) return
   emit('send')
   void nextTick(() => textarea.value?.focus())
 }
@@ -74,7 +75,7 @@ defineExpose({ fillPrompt })
         <button
           type="submit"
           class="send-button"
-          :disabled="!ready || sending || !modelValue.trim()"
+          :disabled="!ready || sending || submitDisabled || !modelValue.trim()"
           :aria-label="remote ? '发送消息' : '发送消息（仅本地保存）'"
         >
           <Top /><span>{{ sending ? '等待中' : '发送' }}</span>

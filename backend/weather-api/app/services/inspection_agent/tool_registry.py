@@ -43,6 +43,21 @@ ALARM_TOOL = make_tool(
 TOOLS = {ALARM_TOOL.name: ALARM_TOOL}
 
 
+def resolved_time_message(query_context):
+    """Turn server-confirmed structured time back into validator input.
+
+    This also covers the server's known default window. A model may omit that
+    window or repeat the exact value, but it cannot replace it with another one.
+    """
+    value = query_context.time_range
+    if isinstance(value, dict) and set(value) == {'days'} and type(value['days']) is int:
+        return '最近' + str(value['days']) + '天'
+    if (isinstance(value, dict) and set(value) == {'start_time', 'end_time'}
+            and all(isinstance(value[name], str) for name in ('start_time', 'end_time'))):
+        return value['start_time'] + '到' + value['end_time']
+    raise ToolInputError('服务端解析的查询时间无效，请重新明确时间范围。')
+
+
 def unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -52,7 +67,7 @@ def unique_object(pairs):
     return result
 
 
-def validate_arguments(spec, raw, user_message, now):
+def validate_arguments(spec, raw, user_message, now, query_context=None):
     try:
         args = json.loads(raw, object_pairs_hook=unique_object,
                           parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
@@ -60,6 +75,31 @@ def validate_arguments(spec, raw, user_message, now):
         raise ToolInputError('工具参数必须是合法 JSON 对象，且无重复字段。')
     if not isinstance(args, dict) or set(args) - set(spec.input_schema['properties']):
         raise ToolInputError('工具参数必须为对象且不能包含未注册字段。')
+    if query_context is not None and query_context.is_query:
+        if query_context.clarification:
+            raise ToolInputError('查询条件尚未确定，请先向用户澄清。')
+        # Python resolved the scope from authenticated server history. Model
+        # time/type values are untrusted suggestions: never let stale context
+        # change the current query or force another model round. The model may
+        # still choose a bounded display limit.
+        canonical = {}
+        if 'limit' in args:
+            value = args['limit']
+            rule = spec.input_schema['properties']['limit']
+            if type(value) is not int or not rule['minimum'] <= value <= rule['maximum']:
+                raise ToolInputError(f'limit 必须为 {rule["minimum"]} 到 {rule["maximum"]} 的整数。')
+            canonical['limit'] = value
+        if 'type' in args:
+            try:
+                proposed_type = type_code(args['type'])
+            except ValueError:
+                raise ToolInputError('type 必须为 NORMAL（普通裂缝）或 DANGER（危险裂缝）。')
+            if proposed_type != query_context.alarm_type:
+                raise ToolInputError('工具类型参数与用户要求不一致；只查询明确指定的类型，未指定则查询全部裂缝。')
+        canonical.update(query_context.time_range)
+        normalized = normalize_range(canonical, resolved_time_message(query_context), now)
+        normalized['default_time_range_applied'] = query_context.default_time
+        return {**normalized, 'type': query_context.alarm_type}
     for name, value in args.items():
         rule = spec.input_schema['properties'][name]
         if name == 'type':

@@ -1,6 +1,7 @@
 package com.swjtu.inspection.config.security;
 
 import com.swjtu.inspection.controller.CrackAlarmController;
+import com.swjtu.inspection.controller.UserController;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.*;
@@ -14,12 +15,12 @@ import javax.servlet.http.*;
 import java.util.Arrays;
 import java.util.Map;
 
-/** Read access to global alarm data requires a live Weather identity and an allowed role. */
+/** Verify Weather identity for alarm reads and require admin for legacy user administration. */
 @Configuration
 public class AlarmAuthConfig implements WebMvcConfigurer {
     @Value("${WEATHER_AUTH_URL:http://127.0.0.1:8002/api/v1/auth/me}")
     private String authUrl;
-    @Value("${INSPECTION_ALARM_ALLOWED_ROLES:admin}")
+    @Value("${INSPECTION_ALARM_ALLOWED_ROLES:admin,user}")
     private String allowedRoles;
     private final RestTemplate http;
 
@@ -40,8 +41,13 @@ public class AlarmAuthConfig implements WebMvcConfigurer {
             public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) throws Exception {
                 if (!(handler instanceof HandlerMethod)) return true;
                 HandlerMethod method = (HandlerMethod) handler;
-                if (!CrackAlarmController.class.isAssignableFrom(method.getBeanType())
-                        || !"getAll".equals(method.getMethod().getName())) return true;
+                boolean alarmRead = CrackAlarmController.class.isAssignableFrom(method.getBeanType())
+                        && "getAll".equals(method.getMethod().getName());
+                // Legacy userId parameters are not authentication. All legacy user
+                // administration requires a verified Weather admin before dispatch.
+                boolean userAdmin = UserController.class.isAssignableFrom(method.getBeanType())
+                        && !"login".equals(method.getMethod().getName());
+                if (!alarmRead && !userAdmin) return true;
                 String authorization = req.getHeader("Authorization");
                 if (authorization == null || !authorization.startsWith("Bearer ")) {
                     return reject(res, 401, "需要登录才能查询告警");
@@ -58,7 +64,9 @@ public class AlarmAuthConfig implements WebMvcConfigurer {
                     return reject(res, 401, "无效的用户身份");
                 }
                 boolean allowed = Arrays.stream(allowedRoles.split(","))
-                        .map(String::trim).filter(role -> !role.isEmpty()).anyMatch(role -> role.equals(user.get("role")));
+                        .map(String::trim).filter(role -> role.equals("admin") || role.equals("user"))
+                        .anyMatch(role -> role.equals(user.get("role")));
+                if (userAdmin) allowed = "admin".equals(user.get("role"));
                 if (!allowed) return reject(res, 403, "当前用户没有告警查询权限");
                 return true;
             }

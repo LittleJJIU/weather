@@ -98,3 +98,90 @@ weather_bypass_local_proxy() {
     export NO_PROXY="${NO_PROXY:+${NO_PROXY},}${no_proxy:+${no_proxy},}localhost,127.0.0.1,::1"
     export no_proxy="${NO_PROXY}"
 }
+
+load_inspection_redis_runtime() {
+    local -a settings=()
+
+    mapfile -t settings < <(
+        if [[ -f "${PROJECT_ROOT}/backend/weather-api/.env" ]]; then
+            source "${PROJECT_ROOT}/backend/weather-api/.env" || exit 1
+        fi
+        printf '%s\n' \
+            "${INSPECTION_REDIS_HOST:-${REDIS_HOST:-127.0.0.1}}" \
+            "${INSPECTION_REDIS_PORT:-${REDIS_PORT:-6379}}"
+    )
+    if (( ${#settings[@]} != 2 )); then
+        echo "[ERROR] Could not read Inspection Redis configuration" >&2
+        return 1
+    fi
+    if [[ -z "${settings[0]}" || "${settings[0]}" =~ [[:space:]/] ]]; then
+        echo "[ERROR] Invalid Inspection Redis host" >&2
+        return 1
+    fi
+    if [[ ! "${settings[1]}" =~ ^[0-9]+$ ]] || \
+       (( 10#${settings[1]} < 1 || 10#${settings[1]} > 65535 )); then
+        echo "[ERROR] Invalid Inspection Redis port" >&2
+        return 1
+    fi
+
+    INSPECTION_REDIS_EFFECTIVE_HOST="${settings[0]}"
+    INSPECTION_REDIS_EFFECTIVE_PORT="$((10#${settings[1]}))"
+    export INSPECTION_REDIS_EFFECTIVE_HOST INSPECTION_REDIS_EFFECTIVE_PORT
+}
+
+inspection_redis_is_local() {
+    case "$1" in
+        127.0.0.1|localhost|::1)
+            return 0
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+load_inspection_llm_runtime() {
+    local -a settings=()
+
+    mapfile -t settings < <(
+        if [[ -f "${PROJECT_ROOT}/backend/weather-api/.env" ]]; then
+            source "${PROJECT_ROOT}/backend/weather-api/.env" || exit 1
+        fi
+        printf '%s\n' \
+            "${INSPECTION_LLM_BASE_URL:-http://127.0.0.1:18080/v1}" \
+            "${INSPECTION_VLLM_MODEL_PATH:-/DATACENTER2/zhengying.xian/models/Qwen3-8B}" \
+            "${INSPECTION_LLM_MODEL:-inspection-qwen3-8b}"
+    )
+    if (( ${#settings[@]} != 3 )); then
+        echo "[ERROR] Could not read Inspection LLM configuration" >&2
+        return 1
+    fi
+
+    INSPECTION_LLM_EFFECTIVE_URL="${settings[0]%/}"
+    INSPECTION_LLM_PORT="$(weather_url_port "${INSPECTION_LLM_EFFECTIVE_URL}")" || return 1
+    INSPECTION_VLLM_MODEL_PATH="${settings[1]}"
+    INSPECTION_VLLM_MODEL_NAME="${settings[2]}"
+    if [[ -z "${INSPECTION_VLLM_MODEL_PATH}" ]]; then
+        echo "[ERROR] Inspection vLLM model path is empty" >&2
+        return 1
+    fi
+    INSPECTION_VLLM_PORT="${INSPECTION_LLM_PORT}"
+    export INSPECTION_LLM_EFFECTIVE_URL INSPECTION_LLM_PORT INSPECTION_VLLM_MODEL_PATH
+    export INSPECTION_VLLM_PORT INSPECTION_VLLM_MODEL_NAME
+}
+
+inspection_llm_is_local() {
+    [[ "$1" =~ ^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?/v1/?$ ]]
+}
+
+inspection_llm_health_url() {
+    local root="${1%/}"
+    root="${root%/v1}"
+    printf '%s/health\n' "${root}"
+}
+
+inspection_llm_healthy() {
+    curl --noproxy '*' --fail --silent --show-error --max-time 3 \
+        "$(inspection_llm_health_url "${INSPECTION_LLM_EFFECTIVE_URL}")" \
+        >/dev/null
+}

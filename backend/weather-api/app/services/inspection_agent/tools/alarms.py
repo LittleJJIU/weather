@@ -16,7 +16,8 @@ class AlarmToolError(Exception):
 
 
 def allowed_roles():
-    return {role.strip() for role in os.getenv('INSPECTION_ALARM_ALLOWED_ROLES', 'admin').split(',') if role.strip()}
+    configured = {role.strip() for role in os.getenv('INSPECTION_ALARM_ALLOWED_ROLES', 'admin,user').split(',') if role.strip()}
+    return configured & {'admin', 'user'}
 
 
 def get_recent_alarms(context, args):
