@@ -64,7 +64,7 @@
           <!-- Functional Side Panel: Status (Reduced for Symmetry) -->
           <div class="side-panel right-info">
              <!-- Settings Icon Button (Integrated) -->
-             <router-link to="/settings" class="settings-btn" :class="{active: route.path==='/settings'}">
+             <router-link to="/settings" class="settings-btn" title="系统设置" aria-label="系统设置" :class="{active: route.path==='/settings'}">
                 <component :is="IconMap.Setting" />
              </router-link>
              <button v-if="auth.isAuthenticated" class="settings-btn" title="退出登录" aria-label="退出登录" @click="auth.logout()">
@@ -242,7 +242,7 @@ onUnmounted(() => {
    background: rgba(0, 60, 130, 0.55);
    border: 1px solid rgba(0, 200, 255, 0.45);
    
-   transition: all 0.3s ease;
+   transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
    position: relative;
    margin: 0 5px; /* Reduced from 10px */
    flex-shrink: 0; /* Prevent shrinking */
@@ -261,7 +261,9 @@ onUnmounted(() => {
 }
 .side-panel.left-info { width: 220px; }
 .side-panel.right-info {
-    width: 40px;
+    width: auto;
+    flex: 0 0 auto;
+    gap: 8px;
     justify-content: flex-end; /* Align settings to the far right */
 }
 
@@ -437,7 +439,7 @@ onUnmounted(() => {
    background: rgba(0, 60, 130, 0.55);
    border: 1px solid rgba(0, 200, 255, 0.45);
    
-   transition: all 0.3s ease;
+   transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
    position: relative;
    margin: 0 3px;
    flex-shrink: 0; /* Prevent shrinking */
@@ -553,7 +555,7 @@ onUnmounted(() => {
     .nav-wing.left { justify-content: flex-end; }
     .nav-wing.right { justify-content: flex-start; }
     .side-panel { display: none; }
-    .side-panel.right-info { display: flex; width: 32px; }
+    .side-panel.right-info { display: flex; width: auto; }
     .top-nav-btn { min-width: 82px; padding: 0 6px; }
 }
 @media (max-width: 760px) {
@@ -566,10 +568,11 @@ onUnmounted(() => {
     .nav-icon { display: none; }
     .main-title { font-size: 20px; letter-spacing: 2px; }
 }
-@media (max-width: 480px) {
+@media (max-width: 640px) {
     .meta-top-bar { height: 148px; padding-top: 58px; flex-wrap: wrap; align-content: start; gap: 0; }
     .nav-wing.left, .nav-wing.right { flex-basis: 100%; height: 44px; justify-content: center; }
-    .top-nav-btn { height: 34px; min-width: 88px; }
-    .side-panel.right-info { position: absolute; right: 0; }
+    .nav-group { flex: 1; min-width: 0; }
+    .top-nav-btn { height: 34px; min-width: 0; flex: 1; margin: 0; }
+    .side-panel.right-info { position: static; }
 }
 </style>

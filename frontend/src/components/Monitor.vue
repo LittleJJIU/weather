@@ -120,7 +120,7 @@
                         <div class="hud-card compact">
                             <div class="hc-row-head">
                                 <span class="lbl">车流量</span>
-                                <span class="val cyan">{{ stats.count }}</span>
+                                <span class="val cyan">{{ liveInferenceStatus === 'ok' ? stats.count : '—' }}</span>
                             </div>
                              <div class="hc-mini-chart">
                                  <svg viewBox="0 0 100 20" preserveAspectRatio="none"><path :d="flowPath" fill="none" stroke="#0ea5e9" stroke-width="3" /></svg>
@@ -130,7 +130,7 @@
                         <div class="hud-card compact">
                             <div class="hc-row-head">
                                 <span class="lbl">均速</span>
-                                <span class="val orange">{{ stats.speed }}<small>km/h</small></span>
+                                <span class="val orange">{{ liveInferenceStatus === 'ok' ? stats.speed : '—' }}<small>km/h</small></span>
                             </div>
                              <div class="hc-mini-chart center">
                                  <div class="speed-bar"><div class="sb-fill" :style="{width: (stats.speed/120)*100 + '%'}"></div></div>
@@ -140,7 +140,7 @@
                         <div class="hud-card compact">
                             <div class="hc-row-head">
                                 <span class="lbl">拥堵</span>
-                                <span class="val" :class="stats.level==='Congested'?'red':'green'">{{ stats.level==='Congested'?'拥堵':'畅通' }}</span>
+                                <span class="val" :class="liveInferenceStatus !== 'ok' ? 'orange' : stats.level==='Congested'?'red':'green'">{{ liveInferenceStatus !== 'ok' ? liveInferenceStatus === 'disabled' ? 'AI未启用' : '等待有效数据' : stats.level==='Congested'?'拥堵':'畅通' }}</span>
                             </div>
                              <div class="hc-mini-chart bottom">
                                 <div class="density-bar-container"><div class="density-bar" :style="{width: densityPercent + '%', background: densityColor}"></div></div>
@@ -193,6 +193,7 @@
 import { ref, onMounted, computed, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import axios from 'axios';
+import { FrameOverlays, passesDetectionThreshold } from '../utils/frameOverlays';
 
 const route = useRoute();
 const router = useRouter();
@@ -205,11 +206,13 @@ const camId = computed(() => {
 const streamImageRef = ref<HTMLImageElement | null>(null);
 const uploadVideoRef = ref<HTMLVideoElement | null>(null);
 const liveFrame = ref('');
+const frameOverlays = new FrameOverlays();
 const liveDetections = ref<any[]>([]);
 const liveFrameWidth = ref(640);
 const liveFrameHeight = ref(360);
 const activeStreamCamId = ref('');
 const stats = ref({ count: 0, speed: 0, level: 'Free' });
+const liveInferenceStatus = ref('waiting');
 const detectionProfile = ref<any>({
     visible_classes: null,
     class_thresholds: {},
@@ -320,24 +323,31 @@ function setupWebSocket() {
                     liveDetections.value = data.detections;
                 }
                 if (data.detection_settings) detectionProfile.value = data.detection_settings;
+                frameOverlays.remember(data.cam_id, data);
                 liveFrame.value = data.image;
+                if (streamImageRef.value?.complete && streamImageRef.value.currentSrc === data.image) {
+                    redrawCameraDetections();
+                }
                 if (isDetecting.value) detFrameCount++;
             }
 
             const s = data.stats || {};
+            liveInferenceStatus.value = data.inference_status || s.data_status || 'ok';
 
             // 更新实时统计
             const count = typeof s.count === 'number' ? s.count : 0;
             const speed = parseInt(s.speed) || 0;
             const congestion = parseFloat(s.congestion) || 0;
 
-            stats.value.count = count;
-            stats.value.speed = speed;
-            stats.value.level = congestion > 0.6 ? 'Congested' : 'Free';
+            if (liveInferenceStatus.value === 'ok') {
+                stats.value.count = count;
+                stats.value.speed = speed;
+                stats.value.level = congestion > 0.6 ? 'Congested' : 'Free';
 
-            // 追加到趋势历史
-            flowHistory.value.shift();
-            flowHistory.value.push(count);
+                // 仅追加有效观测，避免推理中断形成零值曲线。
+                flowHistory.value.shift();
+                flowHistory.value.push(count);
+            }
 
             // 有新告警则写日志
             if (data.latest_events?.length) {
@@ -352,6 +362,7 @@ function setupWebSocket() {
 
     ws.onclose = () => {
         ws = null;
+        frameOverlays.clear();
         liveDetections.value = [];
         clearDetectionCanvas();
         if (componentDisposed) return;
@@ -463,11 +474,13 @@ function redrawCameraDetections() {
         clearDetectionCanvas();
         return;
     }
+    const frame = frameOverlays.get(camId.value || activeStreamCamId.value, image.currentSrc || image.src);
     drawDetections(
         canvas,
-        liveDetections.value,
-        liveFrameWidth.value,
-        liveFrameHeight.value,
+        frame?.detections || [],
+        Number(frame?.image_width) || liveFrameWidth.value,
+        Number(frame?.image_height) || liveFrameHeight.value,
+        frame?.detection_settings || detectionProfile.value,
     );
 }
 
@@ -516,6 +529,7 @@ function drawDetections(
     detections: any[],
     sourceWidth: number,
     sourceHeight: number,
+    profile = detectionProfile.value,
 ) {
     const ctx = canvas.getContext('2d')!;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -547,9 +561,8 @@ function drawDetections(
 
         const className = det.class_name ?? det.class ?? det.label ?? 'object';
         const score = Number(det.score ?? det.conf ?? 0);
-        const profile = detectionProfile.value;
         if (Array.isArray(profile.visible_classes) && !profile.visible_classes.includes(className)) continue;
-        if (score < Number(profile.class_thresholds?.[className] ?? 0)) continue;
+        if (!passesDetectionThreshold(det, score, Number(profile.class_thresholds?.[className] ?? 0))) continue;
 
         const color = profile.class_colors?.[className] || '#00eaff';
         ctx.strokeStyle = color;
@@ -578,6 +591,7 @@ onMounted(() => {
 
 onUnmounted(() => {
     componentDisposed = true;
+    frameOverlays.clear();
     stopDetection();
     if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
     if (ws) ws.close();

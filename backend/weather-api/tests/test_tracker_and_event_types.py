@@ -94,6 +94,32 @@ class EventDefinitionTests(unittest.TestCase):
         self.assertEqual(response.title, "违规停车")
         self.assertEqual(response.meta_data["event_code"], ILLEGAL_PARKING)
 
+    def test_parking_event_survives_weak_match_and_short_missed_detection_with_same_id(self):
+        frame = np.zeros((360, 640, 3), dtype=np.uint8)
+        lane = {'id': 'lane', 'type': 'lane', 'enabled': True, 'points': [
+            {'x': 0, 'y': 0}, {'x': 1, 'y': 0}, {'x': 1, 'y': 1}, {'x': 0, 'y': 1}]}
+        policy = {'enabled': True, 'detect_speeding': False, 'detect_wrong_way': False,
+                  'detect_lane_change': False, 'detect_parking': True, 'detect_congestion': False,
+                  'parking_limit': 1, 'trigger_cooldown': 5}
+        with patch.dict(anomaly_config, policy), patch('app.core.rules.get_camera_rules', return_value={
+            'regions': [lane], 'lines': []
+        }), patch('app.core.detection_settings.get_detection_profile', return_value={'analytics_classes': ['car']}):
+            tracker = ByteTrackTracker()
+            detector = AnomalyDetector(device_id='synthetic-tracking-event')
+            detector._update_stats = lambda *args, **kwargs: None
+            events, ids = [], []
+            for timestamp, score in [(100, .9), (100.1, .18), (100.2, None), (102.2, .9)]:
+                raw = [] if score is None else [dict(ByteTrackAdapterTests._detection([100, 100, 180, 180]),
+                    score=score, conf=score, tracking_only=score < .25)]
+                observed = tracker.update(raw, frame)
+                ids.extend(item['track_id'] for item in observed)
+                if score is None:
+                    detector.last_cleanup = 0  # A cleanup tick coincides with a short miss.
+                events.extend(detector.update(observed, timestamp))
+            self.assertEqual(len(set(ids)), 1)
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0].title, VIOLATION_EVENT_TITLES[ILLEGAL_PARKING])
+
 
 class ByteTrackAdapterTests(unittest.TestCase):
     def test_track_ids_are_scoped_per_camera_tracker(self):
@@ -142,6 +168,38 @@ class ByteTrackAdapterTests(unittest.TestCase):
             latest = tracker.update([changed])[0]
             self.assertEqual(latest["track_id"], first["track_id"])
             self.assertEqual(latest["class"], "car")
+
+    def test_weak_candidate_maintains_existing_id_but_cannot_create_track(self):
+        frame = np.zeros((360, 640, 3), dtype=np.uint8)
+        weak = dict(self._detection([104, 100, 184, 180]), score=.18, conf=.18, tracking_only=True)
+        self.assertEqual(ByteTrackTracker().update([weak], frame), [])
+        tracker = ByteTrackTracker()
+        first = tracker.update([self._detection([100, 100, 180, 180])], frame)[0]
+        unrelated = dict(weak, bbox=[400, 100, 480, 180], box=[400, 100, 480, 180])
+        second = tracker.update([weak, unrelated], frame)
+        self.assertEqual(len(second), 1)
+        self.assertEqual(second[0]['track_id'], first['track_id'])
+        self.assertEqual(second[0]['score'], .18)
+        self.assertTrue(second[0]['tracking_confirmed'])
+        self.assertEqual(second[0]['observed_bbox'], [104, 100, 184, 180])
+
+    def test_candidate_below_custom_user_threshold_cannot_initialize_track_even_above_global_high(self):
+        frame = np.zeros((360, 640, 3), dtype=np.uint8)
+        candidate = dict(self._detection([100, 100, 180, 180]), score=.4, conf=.4, tracking_only=True)
+        tracker = ByteTrackTracker()
+        self.assertEqual(tracker.update([candidate], frame), [])
+        # A later strong detection can create and confirm a real track.
+        high = dict(candidate, score=.9, conf=.9, tracking_only=False)
+        tracker.update([high], frame)
+        confirmed = tracker.update([high], frame)
+        self.assertEqual(len(confirmed), 1)
+
+    def test_simple_tracker_marks_retained_unobserved_positions(self):
+        tracker = SimpleTracker(max_lost=3)
+        first = tracker.update([self._detection([100, 100, 180, 180])])[0]
+        missing = tracker.update([])[0]
+        self.assertEqual(missing['track_id'], first['track_id'])
+        self.assertFalse(missing['observed'])
 
     @staticmethod
     def _detection(bbox):

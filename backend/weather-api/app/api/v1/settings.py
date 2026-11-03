@@ -5,8 +5,30 @@ from typing import Any, Dict, List, Literal, Optional
 
 from app.core.paths import runtime_config_path
 from app.api.v1.auth import require_admin
+from app.core.scheduling_settings import (
+    SchedulingSettings, get_scheduling_settings, update_scheduling_settings,
+)
 
 router = APIRouter()
+
+
+@router.get("/scheduling", dependencies=[Depends(require_admin)])
+def scheduling_configuration():
+    return get_scheduling_settings().dict()
+
+
+@router.put("/scheduling", dependencies=[Depends(require_admin)])
+def save_scheduling_configuration(body: SchedulingSettings):
+    return update_scheduling_settings(body.dict())
+
+
+@router.get("/scheduling/status", dependencies=[Depends(require_admin)])
+def scheduling_status():
+    from app.core.streamer import stream_manager
+    snapshot = stream_manager.scheduler.snapshot()
+    for camera in snapshot["cameras"]:
+        camera["name"] = stream_manager.stream_info.get(camera["camera_id"], {}).get("name", camera["camera_id"])
+    return snapshot
 
 # Config file path — persists across backend restarts
 _CONFIG_FILE = runtime_config_path("anomaly_config.json")

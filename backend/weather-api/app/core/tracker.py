@@ -231,6 +231,7 @@ class SimpleTracker:
                     "bbox": [int(x) for x in t["bbox"]],
                     "class": t.get("class", "unknown"),
                     "conf": t.get("score", 0.0),
+                    "observed": False,
                 }
                 if t.get("class_id") is not None:
                     out["class_id"] = t["class_id"]
@@ -305,6 +306,9 @@ class ByteTrackTracker:
             fuse_score=True,
         )
         self._boxes_type = Boxes
+        if not 0 <= args.track_low_thresh < args.track_high_thresh <= 1:
+            raise ValueError("tracking thresholds must satisfy 0 <= low < high <= 1")
+        self.low_confidence_threshold = args.track_low_thresh
         self._tracker = BYTETracker(args=args)
         self._track_class = self._make_local_track_class(STrack)
         self._tracker.track_class = self._track_class
@@ -363,7 +367,10 @@ class ByteTrackTracker:
             if x2 <= x1 or y2 <= y1:
                 continue
             score = float(detection.get("score", detection.get("conf", 0.0)))
-            rows.append([x1, y1, x2, y2, score, self._class_id(detection)])
+            association_score = score
+            if detection.get("tracking_only"):
+                association_score = min(score, self._tracker.args.track_high_thresh - 1e-6)
+            rows.append([x1, y1, x2, y2, association_score, self._class_id(detection)])
             source_detections.append(detection)
 
         if frame is not None and getattr(frame, "shape", None) is not None:
@@ -387,7 +394,7 @@ class ByteTrackTracker:
             source = dict(source_detections[source_index])
             bbox = [round(float(value), 2) for value in tracked[:4]]
             track_id = int(round(float(tracked[4])))
-            score = round(float(tracked[5]), 6)
+            score = float(source.get("score", source.get("conf", tracked[5])))
             class_id = int(round(float(tracked[6])))
             label = str(source.get(
                 "class", source.get("class_name", source.get("label", "unknown"))
@@ -414,6 +421,8 @@ class ByteTrackTracker:
                 "class": stable_label,
                 "class_name": stable_label,
                 "label": stable_label,
+                "observed_bbox": list(source.get("bbox", source.get("box", bbox))),
+                "tracking_confirmed": True,
             })
             tracked_detections.append(source)
 

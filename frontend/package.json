@@ -10,6 +10,8 @@
     "test:agent": "node --test tests/traffic-agent.test.cjs",
     "test:inspection": "node --test tests/inspection-server.test.cjs",
     "test:auth": "node --test tests/auth-session.test.cjs",
+    "test:settings": "node --test tests/system-settings.test.cjs",
+    "test:tracking": "node --test tests/frame-overlays.test.cjs",
     "test:inspection-browser": "node tests/inspection-browser.cjs"
   },
   "dependencies": {

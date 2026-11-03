@@ -144,6 +144,9 @@ class PerceptionEngine:
         self._server_available = None  # None = 未检测，True/False = 检测结果
         self._model_info = "Remote (not connected)"
         self._server_error = ""
+        self._session = None
+        self._warmup = False
+        self._resources = None
 
         # 兼容旧代码的属性
         self._model_loaded = False
@@ -155,7 +158,7 @@ class PerceptionEngine:
     def _check_server(self) -> bool:
         """检查推理服务器是否可用"""
         try:
-            resp = requests.get(f"{self._server_url}/health", timeout=2.0)
+            resp = self._http().get(f"{self._server_url}/health", timeout=2.0)
             data = resp.json()
             status = data.get("status", "unknown")
             if resp.status_code == 200 and status in {"ok", "not_loaded", "loading"}:
@@ -163,6 +166,8 @@ class PerceptionEngine:
                 self._server_available = True
                 self._model_loaded = True
                 self._server_error = ""
+                self._warmup = status in {"not_loaded", "loading"}
+                self._resources = data.get("resources")
                 print(f"[Perception] Inference server connected: {self._model_info}")
                 return True
             self._server_error = data.get("detail") or (
@@ -176,6 +181,17 @@ class PerceptionEngine:
 
         self._server_available = False
         return False
+
+    def _http(self):
+        if self._session is None:
+            self._session = requests.Session()
+            self._session.trust_env = False
+        return self._session
+
+    def close(self):
+        if self._session is not None:
+            self._session.close()
+            self._session = None
 
     def load_model(self):
         """兼容旧接口：检查推理服务器"""
@@ -210,7 +226,8 @@ class PerceptionEngine:
                              run_inference: bool = True,
                              model_type: str = "2d",
                              video_path: str = "",
-                             device_id: str = "default") -> Dict:
+                             device_id: str = "default",
+                             tracking_low_confidence=None) -> Dict:
         """
         发送帧到推理服务器，返回检测结果。
         model_type: "2d" / "detection" → YOLO 2D 检测（默认）
@@ -224,9 +241,11 @@ class PerceptionEngine:
         if model_type == "3d":
             return self._process_frame_3d(image_bytes, video_path=video_path)
 
-        return self._process_frame_2d(image_bytes, device_id=device_id)
+        return self._process_frame_2d(image_bytes, device_id=device_id,
+                                      tracking_low_confidence=tracking_low_confidence)
 
-    def _process_frame_2d(self, image_bytes: bytes, device_id: str = "default") -> Dict:
+    def _process_frame_2d(self, image_bytes: bytes, device_id: str = "default",
+                          tracking_low_confidence=None) -> Dict:
         """调用统一二维推理服务并兼容新旧两版响应。"""
         from app.core.detection_settings import get_detection_profile
 
@@ -237,12 +256,15 @@ class PerceptionEngine:
                 "detections": [], "timestamp": time.time(),
                 "model": self._model_info, "task": "detection",
                 "schema_version": "1.0",
+                "status": "disabled",
             }
         class_thresholds = profile["class_thresholds"]
         request_threshold = min(
             class_thresholds.get(name, CONF_THRESHOLD)
             for name in inference_classes
         )
+        if tracking_low_confidence is not None:
+            request_threshold = min(request_threshold, float(tracking_low_confidence))
         self._ensure_server_checked()
 
         if not self._server_available:
@@ -256,13 +278,15 @@ class PerceptionEngine:
                     "detections": [],
                     "timestamp": time.time(),
                     "model": "Unavailable",
+                    "status": "unavailable",
                     "error": self._server_error or f"Inference server not reachable: {self._server_url}"
                 }
 
         try:
-            resp = requests.post(
+            resp = self._http().post(
                 f"{self._server_url}/detect/upload",
                 files={"file": ("frame.jpg", image_bytes, "image/jpeg")},
+                headers={"X-Weather-Realtime": "1"},
                 params={
                     "conf": request_threshold,
                     "classes": ",".join(inference_classes),
@@ -275,7 +299,10 @@ class PerceptionEngine:
                 except ValueError:
                     detail = resp.text
                 raise RuntimeError(f"Inference service returned {resp.status_code}: {detail}")
-            data = resp.json().get("data", resp.json())
+            body = resp.json()
+            data = body.get("data", body)
+            if not isinstance(data, dict) or not isinstance(data.get("detections"), list):
+                raise ValueError("Invalid detection response")
 
             coordinate_space = data.get("coordinate_space")
             image_meta = data.get("image") or {}
@@ -289,7 +316,10 @@ class PerceptionEngine:
                 score = float(d.get("score", d.get("conf", 0.0)))
                 if label not in inference_classes:
                     continue
-                if score < class_thresholds.get(label, CONF_THRESHOLD):
+                detection_threshold = class_thresholds.get(label, CONF_THRESHOLD)
+                candidate_threshold = (min(detection_threshold, float(tracking_low_confidence))
+                                       if tracking_low_confidence is not None else detection_threshold)
+                if score < candidate_threshold:
                     continue
                 if coordinate_space == "image_pixels":
                     # Ultralytics 已把框映射回提交图片的像素坐标。
@@ -308,14 +338,23 @@ class PerceptionEngine:
                     "class_id": d.get("class_id"),
                     "class_name": label,
                 }
+                if tracking_low_confidence is not None:
+                    # Weak candidates may maintain an existing ByteTrack ID,
+                    # but must not initialize new tracks below the user limit.
+                    detection["tracking_only"] = score < detection_threshold
                 # 任务特定字段为可选扩展；跟踪和规则引擎只依赖公共字段。
                 for optional_field in ("segmentation", "bbox_2d", "bbox_3d", "alpha"):
                     if optional_field in d:
                         detection[optional_field] = d[optional_field]
                 detections.append(detection)
 
+            warmup, self._warmup = self._warmup, False
+            self._resources = data.get("resources", self._resources)
             return {
                 "detections": detections,
+                "status": "ok",
+                "warmup": warmup,
+                "resources": self._resources,
                 "timestamp": time.time(),
                 "model": data.get("model", self._model_info),
                 "task": data.get("task", "detection"),
@@ -325,11 +364,11 @@ class PerceptionEngine:
 
         except requests.Timeout:
             print(f"[Perception] 2D inference timeout after {self._timeout}s")
-            return {"detections": [], "timestamp": time.time(), "model": "Timeout"}
+            return {"detections": [], "timestamp": time.time(), "model": "Timeout", "status": "timeout"}
         except Exception as e:
             print(f"[Perception] 2D inference error: {e}")
             self._server_available = None
-            return {"detections": [], "timestamp": time.time(), "model": "Error", "error": str(e)}
+            return {"detections": [], "timestamp": time.time(), "model": "Error", "status": "error", "error": str(e)}
 
     def _process_frame_3d(self, image_bytes: bytes, video_path: str = "") -> Dict:
         """3D MonoDINO 检测，根据 video_path 自动查找对应相机内参"""
