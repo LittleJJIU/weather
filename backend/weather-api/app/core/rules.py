@@ -372,7 +372,12 @@ class AnomalyDetector:
         self._expire_inactive_violations(timestamp)
 
         if time.time() - self.last_cleanup > 10:
-            self.tracks = {k:v for k,v in self.tracks.items() if k in current_ids}
+            # Cleanup must tolerate the same short observation gaps as the
+            # tracker. A one-frame miss on the cleanup tick must not erase
+            # the ID's parking/direction/flow history.
+            self.tracks = {k: v for k, v in self.tracks.items() if k in current_ids or (
+                v.get('history') and 0 <= timestamp-v['history'][-1][0] <= self.parking_gap_reset_seconds
+            )}
             self.last_cleanup = time.time()
             
         # 5. Update Aggregation Window

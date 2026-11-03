@@ -314,6 +314,91 @@
           </div>
         </div>
 
+        <div v-if="currentTab === 'scheduling'" class="s-section fade-in">
+          <div class="section-title">多摄像头自动调度</div>
+          <div class="switch-row">
+            <div class="sw-info">
+              <div class="sw-label">自动估算处理能力</div>
+              <div class="sw-desc">根据实际检测耗时分配每秒处理帧数，无需填写显存或总 FPS。预览和录像继续独立运行。</div>
+            </div>
+            <el-switch v-model="scheduling.automatic" :disabled="!schedulingLoaded" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <el-checkbox v-model="schedulingLimitEnabled" :disabled="!scheduling.automatic || !schedulingLoaded">限制总检测 FPS</el-checkbox>
+              <div class="fg-hint">所有二维摄像头合计的处理上限；不是显存大小。</div>
+              <el-input-number v-model="scheduling.total_fps_limit" :min="0.25" :max="120" :step="1"
+                :disabled="!schedulingLoaded || (scheduling.automatic && !schedulingLimitEnabled)" class="sci-fi-number full-width" />
+            </div>
+            <div class="form-group">
+              <div class="fg-label">结果有效时长 (秒)</div>
+              <div class="fg-hint">过期结果不用于统计与告警。</div>
+              <el-input-number v-model="scheduling.max_frame_age_seconds" :min="0.5" :max="10" :step="0.5"
+                :disabled="!schedulingLoaded" class="sci-fi-number full-width" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <div class="fg-label">默认基准检测 FPS</div>
+              <el-input-number v-model="scheduling.min_fps" :min="0.25" :max="30" :step="0.25" :disabled="!schedulingLoaded" class="sci-fi-number full-width" />
+            </div>
+            <div class="form-group">
+              <div class="fg-label">默认单路检测上限</div>
+              <el-checkbox v-model="schedulingSourceRate" :disabled="!schedulingLoaded">自动跟随视频帧率</el-checkbox>
+              <el-input-number v-if="!schedulingSourceRate" v-model="scheduling.target_fps" :min="0.25" :max="60" :step="0.25" :disabled="!schedulingLoaded" class="sci-fi-number full-width" />
+              <div v-else class="fg-hint">按视频帧率和实际可用处理能力分配。</div>
+            </div>
+          </div>
+          <div class="fg-hint">基准频率是分配目标。算力不足时会标记降级，计数、逆行等任务的采样频率仍需结合现场视频校准。</div>
+          <div class="threshold-section">
+            <div class="ts-header">摄像头独立策略</div>
+            <el-select v-model="schedulingDeviceId" placeholder="选择摄像头" class="sci-fi-select">
+              <el-option v-for="device in detectionDevices" :key="device.id" :value="String(device.id)" :label="device.name" />
+            </el-select>
+            <el-checkbox v-model="schedulingOverrideEnabled" :disabled="!schedulingDeviceId || !schedulingLoaded">独立配置（关闭时继承默认值）</el-checkbox>
+            <div class="form-row">
+              <div class="form-group"><div class="fg-label">基准 FPS</div>
+                <el-input-number v-model="schedulingCamera.min_fps" :min="0.25" :max="30" :step="0.25" :disabled="!schedulingOverrideEnabled" class="sci-fi-number full-width" /></div>
+              <div class="form-group"><div class="fg-label">检测上限 FPS</div>
+                <el-checkbox v-model="schedulingCameraSourceRate" :disabled="!schedulingOverrideEnabled">跟随视频帧率</el-checkbox>
+                <el-input-number v-if="!schedulingCameraSourceRate" :key="String(schedulingOverrideEnabled)" v-model="schedulingCamera.target_fps" :min="0.25" :max="60" :step="0.25" :disabled="!schedulingOverrideEnabled" class="sci-fi-number full-width" />
+                <div v-else class="fg-hint">使用来源帧率作为检测上限。</div></div>
+              <div class="form-group"><div class="fg-label">剩余能力分配权重</div>
+                <el-input-number v-model="schedulingCamera.weight" :min="1" :max="5" :disabled="!schedulingOverrideEnabled" class="sci-fi-number full-width" /></div>
+            </div>
+          </div>
+          <div v-if="schedulingError" class="scheduling-error">{{ schedulingError }}</div>
+          <div v-if="schedulerStatus" class="threshold-section">
+            <div class="ts-header">调度运行状态（每 2 秒刷新）</div>
+            <div class="scheduling-summary">
+              <span>有效摄像头 {{ schedulerStatus.active_cameras }}</span>
+              <span>当前预算 {{ schedulerStatus.effective_total_fps }} FPS</span>
+              <span>已分配 {{ schedulerStatus.allocated_total_fps }} FPS</span>
+              <span v-if="schedulerStatus.resources?.device">推理设备 {{ schedulerStatus.resources.device }}</span>
+              <span>{{ schedulerStatus.capacity_ready ? '已获得耗时样本' : '正在采集耗时样本' }}</span>
+              <span v-if="schedulerStatus.retry_after_seconds">服务退避 {{ schedulerStatus.retry_after_seconds }} 秒</span>
+            </div>
+            <div v-if="schedulerStatus.resources?.available" class="fg-hint">
+              <span v-for="gpu in schedulerStatus.resources.gpus" :key="gpu.index">
+                GPU {{ gpu.index }}：利用率 {{ gpu.utilization_percent }}%，可用显存 {{ Math.round(gpu.free_mb) }} MB；
+              </span>
+            </div>
+            <div v-else class="fg-hint">驱动指标暂不可用，仍可依据检测耗时自动调度。</div>
+            <div class="scheduling-table-wrap">
+              <table class="scheduling-table">
+                <thead><tr><th>摄像头</th><th>状态</th><th>分配 FPS</th><th>预览 FPS</th><th>检测 FPS</th><th>延迟 ms</th><th>失败 / 过期</th></tr></thead>
+                <tbody><tr v-for="camera in schedulerStatus.cameras" :key="camera.camera_id">
+                  <td>{{ camera.name }}</td>
+                  <td>{{ camera.degraded ? '采样降级' : !camera.active ? '未参与' : schedulingStatusText[camera.status] || camera.status }}</td>
+                  <td>{{ camera.target_fps }}</td><td>{{ camera.preview_fps ?? '—' }}</td><td>{{ camera.actual_fps }}</td><td>{{ camera.latency_ms }}</td>
+                  <td>{{ camera.errors }} / {{ camera.expired_frames }}</td>
+                </tr></tbody>
+              </table>
+            </div>
+            <div class="fg-hint">预览为后端生成帧率，检测为成功且未过期的结果帧率，按最近 10 秒统计，启动初期逐步累积。浏览器或网络较慢时仅发送较新的画面。</div>
+          </div>
+        </div>
+
         <!-- ================ 显示与图形 ================ -->
         <div v-if="currentTab === 'display'" class="s-section fade-in">
           <div class="section-title">视觉效果配置</div>
@@ -415,8 +500,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, onMounted } from 'vue';
-import axios from 'axios';
+import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue';
+import request from '../utils/request';
 import { ElMessage } from 'element-plus';
 
 /* ─── Tab Navigation ─── */
@@ -425,10 +510,138 @@ const tabs = [
   { id: 'general',  label: '通用设置',   icon: 'el-icon-setting' },
   { id: 'anomaly',  label: '异常检测',   icon: 'el-icon-warning-outline' },
   { id: 'detection', label: '2D 检测',    icon: 'el-icon-view' },
+  { id: 'scheduling', label: '摄像头调度', icon: 'el-icon-video-camera' },
   { id: 'display',  label: '显示与图形', icon: 'el-icon-monitor' },
   { id: 'network',  label: '网络状态',   icon: 'el-icon-connection' },
   { id: 'account',  label: '账户管理',   icon: 'el-icon-user' },
 ];
+
+interface CameraSchedulingPolicy { min_fps: number; target_fps: number | undefined; weight: number }
+interface SchedulingPolicy extends CameraSchedulingPolicy {
+  policy_version: number;
+  automatic: boolean;
+  total_fps_limit: number | undefined;
+  max_frame_age_seconds: number;
+  cameras: Record<string, CameraSchedulingPolicy>;
+}
+const defaultScheduling = (): SchedulingPolicy => ({
+  policy_version: 2, automatic: true, total_fps_limit: undefined, min_fps: 2, target_fps: undefined, weight: 1,
+  max_frame_age_seconds: 2, cameras: {},
+});
+const scheduling = reactive<SchedulingPolicy>(defaultScheduling());
+const schedulingLoaded = ref(false);
+const schedulingLimitEnabled = ref(false);
+const schedulerStatus = ref<any>(null);
+const schedulingConfigError = ref('');
+const schedulingStatusError = ref('');
+const schedulingError = computed(() => schedulingConfigError.value || schedulingStatusError.value);
+const schedulingDeviceId = ref('');
+const schedulingStatusText: Record<string, string> = {
+  ok: '正常', running: '检测中', waiting: '等待', error: '失败', timeout: '超时',
+  unavailable: '服务不可用', stale: '数据过期', disabled: '未启用',
+};
+const schedulingOverrideEnabled = computed({
+  get: () => Boolean(schedulingDeviceId.value && scheduling.cameras[schedulingDeviceId.value]),
+  set: (enabled: boolean) => {
+    if (!schedulingDeviceId.value) return;
+    if (enabled) scheduling.cameras[schedulingDeviceId.value] = {
+      min_fps: scheduling.min_fps, target_fps: scheduling.target_fps, weight: 1,
+    };
+    else delete scheduling.cameras[schedulingDeviceId.value];
+  },
+});
+const schedulingCamera = computed(() => scheduling.cameras[schedulingDeviceId.value] || scheduling);
+const schedulingSourceRate = computed({
+  get: () => scheduling.target_fps == null,
+  set: (enabled: boolean) => { scheduling.target_fps = enabled ? undefined : Math.max(8, scheduling.min_fps); },
+});
+const schedulingCameraSourceRate = computed({
+  get: () => schedulingCamera.value.target_fps == null,
+  set: (enabled: boolean) => {
+    if (schedulingOverrideEnabled.value) schedulingCamera.value.target_fps = enabled ? undefined : Math.max(8, schedulingCamera.value.min_fps);
+  },
+});
+watch(() => scheduling.automatic, automatic => {
+  if (!automatic) {
+    schedulingLimitEnabled.value = true;
+    scheduling.total_fps_limit ??= 12;
+  }
+});
+watch(schedulingLimitEnabled, enabled => {
+  if (enabled && scheduling.total_fps_limit == null) scheduling.total_fps_limit = 12;
+});
+let schedulingTimer: ReturnType<typeof setInterval> | undefined;
+let schedulingDisposed = false;
+let schedulingStatusLoading = false;
+function stopSchedulingPolling() {
+  if (schedulingTimer) { clearInterval(schedulingTimer); schedulingTimer = undefined; }
+}
+function schedulingFailure(error: any, target: '配置' | '状态') {
+  const status = error?.response?.status;
+  if (status === 401 || status === 403 || error?.code === 'ERR_CANCELED') {
+    stopSchedulingPolling();
+    schedulingLoaded.value = false;
+    schedulerStatus.value = null;
+  }
+  if (status === 401 || error?.code === 'ERR_CANCELED') return '登录已失效，请重新登录后查看摄像头调度。';
+  if (status === 403) return '摄像头调度需要管理员权限，请使用管理员账号。';
+  return `无法读取调度${target}，请检查后端连接。`;
+}
+async function refreshSchedulingStatus() {
+  if (schedulingStatusLoading || schedulingDisposed) return;
+  schedulingStatusLoading = true;
+  try {
+    const response = await request.get<any, any>('/api/v1/settings/scheduling/status');
+    if (!schedulingDisposed) { schedulerStatus.value = response; schedulingStatusError.value = ''; }
+  } catch (error: any) {
+    if (!schedulingDisposed) schedulingStatusError.value = schedulingFailure(error, '状态');
+  } finally { schedulingStatusLoading = false; }
+}
+async function loadScheduling() {
+  try {
+    const response = await request.get<any, any>('/api/v1/settings/scheduling');
+    if (schedulingDisposed) return;
+    Object.assign(scheduling, response, {
+      total_fps_limit: response.total_fps_limit ?? undefined,
+      target_fps: response.target_fps ?? undefined,
+      cameras: Object.fromEntries(Object.entries(response.cameras || {}).map(([id, value]: [string, any]) =>
+        [id, { ...value, target_fps: value.target_fps ?? undefined }])),
+    });
+    schedulingLimitEnabled.value = response.total_fps_limit != null;
+    schedulingLoaded.value = true;
+    schedulingConfigError.value = '';
+  } catch (error: any) { if (!schedulingDisposed) schedulingConfigError.value = schedulingFailure(error, '配置'); }
+}
+async function saveScheduling() {
+  if (!schedulingLoaded.value) { ElMessage.error('请先成功加载调度配置'); return false; }
+  try {
+    await request.put<any, any>('/api/v1/settings/scheduling', {
+      ...scheduling,
+      total_fps_limit: schedulingLimitEnabled.value ? scheduling.total_fps_limit ?? null : null,
+    });
+    await refreshSchedulingStatus();
+    return true;
+  } catch (error: any) {
+    if (error?.response?.status === 401 || error?.response?.status === 403) {
+      schedulingConfigError.value = schedulingFailure(error, '配置');
+    }
+    const detail = error?.response?.data?.detail;
+    ElMessage.error(typeof detail === 'string' ? detail : '请检查基准频率、目标频率和总上限，配置未保存');
+    return false;
+  }
+}
+watch(currentTab, tab => {
+  stopSchedulingPolling();
+  if (tab === 'scheduling') {
+    if (!schedulingLoaded.value) void loadScheduling();
+    void refreshSchedulingStatus();
+    schedulingTimer = setInterval(refreshSchedulingStatus, 2000);
+  }
+});
+onUnmounted(() => {
+  schedulingDisposed = true;
+  stopSchedulingPolling();
+});
 
 /* ─── General Config (localStorage) ─── */
 const defaultConfig = {
@@ -469,8 +682,8 @@ const anomalyLoaded = ref(false);
 
 async function loadAnomalyConfig() {
   try {
-    const res = await axios.get('/api/v1/settings/anomaly');
-    Object.assign(anomaly, res.data);
+    const res = await request.get<any, any>('/api/v1/settings/anomaly');
+    Object.assign(anomaly, res);
     anomalyLoaded.value = true;
   } catch (e) {
     console.warn('[Settings] 加载异常检测配置失败', e);
@@ -479,8 +692,8 @@ async function loadAnomalyConfig() {
 
 async function saveAnomalyConfig() {
   try {
-    const res = await axios.put('/api/v1/settings/anomaly', { ...anomaly });
-    Object.assign(anomaly, res.data);
+    const res = await request.put<any, any>('/api/v1/settings/anomaly', { ...anomaly });
+    Object.assign(anomaly, res);
     return true;
   } catch (e: any) {
     console.error('[Settings] 保存异常检测配置失败', e);
@@ -554,18 +767,18 @@ const detectionControlsDisabled = computed(
 async function loadDetectionConfig() {
   try {
     const [settingsRes, devicesRes] = await Promise.all([
-      axios.get('/api/v1/settings/detection'),
-      axios.get('/api/v1/devices/'),
+      request.get<any, any>('/api/v1/settings/detection'),
+      request.get<any, any>('/api/v1/devices/'),
     ]);
-    detectionCatalog.value = settingsRes.data.catalog || [];
-    defaultDetectionProfile.value = cloneProfile(settingsRes.data.default_profile);
-    globalDetectionProfile.value = cloneProfile(settingsRes.data.global_profile);
+    detectionCatalog.value = settingsRes.catalog || [];
+    defaultDetectionProfile.value = cloneProfile(settingsRes.default_profile);
+    globalDetectionProfile.value = cloneProfile(settingsRes.global_profile);
     deviceOverrides.value = Object.fromEntries(
-      Object.entries(settingsRes.data.device_overrides || {}).map(
+      Object.entries(settingsRes.device_overrides || {}).map(
         ([key, value]) => [key, cloneProfile(value as DetectionProfile)],
       ),
     );
-    detectionDevices.value = devicesRes.data || [];
+    detectionDevices.value = devicesRes || [];
     detectionLoaded.value = true;
   } catch (e) {
     console.error('[Settings] 加载2D检测配置失败', e);
@@ -575,13 +788,13 @@ async function loadDetectionConfig() {
 
 async function saveDetectionConfig() {
   try {
-    const res = await axios.put('/api/v1/settings/detection', {
+    const res = await request.put<any, any>('/api/v1/settings/detection', {
       global_profile: globalDetectionProfile.value,
       device_overrides: deviceOverrides.value,
     });
-    globalDetectionProfile.value = cloneProfile(res.data.global_profile);
+    globalDetectionProfile.value = cloneProfile(res.global_profile);
     deviceOverrides.value = Object.fromEntries(
-      Object.entries(res.data.device_overrides || {}).map(
+      Object.entries(res.device_overrides || {}).map(
         ([key, value]) => [key, cloneProfile(value as DetectionProfile)],
       ),
     );
@@ -622,13 +835,13 @@ async function checkNetwork() {
   netStatus.detail = '检测中...';
   try {
     const t0 = performance.now();
-    const res = await axios.get('/api/v1/health');
+    const res = await request.get<any, any>('/api/v1/health');
     const latency = Math.round(performance.now() - t0);
     netStatus.ok = true;
     netStatus.detail = `延迟: ${latency}ms`;
-    if (res.data) {
-      netStatus.inferenceUrl = res.data.inference_url || '—';
-      netStatus.monodinoUrl = res.data.monodino_url || '—';
+    if (res) {
+      netStatus.inferenceUrl = res.inference_url || '—';
+      netStatus.monodinoUrl = res.monodino_url || '—';
     }
   } catch {
     netStatus.ok = false;
@@ -644,11 +857,9 @@ async function loadAccountInfo() {
   try {
     const token = localStorage.getItem('token');
     if (!token) return;
-    const res = await axios.get('/api/v1/auth/me', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    accountInfo.username = res.data.username;
-    accountInfo.role = res.data.role;
+    const res = await request.get<any, any>('/api/v1/auth/me');
+    accountInfo.username = res.username;
+    accountInfo.role = res.role;
   } catch { /* not logged in */ }
 }
 
@@ -658,12 +869,9 @@ async function changePassword() {
   if (pwdForm.newPwd.length < 6) return ElMessage.warning('密码长度不能少于 6 位');
 
   try {
-    const token = localStorage.getItem('token');
-    await axios.put('/api/v1/auth/password', {
+    await request.put<any, any>('/api/v1/auth/password', {
       old_password: pwdForm.oldPwd,
       new_password: pwdForm.newPwd,
-    }, {
-      headers: { Authorization: `Bearer ${token}` },
     });
     ElMessage.success('密码修改成功');
     pwdForm.oldPwd = '';
@@ -680,6 +888,10 @@ const saving = ref(false);
 async function saveConfig() {
   saving.value = true;
   try {
+    if (currentTab.value === 'scheduling') {
+      if (await saveScheduling()) ElMessage.success('调度配置已保存，即时生效');
+      return;
+    }
     // Save local config
     localStorage.setItem('meta_sys_config', JSON.stringify(config));
     if (config.opacity < 100) {
@@ -704,6 +916,13 @@ async function saveConfig() {
 }
 
 function resetConfig() {
+  if (currentTab.value === 'scheduling') {
+    if (!schedulingLoaded.value) return;
+    Object.assign(scheduling, defaultScheduling());
+    schedulingLimitEnabled.value = false;
+    ElMessage.info('已恢复自动调度默认值，点击保存生效');
+    return;
+  }
   if (currentTab.value === 'detection') {
     if (detectionScope.value === 'global') {
       globalDetectionProfile.value = cloneProfile(defaultDetectionProfile.value);
@@ -737,6 +956,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.scheduling-summary { display: flex; flex-wrap: wrap; gap: 12px 22px; color: #cbd5e1; margin-bottom: 14px; }
+.scheduling-error { color: #fbbf24; margin: 16px 0; }
+.scheduling-table-wrap { overflow-x: auto; }
+.scheduling-table { width: 100%; border-collapse: collapse; color: #cbd5e1; margin: 12px 0; font-size: .85rem; }
+.scheduling-table th, .scheduling-table td { padding: 10px; border-bottom: 1px solid #334155; text-align: left; white-space: nowrap; }
 .settings-container {
   width: 100%;
   height: 100%;

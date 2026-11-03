@@ -86,6 +86,7 @@
                   v-if="cam.frameData"
                   :src="cam.paused ? cam.pausedFrame : cam.frameData"
                   class="vg-video"
+                  @load="paintCameraOverlay(idx, $event.target as HTMLImageElement)"
                 />
                 <div v-else class="vg-placeholder">
                     WAITING FOR STREAM... <br>
@@ -403,6 +404,7 @@ import * as echarts from 'echarts';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 import { VIOLATION_TYPES, violationValues } from '../constants/trafficEvents';
+import { FrameOverlays, passesDetectionThreshold } from '../utils/frameOverlays';
 
 // --- State ---
 const pendingCount = ref(0);
@@ -414,6 +416,7 @@ const router = useRouter();
 
 // Overlay Canvas Refs
 const overlayCanvases = ref<HTMLCanvasElement[]>([]);
+const frameOverlays = new FrameOverlays();
 const setOverlayRef = (el: any, idx: number) => {
     if (el) overlayCanvases.value[idx] = el;
 };
@@ -468,6 +471,7 @@ const trendChartRef = ref(null);
 const radarChartRef = ref(null);
 let trendChart: any = null;
 let radarChart: any = null;
+let lastRadarUpdate = 0;
 
 const devices = ref<any[]>([]);
 
@@ -480,6 +484,7 @@ interface CameraMetricSnapshot {
     congestion: number;
     flowScope: 'camera' | 'system';
     analyticsConfigured: boolean;
+    dataStatus: string;
     updatedAt: number;
 }
 
@@ -493,7 +498,7 @@ const translateTrafficState = (value: unknown) => {
 };
 
 const isFreshSnapshot = (snapshot?: CameraMetricSnapshot) => Boolean(
-    snapshot && statsClock.value - snapshot.updatedAt <= 10000
+    snapshot && snapshot.dataStatus === 'ok' && statsClock.value - snapshot.updatedAt <= 10000
 );
 
 const selectedMetricDevice = computed(() => devices.value.find(
@@ -921,6 +926,7 @@ const strategies = [
 let strategyIdx = 0;
 
 const clearDetectionOverlays = () => {
+    frameOverlays.clear();
     overlayCanvases.value.forEach((canvas) => {
         const ctx = canvas?.getContext('2d');
         if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -1008,6 +1014,7 @@ const normalizeCameraStats = (stats: any, timestamp?: number): CameraMetricSnaps
     congestion: Number(stats?.congestion) || 0,
     flowScope: stats?.flow_scope === 'system' ? 'system' : 'camera',
     analyticsConfigured: stats?.analytics_configured !== false,
+    dataStatus: stats?.data_status || 'ok',
     updatedAt: timestamp ? timestamp * 1000 : Date.now(),
 });
 
@@ -1051,18 +1058,11 @@ const handleDetectionUpdate = (data: any) => {
 
     // 1. Update video frame (skip if paused)
     if (data.image && !cam.paused) {
+        frameOverlays.remember(cam.id, data);
         camFeeds.value[idx] = { ...cam, frameData: data.image };
-    }
-
-    // 2. Draw detection overlays on canvas
-    if (data.detections_updated !== false && Array.isArray(data.detections)) {
-        drawDetectionsOverlay(
-            idx,
-            data.detections,
-            data.detection_settings,
-            Number(data.image_width) || 640,
-            Number(data.image_height) || 360,
-        );
+        // Identical encoded images may not produce another DOM load event.
+        const image = overlayCanvases.value[idx]?.parentElement?.querySelector('img.vg-video') as HTMLImageElement;
+        if (image?.complete && image.currentSrc === data.image) paintCameraOverlay(idx, image);
     }
 
     // 3. Update per-camera stats
@@ -1075,7 +1075,9 @@ const handleDetectionUpdate = (data: any) => {
         };
 
         // 4. Update radar chart (4 violation types)
-        if (data.stats.violations && radarChart) {
+        const radarNow = performance.now();
+        if (data.stats.violations && radarChart && radarNow - lastRadarUpdate >= 250) {
+            lastRadarUpdate = radarNow;
             const v = data.stats.violations;
             const dataValues = violationValues(v);
             const maxVal = Math.max(...dataValues, 10);
@@ -1090,6 +1092,14 @@ const handleDetectionUpdate = (data: any) => {
     }
 
 };
+
+function paintCameraOverlay(idx: number, image: HTMLImageElement) {
+    const cam = camFeeds.value[idx];
+    if (!cam) return;
+    const frame = frameOverlays.get(cam.id, image.currentSrc || image.src);
+    drawDetectionsOverlay(idx, frame?.detections || [], frame?.detection_settings,
+        Number(frame?.image_width) || 640, Number(frame?.image_height) || 360);
+}
 
 // [Scheme B] Helper to Draw Detections
 const drawDetectionsOverlay = (
@@ -1148,7 +1158,7 @@ const drawDetectionsOverlay = (
 
         if (profile?.visible_classes && !profile.visible_classes.includes(cls)) return;
         const threshold = Number(profile?.class_thresholds?.[cls] ?? 0);
-        if (score < threshold) return;
+        if (!passesDetectionThreshold(det, score, threshold)) return;
 
         const labelParts: string[] = [];
         if (profile?.show_labels !== false) labelParts.push(String(cls));
@@ -1182,6 +1192,7 @@ const drawDetectionsOverlay = (
 
 onUnmounted(() => { // Clean up
   componentDisposed = true;
+  frameOverlays.clear();
   if(statsInterval) clearInterval(statsInterval);
   if(chartUpdateInterval) clearInterval(chartUpdateInterval);
   if(wsReconnectTimer) clearTimeout(wsReconnectTimer);

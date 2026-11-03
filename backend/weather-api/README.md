@@ -31,3 +31,7 @@ Inspection's phase-one OpenAI tool loop is in `app/services/inspection_agent/`.
 Its only tool reads authorized crack alarms from Spring Boot. See the
 [experiment report](../../docs/experiments/inspection-agent-phase1.md) for the
 schema, time defaults, role settings, traces, tests, and live integration status.
+
+## 多摄像头自动调度
+
+二维摄像头自动共享推理能力，无需手动填写显存或总 FPS。在系统设置的“摄像头调度”查看预算、各路实际 FPS 和可选策略。更新后同时重启主后端与 YOLO 服务，详见 [调度说明](../../docs/camera-scheduling.md)。

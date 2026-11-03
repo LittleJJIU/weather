@@ -138,6 +138,11 @@ async def delete_device(device_id: str, db: Session = Depends(get_db)):
     except Exception as exc:
         print(f"[Devices] Detection settings cleanup for {device_id} failed: {exc}")
     try:
+        from app.core.scheduling_settings import remove_scheduling_override
+        remove_scheduling_override(device_id)
+    except Exception:
+        print(f"[Devices] Scheduling settings cleanup for {device_id} failed")
+    try:
         from app.core.camera_rules import remove_camera_rules
         remove_camera_rules(device_id)
     except Exception as exc:
