@@ -16,6 +16,7 @@ const props = withDefaults(defineProps<{
   draft: string
   ready: boolean
   storageNotice: string
+  storageNoticeDismissible?: boolean
   modelStatus?: string
   remote: boolean
   sending: boolean
@@ -24,7 +25,15 @@ const props = withDefaults(defineProps<{
   refreshEnabled?: boolean
   connected?: boolean
   error?: string
-}>(), { sendEnabled: true, refreshEnabled: false })
+  serverHistory?: boolean
+  hasMoreConversations?: boolean
+  hasMoreMessages?: boolean
+  loadingHistory?: boolean
+  loadingList?: boolean
+  retryEnabled?: boolean
+  sendBlocked?: boolean
+  refreshLabel?: string
+}>(), { sendEnabled: true, refreshEnabled: false, retryEnabled: undefined })
 const emit = defineEmits<{
   (event: 'new-conversation'): void
   (event: 'select', id: string): void
@@ -34,8 +43,12 @@ const emit = defineEmits<{
   (event: 'send'): void
   (event: 'retry', id: string): void
   (event: 'refresh'): void
+  (event: 'load-more'): void
+  (event: 'load-older'): void
+  (event: 'dismiss-storage-notice'): void
 }>()
-const canSubmit = computed(() => props.ready && props.sendEnabled && !props.sending)
+const canSubmit = computed(() => props.ready && props.sendEnabled && !props.sending && !props.sendBlocked)
+const canRetry = computed(() => props.ready && (props.retryEnabled ?? props.sendEnabled) && !props.sending)
 const collapsed = ref(window.matchMedia('(max-width: 900px)').matches)
 const composer = ref<InstanceType<typeof AgentComposer>>()
 function closeOnSmallScreen() {
@@ -44,7 +57,7 @@ function closeOnSmallScreen() {
 function select(id: string) { emit('select', id); closeOnSmallScreen() }
 function newConversation() { emit('new-conversation'); closeOnSmallScreen() }
 function send() { if (canSubmit.value) emit('send') }
-function retry(id: string) { if (props.remote && canSubmit.value) emit('retry', id) }
+function retry(id: string) { if (props.remote && canRetry.value) emit('retry', id) }
 function refresh() { if (props.ready && !props.sending) emit('refresh') }
 async function rename(conversation: AgentConversation) {
   const workspace = props.config.workspace
@@ -74,6 +87,7 @@ async function remove(conversation: AgentConversation) {
   <section class="agent-workbench" :aria-label="config.title">
     <button v-if="!collapsed" class="sidebar-scrim" aria-label="关闭会话侧边栏" @click="collapsed = true"></button>
     <AgentSidebar v-if="!collapsed" :label="config.label" :conversations="conversations" :current-id="currentId" :ready="ready"
+      :server-history="serverHistory" :has-more="hasMoreConversations" :loading="loadingList" @load-more="emit('load-more')"
       @new-conversation="newConversation" @select="select" @rename="rename" @delete="remove" />
     <div class="workbench-main">
       <header class="workbench-header">
@@ -85,15 +99,20 @@ async function remove(conversation: AgentConversation) {
         <span v-if="modelStatus" class="model-status" :class="{ connected }" :title="modelStatus"><span></span>{{ modelStatus }}</span>
       </header>
       <div class="session-heading"><ChatDotRound /><span>{{ conversation?.title || '新对话' }}</span></div>
-      <p v-if="!ready" class="workbench-notice" role="status">正在恢复当前用户的本地会话…</p>
-      <p v-if="storageNotice" class="workbench-notice warning" role="status">{{ storageNotice }}</p>
+      <p v-if="!ready" class="workbench-notice" role="status">{{ serverHistory ? '正在读取当前用户的服务器会话…' : '正在恢复当前用户的本地会话…' }}</p>
+      <p v-if="storageNotice" class="workbench-notice warning" role="status">
+        {{ storageNotice }}
+        <button v-if="storageNoticeDismissible" type="button" class="retry-service" @click="emit('dismiss-storage-notice')">不再提醒</button>
+      </p>
       <p v-if="error" class="workbench-notice warning" role="alert">
         {{ error }}
-        <button v-if="refreshEnabled" class="retry-service" :disabled="!ready || sending" @click="refresh">重新检查服务</button>
+        <button v-if="refreshEnabled" class="retry-service" :disabled="!ready || sending" @click="refresh">{{ refreshLabel || '重新检查服务' }}</button>
       </p>
-      <AgentChat :config="config" :conversation="conversation" :ready="ready" :retry-enabled="remote && canSubmit"
+      <AgentChat :config="config" :conversation="conversation" :ready="ready" :retry-enabled="remote && canRetry"
+        :has-more="hasMoreMessages" :loading-history="loadingHistory" @load-older="emit('load-older')"
         @retry="retry" @suggestion="composer?.fillPrompt($event)" />
       <AgentComposer ref="composer" :model-value="draft" :ready="ready && sendEnabled" :attachment-label="config.attachmentLabel"
+        :submit-disabled="sendBlocked"
         :remote="remote" :sending="sending" :placeholder="placeholder"
         @update:model-value="emit('update:draft', $event)" @send="send" />
     </div>

@@ -7,8 +7,9 @@ const { buildSync, build } = require('esbuild')
 const fs = require('node:fs')
 const localRequire = createRequire(path.resolve(__dirname, '../package.json'))
 const axios = localRequire('axios')
+const { InspectionServer, TOKEN1, TOKEN2 } = require('./inspection-server-fixture.cjs')
 
-let storage, calls, chatHandler, inspectionHandler, statusEnabled, identityFails, pinia
+let storage, calls, chatHandler, inspectionHandler, statusEnabled, identityFails, pinia, server
 global.window = { location: { pathname: '/agent/traffic', search: '', hash: '', replace() {} }, matchMedia: () => ({ matches: false }) }
 global.localStorage = {
   getItem: key => storage.get(key) ?? null,
@@ -21,7 +22,7 @@ axios.defaults.adapter = async config => {
   calls.push(config)
   if (config.url === '/api/v1/auth/me') {
     if (identityFails) throw { response: { status: 503 } }
-    const id = config.headers.Authorization === 'Bearer token-2' ? 2 : 1
+    const id = server.owner(config)
     return response(config, { id, username: `user-${id}`, role: 'admin' })
   }
   if (config.url === '/api/v1/agent/status') return response(config, {
@@ -29,7 +30,11 @@ axios.defaults.adapter = async config => {
     maxMessageChars: 4000, toolsEnabled: true, status: statusEnabled ? 'configured' : 'disabled',
   })
   if (config.url === '/api/v1/agent/chat') return chatHandler(config, JSON.parse(config.data))
-  if (config.url === '/api/v1/agent/inspection/chat') return inspectionHandler(config, JSON.parse(config.data))
+  if (config.url.startsWith('/api/v1/agent/inspection/conversations')) return server.handle(config)
+  if (config.url === '/api/v1/agent/inspection/chat') {
+    const body = JSON.parse(config.data), result = await inspectionHandler(config, body)
+    return response(config, server.commit(config, body, result.data))
+  }
   throw new Error('Unexpected URL: ' + config.url)
 }
 
@@ -53,8 +58,9 @@ function successful(config, body) {
 const turn = () => new Promise(resolve => setImmediate(resolve))
 
 beforeEach(() => {
-  storage = new Map([['token', 'token-1']])
+  storage = new Map([['token', TOKEN1]])
   calls = []
+  server = new InspectionServer()
   statusEnabled = true
   identityFails = false
   chatHandler = successful
@@ -76,7 +82,7 @@ test('Traffic sends only to Weather with its own timeout and bounded conversatio
   const chats = calls.filter(c => c.url === '/api/v1/agent/chat')
   assert.equal(chats.length, 2)
   assert.equal(chats[0].timeout, 310000)
-  assert.equal(chats[0].headers.Authorization, 'Bearer token-1')
+  assert.equal(chats[0].headers.Authorization, 'Bearer ' + TOKEN1)
   const second = JSON.parse(chats[1].data)
   assert.deepEqual(second.history.map(m => m.role), ['user', 'assistant'])
   assert.equal(second.conversationId, 'server-conversation')
@@ -94,7 +100,7 @@ test('upstream failure keeps login and manual retry reuses the same request id',
   assert.equal(store.currentConversation.messages.length, 1)
   const failed = store.currentConversation.messages[0]
   assert.equal(failed.status, 'error')
-  assert.equal(localStorage.getItem('token'), 'token-1')
+  assert.equal(localStorage.getItem('token'), TOKEN1)
   assert.equal(calls.filter(c => c.url.endsWith('/chat')).length, 1)
   chatHandler = successful
   await store.retryMessage(failed.id)
@@ -128,8 +134,8 @@ test('switching login during a request cannot persist a reply into the next user
   const pending = store.sendMessage()
   await turn()
   const auth = useAuthStore()
-  localStorage.setItem('token', 'token-2')
-  auth.token = 'token-2'
+  localStorage.setItem('token', TOKEN2)
+  auth.token = TOKEN2
   assert.equal(store.userId, null) // Stale auth.user is not a verified identity.
   await store.initialize()
   assert.equal(store.userId, '2')
@@ -153,13 +159,14 @@ test('pending messages restored after reload become retryable failures', async (
   assert.equal(JSON.parse(calls.find(c => c.url.endsWith('/chat')).data).clientRequestId, 'saved-request')
 })
 
-test('Inspection preserves local-only sending without a model/status request', async () => {
+test('Inspection creates a server conversation without calling the model', async () => {
   const store = useInspectionAgentStore()
   await store.initialize()
   store.setDraft('巡检问题')
-  store.sendLocalMessage()
-  assert.equal(store.currentConversation.messages[0].status, 'local')
-  assert.equal(calls.filter(c => c.url.startsWith('/api/v1/agent/')).length, 0)
+  await store.newConversation()
+  assert.equal(store.currentConversation.messages.length, 0)
+  assert.ok(server.rows.has(store.currentId))
+  assert.equal(calls.filter(c => c.url.endsWith('/chat')).length, 0)
 })
 
 test('Inspection sends through its own adapter, blocks duplicate sends and retains history', async () => {
@@ -188,9 +195,8 @@ test('Inspection sends through its own adapter, blocks duplicate sends and retai
   assert.equal(chats.length, 2)
   assert.equal(chats[0].timeout, 120000)
   const body = JSON.parse(chats[1].data)
-  assert.equal(body.conversationId, 'server-conversation')
-  assert.deepEqual(body.history.map(item => item.role), ['user', 'assistant'])
-  assert.equal(body.history[0].content, '北桥需要巡检')
+  assert.equal(body.conversationId, store.currentId)
+  assert.equal(body.history, undefined)
   assert.equal(store.currentConversation.messages.length, 4)
   assert.ok(!calls.some(c => c.url === '/api/v1/agent/status' || c.url === '/api/v1/agent/chat'))
 })
@@ -227,8 +233,8 @@ test('Inspection discards late replies after the login identity changes', async 
   store.setDraft('用户一的巡检资料')
   const pending = store.sendMessage()
   await turn()
-  localStorage.setItem('token', 'token-2')
-  useAuthStore().token = 'token-2'
+  localStorage.setItem('token', TOKEN2)
+  useAuthStore().token = TOKEN2
   assert.equal(store.userId, null)
   await store.initialize()
   assert.equal(store.userId, '2')
@@ -344,6 +350,15 @@ function assertSingleComposer(html) {
 const workbenchProps = () => ({ config: { workspace: 'inspection', label: 'Inspection', title: '巡检', description: '', suggestions: [] },
   conversations: [], conversation: null, currentId: null, draft: '测试消息', ready: true, storageNotice: '',
   remote: true, sending: false, placeholder: '页面提供的输入提示' })
+
+test('notice acknowledgement button is opt-in and absent when the notice is hidden', async () => {
+  const { Workbench } = await vueComponents()
+  const props = { ...workbenchProps(), storageNotice: '旧记录未上传' }
+  const visible = await renderAgent(Workbench, { ...props, storageNoticeDismissible: true })
+  assert.ok(visible.includes('不再提醒'), visible)
+  assert.ok(!(await renderAgent(Workbench, props)).includes('不再提醒'))
+  assert.ok(!(await renderAgent(Workbench, { ...props, storageNotice: '', storageNoticeDismissible: true })).includes('不再提醒'))
+})
 
 test('shared workbench uses explicit remote mode and a single composer regardless of model status', async () => {
   const { Workbench } = await vueComponents()
@@ -472,14 +487,14 @@ test('both workspaces restore separate drafts when switching conversations', asy
     await store.sendMessage()
     const first = store.currentId
     store.setDraft('第一段未发送的草稿')
-    store.newConversation()
+    await store.newConversation()
     store.setDraft('建立第二段会话')
     await store.sendMessage()
     const second = store.currentId
     store.setDraft('第二段未发送的草稿')
-    store.selectConversation(first)
+    await store.selectConversation(first)
     assert.equal(store.draft, '第一段未发送的草稿')
-    store.selectConversation(second)
+    await store.selectConversation(second)
     assert.equal(store.draft, '第二段未发送的草稿')
   }
 })

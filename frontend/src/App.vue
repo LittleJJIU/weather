@@ -67,6 +67,9 @@
              <router-link to="/settings" class="settings-btn" :class="{active: route.path==='/settings'}">
                 <component :is="IconMap.Setting" />
              </router-link>
+             <button v-if="auth.isAuthenticated" class="settings-btn" title="退出登录" aria-label="退出登录" @click="auth.logout()">
+                <component :is="IconMap.SwitchButton" />
+             </button>
           </div>
        </div>
 
@@ -89,6 +92,8 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import * as Icons from '@element-plus/icons-vue';
+import { useAuthStore } from './store/auth';
+const auth = useAuthStore();
 
 const IconMap = Icons as any; 
 const route = useRoute();

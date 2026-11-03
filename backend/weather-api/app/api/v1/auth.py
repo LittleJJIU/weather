@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
+import math
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import jwt, JWTError
@@ -33,6 +34,12 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     )
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        expires = payload.get('exp')
+        # python-jose compares integer seconds with `now > exp`; reject the
+        # boundary second as well so an expired token cannot remain usable.
+        if (type(expires) not in (int, float) or not math.isfinite(expires)
+                or datetime.now(timezone.utc).timestamp() >= expires):
+            raise credentials_exception
         username: str = payload.get("username")
         if username is None:
             raise credentials_exception
@@ -43,6 +50,13 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     if user is None:
         raise credentials_exception
     return schemas.UserResponse(id=user.id, username=user.username, role=user.role)
+
+
+def require_admin(current_user: schemas.UserResponse = Depends(get_current_user)):
+    # Use the current database role, never a client field or a stale JWT claim.
+    if current_user.role != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="需要管理员权限")
+    return current_user
 
 
 @router.post("/login", response_model=schemas.Token)

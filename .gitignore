@@ -41,6 +41,7 @@ backend/weather-api/static/videos/generated/
 backend/weather-api/app/static/events/
 backend/weather-api/app/static/videos/generated/
 backend/weather-api/datasets/
+backend/weather-api/data/
 metadrive-main/metadrive/assets/
 metadrive-main/metadrive/assets.zip
 metadrive-main/metadrive/assets.lock
@@ -67,9 +68,7 @@ backend/weather-api/camera_rules.json.tmp
 # Original detector delivery/training bundle; runtime uses weather-api/models.
 detector/
 
-# One-off integration snapshots, retained locally
-/docs/git-status.txt
-/docs/source-tree.txt
+
 
 # Editor and OS metadata
 .vscode/

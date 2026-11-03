@@ -12,8 +12,8 @@ usage() {
     cat <<'EOF'
 Usage: ./stop.sh
 
-Stop the development services started by dev.sh. MySQL is not managed by
-these scripts and will not be stopped.
+Stop the development services started by dev.sh. MySQL and Redis instances
+without this project's PID file are not managed and will not be stopped.
 
 Environment:
   STOP_TIMEOUT  Seconds to wait after SIGTERM before SIGKILL (default: 10)
@@ -43,6 +43,12 @@ source "${PROJECT_ROOT}/deploy/scripts/weather-runtime.sh"
 if ! load_weather_runtime; then
     INFERENCE_PORT="unknown"
     WEATHER_API_PORT="unknown"
+fi
+if ! load_inspection_redis_runtime; then
+    INSPECTION_REDIS_EFFECTIVE_PORT="unknown"
+fi
+if ! load_inspection_llm_runtime; then
+    INSPECTION_LLM_PORT="unknown"
 fi
 
 port_in_use() {
@@ -316,9 +322,19 @@ stop_service \
     '(^|[[:space:]/])(start-weather-backend\.sh|run_server\.py)([[:space:]]|$)'
 
 stop_service \
+    "Inspection vLLM" \
+    "inspection-vllm.pid" \
+    '(^|[[:space:]/])(start-inspection-vllm\.sh|vllm)([[:space:]]|$)'
+
+stop_service \
     "Weather Inference" \
     "weather-inference.pid" \
     '(^|[[:space:]/])(start-weather-inference\.sh|inference_server\.py)([[:space:]]|$)'
+
+stop_service \
+    "Inspection Redis" \
+    "inspection-redis.pid" \
+    '(^|[[:space:]/])(start-inspection-redis\.sh|redis-server)([[:space:]]|$)'
 
 echo
 echo "========================================"
@@ -331,7 +347,9 @@ printf "%-22s %-12s %-8s\n" "---------------------" "------------" "--------"
 
 for item in \
     "MySQL:13306:UNMANAGED" \
+    "Inspection Redis:${INSPECTION_REDIS_EFFECTIVE_PORT}:STOPPED" \
     "Weather Inference:${INFERENCE_PORT}:STOPPED" \
+    "Inspection vLLM:${INSPECTION_LLM_PORT}:STOPPED" \
     "Weather API:${WEATHER_API_PORT}:STOPPED" \
     "Inspection API:8081:STOPPED" \
     "SegMAN:5001:STOPPED" \
@@ -354,7 +372,7 @@ do
 done
 
 echo
-echo "MySQL is managed externally and was not stopped."
+echo "MySQL and any untracked Redis/vLLM instance are managed externally and were not stopped."
 
 if (( STOP_FAILURES > 0 )); then
     exit 1

@@ -8,15 +8,24 @@ CONDA_ROOT="/DATACENTER2/zhengying.xian/software/miniconda3"
 
 WEATHER_ENV="${CONDA_ROOT}/envs/weather"
 SEGMAN_ENV="${CONDA_ROOT}/envs/segman"
+REDIS_ENV="${CONDA_ROOT}/envs/inspection-redis"
+VLLM_ENV="${CONDA_ROOT}/envs/inspection-vllm"
 
 export WEATHER_PYTHON="${WEATHER_ENV}/bin/python"
 export SEGMAN_PYTHON="${SEGMAN_ENV}/bin/python"
+export INSPECTION_REDIS_ENV="${REDIS_ENV}"
+export INSPECTION_VLLM_ENV="${VLLM_ENV}"
 
 DEV_START_TIMEOUT="${DEV_START_TIMEOUT:-120}"
+INSPECTION_LLM_START_TIMEOUT="${INSPECTION_LLM_START_TIMEOUT:-300}"
 START_FAILURES=0
 
 if [[ ! "${DEV_START_TIMEOUT}" =~ ^[1-9][0-9]*$ ]]; then
     echo "[ERROR] DEV_START_TIMEOUT must be a positive integer" >&2
+    exit 2
+fi
+if [[ ! "${INSPECTION_LLM_START_TIMEOUT}" =~ ^[1-9][0-9]*$ ]]; then
+    echo "[ERROR] INSPECTION_LLM_START_TIMEOUT must be a positive integer" >&2
     exit 2
 fi
 
@@ -34,6 +43,8 @@ mkdir -p "${PID_DIR}"
 
 source "${PROJECT_ROOT}/deploy/scripts/weather-runtime.sh"
 load_weather_runtime || exit 2
+load_inspection_redis_runtime || exit 2
+load_inspection_llm_runtime || exit 2
 weather_bypass_local_proxy
 
 
@@ -327,7 +338,54 @@ echo
 
 
 # ============================================================
-# 2. Weather 2D inference (start before its API consumer)
+# 2. Inspection Redis (start before Weather API)
+# ============================================================
+
+inspection_redis_healthy() {
+    (
+        cd "${PROJECT_ROOT}/backend/weather-api" || exit 1
+        "${WEATHER_PYTHON}" -c \
+            'from app.services.inspection_agent.memory import get_memory_store; assert get_memory_store().client.ping() is True'
+    ) >/dev/null 2>&1
+}
+
+if inspection_redis_is_local "${INSPECTION_REDIS_EFFECTIVE_HOST}"; then
+    if port_in_use "${INSPECTION_REDIS_EFFECTIVE_PORT}"; then
+        if inspection_redis_healthy; then
+            echo "[OK] Using existing Inspection Redis on ${INSPECTION_REDIS_EFFECTIVE_HOST}:${INSPECTION_REDIS_EFFECTIVE_PORT}"
+            echo "     It is not tracked and will not be stopped by stop.sh"
+        else
+            echo "[ERROR] Redis port ${INSPECTION_REDIS_EFFECTIVE_PORT} is occupied but the configured Redis PING failed"
+            START_FAILURES=$((START_FAILURES + 1))
+        fi
+    elif [[ -x "${REDIS_ENV}/bin/redis-server" ]]; then
+        start_service \
+            "Inspection Redis" \
+            "${INSPECTION_REDIS_EFFECTIVE_PORT}" \
+            "inspection-redis.pid" \
+            "inspection-redis.log" \
+            '(^|[[:space:]/])(start-inspection-redis\.sh|redis-server)([[:space:]]|$)' \
+            "${PROJECT_ROOT}/deploy/scripts/start-inspection-redis.sh"
+    else
+        echo "[ERROR] Inspection Redis environment not found: ${REDIS_ENV}"
+        echo "        Install with:"
+        echo "        ${CONDA_ROOT}/bin/conda create -y -n inspection-redis --override-channels -c conda-forge redis-server=7.2.11"
+        START_FAILURES=$((START_FAILURES + 1))
+    fi
+else
+    echo "[INFO] Inspection Redis is external: ${INSPECTION_REDIS_EFFECTIVE_HOST}:${INSPECTION_REDIS_EFFECTIVE_PORT}"
+fi
+
+if ! inspection_redis_healthy; then
+    echo "[ERROR] Inspection Redis health check failed; check .runtime/logs/inspection-redis.log"
+    START_FAILURES=$((START_FAILURES + 1))
+fi
+
+echo
+
+
+# ============================================================
+# 3. Weather 2D inference (start before its API consumer)
 # ============================================================
 
 if weather_url_is_local "${INFERENCE_SERVER_URL}"; then
@@ -351,7 +409,61 @@ echo
 
 
 # ============================================================
-# 3. Weather FastAPI
+# 4. Inspection Qwen vLLM (start before Weather API)
+# ============================================================
+
+if inspection_llm_is_local "${INSPECTION_LLM_EFFECTIVE_URL}"; then
+    if [[ ! -x "${VLLM_ENV}/bin/vllm" ]]; then
+        echo "[ERROR] Inspection vLLM environment not found: ${VLLM_ENV}"
+        START_FAILURES=$((START_FAILURES + 1))
+    elif [[ ! -d "${INSPECTION_VLLM_MODEL_PATH}" ]]; then
+        echo "[ERROR] Inspection model directory not found: ${INSPECTION_VLLM_MODEL_PATH}"
+        START_FAILURES=$((START_FAILURES + 1))
+    elif port_in_use "${INSPECTION_LLM_PORT}" && inspection_llm_healthy; then
+        vllm_pid_file="${PID_DIR}/inspection-vllm.pid"
+        if [[ -f "${vllm_pid_file}" ]] && \
+           managed_service_running "$(<"${vllm_pid_file}")" \
+             '(^|[[:space:]/])(start-inspection-vllm\.sh|vllm)([[:space:]]|$)'; then
+            echo "[SKIP] Inspection vLLM already running (PID $(<"${vllm_pid_file}"))"
+        else
+            echo "[OK] Using existing Inspection vLLM on ${INSPECTION_LLM_EFFECTIVE_URL}"
+            echo "     It is not tracked and will not be stopped by stop.sh"
+        fi
+    else
+        start_service \
+            "Inspection vLLM" \
+            "${INSPECTION_LLM_PORT}" \
+            "inspection-vllm.pid" \
+            "inspection-vllm.log" \
+            '(^|[[:space:]/])(start-inspection-vllm\.sh|vllm)([[:space:]]|$)' \
+            "${PROJECT_ROOT}/deploy/scripts/start-inspection-vllm.sh" \
+            "${INSPECTION_VLLM_MODEL_PATH}"
+    fi
+else
+    echo "[INFO] Inspection LLM is external: ${INSPECTION_LLM_EFFECTIVE_URL}"
+fi
+
+llm_deadline=$((SECONDS + INSPECTION_LLM_START_TIMEOUT))
+llm_ready=false
+while (( SECONDS < llm_deadline )); do
+    if inspection_llm_healthy 2>/dev/null; then
+        llm_ready=true
+        echo "[OK] Inspection vLLM health check passed"
+        break
+    fi
+    sleep 1
+done
+if [[ "${llm_ready}" != true ]]; then
+    echo "[ERROR] Inspection vLLM did not become healthy within ${INSPECTION_LLM_START_TIMEOUT}s"
+    echo "        Check log: ${LOG_DIR}/inspection-vllm.log"
+    START_FAILURES=$((START_FAILURES + 1))
+fi
+
+echo
+
+
+# ============================================================
+# 5. Weather FastAPI
 # ============================================================
 
 start_service \
@@ -371,7 +483,7 @@ echo
 
 
 # ============================================================
-# 4. Inspection Spring Boot
+# 6. Inspection Spring Boot
 # ============================================================
 
 start_service \
@@ -386,7 +498,7 @@ echo
 
 
 # ============================================================
-# 5. SegMAN
+# 7. SegMAN
 # ============================================================
 
 if [[ -x "${SEGMAN_PYTHON}" ]]; then
@@ -409,7 +521,7 @@ echo
 
 
 # ============================================================
-# 6. Vue Frontend
+# 8. Vue Frontend
 # 使用 weather Conda 环境中的 Node / npm
 # ============================================================
 
@@ -453,7 +565,9 @@ printf "%-22s %-10s %-8s\n" "---------------------" "----------" "--------"
 
 for item in \
     "MySQL:13306:" \
+    "Inspection Redis:${INSPECTION_REDIS_EFFECTIVE_PORT}:inspection-redis.pid" \
     "Weather Inference:${INFERENCE_PORT}:weather-inference.pid" \
+    "Inspection vLLM:${INSPECTION_LLM_PORT}:inspection-vllm.pid" \
     "Weather API:${WEATHER_API_PORT}:weather-api.pid" \
     "Inspection API:8081:inspection-api.pid" \
     "SegMAN:5001:segman.pid" \
@@ -479,7 +593,9 @@ done
 
 echo
 echo "Logs:"
+echo "  .runtime/logs/inspection-redis.log"
 echo "  .runtime/logs/weather-inference.log"
+echo "  .runtime/logs/inspection-vllm.log"
 echo "  .runtime/logs/weather-api.log"
 echo "  .runtime/logs/inspection-api.log"
 echo "  .runtime/logs/segman.log"
@@ -495,7 +611,9 @@ echo "  ./stop.sh"
 
 echo
 echo "查看日志："
+echo "  tail -f .runtime/logs/inspection-redis.log"
 echo "  tail -f .runtime/logs/weather-inference.log"
+echo "  tail -f .runtime/logs/inspection-vllm.log"
 echo "  tail -f .runtime/logs/weather-api.log"
 echo "  tail -f .runtime/logs/inspection-api.log"
 echo "  tail -f .runtime/logs/segman.log"

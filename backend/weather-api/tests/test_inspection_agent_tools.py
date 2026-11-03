@@ -9,6 +9,8 @@ from unittest.mock import MagicMock, patch
 
 import requests
 from fastapi import HTTPException
+from app.models.models import User
+from app.models.inspection import InspectionMessage, InspectionTurn
 
 from app.services import inspection_llm as llm
 from app.services.inspection_agent import orchestrator as agent
@@ -90,6 +92,56 @@ class AgentToolTest(unittest.TestCase):
                 self.assertEqual(result[0], MODEL_ANSWER)
                 session.get.assert_not_called()
                 self.assertEqual(model.call_count, 1)
+
+    def test_noun_only_alarm_requests_require_real_tool_results(self):
+        for question in ['最近一周的裂缝告警', '最近三天的危险裂缝', '昨天的告警记录',
+                         '普通裂缝告警', '裂缝告警', '2026-10-28到2026-10-30的裂缝告警']:
+            with self.subTest(question=question):
+                self.assertTrue(agent.requires_alarm_query(question))
+                _, trace, _, session, _ = self.run_loop(question, replies=[
+                    final('调用工具获取最近一周的裂缝告警数据...')] * 3, expect_incomplete=True)
+                session.get.assert_not_called()
+                self.assertFalse(trace[-1]['has_successful_alarm_query'])
+        self.assertFalse(agent.requires_alarm_query('最近一周的裂缝告警怎么统计？'))
+        self.assertFalse(agent.requires_alarm_query('告警的定义是什么？'))
+
+    def test_noun_query_progress_continues_until_actual_tool_and_answer(self):
+        result, trace, _, session, model = self.run_loop('最近一周的裂缝告警', replies=[
+            final('调用工具获取最近一周的裂缝告警数据...'), call('{"days":7}'), final('实际查询结果。')])
+        self.assertEqual(result[0], '实际查询结果。')
+        self.assertEqual(model.call_count, 3)
+        session.get.assert_called_once()
+        self.assertTrue(any(item.get('alarm_query_succeeded') for item in trace))
+
+    def test_progress_text_does_not_complete_even_if_intent_heuristic_missed(self):
+        result, _, _, session, model = self.run_loop('帮我看看吧', replies=[
+            final('正在查询裂缝告警，请稍等。'), call(), final('实际查询结果。')])
+        self.assertEqual(result[0], '实际查询结果。')
+        session.get.assert_called_once()
+        self.assertEqual(model.call_count, 3)
+
+    def test_progress_after_success_is_followed_by_a_final_answer(self):
+        result, _, _, session, model = self.run_loop('最近一周的裂缝告警', replies=[
+            call('{"days":7}'), final('调用工具获取最近一周的裂缝告警数据...'), final('已取得实际结果。')])
+        self.assertEqual(result[0], '已取得实际结果。')
+        self.assertEqual(model.call_count, 3)
+        session.get.assert_called_once()
+
+    def test_progress_after_success_cannot_be_saved_as_final_answer(self):
+        with patch.object(agent, 'complete_turn', side_effect=[
+                (call('{"days":7}'), 'test'), (final('正在查询裂缝告警...'), 'test'),
+                (final('正在查询裂缝告警...'), 'test')]), \
+                patch.object(agent, 'now_shanghai', return_value=NOW), \
+                patch.object(alarms.requests, 'Session', return_value=http_session()) as http:
+            with self.assertRaises(HTTPException) as failure:
+                agent.run_agent([{'role': 'user', 'content': '最近一周的裂缝告警'}], 'progress', USER, 'token')
+        self.assertEqual(failure.exception.detail['code'], 'alarm_answer_incomplete')
+        http.return_value.get.assert_called_once()
+
+    def test_real_result_text_is_not_mistaken_for_progress(self):
+        for content in ['已查询最近一周的告警，共 12 条。', '查询结果：共有 12 条裂缝告警。',
+                        '最近一周没有裂缝告警。', '无法查询告警，服务暂不可用。', MODEL_ANSWER]:
+            self.assertFalse(agent.is_query_progress(content))
 
     def test_count_queries_without_alarm_keyword_require_success(self):
         for question, raw in [('最近一周有多少条危险裂缝？', '{"days":7}'),
@@ -308,7 +360,7 @@ class AgentToolTest(unittest.TestCase):
 
     def test_bad_invocation_can_be_corrected(self):
         result, trace, wire, session, _ = self.run_loop('查询裂缝告警', replies=[
-            call('{"days":7}'), call(ident='call-2'), final()])
+            call('{"limit":21}'), call(ident='call-2'), final()])
         self.assertEqual(session.get.call_count, 1)
         self.assertEqual(result[0], MODEL_ANSWER)
         self.assertFalse(json.loads(wire[1][-1]['content'])['success'])
@@ -372,6 +424,33 @@ class ToolWireAPITest(unittest.TestCase):
     setUp = chat_tests.InspectionChatTest.setUp
     post = chat_tests.InspectionChatTest.post
     mock_http = chat_tests.InspectionChatTest.mock_http
+    create_conversation = chat_tests.InspectionChatTest.create_conversation
+
+    def test_noun_query_waits_for_tool_result_before_persisting_answer(self):
+        session = self.mock_http()
+        session.post.return_value.json.side_effect = [{'choices': [{'message': reply}]} for reply in [
+            final('调用工具获取最近一周的裂缝告警数据...'), call('{"days":7}'), final('查询结果：没有告警。')]]
+        business = http_session(page(0, []))
+        with patch.object(llm.requests, 'Session', side_effect=[session, session, business, session]), \
+                patch.object(agent, 'now_shanghai', return_value=NOW), \
+                patch.dict(os.environ, {'INSPECTION_ALARM_ALLOWED_ROLES': 'admin,user'}):
+            response = self.post({**self.body, 'message': '最近一周的裂缝告警'})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['message'], '查询结果：没有告警。')
+        business.get.assert_called_once()
+        self.assertEqual(session.post.call_count, 3)
+        self.assertEqual(self.db.query(InspectionTurn).one().status, 'completed')
+        self.assertEqual([item.content for item in self.db.query(InspectionMessage).order_by(InspectionMessage.sequence)],
+                         ['最近一周的裂缝告警', '查询结果：没有告警。'])
+
+    def test_noun_query_without_tool_call_is_failed_not_completed(self):
+        session = self.mock_http(data={'choices': [{'message': final('调用工具获取最近一周的裂缝告警数据...')}]})
+        with patch.object(llm.requests, 'Session', return_value=session):
+            response = self.post({**self.body, 'message': '最近一周的裂缝告警'})
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.json()['detail']['code'], 'alarm_query_incomplete')
+        self.assertEqual(self.db.query(InspectionTurn).one().status, 'failed')
+        self.assertEqual(self.db.query(InspectionMessage).count(), 0)
 
     def test_alarm_query_requires_login_before_model_or_tool(self):
         with patch.object(llm.requests, 'Session') as session:
@@ -398,7 +477,8 @@ class ToolWireAPITest(unittest.TestCase):
         self.assertEqual(response.json()['detail']['code'], 'model_tools_unavailable')
 
     def test_uncompleted_queries_use_api_error_structure_without_final_answer(self):
-        self.db.query.return_value.filter.return_value.first.return_value.role = 'admin'
+        self.db.query(User).filter(User.id == 17).update({'role': 'admin'})
+        self.db.commit()
         for failure in ['no_call', 'invalid_arguments', 'timeout', '403', '500', 'business_error']:
             with self.subTest(failure=failure):
                 session = self.mock_http()
@@ -436,7 +516,8 @@ class ToolWireAPITest(unittest.TestCase):
                     business.get.assert_not_called()
 
     def test_null_content_tool_call_and_tool_result_are_accepted(self):
-        self.db.query.return_value.filter.return_value.first.return_value.role = 'admin'
+        self.db.query(User).filter(User.id == 17).update({'role': 'admin'})
+        self.db.commit()
         session = self.mock_http()
         session.post.return_value.json.side_effect = [
             {'choices':[{'message':call()}]}, {'choices':[{'message':final('模型回答')}]}]

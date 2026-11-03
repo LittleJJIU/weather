@@ -34,9 +34,8 @@ Maven pom/wrapper、application.yml/logback、Compose 与 SQL、SegMAN 安装/�
 原 weather/backend 的 72 个已跟踪文件均已迁到 backend/weather-api；
 本机 .env、上传数据、静态文件、缓存和模型也随服务目录保留。
 
-本机 `docs/source-tree.txt` 保留迁移时的全量目录快照，包含 Go1 SDK、OpenCV、MetaDrive
-以及源仓库已有的 CMake 构建目录；不展开 node_modules、dist、target、Python 缓存、上传数据和权重。
-该自动生成快照与 `docs/git-status.txt` 均仅作本机交付记录，不纳入版本控制。
+迁移时生成的全量目录和 Git 状态临时快照已清理。
+当前源码文件清单可用 `git ls-files` 查看；运行目录结构以根 README 和实际文件为准。
 主要结构为：
 
 ```text
@@ -238,18 +237,13 @@ FastAPI lifespan / Spring Boot 数据库联调。未触碰服务器其他监听�
 前端路线 API 本就处于预留状态，此次不新增设备控制业务。
 CUDA 可用，图片/批量/短视频推理已实际验证；长视频和真实摄像头流未做性能测试。
 
-## Git 状态与提交建议
+## 查看当前 Git 状态
 
-本机 `docs/git-status.txt` 是迁移完成时的 Git 状态快照，已被忽略；当前状态请执行
-`git status --short --branch` 查看。
-工作树包含旧 backend 路径删除、新目标路径未跟踪和此次配置文档修改，
-这是未暂存的目录迁移呈现；对应业务文件已在新位置确认存在。
-没有暂存、commit 或 push。
+本文记录目录迁移当时的结果，不代表当前分支或工作区状态。查看当前状态及近期提交：
 
-建议 commit message：
-
-```text
-refactor: integrate robot dog services into weather monorepo
+```bash
+git status --short --branch
+git log -5 --oneline
 ```
 
-提交前按目录查看迁移差异；不要强制加入 .env、权重、target、运行数据或 Python 环境。
+不要强制加入 .env、权重、target、运行数据或 Python 环境。

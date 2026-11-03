@@ -1,12 +1,10 @@
 import axios from 'axios'
+import { expireSession, jwtExpired } from './authSession'
 
 export const handleRequestError = (error: any) => {
     if (error.response?.status === 401) {
-        localStorage.removeItem('token')
-        if (window.location.pathname !== '/login') {
-            const redirect = window.location.pathname + window.location.search + window.location.hash
-            window.location.replace('/login?redirect=' + encodeURIComponent(redirect))
-        }
+        const sent = error.config?.headers?.Authorization || error.response?.config?.headers?.Authorization
+        if (typeof sent === 'string' && sent.startsWith('Bearer ')) expireSession(sent.slice(7))
     }
     return Promise.reject(error)
 }
@@ -22,7 +20,11 @@ service.interceptors.request.use(
     config => {
         // Attach token if exists
         const token = localStorage.getItem('token')
-        if (token) {
+        if (token && config.url !== '/api/v1/auth/login') {
+            if (jwtExpired(token)) {
+                expireSession(token)
+                return Promise.reject(new axios.CanceledError('登录已过期'))
+            }
             config.headers['Authorization'] = 'Bearer ' + token
         }
         return config

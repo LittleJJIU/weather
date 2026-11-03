@@ -6,8 +6,8 @@ import { inspectionConfig } from './inspectionConfig'
 import { useInspectionAgentStore } from '../../../store/agent/inspection'
 
 const store = useInspectionAgentStore()
-const { conversations, currentConversation, currentId, draft, ready, storageNotice,
-  pending, requestError, userId } = storeToRefs(store)
+const { conversations, currentConversation, currentId, draft, ready, storageNotice, storageNoticeDismissible,
+  pending, requestError, userId, hasMoreConversations, hasMoreMessages, loading, listing, canSend } = storeToRefs(store)
 onMounted(() => { void store.initialize() })
 </script>
 
@@ -15,9 +15,15 @@ onMounted(() => { void store.initialize() })
   <AgentWorkbench :config="inspectionConfig" :conversations="conversations"
     :conversation="currentConversation" :current-id="currentId" :draft="draft"
     :ready="ready" :storage-notice="storageNotice"
+    :storage-notice-dismissible="storageNoticeDismissible" @dismiss-storage-notice="store.dismissStorageNotice"
     remote :sending="pending" :send-enabled="!!userId" :error="requestError"
+    server-history :has-more-conversations="hasMoreConversations" :has-more-messages="hasMoreMessages"
+    :loading-history="loading" :loading-list="listing" :send-blocked="!canSend && !pending"
+    :retry-enabled="!!userId && !loading"
+    refresh-enabled refresh-label="重新加载会话" @refresh="store.refresh"
+    @load-more="store.loadMoreConversations()" @load-older="store.loadOlderMessages()"
     placeholder="输入你的问题，与巡检辅助智能体对话…"
-    @new-conversation="store.newConversation" @select="store.selectConversation"
+    @new-conversation="store.newConversation()" @select="store.selectConversation"
     @rename="store.renameConversation" @delete="store.deleteConversation"
     @update:draft="store.setDraft" @send="store.sendMessage" @retry="store.retryMessage" />
 </template>

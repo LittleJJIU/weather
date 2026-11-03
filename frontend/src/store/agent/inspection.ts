@@ -1,6 +1,4 @@
 import { defineStore } from 'pinia'
-import { createConversationState } from './conversationState'
-import { chatInspection, inspectionErrorMessage } from '../../api/agent/inspection'
+import { createInspectionServerState } from './inspectionState'
 
-export const useInspectionAgentStore = defineStore('agent-inspection', () =>
-  createConversationState('inspection', { chat: chatInspection, errorMessage: inspectionErrorMessage }))
+export const useInspectionAgentStore = defineStore('agent-inspection', createInspectionServerState)

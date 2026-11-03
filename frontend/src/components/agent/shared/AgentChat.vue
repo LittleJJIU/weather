@@ -3,13 +3,27 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChatDotRound, Right, Bottom } from '@element-plus/icons-vue'
 import AgentMessageView from './AgentMessage.vue'
 import type { AgentConversation, AgentWorkspaceConfig } from '../../../types/agent'
-const props = defineProps<{ config: AgentWorkspaceConfig; conversation: AgentConversation | null; ready: boolean; retryEnabled?: boolean }>()
-defineEmits<{ (event: 'suggestion', prompt: string): void; (event: 'retry', id: string): void }>()
+const props = defineProps<{ config: AgentWorkspaceConfig; conversation: AgentConversation | null; ready: boolean;
+  retryEnabled?: boolean; hasMore?: boolean; loadingHistory?: boolean }>()
+const emit = defineEmits<{ (event: 'suggestion', prompt: string): void; (event: 'retry', id: string): void;
+  (event: 'load-older'): void }>()
 const scroller = ref<HTMLElement>()
 const content = ref<HTMLElement>()
 const nearBottom = ref(true)
 let observer: ResizeObserver | undefined
 let scrollRevision = 0
+let anchor: { height: number; top: number } | null = null
+function older() {
+  if (scroller.value) anchor = { height: scroller.value.scrollHeight, top: scroller.value.scrollTop }
+  nearBottom.value = false
+  emit('load-older')
+}
+watch(() => props.loadingHistory, async loading => {
+  if (loading || !anchor) return
+  await nextTick()
+  if (scroller.value) scroller.value.scrollTop = anchor.top + scroller.value.scrollHeight - anchor.height
+  anchor = null
+})
 function onScroll() {
   const element = scroller.value
   if (element) nearBottom.value = element.scrollHeight - element.scrollTop - element.clientHeight < 72
@@ -45,6 +59,7 @@ onBeforeUnmount(() => observer?.disconnect())
   <div class="chat-region">
     <div ref="scroller" class="chat-scroller" tabindex="0" aria-label="聊天消息" @scroll="onScroll">
       <div ref="content" class="chat-content">
+        <button v-if="hasMore" class="latest-button history-older" :disabled="loadingHistory" @click="older">{{ loadingHistory ? '正在加载…' : '加载更早消息' }}</button>
         <div v-if="!conversation?.messages.length" class="agent-welcome">
           <div class="welcome-icon"><ChatDotRound /></div>
           <div class="workspace-eyebrow">{{ config.label }} Agent</div>
@@ -71,6 +86,7 @@ onBeforeUnmount(() => observer?.disconnect())
 .chat-region { flex: 1; min-height: 0; position: relative; }
 .chat-scroller { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .chat-content { min-height: 100%; display: flex; flex-direction: column; }
+.history-older { position: static !important; transform: none !important; margin: 12px auto; }
 .agent-welcome { width: 100%; max-width: 800px; padding: 46px 32px 36px; margin: auto; text-align: center; }
 .welcome-icon { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; margin: 0 auto 20px; border: 1px solid var(--meta-primary-dim); border-radius: 20px; background: var(--meta-bg-panel); box-shadow: 0 0 32px rgba(0, 170, 255, .15); color: var(--meta-primary); }
 .welcome-icon svg { width: 30px; height: 30px; }

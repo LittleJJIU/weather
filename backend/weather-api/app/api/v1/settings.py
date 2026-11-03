@@ -1,9 +1,10 @@
 import json
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, root_validator, validator
 from typing import Any, Dict, List, Literal, Optional
 
 from app.core.paths import runtime_config_path
+from app.api.v1.auth import require_admin
 
 router = APIRouter()
 
@@ -65,7 +66,7 @@ async def get_anomaly_settings():
     return anomaly_config
 
 
-@router.put("/anomaly")
+@router.put("/anomaly", dependencies=[Depends(require_admin)])
 async def update_anomaly_settings(body: AnomalySettings):
     from app.core.rules import anomaly_config
     update = body.dict(exclude_none=True)
@@ -92,7 +93,7 @@ async def get_resolved_detection_configuration(device_id: Optional[str] = None):
     return get_detection_profile(device_id)
 
 
-@router.put("/detection")
+@router.put("/detection", dependencies=[Depends(require_admin)])
 async def update_detection_configuration(body: DetectionSettingsUpdate):
     from app.core.detection_settings import update_detection_settings
     return update_detection_settings(body.dict())
@@ -172,13 +173,13 @@ async def get_camera_rule_configuration(device_id: str):
     return get_camera_rules(device_id)
 
 
-@router.put("/camera-rules/{device_id}")
+@router.put("/camera-rules/{device_id}", dependencies=[Depends(require_admin)])
 async def update_camera_rule_configuration(device_id: str, body: CameraRulesUpdate):
     from app.core.camera_rules import update_camera_rules
     return update_camera_rules(device_id, body.dict())
 
 
-@router.delete("/camera-rules/{device_id}")
+@router.delete("/camera-rules/{device_id}", dependencies=[Depends(require_admin)])
 async def delete_camera_rule_configuration(device_id: str):
     from app.core.camera_rules import remove_camera_rules
     remove_camera_rules(device_id)

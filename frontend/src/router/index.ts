@@ -11,6 +11,7 @@ import Dashboard from '../components/Dashboard.vue';
 import SystemSettings from '../components/SystemSettings.vue';
 import RobotPatrol from '../components/RobotPatrol.vue';
 import Login from '../views/Login.vue';
+import { useAuthStore } from '../store/auth';
 
 const routes = [
   { path: '/login', component: Login, meta: { public: true } },
@@ -36,13 +37,11 @@ const router = createRouter({
 
 // Global Guard to stop Monitor when leaving the page
 // Global Guard
-router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem('token');
-  // Check if route requires auth (all routes except those with meta.public=true)
-  if (!to.meta.public && !token) {
-    next({ path: '/login', query: { redirect: to.fullPath } });
-  } else {
-    next();
+router.beforeEach(async to => {
+  const auth = useAuthStore();
+  auth.checkExpiry();
+  if (!to.meta.public && !await auth.ensureSession()) {
+    return { path: '/login', query: { redirect: to.fullPath } };
   }
 });
 

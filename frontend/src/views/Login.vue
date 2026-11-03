@@ -24,7 +24,7 @@
             <label for="username">用户名</label>
             <div class="input-wrapper">
               <el-icon class="input-icon"><User /></el-icon>
-              <input type="text" id="username" v-model="loginForm.username" placeholder="请输入系统管理员用户" required />
+              <input type="text" id="username" v-model="loginForm.username" placeholder="请输入用户名" autocomplete="username" required />
             </div>
           </div>
           
@@ -32,7 +32,7 @@
             <label for="password">密 码</label>
             <div class="input-wrapper">
               <el-icon class="input-icon"><Lock /></el-icon>
-              <input type="password" id="password" v-model="loginForm.password" placeholder="请输入密码" required />
+              <input type="password" id="password" v-model="loginForm.password" placeholder="请输入密码" autocomplete="current-password" required />
             </div>
           </div>
           
@@ -76,7 +76,7 @@ const handleLoginSubmit = async () => {
   
   if (success) {
     const redirect = route.query.redirect
-    router.replace(typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+    router.replace(typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//') && !/[\\\r\n]/.test(redirect) && !redirect.startsWith('/login')
       ? redirect : '/')
   } else {
     errorMsg.value = '用户名或密码不正确，请重新输入。'
