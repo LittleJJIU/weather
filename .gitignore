@@ -68,8 +68,7 @@ backend/weather-api/camera_rules.json.tmp
 # Original detector delivery/training bundle; runtime uses weather-api/models.
 detector/
 
-# Project documentation is retained locally.
-/docs/
+
 
 # Editor and OS metadata
 .vscode/
