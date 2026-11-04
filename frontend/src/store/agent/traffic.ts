@@ -17,7 +17,7 @@ export const useTrafficAgentStore = defineStore('agent-traffic', () => {
   let epoch = 0
   let controller: AbortController | null = null
 
-  watch([() => auth.token, state.userId], () => {
+  watch([() => auth.sessionKey, state.userId], () => {
     epoch += 1
     controller?.abort()
     controller = null

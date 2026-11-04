@@ -84,4 +84,8 @@ def init_db():
                 text("ALTER TABLE events ADD COLUMN video_path VARCHAR(500) NULL")
             )
         print("Database migration applied: events.video_path")
+    user_columns = {column["name"] for column in inspect(engine).get_columns("users")}
+    if "is_active" not in user_columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE"))
     print("Database tables initialized.")

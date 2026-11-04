@@ -798,3 +798,77 @@ ACCESS_TOKEN_EXPIRE_MINUTES=1 PYTHONPATH=.:tests python -m uvicorn inspection_ac
 - 重命名通过；本轮三个专用会话的清理状态均为 **204**。聊天原始行遵循既有软删除机制，没有清空数据库。
 
 此前“真实 admin 登录待验证”已关闭。上面的 24 项是助手先前普通用户运行记录，本次 35 项是包含 admin 的独立完整运行，不能简单相加为不重复测试数。独立 MySQL 测试库的 CREATE 权限限制仍单独保留，与本轮真实业务库验收成功分开记录。
+
+## Refresh Token 与静默续期（2026-11-04）
+
+本节取代步骤七中“默认 8 小时 JWT + 到期定时退出”的现行规则；上文保留为阶段历史。完整设计、配置、安全边界、迁移和复现命令见 [认证文档](authentication.md)。
+
+- Access JWT 默认 60 分钟；Refresh Session 默认 30 天滑动、90 天绝对上限，可配置。现有 `.env` 的 480 分钟需显式更新。
+- MySQL 持久会话、哈希凭据和 InnoDB 行锁完成轮换；10 秒内并发旧凭据返回 409，窗口外重放撤销会话。撤销/禁用/删除账号/到期均不可刷新。
+- Secure + HttpOnly + Strict 持久 Cookie，精确 Origin allowlist、自定义 CSRF 头和 Fetch Metadata 校验；部署使用 HTTPS 同站访问。Cookie 不进入 JavaScript。
+- 页面初始化先恢复 Cookie 会话，再 `/auth/me`；提前续期、401 单次重试、single-flight、跨标签页 Web Locks、storage 同步和旧登录 epoch 隔离。
+- 同会话 Access Token 变化不清 Inspection/Traffic 界面、不取消当前请求；退出成功后清理前端并同步标签页，撤销服务器会话，不删除聊天/长期记忆。
+- Spring 客户端继续使用当前 localStorage Access Bearer。长时间执行中的 Inspection 请求，告警调用前若其原 Bearer 已过期，只能在原签名和持久会话重新验证后内部取得新业务 Bearer；不重发聊天、不延长 Refresh Session、不开放外部过期 JWT 访问。
+- MySQL 历史、Redis 工作记忆与 24 小时 TTL、Chroma 摘要/checkpoint/画像、TokenBudgetManager、clientRequestId 幂等与所有权、角色隔离维持原实现。
+
+迁移：`PYTHONPATH=. python scripts/admin/migrate_refresh_sessions.py`，新增两张认证表及默认启用字段，可重复执行，保留已有账号。启动 `init_db()` 也兼容升级。此次没有迁移/清理既有业务库，没有修改账号密码、重启现有服务或 commit/push。
+
+### 实测与限制
+
+- 前端认证、Inspection、Traffic、告警合同、设置测试：61/61 通过；`npm run build` 通过（现有大 chunk 提示）。
+- 真实 HTTPS Chromium：7 组全部通过，验证真实 Vue/Pinia/请求模块及 FastAPI/JWT/SQLAlchemy，包括签名过期 JWT 自动续期、6 个并发请求一次刷新、续期保留聊天、刷新页面、浏览器持久目录重开、多标签页及 A/B 隔离。fixture 使用隔离 SQLite、FakeRedis、Mock LLM，无线上账号和记忆写入。
+- 真实临时 MySQL：最终 11/11 通过，包含 6 个并发轮换只成功 1 次、其余 409 且会话未被误撤销。现有应用账号建测试库被拒绝后，使用新临时 datadir/loopback 端口的独立 MySQL 实例完成验证；没有提升业务账号权限。
+- 最终 Inspection 187/187 通过；Traffic 后端 34/34；Spring Maven 29/29；真实 Redis 50/50；临时 Chroma archive/search/profile/checkpoint/version/用户隔离验证通过。
+- 扩大检查 `python -m unittest discover -s tests`：当时共 369 项，2 失败、1 跳过。失败是 `test_evidence_tracking.TrackingTests.test_external_and_traversal_paths_cannot_resolve`（Windows 盘符嵌入路径）和 `test_robot_video.RobotVideoTest.test_tcp_jpeg_worker_decodes_length_prefixed_frames`（worker 未退出）。将 HEAD 原始 app/tests/scripts 导出至独立临时目录，单独运行这两项均复现同样失败；未扩大此次认证任务修改这些模块。
+
+新增认证测试用可控时钟验证 30 天无活动及 90 天上限，真实 JWT 验证 exp，MySQL 单测验证锁和重放；Python 集成验证新 Bearer 传至 Spring 只读工具及同 clientRequestId 不重复执行。真实 Redis/Chroma 验证保留原记忆恢复能力。最终补充回归结果见本节末尾。
+
+未验证生产反向代理/TLS、所有浏览器及无 Web Locks 的真实浏览器回退竞态、真实大模型超长推理和部署中的 Weather→Spring→`/auth/me` 全链路。工具 HTTP 在 Python 集成中 Mock，Spring 自身合同使用真实 Java 测试组件，不宣称为线上告警联调。部署须应用非破坏迁移并配置明确 Origin/HTTPS；旧无 Refresh Cookie 的登录需重新登录一次。
+
+### 实际修改文件
+
+- `.env.example`
+- `backend/weather-api/.env.example`
+- `backend/weather-api/README.md`
+- `backend/weather-api/app/api/v1/auth.py`
+- `backend/weather-api/app/core/database.py`
+- `backend/weather-api/app/core/refresh_sessions.py`
+- `backend/weather-api/app/core/security.py`
+- `backend/weather-api/app/main.py`
+- `backend/weather-api/app/models/models.py`
+- `backend/weather-api/app/services/inspection_agent/tools/alarms.py`
+- `backend/weather-api/scripts/admin/migrate_refresh_sessions.py`
+- `backend/weather-api/tests/refresh_browser_app.py`
+- `backend/weather-api/tests/test_inspection_conversations.py`
+- `backend/weather-api/tests/test_inspection_users.py`
+- `backend/weather-api/tests/test_refresh_sessions.py`
+- `backend/weather-api/tests/verify_refresh_mysql.py`
+- `docs/authentication.md`
+- `docs/inspection-agent-phase2.md`
+- `frontend/package.json`
+- `frontend/src/App.vue`
+- `frontend/src/api/robotPatrol.ts`
+- `frontend/src/components/agent/traffic/TrafficMediaPreview.vue`
+- `frontend/src/router/index.ts`
+- `frontend/src/store/agent/conversationState.ts`
+- `frontend/src/store/agent/inspectionState.ts`
+- `frontend/src/store/agent/traffic.ts`
+- `frontend/src/store/auth.ts`
+- `frontend/src/utils/authSession.ts`
+- `frontend/src/utils/request.ts`
+- `frontend/tests/alarm-contract.test.cjs`
+- `frontend/tests/auth-browser.cjs`
+- `frontend/tests/auth-session.test.cjs`
+- `frontend/tests/inspection-server.test.cjs`
+- `frontend/tests/system-settings.test.cjs`
+- `frontend/tests/traffic-agent.test.cjs`
+
+### 最终补充回归
+
+- `PYTHONPATH=.:tests python -m unittest test_refresh_sessions test_inspection_users test_inspection_agent_tools -v`：66 项，65 通过、SQLite 行锁项跳过 1；同一行锁项在真实 MySQL 运行通过。
+- `PYTHONPATH=.:tests INSPECTION_TEST_MYSQL_URL='<独立临时MySQL>' python tests/verify_refresh_mysql.py --run`：11/11 通过，包含长请求业务 Bearer 续签。额外直接验证真实告警适配器使用续签 Bearer，撤销后不可再签发，通过。
+- `node --test tests/auth-session.test.cjs tests/inspection-server.test.cjs tests/traffic-agent.test.cjs tests/alarm-contract.test.cjs tests/system-settings.test.cjs`：最终 61/61 通过，包含到期前定时刷新、迟到身份响应、退出失败重试、短 Token 登录锁的回归。
+- `npm run test:auth-browser`：最终 7 组全部通过；`npm run build` 通过；`git diff --check` 通过。
+
+- 最终 `python -m unittest discover -s tests -p 'test_inspection*.py'`：187/187 通过。
+- iat/短期 Token 窗口补充后 `PYTHONPATH=.:tests python -m unittest test_refresh_sessions test_inspection_users -v`：25 项，24 通过、SQLite 行锁项跳过 1（真实 MySQL 对应项已通过）。

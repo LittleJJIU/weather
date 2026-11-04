@@ -35,3 +35,10 @@ schema, time defaults, role settings, traces, tests, and live integration status
 ## 多摄像头自动调度
 
 二维摄像头自动共享推理能力，无需手动填写显存或总 FPS。在系统设置的“摄像头调度”查看预算、各路实际 FPS 和可选策略。更新后同时重启主后端与 YOLO 服务，详见 [调度说明](../../docs/camera-scheduling.md)。
+
+## 登录与自动续期
+
+默认 Access JWT 60 分钟，MySQL Refresh Session 30 天滑动、90 天最长生命周期。
+部署前运行 `PYTHONPATH=. python scripts/admin/migrate_refresh_sessions.py`，配置 HTTPS 和明确的
+`AUTH_ALLOWED_ORIGINS`。完整接口、安全限制、浏览器恢复与验证命令见
+[认证文档](../../docs/authentication.md)。既有 `.env` 的 JWT 有效期配置不会自动被新默认值覆盖。

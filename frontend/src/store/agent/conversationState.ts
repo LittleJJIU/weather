@@ -98,7 +98,7 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
   // Use the existing /auth/me identity, never a token-derived storage key or
   // shared anonymous bucket. If identity is unavailable, keep data in memory.
   const userId = computed(() => {
-    if (!auth.token || verifiedToken.value !== auth.token) return null
+    if (!auth.sessionKey || verifiedToken.value !== auth.sessionKey) return null
     const id: unknown = auth.user?.id
     return (typeof id === 'number' && Number.isSafeInteger(id)) || (typeof id === 'string' && id.trim())
       ? String(id) : null
@@ -169,18 +169,18 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
     }
   }
 
-  watch(() => auth.token, () => { verifiedToken.value = ''; ready.value = false }, { flush: 'sync' })
-  watch([() => auth.token, userId], loadIdentity, { immediate: true, flush: 'sync' })
+  watch(() => auth.sessionKey, () => { verifiedToken.value = ''; ready.value = false }, { flush: 'sync' })
+  watch([() => auth.sessionKey, userId], loadIdentity, { immediate: true, flush: 'sync' })
 
   async function initialize() {
     if (initializing) return initializing
     ready.value = false
     initializing = (async () => {
-      const tokenAtStart = auth.token
+      const tokenAtStart = auth.sessionKey
       try {
         if (tokenAtStart) {
           const identity = await getUserInfo()
-          if (auth.token === tokenAtStart) {
+          if (auth.sessionKey === tokenAtStart) {
             auth.user = identity
             verifiedToken.value = tokenAtStart
           }
@@ -295,7 +295,7 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
 
   async function dispatch(conversation: AgentConversation, message: AgentMessage) {
     if (!transport || conversation.messages.some(item => item.status === 'pending')) return
-    const tokenAtStart = auth.token
+    const tokenAtStart = auth.sessionKey
     const userAtStart = userId.value
     // Match backend limits: newest 20 user/assistant messages, 4000 chars each,
     // 5000 total including this turn. Never send system/tool/error messages.
@@ -317,7 +317,7 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
     persist()
     // Deletion, logout or identity changes must discard late responses. A
     // selected conversation can change while its own request is in flight.
-    const isCurrentOwner = () => auth.token === tokenAtStart && userId.value === userAtStart &&
+    const isCurrentOwner = () => auth.sessionKey === tokenAtStart && userId.value === userAtStart &&
       conversations.value.includes(conversation)
     try {
       const response = await transport.chat({

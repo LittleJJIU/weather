@@ -11,6 +11,8 @@ global.window = { location: { pathname: '/agent/inspection', search: '', hash: '
 global.localStorage = { getItem: key => storage.get(key) ?? null,
   setItem: (key, value) => storage.set(key, String(value)), removeItem: key => storage.delete(key) }
 axios.defaults.adapter = async config => {
+  if (config.url.endsWith('/auth/refresh')) return response(config, { access_token: storage.get('token') })
+  if (config.url.endsWith('/auth/logout')) return response(config, { status: 'ok' })
   calls.push(config)
   if (config.url.endsWith('/auth/me')) return response(config, { id: server.owner(config), role: 'user' })
   if (config.url.startsWith(root)) return server.handle(config)

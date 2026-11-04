@@ -94,5 +94,25 @@ class User(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     username = Column(String(50), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True, server_default="1")
     role = Column(String(20), default="user", server_default="user") # simple RBAC
     created_at = Column(DateTime, default=datetime.now)
+
+
+class RefreshSession(Base):
+    __tablename__ = "auth_refresh_sessions"
+    __table_args__ = {"mysql_engine": "InnoDB"}
+    id = Column(String(48), primary_key=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    absolute_expires_at = Column(DateTime, nullable=False)
+    revoked_at = Column(DateTime, nullable=True)
+
+
+class RefreshCredential(Base):
+    __tablename__ = "auth_refresh_credentials"
+    __table_args__ = {"mysql_engine": "InnoDB"}
+    token_hash = Column(String(64), primary_key=True)
+    session_id = Column(String(48), nullable=False, index=True)
+    consumed_at = Column(DateTime, nullable=True)

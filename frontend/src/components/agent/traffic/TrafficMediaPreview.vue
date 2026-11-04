@@ -27,16 +27,16 @@ watch(() => props.selection, async selection => {
   clear()
   if (!selection) return
   const current = revision
-  const token = auth.token
+  const token = auth.sessionKey
   const abort = new AbortController()
   controller = abort
   loading.value = true
   try {
     const blob = await getTrafficAttachment(selection.attachment.id, abort.signal)
-    if (current !== revision || auth.token !== token) return
+    if (current !== revision || auth.sessionKey !== token) return
     if (selection.attachment.kind === 'text') {
       const value = await blob.text()
-      if (current === revision && auth.token === token) text.value = value
+      if (current === revision && auth.sessionKey === token) text.value = value
     }
     else {
       const suffix = selection.attachment.name.split('.').at(-1)?.toLowerCase()
@@ -49,7 +49,7 @@ watch(() => props.selection, async selection => {
     if (current === revision) error.value = trafficErrorMessage(cause)
   } finally { if (current === revision) loading.value = false }
 }, { immediate: true })
-watch(() => auth.token, () => { clear(); emit('close') })
+watch(() => auth.sessionKey, () => { clear(); emit('close') })
 onBeforeUnmount(clear)
 </script>
 
