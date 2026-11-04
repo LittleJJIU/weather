@@ -5,7 +5,7 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 simulation_python="${WEATHER_PYTHON:-python}"
 
 "${simulation_python}" -m pip install \
-    -r "${PROJECT_ROOT}/backend/weather-api/requirements-simulation.txt" \
+    -r "${PROJECT_ROOT}/backend/weather-api/requirements.txt" \
     -e "${PROJECT_ROOT}/metadrive-main"
 "${simulation_python}" -c 'from metadrive.pull_asset import pull_asset; pull_asset(False)'
 "${simulation_python}" -c '

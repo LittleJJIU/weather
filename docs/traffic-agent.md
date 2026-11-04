@@ -159,7 +159,7 @@ python -B -m unittest discover -s tests -p "test_llm_client.py" -v
 python -B -m unittest discover -s tests -p "test_agent*.py" -v
 ```
 
-测试使用标准库 unittest、临时 SQLite 和 ASGI 调用，不依赖尚未安装的 httpx/pytest。保持现有 `requirements-test.txt` 的兼容范围，勿为新 SDK 连带升级 FastAPI/Pydantic。
+测试使用标准库 unittest、临时 SQLite 和 ASGI 调用。Traffic ASGI 调用不依赖 httpx/pytest；Inspection TestClient 所需的 httpx 兼容范围与 Mock Redis/Lua 测试依赖已统一纳入 `requirements.txt`，勿为新 SDK 连带升级 FastAPI/Pydantic。
 
 在 `frontend` 执行：
 

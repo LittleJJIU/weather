@@ -1,5 +1,7 @@
 Weather 巡检 Agent 阶段一实验报告
 
+当前安装说明：测试依赖现已并入 `backend/weather-api/requirements.txt`；下文 `requirements-test.txt` 仅保留为历史记录。
+
 分支：`feat/inspection-agent`。日期：2026-10-30（Asia/Shanghai）。
 
 代码、Mock 工具闭环和自动化验证已完成；真实 Spring 数据联调未成功。当前 Qwen 普通问答可用，但工具请求被 vLLM 拒绝，且本机 Spring 的 8081 端口没有监听。下文所有成功告警数量和成功调用轨迹均为明确标识的 Mock 数据，不能视为生产告警或真实模型的工具输出。

@@ -66,6 +66,8 @@ cd E:\system\weather\backend\weather-api
 python -m pip install -r requirements.txt
 ```
 
+Weather 后端、YOLO 推理、仿真支持和自动测试依赖统一维护在这一份清单中；重复的 NumPy、OpenCV 和 FFmpeg 约束只保留一份。沿用现有 `weather` 环境，仍需先按上节安装匹配的 PyTorch。MetaDrive 本地引擎按第 2.4 节安装。
+
 `requirements.txt` 已包含 YOLO 推理所需的最小直接依赖：
 
 - `ultralytics==8.4.156`
