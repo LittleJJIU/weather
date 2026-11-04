@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
   const robotBackend = env.VITE_ROBOT_API_BASE_URL || 'http://localhost:8081';
   const robotAlgorithm = env.VITE_ROBOT_ALGORITHM_BASE_URL || 'http://localhost:5001';
   const robotAlgorithmTimeout = Number(env.VITE_ROBOT_ALGORITHM_PROXY_TIMEOUT_MS || 1800000);
+  const twinDataBackend = env.VITE_TWIN_DATA_BASE_URL || 'http://127.0.0.1:8765';
 
   return {
     plugins: [vue()],
@@ -43,6 +44,11 @@ export default defineConfig(({ mode }) => {
           target: weatherBackend,
           ws: true,
           changeOrigin: true,
+        },
+        '/twin-data': {
+          target: twinDataBackend,
+          changeOrigin: true,
+          rewrite: path => path.replace(/^\/twin-data(?=\/|$)/, ''),
         },
       },
     },
