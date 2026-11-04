@@ -1,3 +1,8 @@
+# Unified Weather API, inference, simulation, and test dependencies.
+# Install the appropriate torch/torchvision build first (see repository setup.md).
+# The local MetaDrive engine and assets are installed by setup-weather-simulation.sh.
+
+# Web API, authentication, and business storage.
 fastapi==0.95.2
 uvicorn[standard]==0.21.1
 SQLAlchemy==1.4.49
@@ -10,19 +15,20 @@ requests==2.31.0
 pymysql==1.1.0
 redis==4.6.0
 python-dotenv==1.0.0
+websockets>=10.0
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+bcrypt==4.0.1
+
+# LLM clients and Inspection memory.
 chromadb==0.4.24
 # Chroma 0.4.x still calls the pre-4.x posthog capture signature.
 posthog<4
 sentence-transformers==2.7.0
 # Direct dependency for exact local Qwen Chat Template token accounting.
 transformers==4.57.6
-websockets>=10.0
-python-jose[cryptography]==3.3.0
-passlib[bcrypt]==1.7.4
-bcrypt==4.0.1
 
 # Computer vision and the local backend/weather-api/models/2Ddetect/best.pt runtime.
-# Install the appropriate torch/torchvision build first (see ../setup.md).
 numpy==1.26.4
 opencv-python==4.11.0.86
 # Bundles FFmpeg so event evidence uses browser-compatible H.264 on Windows.
@@ -33,3 +39,14 @@ PyYAML==6.0.3
 ultralytics==8.4.156
 # Ultralytics ByteTrack linear assignment backend.
 lap>=0.5.12,<0.6
+
+# Simulation support; shared NumPy/OpenCV/FFmpeg constraints are listed above.
+panda3d==1.10.16
+panda3d-gltf==0.15.0
+gymnasium==1.4.0
+shapely==2.1.2
+
+# Automated tests. Starlette 0.27 TestClient requires the pre-0.28 httpx API.
+httpx>=0.24,<0.25
+fakeredis[lua]==2.23.5
+lupa==2.8

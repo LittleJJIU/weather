@@ -530,7 +530,7 @@ WEATHER_PYTHON=/DATACENTER2/zhengying.xian/software/miniconda3/envs/weather/bin/
   bash deploy/scripts/setup-weather-simulation.sh
 ```
 
-安装清单位于 `backend/weather-api/requirements-simulation.txt`。资源保存在 `metadrive-main/metadrive/assets/`，无需提交到 Git。
+运行、仿真和测试依赖统一维护在 `backend/weather-api/requirements.txt`，上述脚本同时安装本仓库的 MetaDrive 引擎。资源保存在 `metadrive-main/metadrive/assets/`，无需提交到 Git。
 
 SegMAN 使用：
 
@@ -1253,7 +1253,7 @@ python -m compileall -q app tests tools *.py
 测试：
 
 ```bash
-python -m pip install -r requirements-test.txt
+python -m pip install -r requirements.txt
 # Inspection 权限、会话、幂等、Redis Mock、摘要、画像与 Token 预算。
 PYTHONPATH=.:tests python -m unittest discover -s tests -p 'test_inspection*.py' -v
 # Traffic API、工具和模型适配回归。

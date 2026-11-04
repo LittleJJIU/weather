@@ -11,7 +11,12 @@ manifests, environment templates, and top-level resources.
 - `datasets/` and `uploads/`: local runtime data; not source code.
 - `run_server.py`: Weather API entry point.
 - `inference_server.py`: independent 2D YOLO inference entry point.
-- `requirements*.txt`: runtime, simulation, and test dependency sets.
+- `requirements.txt`: unified runtime, simulation, and test dependencies.
+
+Install the matching PyTorch build first, then install `requirements.txt` in the
+existing Weather environment. The local MetaDrive engine and assets still use
+`deploy/scripts/setup-weather-simulation.sh`; no separate test or simulation
+requirements file is needed. See the repository [`setup.md`](../../setup.md).
 
 Mutable settings are stored under the repository-level
 `.runtime/weather-api/config/` directory instead of beside the source files.
