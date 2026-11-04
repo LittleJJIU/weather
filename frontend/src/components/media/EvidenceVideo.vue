@@ -17,7 +17,7 @@ const showTarget = ref(true)
 const loading = ref(false)
 const notice = ref('')
 const targetPresent = ref(false)
-const modeLabel = computed(() => tracking.value?.mode === 'trigger_only' ? 'T1 · 触发时刻定位' : 'T1 · 待核对目标')
+const modeLabel = computed(() => tracking.value?.mode === 'trigger_only' ? '黄色框 · 触发时刻定位' : '黄色框 · 待核对目标')
 let index = new Map<number, EvidenceTargetFrame>()
 let controller: AbortController | null = null
 let revision = 0, attempts = 0, seekApplied = false
@@ -47,10 +47,6 @@ function draw(seconds = video.value?.currentTime || 0) {
   ctx.setLineDash(frame.state === 'trigger_hint' ? [5, 4] : [])
   ctx.strokeRect(left, top, (x2 - x1) * rect.width, (y2 - y1) * rect.height)
   ctx.setLineDash([])
-  ctx.font = '14px sans-serif'
-  ctx.fillStyle = 'rgba(12, 24, 36, .85)'
-  ctx.fillRect(left, Math.max(rect.y, top - 22), 32, 21)
-  ctx.fillStyle = '#ffd666'; ctx.fillText('T1', left + 6, Math.max(rect.y + 16, top - 7))
 }
 
 function stop() {

@@ -22,7 +22,7 @@ from app.core.event_types import (
     WRONG_WAY,
     empty_violation_counts,
 )
-from app.models.models import Event, TrafficStats
+from app.models.models import Event
 from datetime import datetime
 from app.core.congestion import CongestionMonitor, DEFAULT_CONGESTION_SETTINGS
 

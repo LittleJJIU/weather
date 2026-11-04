@@ -39,8 +39,9 @@ def agent_status(user: UserResponse = Depends(get_current_user)):
                 "toolsEnabled": config.enabled and config.tools_enabled,
                 "timeoutSeconds": config.timeout_seconds, "maxMessageChars": 4000,
                 "reviewTimeoutSeconds": config.review_timeout_seconds,
+                "maxOutputTokens": config.max_tokens, "thinkingTokenBudget": config.thinking_token_budget,
                 "attachments": {**media_store.capabilities(), "maxImagesPerRequest": config.max_images_per_request,
-                                "sampleStride": media_store.limits.frame_stride},
+                                "sampleStride": config.video_frame_stride},
                 "status": "configured" if config.enabled else "disabled"}
     except AgentError as exc:
         raise as_http_error(exc) from None

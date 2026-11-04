@@ -26,9 +26,29 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config.allowed_roles, ('admin',))
         self.assertEqual(config.max_tokens, 4096)
         self.assertEqual(config.max_images_per_request, 6)
-        self.assertEqual(config.review_frames_per_batch, 24)
+        self.assertEqual(config.review_frames_per_batch, 160)
         self.assertEqual(config.review_timeout_seconds, 600)
+        self.assertEqual(config.video_frame_stride, 2)
+        self.assertEqual(config.thinking_token_budget, 0)
         self.assertNotIn('private-test', repr(config))
+
+    def test_video_stride_is_configurable_and_rejects_unsafe_values(self):
+        values = dict(LLM_ENABLED='true', LLM_BASE_URL='http://127.0.0.1:4000/v1', LLM_API_KEY='test', LLM_MODEL='model')
+        self.assertEqual(self.config(**values, LLM_VIDEO_FRAME_STRIDE='4').video_frame_stride, 4)
+        for stride in ['0', '-1', '31', '1.5', 'invalid']:
+            with self.subTest(stride=stride), self.assertRaises(AgentError):
+                self.config(**values, LLM_VIDEO_FRAME_STRIDE=stride)
+
+    def test_thinking_budget_leaves_room_for_final_answer(self):
+        values = dict(LLM_ENABLED='true', LLM_BASE_URL='http://127.0.0.1:4000/v1', LLM_API_KEY='test', LLM_MODEL='model', LLM_MAX_TOKENS='8192')
+        self.assertEqual(self.config(**values, LLM_THINKING_TOKEN_BUDGET='4096').thinking_token_budget, 4096)
+        for budget in ['-1', '8192', '16384', 'invalid']:
+            with self.subTest(budget=budget), self.assertRaises(AgentError):
+                self.config(**values, LLM_THINKING_TOKEN_BUDGET=budget)
+        with self.assertRaises(AgentError) as failure:
+            self.config(**{**values, 'LLM_MAX_TOKENS': '16384'})
+        self.assertIn('LLM_MAX_TOKENS', failure.exception.message)
+        self.assertIn('8192', failure.exception.message)
 
     def test_bad_or_unsafe_enabled_config_has_only_curated_error(self):
         for url in ['http://remote.example/v1', 'http://user:password@127.0.0.1/v1', 'http://127.0.0.1/v1?key=secret', 'http://127.0.0.1:bad/v1']:
@@ -61,6 +81,23 @@ class ClientTests(unittest.TestCase):
         self.assertFalse(kwargs['allow_redirects'])
         self.assertFalse(kwargs['json']['stream'])
         self.assertNotIn('tools', kwargs['json'])
+        self.assertNotIn('thinking_token_budget', kwargs['json'])
+
+    def test_native_thinking_budget_is_sent_without_logging_reasoning_or_credentials(self):
+        from dataclasses import replace
+        self.client.config = replace(self.config, max_tokens=8192, thinking_token_budget=4096)
+        self.data['choices'][0]['message']['reasoning_content'] = 'private-reasoning'
+        self.data['usage'] = {'prompt_tokens': 100, 'completion_tokens': 4300,
+                              'completion_tokens_details': {'reasoning_tokens': 4096}}
+        with self.assertLogs('traffic.agent.llm', level='INFO') as logs:
+            self.complete()
+        payload = self.session.post.call_args.kwargs['json']
+        self.assertEqual(payload['max_tokens'], 8192)
+        self.assertEqual(payload['thinking_token_budget'], 4096)
+        output = '\n'.join(logs.output)
+        self.assertIn('reasoning_tokens=4096', output)
+        self.assertNotIn('private-test', output)
+        self.assertNotIn('private-reasoning', output)
 
     def test_media_options_do_not_override_model_or_enable_arbitrary_fields(self):
         self.response.iter_content.return_value = [json.dumps(self.data).encode()]
@@ -130,6 +167,20 @@ class ClientTests(unittest.TestCase):
                 self.complete()
             self.assertEqual(raised.exception.code, 'output_limit')
             self.assertNotIn('private-', str(raised.exception))
+
+    def test_upstream_shortened_output_budget_reports_counts_without_reasoning(self):
+        from dataclasses import replace
+        self.client.config = replace(self.config, max_tokens=8192, thinking_token_budget=4096)
+        self.data = {'choices': [{'finish_reason': 'length', 'message': {
+            'role': 'assistant', 'content': None, 'reasoning_content': 'private-reasoning'}}],
+            'usage': {'prompt_tokens': 15425, 'completion_tokens': 959}}
+        with self.assertRaises(AgentError) as failure:
+            self.complete()
+        self.assertIn('15425', failure.exception.message)
+        self.assertIn('959', failure.exception.message)
+        self.assertIn('8192', failure.exception.message)
+        self.assertIn('上游上下文', failure.exception.message)
+        self.assertNotIn('private-', failure.exception.message)
 
     def test_truncated_tool_call_is_rejected_even_with_parseable_arguments(self):
         self.data = {'choices': [{'finish_reason': 'length', 'message': {

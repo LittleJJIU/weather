@@ -18,7 +18,6 @@ signal.signal = _patched_signal
 
 # [CRITICAL] Force Proactor Event Loop on Windows for Subprocess Support
 import asyncio
-import sys
 if sys.platform == 'win32':
     asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
     print("INFO: Enforced WindowsProactorEventLoopPolicy")
@@ -29,7 +28,6 @@ mimetypes.add_type("video/webm", ".webm")
 
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
-import asyncio
 
 # Add the project-root MetaDrive source directory to the import path.
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../metadrive-main")))
@@ -43,13 +41,11 @@ from app.core.streamer import stream_manager
 from app.core.ws import manager as ws_manager
 from app.robot_video.api import router as robot_video_router
 from app.robot_video.manager import manager as robot_video_manager
-from app.core.redis_subscriber import start_redis_subscriber
 
 # Auth dependencies
 from app.api.v1 import auth, inspection_agent, agent
+# Register ORM models before initializing the database.
 from app.models import models
-from app.core.security import get_password_hash
-from app.core.redis_subscriber import start_redis_subscriber
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator:
@@ -57,7 +53,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
     Manage lifecycle events:
     1. Init DB
     2. Start Background Stream Threads
-    3. Start Redis Subscriber
+    3. Start robot video manager
     4. Pass main loop to Stream Manager (for WS broadcast)
     """
     # Startup
@@ -77,8 +73,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
     print("info: StreamManager started")
     robot_video_manager.start()
     
-    # Start Redis Background loop (Temporarily disabled as per user request to not judge abnormal events)
-    # loop.create_task(start_redis_subscriber())
+    # The legacy Redis event subscriber remains disabled.
     
     try:
         yield
@@ -96,9 +91,7 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
     try:
         while True:
             # Keep alive loop (or receive client commands like 'pause')
-            data = await websocket.receive_text()
-            # echo or process command
-            # await websocket.send_text(f"Command received: {data}")
+            await websocket.receive_text()
     except WebSocketDisconnect:
         ws_manager.disconnect(websocket)
 
@@ -127,7 +120,6 @@ app.include_router(detect.router, prefix="/api/v1", tags=["detect"])
 app.include_router(settings.router, prefix="/api/v1/settings", tags=["settings"])
 app.include_router(monitor.router, prefix="/api/v1", tags=["monitor"])
 
-import os
 # serve generated videos/static files
 static_dir = os.path.join(os.path.dirname(__file__), "static")
 if not os.path.exists(static_dir):

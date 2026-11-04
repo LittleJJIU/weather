@@ -21,9 +21,6 @@ def mark_target(image, box):
     x1, y1, x2, y2 = [round(n * (width - 1 if i % 2 == 0 else height - 1)) for i, n in enumerate(box)]
     draw = ImageDraw.Draw(image)
     draw.rectangle((x1, y1, x2, y2), outline="#ffd666", width=2)
-    top = max(0, y1 - 16)
-    draw.rectangle((x1, top, min(width - 1, x1 + 23), top + 14), fill="#182533")
-    draw.text((x1 + 2, top + 1), "T1", fill="#ffd666")
     return image
 
 
@@ -47,7 +44,14 @@ def project_rules(snapshot, device_id, *, source):
         if item["type"] == "solid_boundary":
             boundaries.append({"label": f"S{len(boundaries) + 1}", "points": item["points"]})
         elif item.get("lane_id") in lane_ids:
-            directions.append({"lane": lane_ids[item["lane_id"]], "start": item["points"][0], "end": item["points"][1]})
+            start, end = item["points"][:2]
+            dx, dy = end["x"] - start["x"], end["y"] - start["y"]
+            horizontal = "右" if dx > .000001 else "左" if dx < -.000001 else ""
+            vertical = "下" if dy > .000001 else "上" if dy < -.000001 else ""
+            directions.append({"label": f"D{len(directions) + 1}", "lane": lane_ids[item["lane_id"]],
+                "start": start, "end": end, "delta": {"x": round(dx, 6), "y": round(dy, 6)},
+                "image_direction": horizontal + vertical + "方" if horizontal or vertical else "起终点重合，方向无效",
+                "meaning": "合法行驶方向从起点S(start)指向箭头终点E(end)"})
     raw_thresholds = snapshot.get("thresholds", {})
     raw_thresholds = raw_thresholds if isinstance(raw_thresholds, dict) else {}
     thresholds = {key: float(raw_thresholds[key]) for key in THRESHOLD_FIELDS
@@ -59,6 +63,7 @@ def project_rules(snapshot, device_id, *, source):
         from app.llm.errors import AgentError
         raise AgentError("rules_too_large", "车道区域顶点过多，请简化区域后再复核。", 422)
     content = {"source": source, "coordinate_system": "normalized_top_left_xy",
+               "coordinate_axes": {"x": "向右增大", "y": "向下增大"},
                "traffic_scene": rules["traffic_scene"], "updated_at": str(rules["updated_at"] or "")[:64],
                "lanes": lanes, "solid_boundaries": boundaries, "legal_directions": directions,
                "thresholds": thresholds, "anchor": "vehicle_bbox_bottom_center"}
@@ -89,14 +94,16 @@ def reference_image(jpeg, context, target_hint=None):
         start, end = point(direction["start"]), point(direction["end"])
         draw.line([start, end], fill="#64ed99", width=3)
         angle = math.atan2(end[1] - start[1], end[0] - start[0])
-        for offset in (-.5, .5):
-            tail = (end[0] - 15 * math.cos(angle + offset), end[1] - 15 * math.sin(angle + offset))
-            draw.line([end, tail], fill="#64ed99", width=3)
-        draw.text(start, direction["lane"] + " direction", fill="#64ed99", font=font, stroke_width=1, stroke_fill="black")
+        head = min(max(14, width // 50), math.dist(start, end) * .4)
+        tails = [(end[0] - head * math.cos(angle + offset), end[1] - head * math.sin(angle + offset)) for offset in (-.5, .5)]
+        draw.polygon([end, *tails], fill="#64ed99")
+        draw.ellipse((start[0]-3, start[1]-3, start[0]+3, start[1]+3), fill="#64ed99")
+        label = direction.get("label", direction["lane"])
+        draw.text((start[0]+6, start[1]+3), label + " S", fill="#64ed99", font=font, stroke_width=1, stroke_fill="black")
+        draw.text((end[0]+6, end[1]-18), label + " E", fill="#64ed99", font=font, stroke_width=1, stroke_fill="black")
     if target_hint:
         box = target_hint["bboxNormalized"]
         draw.rectangle((box[0] * width, box[1] * height, box[2] * width, box[3] * height), outline="#ffd666", width=2)
-        draw.text((box[0] * width, box[1] * height), "T1 detector hint", fill="#ffd666", font=font, stroke_width=1, stroke_fill="black")
     draw.text((8, height - 25), "RULE REFERENCE - not independent evidence", fill="white", font=font, stroke_width=1, stroke_fill="black")
     output = io.BytesIO()
     image.save(output, "JPEG", quality=90)

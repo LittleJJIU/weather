@@ -45,7 +45,7 @@ async function main() {
         trackingReads++
         assert.equal(request.headers().authorization, 'Bearer ' + TOKEN1)
         return json({ eventId: 7, available: true, mode: 'tracked', fps: 30, triggerSeconds: 1,
-          legacyAnnotated: false, note: 'T1 仅指示待核对车辆。', frames: Array.from({ length: 60 }, (_, frameIndex) => ({
+          legacyAnnotated: false, note: '黄色框提示待核对车辆。', frames: Array.from({ length: 60 }, (_, frameIndex) => ({
             frameIndex, timestampSeconds: frameIndex/30, bbox: frameIndex === 30 ? null : [.25, .25, .75, .75],
             state: frameIndex === 30 ? 'missing' : 'observed' })) })
       }
