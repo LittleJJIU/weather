@@ -5,7 +5,6 @@
 每个设备绑定一个本地视频文件，用来模拟 RTSP 摄像头流。
 """
 
-import asyncio
 import base64
 import cv2
 import glob

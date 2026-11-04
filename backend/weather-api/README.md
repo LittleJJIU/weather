@@ -27,6 +27,22 @@ dependency. Its client lives in `app/llm/`, orchestration and read-only tools in
 [`docs/traffic-agent.md`](../../docs/traffic-agent.md) for configuration, permissions,
 extension points and short validation commands. Inspection remains independent.
 
+Traffic Agent modules are grouped by responsibility:
+
+- `app/llm/`: lazy configuration, authenticated gateway client, and safe errors.
+- `app/agent/media/store.py`: upload ownership, retention, and event resolution.
+- `app/agent/media/processing.py`: bounded local decoding and image encoding.
+- `app/agent/media/prepare.py`: timestamped samples, visual inputs, and batch limits.
+- `app/agent/media/types.py`: internal limits and prepared-input containers.
+- `app/agent/review/`: editable review drafts, spatial rules, and trajectory data.
+- `app/agent/service.py` and `runtime.py`: model/tool orchestration and admission.
+- `app/agent/tools/`: authorized, read-only business queries.
+
+API callers continue to import `MediaStore` and `media_store` from
+`app.agent.media`. Keep generated diagnostics under `.runtime/qa/`, runtime
+configuration under `.runtime/weather-api/config/`, and synthetic tests under
+`tests/`; none belongs in the application source directories.
+
 Inspection's phase-one OpenAI tool loop is in `app/services/inspection_agent/`.
 Its only tool reads authorized crack alarms from Spring Boot. See the
 [experiment report](../../docs/experiments/inspection-agent-phase1.md) for the

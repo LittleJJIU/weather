@@ -16,7 +16,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.agent.media import MediaBatch, MediaLimits, MediaStore, PreparedMedia, _ffmpeg
+from app.agent.media import MediaBatch, MediaLimits, MediaStore, PreparedMedia
+from app.agent.media.processing import run_ffmpeg
 from app.agent.registry import ToolContext, ToolRegistry
 from app.agent.schemas import ChatRequest, EvidenceFrame, MediaEvidence
 from app.agent.service import TrafficAgent, _evidence_warning
@@ -125,6 +126,30 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
         with self.factory() as db:
             self.assertEqual(db.query(Event).one().status, 'pending')
 
+    async def test_visible_event_draft_matches_actual_target_availability(self):
+        (self.events / 'sample.png').write_bytes(image_bytes())
+        self.event()
+        attachment, path, context = self.store.resolve(1, 'event-7')
+        cases = [('tracked', '请聚焦黄色框', 'T1'),
+                 ('trigger_only', '仅有触发时刻', 'T1'),
+                 ('scene', '整体交通状态', 'T1'),
+                 ('unavailable', '缺少可靠的目标框定位', 'T1')]
+        for mode, required, excluded in cases:
+            with self.subTest(mode=mode), patch.object(self.store, 'resolve', return_value=(attachment, path,
+                    {**context, '_tracking': {'mode': mode}})):
+                draft = self.store.review_draft(1, 7)
+                self.assertIn(required, draft['prompt'])
+                if excluded:
+                    self.assertNotIn(excluded, draft['prompt'].splitlines()[1])
+                self.assertLess(len(draft['prompt']), 4000)
+        with patch.object(self.store, 'resolve', return_value=(attachment.copy(update={'kind': 'video'}), path,
+                {**context, 'kind': '逆行', '_tracking': {'mode': 'tracked'}})):
+            prompt = self.store.review_draft(1, 7)['prompt']
+            self.assertIn('净位移夹角', prompt)
+            self.assertIn('非独立复核证据', prompt)
+            self.assertIn('不要把箭头S/E坐标当成车辆轨迹', prompt)
+            self.assertIn('逆行不要求变道或跨实线', prompt)
+
     async def test_event_path_traversal_external_urls_and_missing_files_are_rejected(self):
         for url in ['/datasets/events/../../private.bin', 'http://127.0.0.1/internal',
                     '/datasets/events/C:/private.bin', '/datasets/events/missing.mp4', '/uploads/anything.mp4']:
@@ -138,7 +163,7 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_video_frames_have_real_pts_and_bounded_visual_payload(self):
         video = self.root / 'synthetic.mp4'
-        result = _ffmpeg(['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=96x64:r=10:d=1.6',
+        result = run_ffmpeg(['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=96x64:r=10:d=1.6',
                           '-an', '-c:v', 'libx264', '-threads', '1', '-pix_fmt', 'yuv420p', str(video)], timeout=10)
         self.assertEqual(result.returncode, 0)
         # Real FFmpeg probe + decoding, using a tiny local synthetic video only.
@@ -155,6 +180,23 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(prepared.batches[0].options['mm_processor_kwargs']['do_sample_frames'])
         self.assertIn('相对时间', evidence[0].note)
         self.assertIn('步长2', evidence[0].note)
+        # A manual upload has no event target or inherited camera rules.
+        self.assertEqual(sum(p['type'] == 'image_url' for p in parts), 0)
+        self.assertNotIn('T1', ''.join(p['text'] for p in prepared.common + parts if p['type'] == 'text'))
+        self.assertNotIn('recorded_detector_tracking', json.dumps(prepared.common + parts))
+        question = '请只说明视频背景颜色，不复核任何告警。'
+        client = Mock(config=LLMConfig('http://127.0.0.1:4000/v1', 'test', enabled=True))
+        client.complete.return_value = {'role': 'assistant', 'content': '[附件1-帧0001] 0秒：背景为红色。'}
+        agent = TrafficAgent(client, ToolRegistry(), media_store=self.store)
+        response = agent.chat(ChatRequest(clientRequestId='manual-video', message=question, attachmentIds=[attachment.id]),
+                              ToolContext(1, frozenset({'traffic.read'}), 'manual-video'))
+        self.assertEqual(response.evidence[0].analyzedFrameCount, 8)
+        messages = client.complete.call_args.args[0]
+        text = '\n'.join(message['content'] if isinstance(message['content'], str) else
+                         '\n'.join(p['text'] for p in message['content'] if p['type'] == 'text') for message in messages)
+        self.assertIn(question, text)
+        for unwanted in ['T1', '支持原告警', '最多列出三条', '不超过150字', '300字以内']:
+            self.assertNotIn(unwanted, text)
         combined = self.store.prepare(1, [attachment.id] * 3, time.monotonic() + 15)
         self.assertEqual(sum(len(item.frames) for item in combined.evidence), 24)
         self.assertEqual(len(combined.batches), 3)
@@ -177,9 +219,9 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
                        ToolContext(2, frozenset({'traffic.read'}), 'review-2'))
         client.complete.assert_not_called()
 
-    async def test_neutral_target_sequence_has_clean_comparisons_and_never_changes_original(self):
+    async def test_yellow_box_sequence_has_no_extra_clean_comparisons_and_keeps_original(self):
         video = self.events / 'sample.mp4'
-        result = _ffmpeg(['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=320x180:r=10:d=1.6',
+        result = run_ffmpeg(['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=320x180:r=10:d=1.6',
                           '-an', '-c:v', 'libx264', '-threads', '1', '-pix_fmt', 'yuv420p', str(video)], timeout=10)
         self.assertEqual(result.returncode, 0)
         original_hash = hashlib.sha256(video.read_bytes()).hexdigest()
@@ -203,17 +245,29 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
                 return sum(r > 180 and g > 120 and b < 150 for r, g, b in image.convert('RGB').getdata())
 
         self.assertGreater(yellow_count(base64.b64decode(encoded_frames[0])), 100)
-        self.assertEqual(yellow_count(base64.b64decode(encoded_frames[1])), 0, 'No stale T1 across a missing frame')
-        clean = [part for part in first.content if part['type'] == 'image_url']
-        self.assertEqual(len(clean), 2)
-        for part in clean:
-            self.assertEqual(yellow_count(base64.b64decode(part['image_url']['url'].split(',', 1)[1])), 0)
+        self.assertEqual(yellow_count(base64.b64decode(encoded_frames[1])), 0, 'No stale box across a missing frame')
+        self.assertTrue(all(not any(p['type'] == 'image_url' for p in b.content) for b in prepared.batches))
+        text = ''.join(p['text'] for p in prepared.common + first.content if p['type'] == 'text')
+        self.assertNotIn('无框对照', text)
+        self.assertNotRegex(text, r'T1(?!\d)')
         self.assertIn('7个采样帧', prepared.evidence[0].note)
+        self.assertIn('轨迹辅助数据来自原检测跟踪', prepared.evidence[0].note)
+        self.assertIn('底边中心=(0.500000,0.750000)', text)
+        missing = next(p['text'] for p in first.content if p['type'] == 'text' and '[附件1-帧0002]' in p['text'])
+        self.assertIn('未提供黄色框定位', missing)
+        for batch in prepared.batches:
+            measured = next(p['text'] for p in batch.content if p['type'] == 'text' and '本次采样对应的目标测量' in p['text'])
+            motion = json.loads(measured.split('：', 1)[1])
+            self.assertEqual(motion['sampled_frames'], len(batch.frame_refs))
+            allowed = {f'附件{source}-帧{index:04d}' for source, index in batch.frame_refs}
+            self.assertTrue(all(point['frame'] in allowed for span in motion['segments'] for point in span['points']))
         self.assertEqual(hashlib.sha256(video.read_bytes()).hexdigest(), original_hash)
         limited = self.store.prepare(1, ['event-7'], time.monotonic() + 15, max_images=1, frames_per_batch=4)
-        self.assertTrue(all(sum(p['type'] == 'image_url' for p in b.content) == 1 for b in limited.batches))
-        with self.assertRaises(AgentError):
-            self.store.prepare(1, ['event-7'], time.monotonic() + 15, max_images=0)
+        self.assertTrue(all(not any(p['type'] == 'image_url' for p in b.content) for b in limited.batches))
+        dense = self.store.prepare(1, ['event-7'], time.monotonic() + 15, frame_stride=1)
+        self.assertEqual(dense.evidence[0].sampleStride, 1)
+        self.assertEqual(len(dense.evidence[0].frames), 16)
+        self.assertIn('步长1', dense.evidence[0].note)
 
     async def test_invented_or_missing_frame_references_are_flagged(self):
         evidence = [MediaEvidence(id='event-7', name='event.mp4', kind='video', size=1, source='event', note='sampled',
@@ -223,10 +277,10 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('未提供', _evidence_warning('附件1-帧99 显示违规。', evidence))
         self.assertIn('未引用', _evidence_warning('我已确认违规。', evidence))
 
-    async def test_dense_event_window_preserves_snapshot_and_excludes_fake_frames(self):
+    async def test_whole_event_video_preserves_snapshot_and_excludes_fake_frames(self):
         from app.core.evidence_context import rule_snapshot
         video = self.events / 'sample.mp4'
-        result = _ffmpeg(['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=96x64:r=30:d=12',
+        result = run_ffmpeg(['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=96x64:r=30:d=12',
                           '-an', '-c:v', 'libx264', '-threads', '1', '-pix_fmt', 'yuv420p', str(video)], timeout=10)
         self.assertEqual(result.returncode, 0)
         rules = {'regions': [{'id': 'lane-1', 'type': 'lane', 'name': 'private label', 'enabled': True,
@@ -242,17 +296,93 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
             db.commit()
         plan = self.store.prepare(1, ['event-7'], time.monotonic() + 20)
         evidence = plan.evidence[0]
-        self.assertEqual((evidence.windowStartSeconds, evidence.windowEndSeconds), (1, 11))
+        self.assertEqual((evidence.windowStartSeconds, evidence.windowEndSeconds), (0, 12))
         self.assertEqual(evidence.ruleSource, 'event_snapshot')
-        self.assertEqual(len(evidence.frames), 149)
+        self.assertEqual(len(evidence.frames), 164)
         self.assertNotIn(100, [f.sourceFrameIndex for f in evidence.frames])
         self.assertNotIn(330, [f.sourceFrameIndex for f in evidence.frames])
-        self.assertEqual(len(plan.batches), 7)
-        self.assertTrue(all(len(batch.frame_refs) <= 24 for batch in plan.batches))
+        self.assertEqual(len(plan.batches), 2)
+        self.assertTrue(all(len(batch.frame_refs) <= 160 for batch in plan.batches))
         self.assertTrue(all(any(part['type'] == 'image_url' for part in batch.content) for batch in plan.batches))
         common = json.dumps(plan.common)
         self.assertNotIn('private label', common)
         self.assertIn('legal_directions', common)
+        directions = self.store.resolve(1, 'event-7')[2]['_rules']['legal_directions']
+        self.assertEqual(directions[0]['image_direction'], '上方')
+        self.assertLess(directions[0]['delta']['y'], 0)
+        draft = self.store.review_draft(1, 7)['prompt']
+        self.assertIn('绿色箭头从S起点指向E终点', draft)
+        self.assertIn('y向下增大', draft)
+        self.assertIn('指向上方', draft)
+        self.assertIn('证据不足不等于反驳原告警', draft)
+
+    async def test_ten_second_video_is_submitted_once_and_returns_one_whole_summary(self):
+        video = self.root / 'whole.mp4'
+        encoded = run_ffmpeg(['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=160x90:r=30:d=10',
+                           '-an', '-c:v', 'libx264', '-threads', '1', '-pix_fmt', 'yuv420p', str(video)], timeout=10)
+        self.assertEqual(encoded.returncode, 0)
+        attachment = await self.upload('whole.mp4', video.read_bytes())
+        client = Mock(config=LLMConfig('http://127.0.0.1:4000/v1', 'test', enabled=True))
+        client.complete.return_value = {'role': 'assistant', 'content': '整段总结：[附件1-帧0001]至[附件1-帧0150]均为红色画面。'}
+        response = TrafficAgent(client, ToolRegistry(), media_store=self.store).chat(
+            ChatRequest(clientRequestId='whole', message='总结整个视频', attachmentIds=[attachment.id]),
+            ToolContext(1, frozenset({'traffic.read'}), 'whole'))
+        client.complete.assert_called_once()
+        parts = client.complete.call_args.args[0][-1]['content']
+        self.assertEqual(sum(p['type'] == 'video_url' for p in parts), 1)
+        options = client.complete.call_args.kwargs['media_options']['media_io_kwargs']['video']
+        self.assertEqual(options['num_frames'], 150)
+        self.assertEqual(len(options['frames_indices']), options['num_frames'])
+        self.assertFalse(options['do_sample_frames'])
+        self.assertIn('整段视频分析总结', parts[0]['text'])
+        self.assertIn('0.000000～10.000000', response.message)
+        self.assertEqual(len(response.evidence[0].frames), 150)
+        self.assertEqual(response.evidence[0].analyzedFrameCount, 150)
+        self.assertEqual(response.evidence[0].frames[-1].sourceFrameIndex, 298)
+        self.assertFalse(response.warning)
+
+    def prepared_two_segments(self):
+        evidence = MediaEvidence(id='event-7', name='event.mp4', kind='video', size=1, source='event', note='sampled',
+            windowStartSeconds=0, windowEndSeconds=10, frames=[EvidenceFrame(index=1, timestampSeconds=0),
+                                                             EvidenceFrame(index=2, timestampSeconds=9.8)])
+        return PreparedMedia([], [MediaBatch([], {}, [(1, 1)]), MediaBatch([], {}, [(1, 2)])], [evidence])
+
+    async def test_long_input_observations_are_internal_and_summary_receives_all_ranges(self):
+        prepared = self.prepared_two_segments()
+        client = Mock(config=LLMConfig('http://127.0.0.1:4000/v1', 'test', enabled=True))
+        first = '内部观察A' + '可见事实；' * 260 + '[附件1-帧01]关键事实在长观察末尾。'
+        client.complete.side_effect = [{'role': 'assistant', 'content': first},
+            {'role': 'assistant', 'content': '内部观察B：[附件1-帧02]局部画面。'},
+            {'role': 'assistant', 'content': '统一总结：[附件1-帧01]与[附件1-帧02]共同支持整体观察。'}]
+        response = TrafficAgent(client, ToolRegistry())._review(ChatRequest(clientRequestId='summary', message='总结视频'),
+            prepared, time.monotonic(), time.monotonic() + 10)
+        self.assertEqual(client.complete.call_count, 3)
+        observation = client.complete.call_args_list[0].args[0]
+        self.assertIn('仅提取片段事实', observation[0]['content'])
+        summary = client.complete.call_args_list[-1].args[0]
+        self.assertIn('0.000000～10.000000', summary[-1]['content'])
+        self.assertIn('关键事实在长观察末尾', summary[-1]['content'])
+        self.assertIn('已处理2/2', summary[-1]['content'])
+        self.assertNotIn('内部观察A', response.message)
+        self.assertNotIn('内部观察B', response.message)
+        self.assertIn('统一总结', response.message)
+        self.assertEqual(response.evidence[0].analyzedFrameCount, 2)
+
+    async def test_failed_final_summary_does_not_display_internal_partial_judgments(self):
+        for last in [AgentError('timeout', '汇总超时', 504),
+                     {'role': 'assistant', 'content': '局部结论：证据不足', '_truncated': True}]:
+            with self.subTest(last=type(last).__name__):
+                prepared = self.prepared_two_segments()
+                client = Mock(config=LLMConfig('http://127.0.0.1:4000/v1', 'test', enabled=True))
+                client.complete.side_effect = [{'role': 'assistant', 'content': '仅最后一段可见，局部判断A'},
+                    {'role': 'assistant', 'content': '局部判断B'}, last]
+                response = TrafficAgent(client, ToolRegistry())._review(ChatRequest(clientRequestId='failed-summary', message='总结'),
+                    prepared, time.monotonic(), time.monotonic() + 10)
+                self.assertIn('尚未生成完整分析总结', response.message)
+                self.assertNotIn('局部判断', response.message)
+                self.assertNotIn('证据不足', response.message)
+                self.assertEqual(response.evidence[0].analyzedFrameCount, 2)
+                self.assertTrue(response.warning)
 
     async def test_review_batching_counts_coverage_and_never_retries_failed_chunks(self):
         evidence = MediaEvidence(id='event-7', name='event.mp4', kind='video', size=1, source='event', note='sampled',
@@ -266,6 +396,7 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
         response = agent._review(ChatRequest(clientRequestId='batch-review', message='复核'), prepared,
                                  time.monotonic(), time.monotonic() + 10)
         self.assertIn('未完成', response.message)
+        self.assertNotIn('可见车辆', response.message)
         self.assertEqual(response.evidence[0].analyzedFrameCount, 1)
         self.assertEqual(client.complete.call_count, 2)
 

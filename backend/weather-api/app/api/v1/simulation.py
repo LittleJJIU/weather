@@ -4,14 +4,12 @@ from sqlalchemy import desc
 from typing import List, Dict, Any, Optional
 from app.core.database import get_db
 from app.models.models import SimulationRecord
-from app.models.schemas import SimulationRecordCreate, SimulationRecordResponse
+from app.models.schemas import SimulationRecordCreate
 from datetime import datetime
-import uuid
 import os
 import cv2
 import base64
 import requests
-import time
 
 router = APIRouter()
 

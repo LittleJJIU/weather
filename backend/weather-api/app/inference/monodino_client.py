@@ -37,7 +37,7 @@ import io
 import cv2
 import numpy as np
 import requests
-from typing import Optional, Dict, List, Any
+from typing import Dict
 
 
 def _normalize_detections(detections: list) -> list:
