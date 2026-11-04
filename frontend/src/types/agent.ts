@@ -2,6 +2,29 @@ export type WorkspaceType = 'traffic' | 'inspection'
 export type MessageRole = 'user' | 'assistant' | 'system'
 export type MessageStatus = 'local' | 'pending' | 'completed' | 'error' | 'unknown' | 'failed'
 
+export interface AgentAttachment {
+  id: string
+  name: string
+  kind: 'video' | 'image' | 'text'
+  size: number
+  source: 'upload' | 'event'
+  eventId?: number | null
+}
+
+export interface AgentEvidence extends AgentAttachment {
+  durationSeconds?: number | null
+  frames: { index: number; timestampSeconds: number; sourceFrameIndex?: number | null }[]
+  note: string
+  sampleStride?: number | null
+  ruleSource?: string | null
+  ruleSnapshotId?: string | null
+  analyzedFrameCount?: number
+  windowStartSeconds?: number | null
+  windowEndSeconds?: number | null
+}
+
+export interface AgentMediaPreview { attachment: AgentAttachment; timestamp?: number }
+
 export interface AgentMessage {
   id: string
   role: MessageRole
@@ -13,6 +36,8 @@ export interface AgentMessage {
   metadata?: Record<string, unknown>
   error?: string
   warning?: string
+  attachments?: AgentAttachment[]
+  evidence?: AgentEvidence[]
 }
 
 export interface AgentConversation {
@@ -33,6 +58,7 @@ export interface AgentChatRequest {
   clientRequestId: string // Retain the same value when retrying a failed request.
   message: string
   history?: { role: 'user' | 'assistant'; content: string }[]
+  attachmentIds?: string[]
 }
 
 export interface AgentChatResponse {
@@ -48,6 +74,7 @@ export interface AgentChatResponse {
   model?: string
   truncated?: boolean
   warning?: string
+  evidence?: AgentEvidence[]
 }
 
 export type AgentModelStatus = 'not-connected' | 'configured' | 'pending' | 'connected' | 'error'

@@ -6,7 +6,7 @@ import AgentSidebar from './AgentSidebar.vue'
 import AgentWorkspaceSwitch from './AgentWorkspaceSwitch.vue'
 import AgentChat from './AgentChat.vue'
 import AgentComposer from './AgentComposer.vue'
-import type { AgentConversation, AgentWorkspaceConfig } from '../../../types/agent'
+import type { AgentAttachment, AgentConversation, AgentMediaPreview, AgentWorkspaceConfig } from '../../../types/agent'
 import './agent.css'
 const props = withDefaults(defineProps<{
   config: AgentWorkspaceConfig
@@ -33,6 +33,10 @@ const props = withDefaults(defineProps<{
   retryEnabled?: boolean
   sendBlocked?: boolean
   refreshLabel?: string
+  attachments?: AgentAttachment[]
+  attachmentsEnabled?: boolean
+  attachmentAccept?: string
+  uploading?: boolean
 }>(), { sendEnabled: true, refreshEnabled: false, retryEnabled: undefined })
 const emit = defineEmits<{
   (event: 'new-conversation'): void
@@ -46,6 +50,9 @@ const emit = defineEmits<{
   (event: 'load-more'): void
   (event: 'load-older'): void
   (event: 'dismiss-storage-notice'): void
+  (event: 'upload', files: File[]): void
+  (event: 'remove-attachment', id: string): void
+  (event: 'preview', value: AgentMediaPreview): void
 }>()
 const canSubmit = computed(() => props.ready && props.sendEnabled && !props.sending && !props.sendBlocked)
 const canRetry = computed(() => props.ready && (props.retryEnabled ?? props.sendEnabled) && !props.sending)
@@ -58,7 +65,7 @@ function select(id: string) { emit('select', id); closeOnSmallScreen() }
 function newConversation() { emit('new-conversation'); closeOnSmallScreen() }
 function send() { if (canSubmit.value) emit('send') }
 function retry(id: string) { if (props.remote && canRetry.value) emit('retry', id) }
-function refresh() { if (props.ready && !props.sending) emit('refresh') }
+function refresh() { if (props.ready && !props.sending && !props.uploading) emit('refresh') }
 async function rename(conversation: AgentConversation) {
   const workspace = props.config.workspace
   try {
@@ -106,14 +113,16 @@ async function remove(conversation: AgentConversation) {
       </p>
       <p v-if="error" class="workbench-notice warning" role="alert">
         {{ error }}
-        <button v-if="refreshEnabled" class="retry-service" :disabled="!ready || sending" @click="refresh">{{ refreshLabel || '重新检查服务' }}</button>
+        <button v-if="refreshEnabled" class="retry-service" :disabled="!ready || sending || uploading" @click="refresh">{{ refreshLabel || '重新检查服务' }}</button>
       </p>
       <AgentChat :config="config" :conversation="conversation" :ready="ready" :retry-enabled="remote && canRetry"
         :has-more="hasMoreMessages" :loading-history="loadingHistory" @load-older="emit('load-older')"
-        @retry="retry" @suggestion="composer?.fillPrompt($event)" />
+        @retry="retry" @suggestion="composer?.fillPrompt($event)" @preview="emit('preview', $event)" />
       <AgentComposer ref="composer" :model-value="draft" :ready="ready && sendEnabled" :attachment-label="config.attachmentLabel"
         :submit-disabled="sendBlocked"
         :remote="remote" :sending="sending" :placeholder="placeholder"
+        :attachments="attachments" :attachments-enabled="attachmentsEnabled" :attachment-accept="attachmentAccept" :uploading="uploading"
+        @upload="emit('upload', $event)" @remove-attachment="emit('remove-attachment', $event)" @preview="emit('preview', $event)"
         @update:model-value="emit('update:draft', $event)" @send="send" />
     </div>
   </section>

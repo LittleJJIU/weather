@@ -256,16 +256,13 @@
                      <!-- 左：截图区 -->
                      <div class="ed-left">
                          <div class="ed-snapshot-wrap">
-                             <video
+                             <EvidenceVideo
                                  v-if="currentEvent.video_path"
                                  :src="currentEvent.video_path"
-                                 class="ed-snap-img"
-                                 controls
-                                 playsinline
-                                 preload="metadata"
+                                 :event-id="currentEvent.id"
                                   @error="retryEventVideo"
                                   @loadedmetadata="markEventVideoReady"
-                             ></video>
+                             />
                              <img
                                  v-else-if="currentEvent.snapshot_path"
                                  :src="currentEvent.snapshot_path"
@@ -294,6 +291,11 @@
                                  事件已记录存档。
                              </p>
                          </div>
+                         <button class="ed-act-btn smart-review" :disabled="!currentEvent.video_path && !currentEvent.snapshot_path"
+                           @click="reviewCurrentEvent">
+                             <component :is="IconMap.ChatDotRound" style="width:16px;" />智能复核
+                         </button>
+                         <p class="ed-action-hint">带入证据和复核问题，在 Traffic 智能体中确认发送。</p>
                      </div>
 
                      <!-- 右：信息面板 -->
@@ -405,6 +407,7 @@ import { useRouter } from 'vue-router';
 import axios from 'axios';
 import { VIOLATION_TYPES, violationValues } from '../constants/trafficEvents';
 import { FrameOverlays, passesDetectionThreshold } from '../utils/frameOverlays';
+import EvidenceVideo from './media/EvidenceVideo.vue';
 
 // --- State ---
 const pendingCount = ref(0);
@@ -440,6 +443,12 @@ const actionLoading = ref(false);
 const openEventDetail = (ev: any) => {
     currentEvent.value = { ...ev };
     showEventDetail.value = true;
+};
+
+const reviewCurrentEvent = () => {
+    const id = Number(currentEvent.value.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return;
+    void router.push({ path: '/agent/traffic', query: { reviewEvent: String(id) } });
 };
 
 const handleEventAction = async (action: 'confirm' | 'ignore') => {
@@ -1653,6 +1662,9 @@ onUnmounted(() => { // Clean up
   cursor: pointer; transition: all 0.2s; border: 1px solid;
 }
 .ed-act-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ed-act-btn.smart-review { flex: 0 0 auto; align-self: stretch; margin: 14px 16px 0; color: #00eaff; background: rgba(0, 180, 240, .1); border-color: rgba(0, 234, 255, .35); }
+.ed-act-btn.smart-review:hover:not(:disabled) { background: rgba(0, 180, 240, .2); }
+.ed-left > .ed-action-hint { margin: 8px 16px 14px; color: #85a6c8; line-height: 1.6; }
 .ed-act-btn.confirm { background: rgba(34,197,94,0.08);  color: #22c55e; border-color: rgba(34,197,94,0.25); }
 .ed-act-btn.confirm:not(:disabled):hover { background: rgba(34,197,94,0.18); border-color: #22c55e; box-shadow: 0 0 12px rgba(34,197,94,0.15); }
 .ed-act-btn.ignore  { background: rgba(71,85,105,0.08);  color: #64748b; border-color: rgba(71,85,105,0.2); }

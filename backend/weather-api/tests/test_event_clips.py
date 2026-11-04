@@ -1,6 +1,8 @@
 import tempfile
 import unittest
 import json
+from datetime import datetime
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,6 +13,98 @@ from app.core.event_clips import EventClipRecorder
 
 
 class EventClipRecorderTests(unittest.TestCase):
+    def test_clean_video_retains_frame_bound_tracking_at_source_resolution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recorder = EventClipRecorder('clean-camera', fps=4, pre_seconds=.5, post_seconds=.5,
+                                         dataset_root=root, annotate_violations=False)
+            frame = np.full((96, 128, 3), 60, dtype=np.uint8)
+            detection = {'track_id': 7, 'bbox': [10, 10, 40, 35], 'tracking_confirmed': True}
+            for _ in range(2):
+                recorder.add_frame(frame, [detection], detection_frame_size=(64, 48))
+            event = SimpleNamespace(video_path=None, meta_data={'event_code': 'wrong_way', 'trigger_val': 7})
+            url = recorder.prepare_event_clip([event])
+            recorder.add_frame(frame, [{**detection, 'bbox': [15, 10, 45, 35]}], detection_frame_size=(64, 48))
+            recorder.add_frame(frame, [{**detection, 'tracking_lost': True}], detection_frame_size=(64, 48))
+            recorder.close()
+            output = root / url.removeprefix('/datasets/events/')
+            manifest = json.loads(output.with_suffix('.json').read_text('utf-8'))
+            self.assertFalse(manifest['annotated'])
+            self.assertEqual(manifest['tracking_version'], 1)
+            self.assertEqual(manifest['frame_map'][0]['targets'][0]['bbox'], [10/64, 10/48, 40/64, 35/48])
+            self.assertGreater(manifest['frame_map'][2]['targets'][0]['bbox'][0], 10/64)
+            self.assertFalse(manifest['frame_map'][3]['targets'])
+            capture = cv2.VideoCapture(str(output))
+            try:
+                ok, decoded = capture.read()
+                self.assertTrue(ok)
+                # A uniform raw image must remain uniform: no burned-in box or text.
+                self.assertLess(int(decoded.max()) - int(decoded.min()), 6)
+            finally:
+                capture.release()
+
+    def test_encoding_capacity_is_bounded_and_failure_is_explicit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recorder = EventClipRecorder('bounded-camera', fps=30, pre_seconds=0, post_seconds=.1,
+                                         dataset_root=root, annotate_violations=False)
+            recorder.add_frame(np.zeros((49, 65, 3), dtype=np.uint8), captured_at=1700000000)
+            event = SimpleNamespace(video_path=None, meta_data={})
+            path = recorder.prepare_event_clip([event], rules={'regions': [], 'lines': []}, settings={})
+            with patch('app.core.event_clips._ENCODING_SLOTS') as slots:
+                slots.acquire.return_value = False
+                recorder.close()
+            output = root / path.removeprefix('/datasets/events/')
+            self.assertFalse(output.exists())
+            self.assertEqual(json.loads(output.with_suffix('.json').read_text('utf-8'))['status'], 'not_recorded_capacity')
+
+    def test_source_resolution_30fps_timestamps_and_rule_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recorder = EventClipRecorder('source-camera', fps=30, pre_seconds=.2, post_seconds=.2,
+                                         dataset_root=root, annotate_violations=False)
+            frame = np.full((720, 1280, 3), 85, dtype=np.uint8)
+            for index in range(7):
+                recorder.add_frame(frame, captured_at=1700000000 + index / 30)
+            rules = {'regions': [], 'lines': [], 'traffic_scene': 'signalized'}
+            event = SimpleNamespace(video_path=None, timestamp=datetime.fromtimestamp(1700000000.2),
+                                    meta_data={'event_code': 'wrong_way', 'trigger_val': 7})
+            path = recorder.prepare_event_clip([event], rules=rules, settings={'parking_limit': 30})
+            rules['traffic_scene'] = 'road'
+            for index in range(7, 14):
+                recorder.add_frame(frame, captured_at=1700000000 + index / 30)
+            recorder.close()
+            output = root / path.removeprefix('/datasets/events/')
+            capture = cv2.VideoCapture(str(output))
+            try:
+                self.assertEqual(capture.get(cv2.CAP_PROP_FPS), 30)
+                self.assertEqual((capture.get(cv2.CAP_PROP_FRAME_WIDTH), capture.get(cv2.CAP_PROP_FRAME_HEIGHT)), (1280, 720))
+            finally:
+                capture.release()
+            manifest = json.loads(output.with_suffix('.json').read_text('utf-8'))
+            self.assertEqual(manifest['time_basis'], 'capture_timestamps')
+            self.assertEqual(manifest['rule_snapshot']['rules']['traffic_scene'], 'signalized')
+            self.assertAlmostEqual(manifest['trigger_time_seconds'], .2, places=3)
+            self.assertFalse(manifest['annotated'])
+            self.assertTrue(manifest['frame_map'])
+
+    def test_slow_capture_and_interruption_mark_repeats_and_padding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recorder = EventClipRecorder('slow-camera', fps=30, pre_seconds=.2, post_seconds=.4,
+                                         dataset_root=Path(directory), annotate_violations=False)
+            frame = np.full((48, 64, 3), 90, dtype=np.uint8)
+            for index in range(4):
+                recorder.add_frame(frame, captured_at=1000 + index / 15)
+            event = SimpleNamespace(video_path=None, meta_data={'event_code': 'wrong_way'})
+            path = recorder.prepare_event_clip([event], rules={'regions': [], 'lines': []}, settings={})
+            recorder.add_frame(frame, captured_at=1000 + 4 / 15)
+            recorder.close()
+            output = Path(directory) / path.removeprefix('/datasets/events/')
+            manifest = json.loads(output.with_suffix('.json').read_text('utf-8'))
+            self.assertGreater(manifest['repeated_frame_count'], 0)
+            self.assertTrue(manifest['capture_incomplete'])
+            self.assertTrue(any(entry['repeated'] for entry in manifest['frame_map']))
+
     def test_records_pre_and_post_event_frames(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

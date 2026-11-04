@@ -825,9 +825,10 @@ class StreamManager:
         next_frame_at = time.monotonic()
         clip_recorder = EventClipRecorder(
             cam_id,
-            target_fps,
+            30.0,
             pre_seconds=anomaly_config.get("event_clip_pre_seconds", 5.0),
             post_seconds=anomaly_config.get("event_clip_post_seconds", 5.0),
+            annotate_violations=False,
         )
 
         while self.running:
@@ -998,7 +999,8 @@ class StreamManager:
                     anomaly_config.get("event_clip_pre_seconds", 5.0),
                     anomaly_config.get("event_clip_post_seconds", 5.0),
                 )
-                clip_recorder.add_frame(display_frame, clip_detections)
+                clip_recorder.add_frame(frame, clip_detections, captured_at=captured_at,
+                                        detection_frame_size=(640, 360))
 
                 if (
                     ai_enabled
@@ -1017,7 +1019,8 @@ class StreamManager:
                 # The displayed frame enters the compressed pre-roll before
                 # an event is scheduled, so the trigger moment is preserved.
                 if triggered_events:
-                    clip_recorder.prepare_event_clip(triggered_events)
+                    clip_recorder.prepare_event_clip(triggered_events, rules=get_camera_rules(cam_id),
+                                                     settings=anomaly_config)
 
             except Exception as e:
                 print(f"[StreamWorker] Error in {cam_id}: {e}")

@@ -159,6 +159,7 @@ class PreviewOverlay:
                 self.tracks.pop(key)
                 continue
             box = positions.get(key)
+            source = "optical_flow" if box is not None else "prediction"
             if box is None:
                 box = self._prediction(track, timestamp)
             if box is None:
@@ -169,7 +170,11 @@ class PreviewOverlay:
                 self.tracks.pop(key)
                 continue
             track.box = box
-            rendered.append(dict(track.detection, bbox=box.tolist(), box=box.tolist(), preview_only=True))
+            if abs(timestamp - track.observed_at) < .000001:
+                source = "observed"
+            rendered.append(dict(track.detection, bbox=box.tolist(), box=box.tolist(), preview_only=True,
+                                 overlay_source=source, observation_age_seconds=age,
+                                 tracking_lost=track.missing_since is not None))
         # Bound both visible and temporarily hidden state during busy scenes.
         if len(self.tracks) > self.MAX_OBJECTS:
             keep = sorted(self.tracks, key=lambda key: self.tracks[key].observed_at, reverse=True)[:self.MAX_OBJECTS]

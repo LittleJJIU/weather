@@ -20,6 +20,9 @@ class LLMConfig:
     max_tokens: int = 4096
     tools_enabled: bool = True
     allowed_roles: tuple = ("admin",)
+    max_images_per_request: int = 6
+    review_frames_per_batch: int = 24
+    review_timeout_seconds: int = 600
 
     @classmethod
     def from_env(cls):
@@ -50,10 +53,14 @@ class LLMConfig:
                 raise ValueError("remote HTTP is not permitted")
             timeout = int(os.getenv("LLM_TIMEOUT_SECONDS", "300"))
             tokens = int(os.getenv("LLM_MAX_TOKENS", "4096"))
+            images = int(os.getenv("LLM_MAX_IMAGES_PER_REQUEST", "6"))
+            batch_frames = int(os.getenv("LLM_REVIEW_FRAMES_PER_BATCH", "24"))
+            review_timeout = int(os.getenv("LLM_REVIEW_TIMEOUT_SECONDS", "600"))
             roles = tuple(r.strip() for r in os.getenv("LLM_ALLOWED_ROLES", "admin").split(",") if r.strip())
-            if not 5 <= timeout <= 300 or not 128 <= tokens <= 8192 or not roles:
+            if (not 5 <= timeout <= 300 or not 128 <= tokens <= 8192 or not roles
+                    or not 1 <= images <= 12 or not 4 <= batch_frames <= 48 or not 30 <= review_timeout <= 900):
                 raise ValueError("limits")
-            return cls(base, key, model, True, timeout, tokens, flag("LLM_TOOLS_ENABLED", True), roles)
+            return cls(base, key, model, True, timeout, tokens, flag("LLM_TOOLS_ENABLED", True), roles, images, batch_frames, review_timeout)
         except (ValueError, TypeError):
             raise AgentError("configuration_error", "大模型配置不完整或无效，请联系管理员检查后端配置。", 503) from None
 

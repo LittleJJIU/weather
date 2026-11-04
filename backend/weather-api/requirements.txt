@@ -27,6 +27,8 @@ numpy==1.26.4
 opencv-python==4.11.0.86
 # Bundles FFmpeg so event evidence uses browser-compatible H.264 on Windows.
 imageio-ffmpeg==0.6.0
+# Already used by Ultralytics; explicit for Traffic image attachment validation.
+Pillow>=9.5,<13
 PyYAML==6.0.3
 ultralytics==8.4.156
 # Ultralytics ByteTrack linear assignment backend.

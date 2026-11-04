@@ -2,11 +2,11 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChatDotRound, Right, Bottom } from '@element-plus/icons-vue'
 import AgentMessageView from './AgentMessage.vue'
-import type { AgentConversation, AgentWorkspaceConfig } from '../../../types/agent'
+import type { AgentConversation, AgentMediaPreview, AgentWorkspaceConfig } from '../../../types/agent'
 const props = defineProps<{ config: AgentWorkspaceConfig; conversation: AgentConversation | null; ready: boolean;
   retryEnabled?: boolean; hasMore?: boolean; loadingHistory?: boolean }>()
 const emit = defineEmits<{ (event: 'suggestion', prompt: string): void; (event: 'retry', id: string): void;
-  (event: 'load-older'): void }>()
+  (event: 'load-older'): void; (event: 'preview', value: AgentMediaPreview): void }>()
 const scroller = ref<HTMLElement>()
 const content = ref<HTMLElement>()
 const nearBottom = ref(true)
@@ -74,7 +74,8 @@ onBeforeUnmount(() => observer?.disconnect())
         </div>
         <div v-else class="message-list" aria-live="polite" aria-relevant="additions">
           <AgentMessageView v-for="(message, index) in conversation.messages" :key="message.id" :message="message" :label="config.label"
-            :retry-enabled="retryEnabled && conversation.messages.slice(index + 1).every(item => item.role !== 'user')" @retry="$emit('retry', $event)" />
+            :retry-enabled="retryEnabled && conversation.messages.slice(index + 1).every(item => item.role !== 'user')" @retry="$emit('retry', $event)"
+            @preview="emit('preview', $event)" />
         </div>
       </div>
     </div>

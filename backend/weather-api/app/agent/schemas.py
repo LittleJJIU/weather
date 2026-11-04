@@ -22,6 +22,13 @@ class ChatRequest(StrictModel):
     conversationId: Optional[Identifier] = None
     message: Text
     history: List[HistoryMessage] = Field(default_factory=list, max_items=12)
+    attachmentIds: List[Identifier] = Field(default_factory=list, max_items=3)
+
+    @validator("attachmentIds")
+    def unique_attachments(cls, value):
+        if len(set(value)) != len(value):
+            raise ValueError("duplicate attachments")
+        return value
 
     @validator("message")
     def nonblank_message(cls, value):
@@ -36,6 +43,33 @@ class ChatRequest(StrictModel):
         return values
 
 
+class Attachment(StrictModel):
+    id: Identifier
+    name: constr(strict=True, min_length=1, max_length=120)
+    kind: Literal["video", "image", "text"]
+    size: int
+    source: Literal["upload", "event"] = "upload"
+    eventId: Optional[int] = None
+
+
+class EvidenceFrame(StrictModel):
+    index: int
+    timestampSeconds: float
+    sourceFrameIndex: Optional[int] = None
+
+
+class MediaEvidence(Attachment):
+    durationSeconds: Optional[float] = None
+    frames: List[EvidenceFrame] = Field(default_factory=list)
+    note: str
+    sampleStride: Optional[int] = None
+    ruleSource: Optional[str] = None
+    ruleSnapshotId: Optional[str] = None
+    analyzedFrameCount: int = 0
+    windowStartSeconds: Optional[float] = None
+    windowEndSeconds: Optional[float] = None
+
+
 class ChatResponse(BaseModel):
     conversationId: str
     requestId: str
@@ -46,3 +80,4 @@ class ChatResponse(BaseModel):
     latencyMs: int
     truncated: bool = False
     warning: Optional[str] = None
+    evidence: List[MediaEvidence] = Field(default_factory=list)
