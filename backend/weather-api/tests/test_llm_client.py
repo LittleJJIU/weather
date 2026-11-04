@@ -25,6 +25,9 @@ class ConfigTests(unittest.TestCase):
         self.assertTrue(config.enabled)
         self.assertEqual(config.allowed_roles, ('admin',))
         self.assertEqual(config.max_tokens, 4096)
+        self.assertEqual(config.max_images_per_request, 6)
+        self.assertEqual(config.review_frames_per_batch, 24)
+        self.assertEqual(config.review_timeout_seconds, 600)
         self.assertNotIn('private-test', repr(config))
 
     def test_bad_or_unsafe_enabled_config_has_only_curated_error(self):
@@ -59,10 +62,21 @@ class ClientTests(unittest.TestCase):
         self.assertFalse(kwargs['json']['stream'])
         self.assertNotIn('tools', kwargs['json'])
 
+    def test_media_options_do_not_override_model_or_enable_arbitrary_fields(self):
+        self.response.iter_content.return_value = [json.dumps(self.data).encode()]
+        self.client.complete([], deadline=time.monotonic() + 10,
+                             media_options={'mm_processor_kwargs': {'do_sample_frames': False}})
+        payload = self.session.post.call_args.kwargs['json']
+        self.assertEqual(payload['model'], self.config.model)
+        self.assertFalse(payload['mm_processor_kwargs']['do_sample_frames'])
+        with self.assertRaises(AgentError):
+            self.client.complete([], deadline=time.monotonic() + 10, media_options={'model': 'another-model'})
+
     def test_upstream_errors_do_not_leak_keys_or_expire_weather_login(self):
         for status, code, local_status in [(401, 'upstream_auth_error', 502), (403, 'upstream_auth_error', 502),
                                           (429, 'upstream_rate_limited', 503), (503, 'upstream_unavailable', 502),
-                                          (504, 'timeout', 504), (302, 'upstream_unavailable', 502)]:
+                                          (504, 'timeout', 504), (302, 'upstream_unavailable', 502),
+                                          (400, 'upstream_input_rejected', 502), (413, 'upstream_input_rejected', 502)]:
             self.response.status_code = status
             with self.subTest(status=status), self.assertRaises(AgentError) as raised:
                 self.complete()

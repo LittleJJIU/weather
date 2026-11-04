@@ -16,11 +16,32 @@ from app.models.models import Event as EventModel
 from app.models.schemas import EventCreate, EventResponse
 from datetime import datetime
 from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from app.api.v1.auth import get_current_user
+from app.core.evidence_tracking import resolve_evidence_path, read_manifest, target_guidance
 
 router = APIRouter()
 
 class BulkIdsRequest(BaseModel):
     ids: List[int]
+
+
+@router.get("/{event_id}/tracking")
+def event_target_tracking(event_id: int, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    """Authenticated, fixed event lookup; no client-supplied file paths."""
+    event = db.query(EventModel).filter(EventModel.id == event_id).first()
+    if event is None:
+        raise HTTPException(404, detail="事件不存在。")
+    try:
+        path = resolve_evidence_path(event.video_path or "")
+        manifest = read_manifest(path)
+        if not manifest:
+            raise HTTPException(404, detail="该录像暂无定位资料。")
+        scene = event.title == TRAFFIC_STATE_EVENT_TITLES[CONGESTION_WARNING]
+        data = target_guidance(manifest, event.meta_data, event_id=event_id, scene_event=scene)
+        return JSONResponse(data, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+    except (ValueError, OSError, TypeError):
+        raise HTTPException(422, detail="录像定位资料无效或不可读取。") from None
 
 
 def _is_legacy_parking_event(event) -> bool:

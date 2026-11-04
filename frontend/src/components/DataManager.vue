@@ -178,16 +178,13 @@
 
             <!-- 事件证据：新事件使用视频，旧记录兼容截图 -->
             <div class="drawer-snapshot">
-              <video
+              <EvidenceVideo
                 v-if="detail.video_path"
                 :src="detail.video_path"
-                class="drawer-snap-img"
-                controls
-                playsinline
-                preload="metadata"
+                :event-id="detail.id"
                 @error="retryEventVideo"
                 @loadedmetadata="markEventVideoReady"
-              ></video>
+              />
               <img
                 v-else-if="detail.snapshot_path"
                 :src="detail.snapshot_path"
@@ -321,6 +318,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
+import EvidenceVideo from './media/EvidenceVideo.vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   Search, Plus, Delete, Loading, Close, Check, Warning,

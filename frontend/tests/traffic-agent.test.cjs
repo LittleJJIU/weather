@@ -9,7 +9,7 @@ const localRequire = createRequire(path.resolve(__dirname, '../package.json'))
 const axios = localRequire('axios')
 const { InspectionServer, TOKEN1, TOKEN2 } = require('./inspection-server-fixture.cjs')
 
-let storage, calls, chatHandler, inspectionHandler, statusEnabled, identityFails, pinia, server
+let storage, calls, chatHandler, inspectionHandler, statusEnabled, identityFails, pinia, server, uploadHandler, reviewHandler
 global.window = { location: { pathname: '/agent/traffic', search: '', hash: '', replace() {} }, matchMedia: () => ({ matches: false }) }
 global.localStorage = {
   getItem: key => storage.get(key) ?? null,
@@ -30,6 +30,8 @@ axios.defaults.adapter = async config => {
     maxMessageChars: 4000, toolsEnabled: true, status: statusEnabled ? 'configured' : 'disabled',
   })
   if (config.url === '/api/v1/agent/chat') return chatHandler(config, JSON.parse(config.data))
+  if (config.url === '/api/v1/agent/attachments') return uploadHandler(config)
+  if (/^\/api\/v1\/agent\/events\/[0-9]+\/review$/.test(config.url)) return reviewHandler(config)
   if (config.url.startsWith('/api/v1/agent/inspection/conversations')) return server.handle(config)
   if (config.url === '/api/v1/agent/inspection/chat') {
     const body = JSON.parse(config.data), result = await inspectionHandler(config, body)
@@ -64,6 +66,10 @@ beforeEach(() => {
   statusEnabled = true
   identityFails = false
   chatHandler = successful
+  uploadHandler = config => response(config, { id: 'a'.repeat(32), name: decodeURIComponent(config.headers['X-Attachment-Name']),
+    kind: 'video', size: 20, source: 'upload' })
+  reviewHandler = config => response(config, { prompt: '请复核事件 #7，引用可见证据和时间点。',
+    attachment: { id: 'event-7', name: '事件7证据.mp4', kind: 'video', size: 200, source: 'event', eventId: 7 } })
   inspectionHandler = (config, body) => response(config, { ...successful(config, body).data,
     message: '已完成巡检问答', model: 'inspection-qwen3-8b' })
   pinia = createPinia()
@@ -301,6 +307,105 @@ test('partial final replies stay visible and preserve the incomplete-answer warn
   assert.equal(calls.filter(c => c.url.endsWith('/chat')).length, 1)
 })
 
+test('event review prepares a separate editable draft and sends no model request until explicit send', async () => {
+  const store = useTrafficAgentStore()
+  await store.initialize()
+  store.setDraft('之前未发送的新对话')
+  assert.equal(await store.prepareReview('7'), true)
+  assert.equal(store.currentConversation.messages.length, 0)
+  assert.equal(store.draftAttachments[0].id, 'event-7')
+  assert.match(store.draft, /复核事件/)
+  assert.equal(calls.filter(c => c.url.endsWith('/chat')).length, 0)
+  store.setDraft('我修改后的复核问题')
+  await store.sendMessage()
+  const body = JSON.parse(calls.find(c => c.url === '/api/v1/agent/chat').data)
+  assert.equal(body.message, '我修改后的复核问题')
+  assert.deepEqual(body.attachmentIds, ['event-7'])
+  assert.equal(calls.find(c => c.url === '/api/v1/agent/chat').timeout, 610000)
+  assert.ok(!JSON.stringify(body).includes('video_path'))
+  assert.equal(store.currentConversation.messages[0].attachments[0].id, 'event-7')
+  store.newConversation()
+  assert.equal(store.draft, '之前未发送的新对话')
+  assert.equal(store.draftAttachments.length, 0)
+})
+
+test('upload uses authenticated binary body, keeps filename out of URL, and waits for user send', async () => {
+  const store = useTrafficAgentStore()
+  await store.initialize()
+  const { File } = require('node:buffer')
+  await store.uploadFiles([new File(['synthetic'], '交通证据.mp4', { type: 'video/mp4' })])
+  const upload = calls.find(c => c.url === '/api/v1/agent/attachments')
+  assert.ok(upload)
+  assert.equal(upload.headers.Authorization, 'Bearer ' + TOKEN1)
+  assert.equal(upload.headers['X-Attachment-Name'], encodeURIComponent('交通证据.mp4'))
+  assert.equal(upload.params, undefined)
+  assert.equal(store.draftAttachments[0].name, '交通证据.mp4')
+  assert.equal(calls.filter(c => c.url.endsWith('/chat')).length, 0)
+  assert.match(store.draft, /分析附件/)
+  await store.sendMessage()
+  assert.deepEqual(JSON.parse(calls.find(c => c.url.endsWith('/chat')).data).attachmentIds, ['a'.repeat(32)])
+  assert.ok(!String(localStorage.getItem('weather:agent:v1:user:1:traffic')).includes('synthetic'))
+})
+
+test('attachment ownership switches discard late uploads and cannot contaminate the next login', async () => {
+  let finish
+  uploadHandler = config => new Promise(resolve => { finish = () => resolve(response(config,
+    { id: 'a'.repeat(32), name: 'private.mp4', kind: 'video', size: 10, source: 'upload' })) })
+  const store = useTrafficAgentStore()
+  await store.initialize()
+  const { File } = require('node:buffer')
+  const uploading = store.uploadFiles([new File(['synthetic'], 'private.mp4')])
+  await turn()
+  assert.equal(store.preparing, true)
+  assert.equal(store.canSend, false)
+  localStorage.setItem('token', TOKEN2)
+  useAuthStore().token = TOKEN2
+  await store.initialize()
+  finish()
+  await uploading
+  assert.equal(store.draftAttachments.length, 0)
+  assert.equal(store.preparing, false)
+  assert.ok(!String(localStorage.getItem('weather:agent:v1:user:2:traffic')).includes('private'))
+})
+
+test('failed review retries the original attachments and restores evidence and drafts after reload', async () => {
+  const store = useTrafficAgentStore()
+  await store.initialize()
+  await store.prepareReview('7')
+  chatHandler = async () => { throw { response: { status: 503, data: { detail: { message: '模型暂不可用' } } } } }
+  await store.sendMessage()
+  const failed = store.currentConversation.messages[0]
+  store.removeAttachment('event-7')
+  chatHandler = (config, body) => response(config, { ...successful(config, body).data, evidence: [{
+    id: 'event-7', name: '事件7证据.mp4', kind: 'video', size: 200, source: 'event', eventId: 7,
+    durationSeconds: 10, frames: [{ index: 1, timestampSeconds: 0 }, { index: 2, timestampSeconds: 1.25 }], note: '抽取2帧',
+  }], warning: '回答包含未提供的证据帧编号，请以实际清单为准。' })
+  await store.retryMessage(failed.id)
+  const chats = calls.filter(c => c.url === '/api/v1/agent/chat').map(c => JSON.parse(c.data))
+  assert.deepEqual(chats[0].attachmentIds, chats[1].attachmentIds)
+  assert.equal(chats[0].clientRequestId, chats[1].clientRequestId)
+  store.setAttachments([failed.attachments[0]])
+  store.setDraft('请进一步说明')
+  disposePinia(pinia)
+  pinia = createPinia(); setActivePinia(pinia)
+  const restored = useTrafficAgentStore()
+  await restored.initialize()
+  assert.equal(restored.currentConversation.messages[1].evidence[0].frames[1].timestampSeconds, 1.25)
+  assert.match(restored.currentConversation.messages[1].warning, /未提供的证据帧/)
+  assert.equal(restored.draftAttachments[0].id, 'event-7')
+  assert.equal(restored.draft, '请进一步说明')
+})
+
+test('too many or oversize files never start an upload or model request', async () => {
+  const store = useTrafficAgentStore()
+  await store.initialize()
+  await store.uploadFiles(Array.from({ length: 4 }, () => ({ name: 'sample.mp4', size: 1 })))
+  assert.match(store.error, /最多 3/)
+  await store.uploadFiles([{ name: 'large.mp4', size: 201 * 1024 * 1024 }])
+  assert.match(store.error, /200 MB/)
+  assert.equal(calls.filter(c => c.url === '/api/v1/agent/attachments' || c.url.endsWith('/chat')).length, 0)
+})
+
 let vueComponentsPromise
 function vueComponents() {
   return vueComponentsPromise ??= (async () => {
@@ -380,6 +485,52 @@ test('shared workbench uses explicit remote mode and a single composer regardles
   assert.ok(!pending.match(/<textarea[^>]*disabled/)) // Draft editing remains available when permitted.
   const disabled = await renderAgent(Workbench, { ...workbenchProps(), sendEnabled: false })
   assert.ok(disabled.match(/<textarea[^>]*disabled/))
+})
+
+test('Traffic renders attachments and timestamp evidence while Inspection upload stays disabled', async () => {
+  const { Workbench } = await vueComponents()
+  const attachment = { id: 'event-7', name: '<事件>.mp4', kind: 'video', source: 'event', size: 200 }
+  const props = { ...workbenchProps(), attachmentsEnabled: true, attachments: [attachment],
+    config: { ...workbenchProps().config, workspace: 'traffic' },
+    conversation: { id: 'review', title: '复核', messages: [
+      { id: 'question', role: 'user', content: '复核', createdAt: 1, attachments: [attachment] },
+      { id: 'answer', role: 'assistant', content: '证据不足', createdAt: 2, evidence: [{ ...attachment,
+        frames: [{ index: 1, timestampSeconds: 1.25 }], note: '抽帧复核，结合原录像核对。' }] },
+    ] } }
+  const html = await renderAgent(Workbench, props)
+  assert.ok(html.includes('type="file"'))
+  assert.ok(html.includes('帧01 · 1.250s'))
+  assert.ok(html.includes('&lt;事件&gt;.mp4'))
+  assert.ok(!html.includes('<事件>'))
+  assert.ok(!html.match(/class="attachment-entry"[^>]*disabled/))
+  const inspection = await renderAgent(Workbench, workbenchProps())
+  assert.ok(!inspection.includes('type="file"'))
+  assert.ok(inspection.match(/class="attachment-entry"[^>]*disabled/))
+})
+
+test('dense evidence survives reload and renders a limited initial list of timestamps', async () => {
+  const store = useTrafficAgentStore()
+  await store.initialize()
+  await store.prepareReview('7')
+  chatHandler = (config, body) => response(config, { ...successful(config, body).data,
+    evidence: [{ id: 'event-7', name: 'event.mp4', kind: 'video', size: 200, source: 'event', eventId: 7,
+      frames: Array.from({ length: 150 }, (_, index) => ({ index: index + 1, timestampSeconds: index / 15, sourceFrameIndex: index * 2 })),
+      sampleStride: 2, analyzedFrameCount: 150, ruleSource: 'event_snapshot', ruleSnapshotId: 'a'.repeat(64), note: '步长2采样' }] })
+  await store.sendMessage()
+  disposePinia(pinia)
+  pinia = createPinia(); setActivePinia(pinia)
+  const restored = useTrafficAgentStore()
+  await restored.initialize()
+  const evidence = restored.currentConversation.messages[1].evidence[0]
+  assert.equal(evidence.frames.length, 150)
+  assert.equal(evidence.frames[149].sourceFrameIndex, 298)
+  assert.equal(evidence.analyzedFrameCount, 150)
+  assert.equal(evidence.ruleSource, 'event_snapshot')
+  const { Workbench } = await vueComponents()
+  const html = await renderAgent(Workbench, { ...workbenchProps(), conversation: restored.currentConversation })
+  assert.ok(html.includes('展开全部 150 个采样点'))
+  assert.ok(html.includes('事发时快照'))
+  assert.ok(!html.includes('帧150'))
 })
 
 test('both workspaces share the same guarded message retry and error UI', async () => {

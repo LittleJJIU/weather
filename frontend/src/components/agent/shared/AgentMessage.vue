@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { User, ChatDotRound } from '@element-plus/icons-vue'
-import type { AgentMessage } from '../../../types/agent'
+import { ref } from 'vue'
+import type { AgentMediaPreview, AgentMessage } from '../../../types/agent'
+import AgentAttachmentList from './AgentAttachmentList.vue'
 defineProps<{ message: AgentMessage; label: string; retryEnabled?: boolean }>()
-defineEmits<{ (event: 'retry', id: string): void }>()
+defineEmits<{ (event: 'retry', id: string): void; (event: 'preview', value: AgentMediaPreview): void }>()
+const expanded = ref<Record<string, boolean>>({})
 const time = (timestamp: number) => new Date(timestamp).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 </script>
 
@@ -12,6 +15,24 @@ const time = (timestamp: number) => new Date(timestamp).toLocaleString('zh-CN', 
     <div class="message-body">
       <div class="message-heading"><span>{{ message.role === 'user' ? '你' : message.role === 'system' ? '系统' : `${label} Agent` }}</span><time :datetime="new Date(message.createdAt).toISOString()">{{ time(message.createdAt) }}</time></div>
       <div class="message-bubble">{{ message.type && message.type !== 'text' ? '此消息类型待接入' : message.content }}</div>
+      <AgentAttachmentList :attachments="message.attachments || []" @preview="$emit('preview', $event)" />
+      <div v-if="message.evidence?.length" class="evidence-list" aria-label="本次复核依据">
+        <div v-for="(item, index) in message.evidence" :key="item.id" class="evidence-source">
+          <button type="button" class="evidence-title" @click="$emit('preview', { attachment: item })">附件{{ index + 1 }} · {{ item.name }} · 查看原件</button>
+          <p>{{ item.note }}</p>
+          <p v-if="item.frames.length && item.analyzedFrameCount !== undefined">已分析 {{ item.analyzedFrameCount }} / {{ item.frames.length }} 个采样点</p>
+          <p v-if="item.ruleSource">规则来源：{{ { event_snapshot: '事发时快照', current_reference: '当前配置参考（非历史快照）', unavailable: '未关联规则' }[item.ruleSource] || item.ruleSource }}</p>
+          <div class="evidence-times">
+            <button v-for="frame in item.frames.slice(0, expanded[item.id] ? undefined : 12)" :key="frame.index" type="button"
+              @click="$emit('preview', { attachment: item, timestamp: frame.timestampSeconds })">
+              帧{{ String(frame.index).padStart(2, '0') }} · {{ frame.timestampSeconds.toFixed(3) }}s
+            </button>
+            <button v-if="item.frames.length > 12" type="button" @click="expanded[item.id] = !expanded[item.id]">
+              {{ expanded[item.id] ? '收起采样点' : `展开全部 ${item.frames.length} 个采样点` }}
+            </button>
+          </div>
+        </div>
+      </div>
       <small v-if="message.status === 'local'" class="message-state">仅本地保存 · 未发送至模型</small>
       <small v-else-if="message.status === 'pending'" class="message-state">等待响应</small>
       <small v-else-if="message.status === 'error'" class="message-state error">{{ message.error || '请求失败' }}
@@ -43,5 +64,11 @@ time { font-size: 11px; opacity: .75; }
 .user .message-state { text-align: right; }
 .error { color: var(--meta-accent-warning); }
 .retry-button { margin-left: 8px; padding: 3px 8px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 4px; cursor: pointer; }
+.evidence-list { margin-top: 10px; border: 1px solid var(--meta-border); border-radius: 8px; padding: 10px; font-size: 12px; }
+.evidence-source + .evidence-source { margin-top: 12px; }
+.evidence-title { border: 0; padding: 0; color: var(--meta-primary); background: transparent; text-align: left; overflow-wrap: anywhere; }
+.evidence-source p { color: var(--meta-text-sub); line-height: 1.6; margin: 6px 0; }
+.evidence-times { display: flex; flex-wrap: wrap; gap: 5px; }
+.evidence-times button { background: transparent; border: 1px solid var(--meta-border); border-radius: 4px; padding: 4px 6px; color: var(--meta-text-main); }
 @media (max-width: 600px) { .message-body { max-width: calc(100% - 44px); } .message-bubble { padding: 12px; } }
 </style>

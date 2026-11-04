@@ -126,7 +126,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import axios from 'axios';
+import request from '../utils/request';
 import { ElMessage, ElMessageBox } from 'element-plus';
 
 interface DeviceSummary { id: string; name: string; }
@@ -225,10 +225,10 @@ const closeEditor = () => {
 const loadRules = async () => {
   if (!props.device) return;
   try {
-    const response = await axios.get(
+    const response = await request.get<CameraRuleConfig, CameraRuleConfig>(
       `/api/v1/settings/camera-rules/${encodeURIComponent(props.device.id)}`,
     );
-    config.value = { ...emptyConfig(), ...response.data };
+    config.value = { ...emptyConfig(), ...response };
     if (!laneRegions.value.some(item => item.id === selectedLaneId.value)) {
       selectedLaneId.value = laneRegions.value[0]?.id || '';
     }
@@ -390,7 +390,7 @@ const saveRules = async () => {
   }
   saving.value = true;
   try {
-    const response = await axios.put(
+    const response = await request.put<CameraRuleConfig, CameraRuleConfig>(
       `/api/v1/settings/camera-rules/${encodeURIComponent(props.device.id)}`,
       {
         version: 2,
@@ -399,7 +399,7 @@ const saveRules = async () => {
         lines: config.value.lines,
       },
     );
-    config.value = response.data;
+    config.value = response;
     ElMessage.success('摄像头规则已保存并立即生效');
   } catch (error: any) {
     const detail = error?.response?.data?.detail;

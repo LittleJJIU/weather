@@ -29,7 +29,7 @@ class LLMClient:
         self.config = config
         self.session_factory = session_factory
 
-    def complete(self, messages, *, deadline, tools=None):
+    def complete(self, messages, *, deadline, tools=None, media_options=None):
         self.config.require_enabled()
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -38,6 +38,11 @@ class LLMClient:
                    "max_tokens": self.config.max_tokens, "stream": False}
         if tools:
             payload.update(tools=tools, tool_choice="auto")
+        if media_options:
+            # Constructed only by the trusted media adapter, never a chat field.
+            if set(media_options) - {"mm_processor_kwargs", "media_io_kwargs"}:
+                raise AgentError("invalid_media_options", "视频处理参数无效。", 500)
+            payload.update(media_options)
         try:
             with self.session_factory() as session:
                 session.trust_env = False
@@ -92,6 +97,8 @@ class LLMClient:
             raise AgentError("upstream_auth_error", "模型网关鉴权或模型授权失败，请联系管理员。", 502)
         if status == 429:
             raise AgentError("upstream_rate_limited", "模型服务繁忙或额度受限，请稍后重试。", 503)
+        if status in {400, 413, 422}:
+            raise AgentError("upstream_input_rejected", "模型无法处理本次输入，请减少附件或缩短问题，并确认上游支持视觉输入。", 502)
         if status in {408, 504}:
             raise AgentError("timeout", "大模型上游请求超时，请稍后重试。", 504)
         raise AgentError("upstream_unavailable", "模型服务暂时不可用，请稍后重试。", 502)
