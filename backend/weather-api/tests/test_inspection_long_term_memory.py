@@ -3,11 +3,11 @@ import unittest
 from unittest.mock import patch
 
 from app.api.v1 import inspection_agent as api
-from app.services.inspection_agent.chroma_memory import (
+from app.services.inspection_agent.memory.chroma_memory import (
     EpisodicHit, InspectionChromaArchive, UserProfile,
 )
-from app.services.inspection_agent.maintenance import maintain_conversation
-from app.services.inspection_agent.profile import ProfileGenerationError, ProfileGenerator
+from app.services.inspection_agent.memory.maintenance import maintain_conversation
+from app.services.inspection_agent.memory.profile import ProfileGenerationError, ProfileGenerator
 from inspection_memory_fixtures import FakeArchive
 from test_inspection_summary import FakeChromaClient, FakeGenerator
 import test_inspection_conversations as sql_tests
@@ -192,10 +192,10 @@ class ProfileMaintenanceTest(unittest.TestCase):
         generator = ProfileGenerator()
         messages = [{'sequence': 1, 'role': 'user', 'content': '偏好中文报告'},
                     {'sequence': 2, 'role': 'assistant', 'content': '好的'}]
-        with patch('app.services.inspection_agent.profile.complete_summary', return_value=(
+        with patch('app.services.inspection_agent.memory.profile.complete_summary', return_value=(
                 '{"preferences":["偏好中文报告"],"project_context":[],"long_term_needs":[]}', 'mock')):
             self.assertEqual(generator.extract(messages, 'request')['preferences'], ['偏好中文报告'])
-        with patch('app.services.inspection_agent.profile.complete_summary', return_value=(
+        with patch('app.services.inspection_agent.memory.profile.complete_summary', return_value=(
                 '{"preferences":["API Token: secret"],"project_context":[],"long_term_needs":[]}', 'mock')):
             with self.assertRaises(ProfileGenerationError):
                 generator.extract(messages, 'request')

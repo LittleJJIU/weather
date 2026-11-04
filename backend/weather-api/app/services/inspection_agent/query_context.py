@@ -42,6 +42,20 @@ def requires_alarm_query(message):
                 or re.fullmatch(rf'\s*{ALARM_TIME_SCOPE}\s*的?\s*(?:普通|危险)?裂缝{suffix}', message))
 
 
+def requires_knowledge_search(message):
+    """Conservative document intent; real-time alarm intent remains separate."""
+    if re.search(r'巡检\s*(?:SOP|sop)|裂缝(?:识别|分割)(?:说明|输出|结果)?|使用手册', message):
+        return True
+    document_topic = bool(re.search(
+        r'Go1|go1|机器狗|裂缝(?:识别|分割|检测|宽度|原理|定义|如何处理|怎么处理)'
+        r'|像素宽度|巡检\s*(?:SOP|sop|流程|规范|步骤|处置|操作)|SOP|sop', message))
+    knowledge_wording = bool(re.search(
+        r'怎么|如何|是什么|什么是|为什么|原理|说明|手册|使用|连接|配置|排障|输出|结果'
+        r'|置信|宽度|操作|流程|步骤|规范|处置|处理|依据',
+        message))
+    return document_topic and knowledge_wording
+
+
 def _canonical(time_range, alarm_type):
     scope = ''
     if time_range:

@@ -13,7 +13,8 @@ const summary = (item: api.InspectionConversation, messages: AgentMessage[] = []
 })
 const fromServer = (item: api.InspectionMessage): AgentMessage => ({
   id: 'sql-' + item.id, role: item.role, content: item.content, status: 'completed',
-  createdAt: Date.parse(item.createdAt), clientRequestId: item.clientRequestId, metadata: { sequence: item.sequence },
+  createdAt: Date.parse(item.createdAt), clientRequestId: item.clientRequestId,
+  metadata: { sequence: item.sequence }, sources: item.sources || [],
 })
 
 export function createInspectionServerState() {

@@ -10,7 +10,7 @@ from app.core.database import get_db
 from app.core.security import get_password_hash
 from app.models.models import User, RefreshSession, RefreshCredential
 from app.models.inspection import INSPECTION_TABLES
-from app.services.inspection_agent.chroma_memory import DisabledArchive
+from app.services.inspection_agent.memory.chroma_memory import DisabledArchive
 from inspection_memory_fixtures import make_memory_store
 
 folder = Path(os.environ['REFRESH_BROWSER_TEST_DIR'])

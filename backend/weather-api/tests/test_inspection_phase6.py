@@ -10,12 +10,12 @@ from dataclasses import asdict
 from pathlib import Path
 from unittest.mock import patch
 
-from app.services.inspection_agent.chroma_memory import (
+from app.services.inspection_agent.memory.chroma_memory import (
     InspectionChromaArchive, PROFILE_COLLECTION, ProfileVersionConflict)
-from app.services.inspection_agent.profile import ProfileGenerator
+from app.services.inspection_agent.memory.profile import ProfileGenerator
 from app.services.inspection_agent.token_budget import (
     TokenBudgetManager, TokenBudgetError, MemoryMessage)
-from app.services.inspection_agent.memory_config import TokenBudgetSettings
+from app.services.inspection_agent.memory.config import TokenBudgetSettings
 from test_inspection_summary import FakeChromaClient
 from test_inspection_summary import FakeGenerator
 import test_inspection_summary as summary_tests
@@ -144,14 +144,14 @@ class ProfileRevisionTest(unittest.TestCase):
         ident = current.entries[0]['id']
         messages = [{'role': 'user', 'content': '目前仍然在开发机器狗巡检平台。', 'sequence': 1}]
         answer = json.dumps({'operations': [{'action': 'KEEP', 'target_id': ident}]})
-        with patch('app.services.inspection_agent.profile.complete_summary', return_value=(answer, 'mock')):
+        with patch('app.services.inspection_agent.memory.profile.complete_summary', return_value=(answer, 'mock')):
             operations = ProfileGenerator().reconcile(current, {}, messages, 'r')
         after = self.archive.reconcile_profile(1, operations, 'c', 1, 8)
         self.assertEqual(len(after.data['project_context']), 1)
         # Destructive model guesses without an exact explicit user quote fail closed.
         answer = json.dumps({'operations': [{'action': 'SUPERSEDE', 'target_id': ident,
                                               'explicit': True, 'evidence': '结束了'}]})
-        with patch('app.services.inspection_agent.profile.complete_summary', return_value=(answer, 'mock')):
+        with patch('app.services.inspection_agent.memory.profile.complete_summary', return_value=(answer, 'mock')):
             self.assertEqual(ProfileGenerator().reconcile(after, {}, messages, 'r'), [])
 
     def test_file_lock_serializes_independent_processes(self):
@@ -181,8 +181,8 @@ class ProfileFailureContainmentTest(unittest.TestCase):
     seed = summary_tests.SummaryMaintenanceTest.seed
 
     def test_profile_failure_preserves_completed_chat_summary_and_sql(self):
-        from app.services.inspection_agent.maintenance import maintain_conversation
-        from app.services.inspection_agent.profile import ProfileGenerationError
+        from app.services.inspection_agent.memory.maintenance import maintain_conversation
+        from app.services.inspection_agent.memory.profile import ProfileGenerationError
         ident, archive = self.create(), FakeArchive()
         self.seed(ident, 8)
         with patch.object(ProfileGenerator, 'extract', side_effect=ProfileGenerationError()):

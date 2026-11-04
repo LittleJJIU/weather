@@ -46,7 +46,8 @@ class InspectionServer {
     const now = new Date(1800000000000 + ++this.sequence * 1000).toISOString()
     for (const [role, content] of [['user', body.message], ['assistant', data.message]]) {
       row.messages.push({ id: ++this.sequence, sequence: ++row.messageCount, role, content,
-        createdAt: now, clientRequestId: body.clientRequestId })
+        createdAt: now, clientRequestId: body.clientRequestId,
+        sources: role === 'assistant' ? (data.sources || []) : [] })
     }
     row.updatedAt = now
     const result = { ...data, conversationId: row.id, requestId: body.clientRequestId }

@@ -15,8 +15,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import redis
-from app.services.inspection_agent import memory
-from app.services.inspection_agent.memory_config import MemorySettings
+from app.services.inspection_agent.memory import manager as memory
+from app.services.inspection_agent.memory.config import MemorySettings
 import test_inspection_conversations as sql_tests
 import test_inspection_memory as memory_tests
 

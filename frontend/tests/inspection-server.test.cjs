@@ -1,6 +1,7 @@
 const { test, beforeEach, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const { readFileSync } = require('node:fs')
 const { buildSync } = require('esbuild')
 const { createRequire } = require('node:module')
 const req = createRequire(path.resolve(__dirname, '../package.json'))
@@ -23,6 +24,14 @@ const code = buildSync({ stdin: { contents: `export { createPinia,setActivePinia
   export { useAuthStore } from './src/store/auth'; export { useInspectionAgentStore } from './src/store/agent/inspection';`,
   resolveDir: path.resolve(__dirname, '..'), loader: 'ts' }, bundle: true, packages: 'external', platform: 'node', format: 'cjs', write: false }).outputFiles[0].text
 const mod = { exports: {} }; new Function('require', 'module', 'exports', code)(req, mod, mod.exports)
+
+test('chat message UI does not render RAG source metadata', () => {
+  const component = readFileSync(path.resolve(__dirname, '../src/components/agent/shared/AgentMessage.vue'), 'utf8')
+  assert.doesNotMatch(component, /参考来源|knowledge-sources|message\.sources/)
+  assert.doesNotMatch(component, /v-html/)
+  assert.match(component, /inlineMarkdown/)
+  assert.match(component, /markdown-ordered/)
+})
 const { createPinia, setActivePinia, disposePinia, useAuthStore, useInspectionAgentStore } = mod.exports
 function commit(config, body) { return response(config, server.commit(config, body,
   { message: '服务器回答', model: 'mock', requestId: body.clientRequestId, conversationId: body.conversationId })) }
@@ -69,6 +78,25 @@ test('reload restores selection and draft but never hydrates local chat history'
   const restored = useInspectionAgentStore(); await restored.initialize()
   assert.equal(restored.currentId, id); assert.equal(restored.draft, '未发送草稿')
   assert.equal(restored.currentConversation.messages.length, 2)
+})
+
+test('knowledge sources survive SQL reload and conversation switching', async () => {
+  const source = { document_id: 'doc-1', chunk_id: 'chunk-1',
+    title: '已验证测试文档', section: '连接说明' }
+  const store = useInspectionAgentStore(); await store.initialize(); await store.newConversation('知识会话')
+  const id = store.currentId
+  handler = (config, body) => response(config, server.commit(config, body,
+    { message: '依据知识库回答。', model: 'mock', requestId: body.clientRequestId,
+      conversationId: body.conversationId, sources: [source] }))
+  store.setDraft('Go1连接方式'); await store.sendMessage()
+  assert.deepEqual(store.currentConversation.messages[1].sources, [source])
+  await store.newConversation('空会话'); assert.equal(store.currentConversation.messages.length, 0)
+  await store.selectConversation(id)
+  assert.deepEqual(store.currentConversation.messages[1].sources, [source])
+  disposePinia(pinia); pinia = createPinia(); setActivePinia(pinia)
+  const restored = useInspectionAgentStore(); await restored.initialize()
+  assert.equal(restored.currentId, id)
+  assert.deepEqual(restored.currentConversation.messages[1].sources, [source])
 })
 
 test('legacy records stay untouched; nonexistent selection is not revived', async () => {

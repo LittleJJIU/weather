@@ -282,7 +282,7 @@ CUDA_VISIBLE_DEVICES=7 bash deploy/scripts/start-inspection-vllm.sh /DATACENTER2
 步骤二新增：
 
 - `backend/weather-api/app/models/inspection.py`：三张持久化表和约束。
-- `backend/weather-api/app/services/inspection_agent/conversations.py`：归属校验、分页、持久回执、原子占用与整轮提交。
+- `backend/weather-api/app/services/inspection_agent/memory/conversations.py`：归属校验、分页、持久回执、原子占用与整轮提交。
 - `backend/weather-api/scripts/admin/migrate_inspection_conversations.py`：非破坏性迁移、结构检查及 SQL 预览。
 - `backend/weather-api/tests/test_inspection_conversations.py`：21 项 SQLite/Mock API 和事务测试。
 - `backend/weather-api/tests/verify_inspection_mysql.py`：独立 MySQL schema 联调入口。
@@ -422,9 +422,9 @@ python -m scripts.admin.purge_inspection_memory --apply
 
 ### 步骤三文件清单
 
-新增 `app/services/inspection_agent/memory.py`、`memory_config.py`（同步独立客户端、锁、TTL、回执、SQL 恢复和 Python 状态）、`scripts/admin/purge_inspection_memory.py`（删除后的缓存清理重试）、`tests/inspection_memory_fixtures.py`、`tests/test_inspection_memory.py`、`tests/verify_inspection_redis.py`。
+新增的 Memory 实现现位于 `app/services/inspection_agent/memory/manager.py`、`memory/config.py`（同步独立客户端、锁、TTL、回执、SQL 恢复和 Python 状态）；维护脚本为 `scripts/admin/purge_inspection_memory.py`，测试包括 `tests/inspection_memory_fixtures.py`、`tests/test_inspection_memory.py`、`tests/verify_inspection_redis.py`。
 
-修改 `app/api/v1/inspection_agent.py`（聊天/删除接入）、`services/inspection_agent/conversations.py`（指纹复用、轻量回执状态、流式恢复及提交返回快照）、`query_context.py`（接受服务端已确认状态）、`orchestrator.py`（Python 专用解析对象）、`tests/test_inspection_agent.py`、`test_inspection_conversations.py`、`test_inspection_users.py`（隔离 fakeredis）、`requirements-test.txt`（保留既有 httpx 限制，增加 fakeredis/Lua）、`.env.example`、`scripts/README.md` 和本文。没有修改 frontend、Traffic Agent、Spring、真实 .env 或凭据；之前步骤的未提交改动继续保留。
+修改 `app/api/v1/inspection_agent.py`（聊天/删除接入）、`services/inspection_agent/memory/conversations.py`（指纹复用、轻量回执状态、流式恢复及提交返回快照）、`query_context.py`（接受服务端已确认状态）、`orchestrator.py`（Python 专用解析对象）、`tests/test_inspection_agent.py`、`test_inspection_conversations.py`、`test_inspection_users.py`（隔离 fakeredis）、`requirements-test.txt`（保留既有 httpx 限制，增加 fakeredis/Lua）、`.env.example`、`scripts/README.md` 和本文。没有修改 frontend、Traffic Agent、Spring、真实 .env 或凭据；之前步骤的未提交改动继续保留。
 
 ### 步骤三实际测试结果与限制
 

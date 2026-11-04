@@ -21,8 +21,8 @@ from app.core.security import create_access_token, get_password_hash
 from app.models.models import User, RefreshSession, RefreshCredential
 from app.models.inspection import INSPECTION_TABLES, InspectionConversation as Conversation, InspectionMessage as Message, InspectionTurn as Turn
 from app.services.inspection_agent import orchestrator
-from app.services.inspection_agent.conversations import ConversationRepository
-from app.services.inspection_agent.chroma_memory import DisabledArchive
+from app.services.inspection_agent.memory.conversations import ConversationRepository
+from app.services.inspection_agent.memory.chroma_memory import DisabledArchive
 from app.services.inspection_agent.tools import alarms
 from scripts.admin.migrate_inspection_conversations import check_schema, migrate
 import test_inspection_agent_tools as tool_fixtures

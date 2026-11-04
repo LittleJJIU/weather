@@ -7,6 +7,27 @@ defineProps<{ message: AgentMessage; label: string; retryEnabled?: boolean }>()
 defineEmits<{ (event: 'retry', id: string): void; (event: 'preview', value: AgentMediaPreview): void }>()
 const expanded = ref<Record<string, boolean>>({})
 const time = (timestamp: number) => new Date(timestamp).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+type InlinePart = { text: string; strong: boolean }
+type MarkdownBlock = { type: 'paragraph' | 'ordered'; items: InlinePart[][] }
+const inlineMarkdown = (text: string): InlinePart[] => text.split(/(\*\*[^*\n]+\*\*)/g)
+  .filter(Boolean).map(part => part.startsWith('**') && part.endsWith('**')
+    ? { text: part.slice(2, -2), strong: true } : { text: part, strong: false })
+const markdownBlocks = (text: string): MarkdownBlock[] => {
+  const blocks: MarkdownBlock[] = []; let paragraph: string[] = []
+  const flush = () => { if (paragraph.length) blocks.push({ type: 'paragraph', items: [inlineMarkdown(paragraph.join('\n'))] }); paragraph = [] }
+  for (const line of text.split(/\r?\n/)) {
+    const ordered = line.match(/^\s*\d+[.)、]\s+(.+)$/)
+    if (ordered) {
+      flush()
+      const previous = blocks.at(-1)
+      const item = inlineMarkdown(ordered[1])
+      if (previous?.type === 'ordered') previous.items.push(item)
+      else blocks.push({ type: 'ordered', items: [item] })
+    } else if (!line.trim()) flush()
+    else paragraph.push(line)
+  }
+  flush(); return blocks
+}
 </script>
 
 <template>
@@ -14,7 +35,14 @@ const time = (timestamp: number) => new Date(timestamp).toLocaleString('zh-CN', 
     <div class="message-avatar"><User v-if="message.role === 'user'" /><ChatDotRound v-else /></div>
     <div class="message-body">
       <div class="message-heading"><span>{{ message.role === 'user' ? '你' : message.role === 'system' ? '系统' : `${label} Agent` }}</span><time :datetime="new Date(message.createdAt).toISOString()">{{ time(message.createdAt) }}</time></div>
-      <div class="message-bubble">{{ message.type && message.type !== 'text' ? '此消息类型待接入' : message.content }}</div>
+      <div class="message-bubble">
+        <template v-for="(block, blockIndex) in markdownBlocks(message.type && message.type !== 'text' ? '此消息类型待接入' : message.content)" :key="blockIndex">
+          <ol v-if="block.type === 'ordered'" class="markdown-ordered">
+            <li v-for="(item, itemIndex) in block.items" :key="itemIndex"><template v-for="(part, partIndex) in item" :key="partIndex"><strong v-if="part.strong">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template></li>
+          </ol>
+          <p v-else class="markdown-paragraph"><template v-for="(part, partIndex) in block.items[0]" :key="partIndex"><strong v-if="part.strong">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template></p>
+        </template>
+      </div>
       <AgentAttachmentList :attachments="message.attachments || []" @preview="$emit('preview', $event)" />
       <div v-if="message.evidence?.length" class="evidence-list" aria-label="本次复核依据">
         <div v-for="(item, index) in message.evidence" :key="item.id" class="evidence-source">
@@ -56,6 +84,10 @@ const time = (timestamp: number) => new Date(timestamp).toLocaleString('zh-CN', 
 .message-heading { display: flex; align-items: center; gap: 12px; font-size: 12px; margin: 2px 0 9px; color: var(--meta-text-sub); }
 time { font-size: 11px; opacity: .75; }
 .message-bubble { padding: 14px 18px; line-height: 1.85; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(5, 45, 98, .65); border: 1px solid rgba(130, 210, 255, .18); border-radius: 0 12px 12px 12px; }
+.markdown-paragraph { margin: 0; }
+.markdown-paragraph + .markdown-paragraph, .markdown-paragraph + .markdown-ordered, .markdown-ordered + .markdown-paragraph { margin-top: .7em; }
+.markdown-ordered { margin: 0; padding-left: 1.6em; white-space: normal; }
+.markdown-ordered li + li { margin-top: .25em; }
 .user { flex-direction: row-reverse; }
 .user .message-avatar { background: rgba(55, 160, 255, .35); color: var(--meta-text-main); }
 .user .message-heading { justify-content: flex-end; }

@@ -9,7 +9,7 @@ import threading
 
 from .chroma_memory import ArchiveUnavailable, ProfileVersionConflict
 from .conversations import ConversationRepository
-from .memory import InspectionMemoryManager, MemoryUnavailable
+from .manager import InspectionMemoryManager, MemoryUnavailable
 from .summary import SummaryGenerationError, SummaryGenerator
 from .profile import ProfileGenerationError, ProfileGenerator
 
