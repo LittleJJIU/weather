@@ -1,0 +1,931 @@
+[
+  {
+    "query_id": "Q01",
+    "query": "Go1 EDU 和 Go2 的 SDK 能直接通用吗？",
+    "category": "go1",
+    "group": "A",
+    "repetition": 1,
+    "answerable": true,
+    "quality_eligible": true,
+    "human_verified": false,
+    "retrieved_chunk_ids": [
+      "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+      "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+      "chunk-ffa9f9184a5a2b490c14c1e9b37ff5643eec34e2c973257461b0bb077adec17e",
+      "chunk-e7e5302c6b456c637c6dcaec27806b3cea59b3603363d32cf6a13c8554ee8244"
+    ],
+    "retrieved_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "gold_chunk_ids": [
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85"
+    ],
+    "rank": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "hit_at_3": 1,
+    "hit_at_5": 1,
+    "recall_at_3": 1.0,
+    "recall_at_5": 1.0,
+    "reciprocal_rank": 0.5,
+    "document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    "latency_ms": 112.50114999711514,
+    "error": null,
+    "retrieval_timeout": false,
+    "rewrite_attempted": false,
+    "rewrite_success": null,
+    "rerank_attempted": false,
+    "rerank_success": null,
+    "executed_queries": [
+      "Go1 EDU 和 Go2 的 SDK 能直接通用吗？"
+    ],
+    "qwen_calls": [],
+    "fallback_events": [],
+    "results": [
+      {
+        "chunk_id": "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 6. 常见问答（供 RAG 检索）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7726273536682129,
+        "rank": 1,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 1. 设备组成和用途",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7379260063171387,
+        "rank": 2,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7199746370315552,
+        "rank": 3,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-ffa9f9184a5a2b490c14c1e9b37ff5643eec34e2c973257461b0bb077adec17e",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 3. Go1 SDK 能做什么、不能假定什么",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7059985995292664,
+        "rank": 4,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-e7e5302c6b456c637c6dcaec27806b3cea59b3603363d32cf6a13c8554ee8244",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6896937489509583,
+        "rank": 5,
+        "reranked": false
+      }
+    ]
+  },
+  {
+    "query_id": "Q01",
+    "query": "Go1 EDU 和 Go2 的 SDK 能直接通用吗？",
+    "category": "go1",
+    "group": "B",
+    "repetition": 1,
+    "answerable": true,
+    "quality_eligible": true,
+    "human_verified": false,
+    "retrieved_chunk_ids": [
+      "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+      "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+      "chunk-ffa9f9184a5a2b490c14c1e9b37ff5643eec34e2c973257461b0bb077adec17e",
+      "chunk-e7e5302c6b456c637c6dcaec27806b3cea59b3603363d32cf6a13c8554ee8244"
+    ],
+    "retrieved_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "gold_chunk_ids": [
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85"
+    ],
+    "rank": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "hit_at_3": 1,
+    "hit_at_5": 1,
+    "recall_at_3": 1.0,
+    "recall_at_5": 1.0,
+    "reciprocal_rank": 0.3333333333333333,
+    "document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    "latency_ms": 1122.5418117828667,
+    "error": null,
+    "retrieval_timeout": false,
+    "rewrite_attempted": true,
+    "rewrite_success": true,
+    "rerank_attempted": false,
+    "rerank_success": null,
+    "executed_queries": [
+      "Go1 EDU 和 Go2 的 SDK 能直接通用吗？",
+      "Go1 EDU SDK 与 Go2 SDK 是否兼容",
+      "Go1 EDU 和 Go2 SDK 能否互用"
+    ],
+    "qwen_calls": [
+      {
+        "stage": "rewrite",
+        "success": true,
+        "error": null,
+        "token_usage": "unavailable",
+        "response": "[\"Go1 EDU SDK 与 Go2 SDK 是否兼容\", \"Go1 EDU 和 Go2 SDK 能否互用\"]",
+        "latency_ms": 1053.9405648596585
+      }
+    ],
+    "fallback_events": [],
+    "results": [
+      {
+        "chunk_id": "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 6. 常见问答（供 RAG 检索）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7733496427536011,
+        "rank": 1,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7689558863639832,
+        "rank": 2,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 1. 设备组成和用途",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7606784105300903,
+        "rank": 3,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-ffa9f9184a5a2b490c14c1e9b37ff5643eec34e2c973257461b0bb077adec17e",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 3. Go1 SDK 能做什么、不能假定什么",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7211012244224548,
+        "rank": 4,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-e7e5302c6b456c637c6dcaec27806b3cea59b3603363d32cf6a13c8554ee8244",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7016363143920898,
+        "rank": 5,
+        "reranked": false
+      }
+    ]
+  },
+  {
+    "query_id": "Q01",
+    "query": "Go1 EDU 和 Go2 的 SDK 能直接通用吗？",
+    "category": "go1",
+    "group": "C",
+    "repetition": 1,
+    "answerable": true,
+    "quality_eligible": true,
+    "human_verified": false,
+    "retrieved_chunk_ids": [
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+      "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+      "chunk-dec5a832b50f0effbad5ba450b0726d8b3986fc46b0d96c58515842c9fc4063e",
+      "chunk-93f428328017d4db799d68a4b697cd7d3300c126da29fa54412fb3c58293666a",
+      "chunk-eb12be328fe8e51164a0bc8ca86f64112f0294ba14b3745cd88d384cca580ec1"
+    ],
+    "retrieved_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "gold_chunk_ids": [
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85"
+    ],
+    "rank": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "hit_at_3": 1,
+    "hit_at_5": 1,
+    "recall_at_3": 1.0,
+    "recall_at_5": 1.0,
+    "reciprocal_rank": 1.0,
+    "document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    "latency_ms": 925.3829517401755,
+    "error": null,
+    "retrieval_timeout": false,
+    "rewrite_attempted": false,
+    "rewrite_success": null,
+    "rerank_attempted": true,
+    "rerank_success": true,
+    "executed_queries": [
+      "Go1 EDU 和 Go2 的 SDK 能直接通用吗？"
+    ],
+    "qwen_calls": [
+      {
+        "stage": "rerank",
+        "success": true,
+        "error": null,
+        "token_usage": "unavailable",
+        "response": "[1, 2, 5, 6, 7]",
+        "latency_ms": 889.4670819863677
+      }
+    ],
+    "fallback_events": [],
+    "results": [
+      {
+        "chunk_id": "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 1. 设备组成和用途",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7379260063171387,
+        "rank": 1,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7199746370315552,
+        "rank": 2,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-dec5a832b50f0effbad5ba450b0726d8b3986fc46b0d96c58515842c9fc4063e",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 7. 来源与审核项 > 厂家资料",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6465244889259338,
+        "rank": 3,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-93f428328017d4db799d68a4b697cd7d3300c126da29fa54412fb3c58293666a",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 3. Go1 SDK 能做什么、不能假定什么 > 3.1 高层控制和通信",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6084309816360474,
+        "rank": 4,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-eb12be328fe8e51164a0bc8ca86f64112f0294ba14b3745cd88d384cca580ec1",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 6. 常见问答（供 RAG 检索）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6083667874336243,
+        "rank": 5,
+        "reranked": true
+      }
+    ]
+  },
+  {
+    "query_id": "Q01",
+    "query": "Go1 EDU 和 Go2 的 SDK 能直接通用吗？",
+    "category": "go1",
+    "group": "D",
+    "repetition": 1,
+    "answerable": true,
+    "quality_eligible": true,
+    "human_verified": false,
+    "retrieved_chunk_ids": [
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+      "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+      "chunk-dec5a832b50f0effbad5ba450b0726d8b3986fc46b0d96c58515842c9fc4063e",
+      "chunk-f5775053de55812a4af2aa6e60bce6a421f222b4358a35c98fea9e357f180b13",
+      "chunk-93f428328017d4db799d68a4b697cd7d3300c126da29fa54412fb3c58293666a"
+    ],
+    "retrieved_document_ids": [
+      "kb-go1-edu-guide",
+      "kb-inspection-sop"
+    ],
+    "gold_chunk_ids": [
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85"
+    ],
+    "rank": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "hit_at_3": 1,
+    "hit_at_5": 1,
+    "recall_at_3": 1.0,
+    "recall_at_5": 1.0,
+    "reciprocal_rank": 1.0,
+    "document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    "latency_ms": 1926.5887569636106,
+    "error": null,
+    "retrieval_timeout": false,
+    "rewrite_attempted": true,
+    "rewrite_success": true,
+    "rerank_attempted": true,
+    "rerank_success": true,
+    "executed_queries": [
+      "Go1 EDU 和 Go2 的 SDK 能直接通用吗？",
+      "Go1 EDU SDK 与 Go2 SDK 是否兼容",
+      "Go1 EDU 和 Go2 SDK 能否互用"
+    ],
+    "qwen_calls": [
+      {
+        "stage": "rewrite",
+        "success": true,
+        "error": null,
+        "token_usage": "unavailable",
+        "response": "[\"Go1 EDU SDK 与 Go2 SDK 是否兼容\", \"Go1 EDU 和 Go2 SDK 能否互用\"]",
+        "latency_ms": 1003.6943424493074
+      },
+      {
+        "stage": "rerank",
+        "success": true,
+        "error": null,
+        "token_usage": "unavailable",
+        "response": "[2, 1, 5, 7, 8]",
+        "latency_ms": 854.5698779635131
+      }
+    ],
+    "fallback_events": [],
+    "results": [
+      {
+        "chunk_id": "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 1. 设备组成和用途",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7606784105300903,
+        "rank": 1,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7689558863639832,
+        "rank": 2,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-dec5a832b50f0effbad5ba450b0726d8b3986fc46b0d96c58515842c9fc4063e",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 7. 来源与审核项 > 厂家资料",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6678699851036072,
+        "rank": 3,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-f5775053de55812a4af2aa6e60bce6a421f222b4358a35c98fea9e357f180b13",
+        "document_id": "kb-inspection-sop",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 厂家开发参考",
+        "document_version": "0.9-for-review",
+        "vector_score": 0.6089582882052199,
+        "rank": 4,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-93f428328017d4db799d68a4b697cd7d3300c126da29fa54412fb3c58293666a",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 3. Go1 SDK 能做什么、不能假定什么 > 3.1 高层控制和通信",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6084309816360474,
+        "rank": 5,
+        "reranked": true
+      }
+    ]
+  },
+  {
+    "query_id": "Q02",
+    "query": "开发电脑通过什么网络方式连接 Go1 EDU？",
+    "category": "go1",
+    "group": "B",
+    "repetition": 1,
+    "answerable": true,
+    "quality_eligible": true,
+    "human_verified": false,
+    "retrieved_chunk_ids": [
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+      "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+      "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+      "chunk-e7e5302c6b456c637c6dcaec27806b3cea59b3603363d32cf6a13c8554ee8244",
+      "chunk-dec5a832b50f0effbad5ba450b0726d8b3986fc46b0d96c58515842c9fc4063e"
+    ],
+    "retrieved_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "gold_chunk_ids": [
+      "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6"
+    ],
+    "rank": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "hit_at_3": 0,
+    "hit_at_5": 0,
+    "recall_at_3": 0.0,
+    "recall_at_5": 0.0,
+    "reciprocal_rank": 0,
+    "document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    "latency_ms": 1041.9096890836954,
+    "error": null,
+    "retrieval_timeout": false,
+    "rewrite_attempted": true,
+    "rewrite_success": true,
+    "rerank_attempted": false,
+    "rerank_success": null,
+    "executed_queries": [
+      "开发电脑通过什么网络方式连接 Go1 EDU？",
+      "开发电脑如何通过网络连接 Go1 EDU",
+      "Go1 EDU 支持哪些网络方式连接开发电脑"
+    ],
+    "qwen_calls": [
+      {
+        "stage": "rewrite",
+        "success": true,
+        "error": null,
+        "token_usage": "unavailable",
+        "response": "[\"开发电脑如何通过网络连接 Go1 EDU\", \"Go1 EDU 支持哪些网络方式连接开发电脑\"]",
+        "latency_ms": 952.8844119049609
+      }
+    ],
+    "fallback_events": [],
+    "results": [
+      {
+        "chunk_id": "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 1. 设备组成和用途",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7181561589241028,
+        "rank": 1,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7112120389938354,
+        "rank": 2,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 6. 常见问答（供 RAG 检索）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6715039610862732,
+        "rank": 3,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-e7e5302c6b456c637c6dcaec27806b3cea59b3603363d32cf6a13c8554ee8244",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6627482175827026,
+        "rank": 4,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-dec5a832b50f0effbad5ba450b0726d8b3986fc46b0d96c58515842c9fc4063e",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 7. 来源与审核项 > 厂家资料",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6582879424095154,
+        "rank": 5,
+        "reranked": false
+      }
+    ]
+  },
+  {
+    "query_id": "Q02",
+    "query": "开发电脑通过什么网络方式连接 Go1 EDU？",
+    "category": "go1",
+    "group": "C",
+    "repetition": 1,
+    "answerable": true,
+    "quality_eligible": true,
+    "human_verified": false,
+    "retrieved_chunk_ids": [
+      "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6",
+      "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+      "chunk-dec5a832b50f0effbad5ba450b0726d8b3986fc46b0d96c58515842c9fc4063e",
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+      "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a"
+    ],
+    "retrieved_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "gold_chunk_ids": [
+      "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6"
+    ],
+    "rank": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "hit_at_3": 1,
+    "hit_at_5": 1,
+    "recall_at_3": 1.0,
+    "recall_at_5": 1.0,
+    "reciprocal_rank": 1.0,
+    "document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    "latency_ms": 1366.514157038182,
+    "error": null,
+    "retrieval_timeout": false,
+    "rewrite_attempted": false,
+    "rewrite_success": null,
+    "rerank_attempted": true,
+    "rerank_success": true,
+    "executed_queries": [
+      "开发电脑通过什么网络方式连接 Go1 EDU？"
+    ],
+    "qwen_calls": [
+      {
+        "stage": "rerank",
+        "success": true,
+        "error": null,
+        "token_usage": "unavailable",
+        "response": "[6, 2, 5, 0, 1, 9, 3, 4, 7, 8]",
+        "latency_ms": 1331.2683538533747
+      }
+    ],
+    "fallback_events": [],
+    "results": [
+      {
+        "chunk_id": "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.1 通信链路",
+        "document_version": "1.0-draft",
+        "vector_score": 0.5861549377441406,
+        "rank": 1,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6491975784301758,
+        "rank": 2,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-dec5a832b50f0effbad5ba450b0726d8b3986fc46b0d96c58515842c9fc4063e",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 7. 来源与审核项 > 厂家资料",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6053822040557861,
+        "rank": 3,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 1. 设备组成和用途",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6792628765106201,
+        "rank": 4,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 6. 常见问答（供 RAG 检索）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6595988869667053,
+        "rank": 5,
+        "reranked": true
+      }
+    ]
+  },
+  {
+    "query_id": "Q02",
+    "query": "开发电脑通过什么网络方式连接 Go1 EDU？",
+    "category": "go1",
+    "group": "D",
+    "repetition": 1,
+    "answerable": true,
+    "quality_eligible": true,
+    "human_verified": false,
+    "retrieved_chunk_ids": [
+      "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6",
+      "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+      "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+      "chunk-dec5a832b50f0effbad5ba450b0726d8b3986fc46b0d96c58515842c9fc4063e",
+      "chunk-f5775053de55812a4af2aa6e60bce6a421f222b4358a35c98fea9e357f180b13"
+    ],
+    "retrieved_document_ids": [
+      "kb-go1-edu-guide",
+      "kb-inspection-sop"
+    ],
+    "gold_chunk_ids": [
+      "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6"
+    ],
+    "rank": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "hit_at_3": 1,
+    "hit_at_5": 1,
+    "recall_at_3": 1.0,
+    "recall_at_5": 1.0,
+    "reciprocal_rank": 1.0,
+    "document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    "latency_ms": 2539.526821114123,
+    "error": null,
+    "retrieval_timeout": false,
+    "rewrite_attempted": true,
+    "rewrite_success": true,
+    "rerank_attempted": true,
+    "rerank_success": true,
+    "executed_queries": [
+      "开发电脑通过什么网络方式连接 Go1 EDU？",
+      "开发电脑如何通过网络连接 Go1 EDU",
+      "Go1 EDU 支持哪些网络方式连接开发电脑"
+    ],
+    "qwen_calls": [
+      {
+        "stage": "rewrite",
+        "success": true,
+        "error": null,
+        "token_usage": "unavailable",
+        "response": "[\"开发电脑如何通过网络连接 Go1 EDU\", \"Go1 EDU 支持哪些网络方式连接开发电脑\"]",
+        "latency_ms": 953.7765407003462
+      },
+      {
+        "stage": "rerank",
+        "success": true,
+        "error": null,
+        "token_usage": "unavailable",
+        "response": "[6, 1, 2, 4, 5, 8, 12, 7, 3, 0]",
+        "latency_ms": 1506.5491050481796
+      }
+    ],
+    "fallback_events": [],
+    "results": [
+      {
+        "chunk_id": "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.1 通信链路",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6067514419555664,
+        "rank": 1,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本",
+        "document_version": "1.0-draft",
+        "vector_score": 0.7112120389938354,
+        "rank": 2,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 6. 常见问答（供 RAG 检索）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6715039610862732,
+        "rank": 3,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-dec5a832b50f0effbad5ba450b0726d8b3986fc46b0d96c58515842c9fc4063e",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 7. 来源与审核项 > 厂家资料",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6582879424095154,
+        "rank": 4,
+        "reranked": true
+      },
+      {
+        "chunk_id": "chunk-f5775053de55812a4af2aa6e60bce6a421f222b4358a35c98fea9e357f180b13",
+        "document_id": "kb-inspection-sop",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 厂家开发参考",
+        "document_version": "0.9-for-review",
+        "vector_score": 0.6480675228183287,
+        "rank": 5,
+        "reranked": true
+      }
+    ]
+  },
+  {
+    "query_id": "Q02",
+    "query": "开发电脑通过什么网络方式连接 Go1 EDU？",
+    "category": "go1",
+    "group": "A",
+    "repetition": 1,
+    "answerable": true,
+    "quality_eligible": true,
+    "human_verified": false,
+    "retrieved_chunk_ids": [
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+      "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+      "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+      "chunk-e7e5302c6b456c637c6dcaec27806b3cea59b3603363d32cf6a13c8554ee8244",
+      "chunk-f5775053de55812a4af2aa6e60bce6a421f222b4358a35c98fea9e357f180b13"
+    ],
+    "retrieved_document_ids": [
+      "kb-go1-edu-guide",
+      "kb-inspection-sop"
+    ],
+    "gold_chunk_ids": [
+      "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6"
+    ],
+    "rank": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "hit_at_3": 0,
+    "hit_at_5": 0,
+    "recall_at_3": 0.0,
+    "recall_at_5": 0.0,
+    "reciprocal_rank": 0,
+    "document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    "latency_ms": 35.04627803340554,
+    "error": null,
+    "retrieval_timeout": false,
+    "rewrite_attempted": false,
+    "rewrite_success": null,
+    "rerank_attempted": false,
+    "rerank_success": null,
+    "executed_queries": [
+      "开发电脑通过什么网络方式连接 Go1 EDU？"
+    ],
+    "qwen_calls": [],
+    "fallback_events": [],
+    "results": [
+      {
+        "chunk_id": "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 1. 设备组成和用途",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6792628765106201,
+        "rank": 1,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-865f49827da2c175ad2a6b660887545087ae326de596189357dddd7b5e107e0a",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 6. 常见问答（供 RAG 检索）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6595988869667053,
+        "rank": 2,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6491975784301758,
+        "rank": 3,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-e7e5302c6b456c637c6dcaec27806b3cea59b3603363d32cf6a13c8554ee8244",
+        "document_id": "kb-go1-edu-guide",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "document_version": "1.0-draft",
+        "vector_score": 0.6366927027702332,
+        "rank": 4,
+        "reranked": false
+      },
+      {
+        "chunk_id": "chunk-f5775053de55812a4af2aa6e60bce6a421f222b4358a35c98fea9e357f180b13",
+        "document_id": "kb-inspection-sop",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 厂家开发参考",
+        "document_version": "0.9-for-review",
+        "vector_score": 0.6317470311579785,
+        "rank": 5,
+        "reranked": false
+      }
+    ]
+  }
+]

@@ -1,0 +1,362 @@
+{
+  "started_at": "2026-11-05T07:59:38.515440+00:00",
+  "account_identity_sha256_prefix": "6b86b273ff34fce1",
+  "login_http_status": 200,
+  "identity_http_status": 200,
+  "created_conversations": [
+    {
+      "label": "告警追问与混合",
+      "id_sha256_prefix": "935b0c72f52873e3"
+    },
+    {
+      "label": "知识与无答案",
+      "id_sha256_prefix": "4e999c4b93572238"
+    },
+    {
+      "label": "长会话与checkpoint",
+      "id_sha256_prefix": "7e24f4de1d6a1993"
+    }
+  ],
+  "http_cases": [
+    {
+      "case_id": "H01_memory_seed",
+      "http_status": 200,
+      "latency_ms": 11651.53825422749,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 0,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H02_recent_three_days",
+      "http_status": 200,
+      "latency_ms": 1895.1699919998646,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 0,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H03_danger_followup",
+      "http_status": 200,
+      "latency_ms": 2093.5798436403275,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 0,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H04_memory_restore",
+      "http_status": 200,
+      "latency_ms": 980.2018506452441,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 0,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H05_mixed",
+      "http_status": 200,
+      "latency_ms": 7236.031072214246,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 3,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H06_go1_knowledge",
+      "http_status": 200,
+      "latency_ms": 4070.6683611497283,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 3,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H07_sop_approval",
+      "http_status": 200,
+      "latency_ms": 5899.318479932845,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 3,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H08_no_answer",
+      "http_status": 200,
+      "latency_ms": 6574.309953022748,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 3,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H09_checkpoint_turn_1",
+      "http_status": 200,
+      "latency_ms": 1103.7908550351858,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 0,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H09_checkpoint_turn_2",
+      "http_status": 200,
+      "latency_ms": 11131.858251988888,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 3,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H09_checkpoint_turn_3",
+      "http_status": 200,
+      "latency_ms": 4839.575286954641,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 3,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H09_checkpoint_turn_4",
+      "http_status": 200,
+      "latency_ms": 7155.447111930698,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 3,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H09_checkpoint_turn_5",
+      "http_status": 200,
+      "latency_ms": 15628.22787789628,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 3,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H09_checkpoint_turn_6",
+      "http_status": 200,
+      "latency_ms": 8435.420159250498,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 3,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H09_checkpoint_turn_7",
+      "http_status": 200,
+      "latency_ms": 6601.313722319901,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 3,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    },
+    {
+      "case_id": "H09_checkpoint_turn_8",
+      "http_status": 200,
+      "latency_ms": 1144.0504691563547,
+      "memory_mode": "redis",
+      "error": null,
+      "source_count": 0,
+      "sources_exact_four_fields": true,
+      "sources_match_index": true,
+      "visible_citation_numbers": false,
+      "same_request_replay_equal": true,
+      "history_sources_equal": true,
+      "history_has_one_turn": true
+    }
+  ],
+  "trace_cases": [
+    {
+      "case_id": "T01_alarm",
+      "error": null,
+      "model_calls": 2,
+      "tools": [
+        {
+          "name": "get_recent_alarms",
+          "handler_executed": true,
+          "success": true,
+          "alarm_query_succeeded": true,
+          "knowledge_search_completed": false,
+          "independent_get_http_status": 200,
+          "total_matches_independent_get": true,
+          "days": 3,
+          "type": null,
+          "answer_uses_record_unit": true,
+          "answer_invents_location_count": false
+        }
+      ],
+      "source_count": 0,
+      "sources_match_index": true
+    },
+    {
+      "case_id": "T02_followup",
+      "error": null,
+      "model_calls": 2,
+      "tools": [
+        {
+          "name": "get_recent_alarms",
+          "handler_executed": true,
+          "success": true,
+          "alarm_query_succeeded": true,
+          "knowledge_search_completed": false,
+          "independent_get_http_status": 200,
+          "total_matches_independent_get": true,
+          "days": 3,
+          "type": "DANGER",
+          "answer_uses_record_unit": true,
+          "answer_invents_location_count": false
+        }
+      ],
+      "source_count": 0,
+      "sources_match_index": true
+    },
+    {
+      "case_id": "T03_mixed",
+      "error": null,
+      "model_calls": 2,
+      "tools": [
+        {
+          "name": "get_recent_alarms",
+          "handler_executed": true,
+          "success": true,
+          "alarm_query_succeeded": true,
+          "knowledge_search_completed": false,
+          "independent_get_http_status": 200,
+          "total_matches_independent_get": true,
+          "days": 3,
+          "type": "DANGER",
+          "answer_uses_record_unit": true,
+          "answer_invents_location_count": false
+        },
+        {
+          "name": "search_inspection_knowledge",
+          "handler_executed": true,
+          "success": true,
+          "alarm_query_succeeded": false,
+          "knowledge_search_completed": true
+        }
+      ],
+      "source_count": 3,
+      "sources_match_index": true
+    }
+  ],
+  "index_sha256_before": "b0b4705967694e91321eac26388153e1307ebb41daca9ab60e6cfa55ed5364a1",
+  "alarm_writes": 0,
+  "raw_results_public": false,
+  "failures": [],
+  "memory_project_recalled": true,
+  "mixed_http_has_real_sources": true,
+  "trace_model": "inspection-qwen3-8b",
+  "long_memory_check": {
+    "archive_enabled": true,
+    "checkpoint_present": true,
+    "covered_sequence": 8,
+    "mysql_owned_conversation_found": true,
+    "mysql_message_count": 16,
+    "mysql_completed_turn_count": 8,
+    "mysql_not_processing": true,
+    "redis_state_present": true,
+    "redis_covered_sequence": 0,
+    "redis_checkpoint_matches": false
+  },
+  "index_sha256_after": "b0b4705967694e91321eac26388153e1307ebb41daca9ab60e6cfa55ed5364a1",
+  "index_unchanged": true,
+  "finished_at": "2026-11-05T08:01:43.605200+00:00",
+  "post_checkpoint_recovery": {
+    "http_status": 200,
+    "memory_mode": "redis",
+    "project_recalled_after_checkpoint": true,
+    "replay_equal": true,
+    "history_message_count": 18,
+    "mysql_owner_confirmed": true,
+    "checkpoint_covered_sequence": 8,
+    "redis_covered_sequence": 8,
+    "cold_cache_recovery_tested": false
+  },
+  "mysql_scoped_totals": {
+    "owned_conversations": 3,
+    "message_count": 34,
+    "turn_count": 17,
+    "all_turns_completed": true,
+    "all_conversations_idle": true,
+    "full_response_equal_to_http_count": 17
+  }
+}

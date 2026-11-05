@@ -1,0 +1,174 @@
+{
+  "A": {
+    "observations": 105,
+    "exploratory_labeled_observations": 90,
+    "human_verified_observations": 0,
+    "exploratory_chunk_metrics": {
+      "hit_at_3": 0.6,
+      "hit_at_5": 0.7333333333333333,
+      "recall_at_3": 0.5666666666666667,
+      "recall_at_5": 0.7333333333333333,
+      "reciprocal_rank": 0.4688888888888889
+    },
+    "exploratory_document_metrics": {
+      "hit_at_3": 0.9666666666666667,
+      "hit_at_5": 0.9666666666666667,
+      "recall_at_3": 0.9666666666666667,
+      "recall_at_5": 0.9666666666666667,
+      "reciprocal_rank": 0.9166666666666666
+    },
+    "formal_human_verified_metrics": null,
+    "mean_latency_ms": 36.68211704297435,
+    "p50_latency_ms": 34.55584775656462,
+    "p95_latency_ms": 45.51555495709181,
+    "max_latency_ms": 142.01632188633084,
+    "errors": 0,
+    "retrieval_timeouts": 0,
+    "qwen_calls": 0,
+    "qwen_calls_per_question": 0,
+    "qwen_http_failures": 0,
+    "qwen_timeout_fallbacks": 0,
+    "token_usage": "unavailable",
+    "rewrite": {
+      "attempts": 0,
+      "successes": 0,
+      "fallbacks": 0,
+      "success_rate": null
+    },
+    "rerank": {
+      "attempts": 0,
+      "successes": 0,
+      "fallbacks": 0,
+      "success_rate": null
+    }
+  },
+  "B": {
+    "observations": 105,
+    "exploratory_labeled_observations": 90,
+    "human_verified_observations": 0,
+    "exploratory_chunk_metrics": {
+      "hit_at_3": 0.6555555555555556,
+      "hit_at_5": 0.6777777777777778,
+      "recall_at_3": 0.6222222222222222,
+      "recall_at_5": 0.6611111111111111,
+      "reciprocal_rank": 0.4537037037037037
+    },
+    "exploratory_document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 0.9277777777777778
+    },
+    "formal_human_verified_metrics": null,
+    "mean_latency_ms": 1113.7792990720343,
+    "p50_latency_ms": 1094.7892041876912,
+    "p95_latency_ms": 1372.4540499970317,
+    "max_latency_ms": 1679.3957110494375,
+    "errors": 0,
+    "retrieval_timeouts": 0,
+    "qwen_calls": 105,
+    "qwen_calls_per_question": 1,
+    "qwen_http_failures": 0,
+    "qwen_timeout_fallbacks": 0,
+    "token_usage": "unavailable",
+    "rewrite": {
+      "attempts": 105,
+      "successes": 105,
+      "fallbacks": 0,
+      "success_rate": 1.0
+    },
+    "rerank": {
+      "attempts": 0,
+      "successes": 0,
+      "fallbacks": 0,
+      "success_rate": null
+    }
+  },
+  "C": {
+    "observations": 105,
+    "exploratory_labeled_observations": 90,
+    "human_verified_observations": 0,
+    "exploratory_chunk_metrics": {
+      "hit_at_3": 0.7666666666666667,
+      "hit_at_5": 0.9,
+      "recall_at_3": 0.7333333333333333,
+      "recall_at_5": 0.8833333333333333,
+      "reciprocal_rank": 0.665
+    },
+    "exploratory_document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 0.9
+    },
+    "formal_human_verified_metrics": null,
+    "mean_latency_ms": 1043.5906547387797,
+    "p50_latency_ms": 940.8707283437252,
+    "p95_latency_ms": 1379.3705007992685,
+    "max_latency_ms": 1462.3567517846823,
+    "errors": 0,
+    "retrieval_timeouts": 0,
+    "qwen_calls": 105,
+    "qwen_calls_per_question": 1,
+    "qwen_http_failures": 0,
+    "qwen_timeout_fallbacks": 0,
+    "token_usage": "unavailable",
+    "rewrite": {
+      "attempts": 0,
+      "successes": 0,
+      "fallbacks": 0,
+      "success_rate": null
+    },
+    "rerank": {
+      "attempts": 105,
+      "successes": 105,
+      "fallbacks": 0,
+      "success_rate": 1.0
+    }
+  },
+  "D": {
+    "observations": 105,
+    "exploratory_labeled_observations": 90,
+    "human_verified_observations": 0,
+    "exploratory_chunk_metrics": {
+      "hit_at_3": 0.7777777777777778,
+      "hit_at_5": 0.9222222222222223,
+      "recall_at_3": 0.7444444444444445,
+      "recall_at_5": 0.9055555555555556,
+      "reciprocal_rank": 0.6881481481481482
+    },
+    "exploratory_document_metrics": {
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 0.9259259259259259
+    },
+    "formal_human_verified_metrics": null,
+    "mean_latency_ms": 2391.3557207433596,
+    "p50_latency_ms": 2409.3536608852446,
+    "p95_latency_ms": 2918.508836068213,
+    "max_latency_ms": 2988.8654639944434,
+    "errors": 0,
+    "retrieval_timeouts": 0,
+    "qwen_calls": 210,
+    "qwen_calls_per_question": 2,
+    "qwen_http_failures": 0,
+    "qwen_timeout_fallbacks": 0,
+    "token_usage": "unavailable",
+    "rewrite": {
+      "attempts": 105,
+      "successes": 105,
+      "fallbacks": 0,
+      "success_rate": 1.0
+    },
+    "rerank": {
+      "attempts": 105,
+      "successes": 105,
+      "fallbacks": 0,
+      "success_rate": 1.0
+    }
+  }
+}
