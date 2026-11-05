@@ -23,6 +23,13 @@ export interface AgentEvidence extends AgentAttachment {
   windowEndSeconds?: number | null
 }
 
+export interface AgentKnowledgeSource {
+  document_id: string
+  chunk_id: string
+  title: string
+  section: string
+}
+
 export interface AgentMediaPreview { attachment: AgentAttachment; timestamp?: number }
 
 export interface AgentMessage {
@@ -38,6 +45,7 @@ export interface AgentMessage {
   warning?: string
   attachments?: AgentAttachment[]
   evidence?: AgentEvidence[]
+  sources?: AgentKnowledgeSource[]
 }
 
 export interface AgentConversation {
@@ -75,6 +83,7 @@ export interface AgentChatResponse {
   truncated?: boolean
   warning?: string
   evidence?: AgentEvidence[]
+  sources?: AgentKnowledgeSource[]
 }
 
 export type AgentModelStatus = 'not-connected' | 'configured' | 'pending' | 'connected' | 'error'

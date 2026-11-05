@@ -1,0 +1,882 @@
+[
+  {
+    "query_id": "Q01",
+    "category": "go1",
+    "query": "Go1 EDU 和 Go2 的 SDK 能直接通用吗？",
+    "answerable": true,
+    "expected_answer_points": "Go1 使用其适配 SDK，不能默认通用。",
+    "evidence": [
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 1. 设备组成和用途",
+        "document_version": "1.0-draft",
+        "content_hash": "e076bba4bec481f48ad091dcac581a67da7ea497c72a480493b4c9211369cc47",
+        "quote": "不能默认使用 Go2 专属 SDK 或接口",
+        "evidence_text": "## 1. 设备组成和用途\n\n- **型号**：Unitree Go1 EDU，是 Go1 的教育/开发版本，非 Go2；不能默认使用 Go2 专属 SDK 或接口。【官方参考】\n- **本项目用途**：通过图像/视频采集获取巡检区域画面，将画面送入裂缝分割服务；后续拟实现受控自主巡检。当前业务的路线执行仅为模拟，真实运动派发被禁用。【仓库已实现】\n- **控制层次**：运动主机、主控板和感知计算板职责不同，登录到某一块板卡不表示已连通其他板卡或已取得摄像头数据。【官方参考】"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85"
+    ],
+    "gold_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q02",
+    "category": "go1",
+    "query": "开发电脑通过什么网络方式连接 Go1 EDU？",
+    "answerable": true,
+    "expected_answer_points": "可使用热点或可路由的有线设备网；需要检查实际链路。",
+    "evidence": [
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.1 通信链路",
+        "document_version": "1.0-draft",
+        "content_hash": "6e71efae36d28c5de07b96b5644c09fe6f845c7de5e535b4da12f2b67d361759",
+        "quote": "**有线设备网**",
+        "evidence_text": "### 2.1 通信链路\n\n- **手机 APP**：可用于设备遥控及查看厂家 APP 提供的画面。APP 能看到画面，只能证明 APP 对应的链路可用，**不能**证明外部 PC/A6000 能接收官方相机 SDK 的 RTP/视频流。【操作建议】\n- **Wi-Fi**：设备可能提供本机热点；`192.168.12.1` 是官方 Go1 EDU 文档中用于访问运动主机的典型热点地址。连接设备热点后互联网可能不可用，不等于机器人故障。【官方参考】\n- **有线设备网**：官方资料使用 `192.168.123.0/24` 网络；外部电脑、机器人各板卡要在可路由网络中，不能把手机画面当成 PC 互通证据。【官方参考】\n- **SSH**：可在授权环境下使用 `ssh pi@192.168.12.1`（热点路径）或经实际可达地址登录运动主机。账号、密码以实验室授权配置为准，**不要把默认密码、SN 或账号密钥写入知识库**。【官方参考 + 操作建议】"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6"
+    ],
+    "gold_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q03",
+    "category": "go1",
+    "query": "连上机器狗 Wi-Fi 后上不了网，是不是狗坏了？",
+    "answerable": true,
+    "expected_answer_points": "热点无互联网不等于机器人故障。",
+    "evidence": [
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.1 通信链路",
+        "document_version": "1.0-draft",
+        "content_hash": "6e71efae36d28c5de07b96b5644c09fe6f845c7de5e535b4da12f2b67d361759",
+        "quote": "连接设备热点后互联网可能不可用",
+        "evidence_text": "### 2.1 通信链路\n\n- **手机 APP**：可用于设备遥控及查看厂家 APP 提供的画面。APP 能看到画面，只能证明 APP 对应的链路可用，**不能**证明外部 PC/A6000 能接收官方相机 SDK 的 RTP/视频流。【操作建议】\n- **Wi-Fi**：设备可能提供本机热点；`192.168.12.1` 是官方 Go1 EDU 文档中用于访问运动主机的典型热点地址。连接设备热点后互联网可能不可用，不等于机器人故障。【官方参考】\n- **有线设备网**：官方资料使用 `192.168.123.0/24` 网络；外部电脑、机器人各板卡要在可路由网络中，不能把手机画面当成 PC 互通证据。【官方参考】\n- **SSH**：可在授权环境下使用 `ssh pi@192.168.12.1`（热点路径）或经实际可达地址登录运动主机。账号、密码以实验室授权配置为准，**不要把默认密码、SN 或账号密钥写入知识库**。【官方参考 + 操作建议】"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6"
+    ],
+    "gold_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q04",
+    "category": "go1",
+    "query": "手机 APP 能看视频，就说明 FastAPI 也接到视频了吗？",
+    "answerable": true,
+    "expected_answer_points": "APP 与外部接收链路须独立验证。",
+    "evidence": [
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.1 通信链路",
+        "document_version": "1.0-draft",
+        "content_hash": "6e71efae36d28c5de07b96b5644c09fe6f845c7de5e535b4da12f2b67d361759",
+        "quote": "APP 能看到画面，只能证明",
+        "evidence_text": "### 2.1 通信链路\n\n- **手机 APP**：可用于设备遥控及查看厂家 APP 提供的画面。APP 能看到画面，只能证明 APP 对应的链路可用，**不能**证明外部 PC/A6000 能接收官方相机 SDK 的 RTP/视频流。【操作建议】\n- **Wi-Fi**：设备可能提供本机热点；`192.168.12.1` 是官方 Go1 EDU 文档中用于访问运动主机的典型热点地址。连接设备热点后互联网可能不可用，不等于机器人故障。【官方参考】\n- **有线设备网**：官方资料使用 `192.168.123.0/24` 网络；外部电脑、机器人各板卡要在可路由网络中，不能把手机画面当成 PC 互通证据。【官方参考】\n- **SSH**：可在授权环境下使用 `ssh pi@192.168.12.1`（热点路径）或经实际可达地址登录运动主机。账号、密码以实验室授权配置为准，**不要把默认密码、SN 或账号密钥写入知识库**。【官方参考 + 操作建议】"
+      },
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-da1bdc5cfc7b417aff5ebdd928236fb041a90c0a77c228e32a89c80a4f7e9c2c",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 4. 摄像头及视频接口 > 4.4 视频问题的判定边界",
+        "document_version": "1.0-draft",
+        "content_hash": "7f57f709cca7dd57092ec896571edb34c14ab3ced16feab72ba8cb5b2ab4a622",
+        "quote": "APP 所依赖的视频链路当时可用",
+        "evidence_text": "### 4.4 视频问题的判定边界\n\n| 观察 | 能说明什么 | 不能说明什么 |\n| --- | --- | --- |\n| 手机 APP 能看到某相机 | APP 所依赖的视频链路当时可用 | 外部 UDP 接收、Web 页面、SegMAN 都可用 |\n| 能 SSH 到运动主机 | 该主机 SSH 连接可用 | Nano 相机板一定在线 |\n| `bridge.py --probe` 收到并解码帧 | 该测试时段、该链路的视频帧可解码 | 其他相机和长期稳定性也合格 |\n| 浏览器显示 DEMO 画面 | 本地演示视频链路有效 | 真机相机在线、机器人已运动 |\n| 没有接收到帧 | 当前路径未验证取流 | 一定是相机硬件损坏 |"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6",
+      "chunk-da1bdc5cfc7b417aff5ebdd928236fb041a90c0a77c228e32a89c80a4f7e9c2c"
+    ],
+    "gold_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q05",
+    "category": "go1",
+    "query": "Go1 左右相机的厂家参考接收端口是什么？",
+    "answerable": true,
+    "expected_answer_points": "9203/9204 是参考端口，不保证当前有流。",
+    "evidence": [
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-eb12be328fe8e51164a0bc8ca86f64112f0294ba14b3745cd88d384cca580ec1",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 6. 常见问答（供 RAG 检索）",
+        "document_version": "1.0-draft",
+        "content_hash": "79c73e726ec843e447950504384a64d328a32c47e3b7dbdd9a80cd0ab2983006",
+        "quote": "厂家示例中的左/右相机视频接收端口",
+        "evidence_text": "**Q：Go1 的 `9203/9204` 是什么？**\nA：厂家示例中的左/右相机视频接收端口；它们不是必须始终在外部服务器开放的通用视频 API。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-eb12be328fe8e51164a0bc8ca86f64112f0294ba14b3745cd88d384cca580ec1"
+    ],
+    "gold_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q06",
+    "category": "go1",
+    "query": "网络能 ping 通并看到 UDP 包，就证明相机视频能解码吗？",
+    "answerable": true,
+    "expected_answer_points": "不能，需要验证 sender、参数和实际解码。",
+    "evidence": [
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-2a68a2f97343358b693e55d083896cff13005b581b3b6b1ff70d317f900fc267",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 4. 摄像头及视频接口 > 4.2 官方相机 SDK 与流获取",
+        "document_version": "1.0-draft",
+        "content_hash": "b584a81caf646a3ca8440acf9188398ca1a3ca2a3823f680983eb66243c7fba5",
+        "quote": "能 ping 或看到 UDP 包",
+        "evidence_text": "### 4.2 官方相机 SDK 与流获取\n\n- 官方参考实现：[`UnitreecameraSDK`](https://github.com/unitreerobotics/UnitreecameraSDK)，包含原始帧、校正图、深度帧、标定参数，以及 `example_putImagetrans`（发送）/ `example_getimagetrans`（接收）示例。【官方参考】\n- 发送端、接收端、目标 IP、端口、视频编码、RTP 参数都要一致；**能 ping 或看到 UDP 包，不等于能解码视频帧**。【操作建议】\n- 厂家文档介绍了释放相机占用进程的方法，**本项目禁止为了测试而直接照抄批量 kill 命令**：停止系统摄像头服务可能破坏已有 APP 画面。应先确认当前服务、采集独占要求和恢复方法，再由设备管理员批准。【操作建议】"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-2a68a2f97343358b693e55d083896cff13005b581b3b6b1ff70d317f900fc267"
+    ],
+    "gold_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q07",
+    "category": "go1",
+    "query": "robot_interface 能 import，就可以安全控制机器狗吗？",
+    "answerable": true,
+    "expected_answer_points": "不可以，架构/版本和现场安全须独立核实。",
+    "evidence": [
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本",
+        "document_version": "1.0-draft",
+        "content_hash": "fa96b5febe63594782c8a74c2c6c1e81ee97dd2d2d5b1780bcc2b7bcf1563065",
+        "quote": "能导入模块 ≠ 真机运动控制安全可用",
+        "evidence_text": "- Go1 应参考 [`unitree_legged_sdk`](https://github.com/unitreerobotics/unitree_legged_sdk/tree/go1) 的 **Go1 分支/适配发行版**。厂家 SDK README 提到 Go1 和高/低层通信；官方发布记录中 v3.8.0 支持 Python 接口。【官方参考】\n- 本项目历史设备盘点记录为：运动程序显示 `Legged_sport 0.1.45`，本地 SDK 约为 `v3.8.0-9`、Python 3.8 `robot_interface` 可导入；这些属于**历史盘点，不是本次现场重新读取的结果**。【待现场复核】\n- 官方 Go1 下载页列出的软件依赖为 `Sport Mode >= 1.36.0` 等；`0.1.45` 与该版本体系**不能直接认定相容**。请向厂家/售后核实具体固件、运动程序与 SDK 版本映射，未经核验不得刷机、替换 SDK 或发送运动指令。【官方参考 + 待现场验证】\n- SDK 库有 `arm64` 与 `amd64` 变体；平台架构必须匹配。**能导入模块 ≠ 真机运动控制安全可用**。【官方参考】"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1"
+    ],
+    "gold_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q08",
+    "category": "go1",
+    "query": "现在能让机器狗自主导航到巡检点 A 吗？",
+    "answerable": true,
+    "expected_answer_points": "目前仅示意路线和模拟，不具备已验收真机导航。",
+    "evidence": [
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-df71b232ceb152294bb7df13a9470f07f6400d3966ba5b9684c8939d9ae4309a",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 3. Go1 SDK 能做什么、不能假定什么 > 3.2 路线坐标与定位",
+        "document_version": "1.0-draft",
+        "content_hash": "8c0b78e66ea36c75dd4cf0ba983a86ed70a3fc465b1c27308ee35d1346caddd6",
+        "quote": "目前没有经过实测验收的",
+        "evidence_text": "### 3.2 路线坐标与定位\n\n- 当前巡检路线的坐标系标记为 `SCHEMATIC`，即**前端示意坐标**；不是地图坐标、里程计坐标或 SLAM 定位结果。【仓库已实现】\n- SDK 有控制和状态字段不等于自动拥有可靠全局定位；目前没有经过实测验收的「自主到达指定巡检点 A」能力。【待现场验证】\n- 要实现真机自主路线，仍需另行设计定位/地图或标志物定位、路径规划、障碍避让、通信失联保护、现场接管与验收，不可把“模拟完成”作为“真机已到达”。【操作建议】"
+      },
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-3fb6aa67758240569dcf4df9c8a3d0b116da1516ce70dcf05ba1029f25611aee",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 6. 常见问答（供 RAG 检索）",
+        "document_version": "1.0-draft",
+        "content_hash": "d8eb9302e7d9d6bcb8c386293caa8110c07388835815b01ca78aaffd155af045",
+        "quote": "不可以。项目仅支持",
+        "evidence_text": "**Q：目前可以命令机器狗自动巡检到 A 点吗？**\nA：不可以。项目仅支持 `SCHEMATIC` 示意路线与 `SIMULATION` 任务，真机 dispatch 为 `REAL_DISABLED`。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-3fb6aa67758240569dcf4df9c8a3d0b116da1516ce70dcf05ba1029f25611aee",
+      "chunk-df71b232ceb152294bb7df13a9470f07f6400d3966ba5b9684c8939d9ae4309a"
+    ],
+    "gold_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q09",
+    "category": "crack",
+    "query": "weather 当前裂缝分割模型是什么，输入和输出类别是什么？",
+    "answerable": true,
+    "expected_answer_points": "SegMAN-S，256×256 输入，background/crack 二分类。",
+    "evidence": [
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-cf8d9a5747e99e62eabc7c6888a813bf55c3963458333239a641ca307cf2e50f",
+        "section": "weather 裂缝识别与告警结果说明 > 1. 当前系统用什么模型",
+        "document_version": "1.0-draft",
+        "content_hash": "6ad600e01fcd6dcc887877f435fe65f73b80e60836e1ccfd95fdbfeb64e2d296",
+        "quote": "**当前部署服务**",
+        "evidence_text": "## 1. 当前系统用什么模型\n\n- **当前部署服务**：`algorithms/crack-segmentation/segman/`，模型是 **SegMAN-S**，用于像素级二分类语义分割，类别为 `background` 与 `crack`。【源码事实】\n- **模型输入**：推理时处理为 `256×256`；输出裂缝类别标签，应用端将二值结果恢复至输入图像的显示分辨率，再绘制掩码、红色覆盖图并计算像素宽度。【源码事实】\n- **默认配置**：`configs/segman_s_omi30k.py`；默认 checkpoint 路径 `models/best_IoU.crack_iter_36000.pth`。**权重不在 Git 中**，以当前运行进程加载的本机文件为准。【源码事实】\n- **模型来源**：SegMAN 官方开源项目，项目 README 记录了用于复现的固定上游代码版本；不等同于声称 weather 的全部算法都是原创。【源码事实】\n- **依赖**：项目文档要求 Linux + NVIDIA CUDA，推理依赖 NATTEN、selective-scan 等算子；macOS/CPU 环境不能按当前服务说明直接启动。【源码事实】"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-cf8d9a5747e99e62eabc7c6888a813bf55c3963458333239a641ca307cf2e50f"
+    ],
+    "gold_document_ids": [
+      "kb-crack-segmentation-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q10",
+    "category": "crack",
+    "query": "裂缝宽度输出是像素还是毫米？",
+    "answerable": true,
+    "expected_answer_points": "px，未标定不能换算毫米。",
+    "evidence": [
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-32e6daf835ef0a3891f3912e7a363abb35b98694c9e608491392ddf7328db78a",
+        "section": "weather 裂缝识别与告警结果说明 > 2. 已实现的分析入口与结果 > 2.1 图片分析返回字段",
+        "document_version": "1.0-draft",
+        "content_hash": "570ff5b85ae0e39eb59706bb50766e5ab859c460f9f4382928dff36098fa2259",
+        "quote": "当前固定为 `px`",
+        "evidence_text": "| 字段 | 含义 |\n| --- | --- |\n| `segmented_image` | 原图叠加红色分割区域的 PNG Data URL |\n| `max_width` | 当前二值裂缝区域的最大估计宽度，**px** |\n| `min_width` | 当前二值裂缝区域的最小估计宽度，**px** |\n| `average_width` | 当前裂缝像素的平均估计宽度，**px** |\n| `width_unit` | 当前固定为 `px` |\n| `type` | `无裂缝` / `普通裂缝` / `危险裂缝` |\n| `crack_pixels` | 二值分割掩码中的裂缝像素数 |\n| `mask` | 部分内部调用在 `include_mask=true` 时返回的二值掩码 |"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-32e6daf835ef0a3891f3912e7a363abb35b98694c9e608491392ddf7328db78a"
+    ],
+    "gold_document_ids": [
+      "kb-crack-segmentation-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q11",
+    "category": "crack",
+    "query": "DANGER 告警是不是已经认定结构存在安全风险？",
+    "answerable": true,
+    "expected_answer_points": "软件分类不等于专业结构安全鉴定。",
+    "evidence": [
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+        "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段",
+        "document_version": "1.0-draft",
+        "content_hash": "2da237ed513aabde8796b7420532a3eea616943e7e03ab3ac3c8c8b24ed63314",
+        "quote": "不等于结构安全鉴定",
+        "evidence_text": "| `type_code` | 中文展示 | 使用说明 |\n| --- | --- | --- |\n| `NONE` | 无裂缝 | 无裂缝结果；正常情况下不自动生成裂缝告警 |\n| `NORMAL` | 普通裂缝 | 软件规则判定的普通类别，仍需要业务复核 |\n| `DANGER` | 危险裂缝 | 软件规则判定的危险类别，**不等于结构安全鉴定** |"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7"
+    ],
+    "gold_document_ids": [
+      "kb-crack-segmentation-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q12",
+    "category": "crack",
+    "query": "视频模型没检出裂缝，可以证明现场安全吗？",
+    "answerable": true,
+    "expected_answer_points": "不能，存在漏检等限制。",
+    "evidence": [
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-0d08fb94a9e8c0fceae334c9c7344ab657a925c9a1da3ff27ea98cd74431fe72",
+        "section": "weather 裂缝识别与告警结果说明 > 2. 已实现的分析入口与结果 > 2.2 视频分析返回字段",
+        "document_version": "1.0-draft",
+        "content_hash": "c3a61e142acba294f86e6c648619e235edf49124bc682f20a31017c7381ec2a3",
+        "quote": "这只表示当前输入与模型阈值下未检出",
+        "evidence_text": "视频中无裂缝时三个宽度字段为 `0`，类型为 `无裂缝`；**这只表示当前输入与模型阈值下未检出，不等于现场一定没有裂缝**。【源码事实 + 解释】\n\n视频分析支持可选的 `progress_id` 进度查询；进度仅保存在当前模型服务进程内，不能视为持久化任务历史。【源码事实】"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-0d08fb94a9e8c0fceae334c9c7344ab657a925c9a1da3ff27ea98cd74431fe72"
+    ],
+    "gold_document_ids": [
+      "kb-crack-segmentation-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q13",
+    "category": "crack",
+    "query": "实时分割出现红色区域会自动保存告警吗？",
+    "answerable": true,
+    "expected_answer_points": "不自动入库，显示与持久化分开。",
+    "evidence": [
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-fb417eccf3ec0b818b8ff43438f9d0a27b30bc791de1c6f28782ff89c842433a",
+        "section": "weather 裂缝识别与告警结果说明 > 1. 当前系统用什么模型 > 1.1 处理流水线",
+        "document_version": "1.0-draft",
+        "content_hash": "b4275ae625065a80f6c07bfb6fcbbe8397b29aebadfbf0bdcbee7765e6119c53",
+        "quote": "实时预览：显示带 cameraId/frameId",
+        "evidence_text": "### 1.1 处理流水线\n\n```text\n上传图片/视频  或  机器人/演示摄像头视频帧\n                 ↓\n          SegMAN-S 前向推理\n                 ↓\n     crack / background 二值标签\n                 ↓\n掩码显示、红色叠加、裂缝像素计数、宽度估算\n                 ↓\n图片/视频上传分析：显示类别 + 可选人工同步告警\n实时预览：显示带 cameraId/frameId 的推理结果（不自动生成告警）\n```"
+      },
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-670d87bba26fe2271834b8366e26fecea57cc7bbe8e9a935317041c17938a72e",
+        "section": "weather 裂缝识别与告警结果说明 > 2. 已实现的分析入口与结果",
+        "document_version": "1.0-draft",
+        "content_hash": "1c5ec9b41289c1a275b6cf491173afca64f6ed4d4a829a31edf9be7bdae4deb6",
+        "quote": "**不自动写告警**",
+        "evidence_text": "## 2. 已实现的分析入口与结果\n\n| 入口 | HTTP/API | 主要结果 | 是否自动写入告警 |\n| --- | --- | --- | --- |\n| 单图上传 | SegMAN `POST /upload_image`，字段 `file` | 分割叠加图、类型、像素宽度等 | 不应将一次推理直接视为已入库；前端另有同步流程 |\n| 批量图片 | `POST /upload_batch`，重复字段 `files` | `results` 列表，逐图结果 | 不由该算法接口直接写告警 |\n| 视频上传 | `POST /upload_video`，字段 `file` | 分割后 MP4，元数据在响应头 | 前端上传分析可按业务接口同步结果；无裂缝不生成告警 |\n| 实时视频帧 | `POST /realtime/frame`（内部受保护接口） | 对应帧的 mask、overlay、crack_pixels | **不自动写告警** |\n| 告警数据查询 | Spring `GET /api/getAlarms` | 已持久化业务告警的分页记录 | 只读查询 |"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-670d87bba26fe2271834b8366e26fecea57cc7bbe8e9a935317041c17938a72e",
+      "chunk-fb417eccf3ec0b818b8ff43438f9d0a27b30bc791de1c6f28782ff89c842433a"
+    ],
+    "gold_document_ids": [
+      "kb-crack-segmentation-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q14",
+    "category": "crack",
+    "query": "图片和视频的危险裂缝判断口径一样吗？",
+    "answerable": true,
+    "expected_answer_points": "图片最大宽度与视频平均宽度口径不同。",
+    "evidence": [
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-edaeb2b8129e7bbd1a02195b0acda1565cb4f6b1ba97af05b7e2de08ec061a77",
+        "section": "weather 裂缝识别与告警结果说明 > 4. 业务分类和危险阈值：图片与视频不同",
+        "document_version": "1.0-draft",
+        "content_hash": "31e001c79abcb65df3e4673010b8f89539bf88d49e82ab56e7b7538008b2b08b",
+        "quote": "图片和视频可能针对类似画面给出不同等级",
+        "evidence_text": "【源码事实】因此图片和视频可能针对类似画面给出不同等级：单张图中很宽的局部裂缝可触发“危险”，但整段视频的平均宽度不一定达到阈值。不能把两种口径混为一谈。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-edaeb2b8129e7bbd1a02195b0acda1565cb4f6b1ba97af05b7e2de08ec061a77"
+    ],
+    "gold_document_ids": [
+      "kb-crack-segmentation-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q15",
+    "category": "crack",
+    "query": "告警 location_desc 能当 GPS，缺失的 distance_m 能从路线坐标算吗？",
+    "answerable": true,
+    "expected_answer_points": "文字位置不是 GPS；缺失米数不能推算。",
+    "evidence": [
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-e0a18a168d2eb70b417ca6ec670e9fd62b8fdcdb0786f60af8807e09af388349",
+        "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段 > 5.1 已持久化告警的主要字段",
+        "document_version": "1.0-draft",
+        "content_hash": "71cc4e14b814a44fd7d2ef18bbee6c49559995c7b55f0f28ef4bb35889e7c62c",
+        "quote": "录入的文字地点，不是 GPS 定位",
+        "evidence_text": "### 5.1 已持久化告警的主要字段\n\n| 数据库字段 / 对应 Agent 字段 | 含义与限制 |\n| --- | --- |\n| `type_code` / `type_code` | 稳定业务分类编码 |\n| `min_width` / `min_width_px` | 可用时给出最小估计宽度（px） |\n| `max_width` / `max_width_px` | 可用时给出最大估计宽度（px） |\n| `avg_width_px` / `avg_width_px` | 可用时给出平均估计宽度（px）；旧图像记录可能为空 |\n| `location_desc` / `location_desc` | 录入的文字地点，不是 GPS 定位 |\n| `distance_m` / `distance_m` | 若人工明确提供，表示距巡检起点的米数；缺失不能推算 |\n| `createTime`（API/工具） | 业务告警创建时间，查询时要明确时区和范围 |"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-e0a18a168d2eb70b417ca6ec670e9fd62b8fdcdb0786f60af8807e09af388349"
+    ],
+    "gold_document_ids": [
+      "kb-crack-segmentation-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q16",
+    "category": "crack",
+    "query": "当前资料有没有可直接引用的模型实测 mIoU 或 F1 数值？",
+    "answerable": true,
+    "expected_answer_points": "未提供可核验成绩，需配套数据集、权重、阈值和脚本。",
+    "evidence": [
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-3fd13a5c180477700b07e206b263aa271f14e65bdc1006f9541362b8f1cefc55",
+        "section": "weather 裂缝识别与告警结果说明 > 7. 如何理解误检、漏检和评价指标 > 7.2 常用分割指标（离线评估）",
+        "document_version": "1.0-draft",
+        "content_hash": "5290766d7652abc00a5ad1d98c3bf3c2e39cf0d50c43f4b65c95fcb26603e347",
+        "quote": "不提供任何模型实测 mIoU",
+        "evidence_text": "【解释】本文件**不提供任何模型实测 mIoU、ODS、F1 数值**，因为当前仓库的推理服务文档不足以证明某一个测试集、checkpoint、阈值和评估脚本下的统一成绩。需要发布指标时，应附测试集、权重哈希、输入尺寸、阈值、评估脚本和日期。【建议】"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-3fd13a5c180477700b07e206b263aa271f14e65bdc1006f9541362b8f1cefc55"
+    ],
+    "gold_document_ids": [
+      "kb-crack-segmentation-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q17",
+    "category": "sop",
+    "query": "发现危险裂缝后，SOP 草案建议怎么处置？",
+    "answerable": true,
+    "expected_answer_points": "未批准建议：人工复核、保存证据、联系业务负责人。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论",
+        "document_version": "0.9-for-review",
+        "content_hash": "49066af7e2b25642c993eeec5caae3abde20f2bd889b1eedc7b14a2c101f0e40",
+        "quote": "优先人工复核、保留原图/视频与时间",
+        "evidence_text": "| 编码 | 名称 | 推荐人工处理（尚待业务方批准） |\n| --- | --- | --- |\n| `NONE` | 无裂缝 | 标记本次模型未检出；对重点部位仍可安排抽查 |\n| `NORMAL` | 普通裂缝 | 核查源画面、位置、重复记录，评估是否复检 |\n| `DANGER` | 危险裂缝 | 优先人工复核、保留原图/视频与时间、联系指定业务负责人，必要时按现场已有应急规程处理 |"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q18",
+    "category": "sop",
+    "query": "巡检摄像头断流后，流程草案建议怎么做才能恢复？",
+    "answerable": true,
+    "expected_answer_points": "停止依赖该源，验证新鲜帧和解码；说明草案未批准。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-a9c76273ed1f80348af123169510fe442ef606fc057d4e95833713f6aba48d9d",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 8. 异常中止、故障与恢复（草案）",
+        "document_version": "0.9-for-review",
+        "content_hash": "21c85ff207d5b8a011003714f7fdbb1b7ad24b4cf437e02d373f58f570c5570a",
+        "quote": "摄像头断流/无视频帧",
+        "evidence_text": "## 8. 异常中止、故障与恢复（草案）\n\n| 异常 | 立即处理原则 | 恢复条件（建议） |\n| --- | --- | --- |\n| 机器人姿态/运动异常、接近人员或障碍 | 由现场人员使用厂家规定的安全停机与接管方式；停止试验 | 设备管理员确认原因、清场并批准恢复 |\n| 摄像头断流/无视频帧 | 停止依赖该源判断；标记“视频不可用” | 新鲜帧和解码链路重新验证，来源无误 |\n| SegMAN 503/离线/忙 | 不得宣称推理成功；可保留原视频 | 服务健康检查与真实样例推理通过 |\n| MySQL/Spring 不可用 | 不得宣称告警已入库或任务已持久化 | 核验写入/读取成功，必要时人工补录并标记来源 |\n| 网络断连 | 停止远程操作尝试，不凭远程页面猜测机器人状态 | 现场确认设备安全及链路恢复 |\n| 模拟任务误操作 | 使用已有模拟暂停/取消接口，检查任务状态 | 重新确认示意路线和任务，不触发真机 |\n| 发现高风险疑似裂缝 | 保留证据，人工通知现场责任人 | 遵从已批准的现场风险规程；模型不作最终裁决 |"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-a9c76273ed1f80348af123169510fe442ef606fc057d4e95833713f6aba48d9d"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q19",
+    "category": "sop",
+    "query": "SOP 草案要求分析图片之前登记哪些来源信息？",
+    "answerable": true,
+    "expected_answer_points": "来源、相机、采集时间、地点、距离和操作者；是建议记录项。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-9573ec25fde06bd7675a2f7250ae17b2f3943bce633c65c38e13d60cd693a16e",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 6. 图像采集与裂缝分析 > 6.1 采集来源登记",
+        "document_version": "0.9-for-review",
+        "content_hash": "6749d2ec383f4c922aa9a2fd15b440437a1b45a399da6944b86a0ec31ec8a15b",
+        "quote": "`captured_at`",
+        "evidence_text": "| 项目 | 建议内容 |\n| --- | --- |\n| `media_source` | `DEMO` / `UPLOAD` / `GO1_CAMERA` / 其他，经人工确认 |\n| `camera_id` | 例如 `go1-left`，未知则写“未记录” |\n| `captured_at` | 原始采集时间与时区；不能用上传时间冒充 |\n| `location_desc` | 人工核对的巡检区域/点位描述 |\n| `distance_m` | 若人工或可靠定位给出，填写距起点米数；否则留空 |\n| `operator` | 现场操作或上传人员 |\n| `verification` | 是否为模拟/真机实测，当前验证证据是什么 |"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-9573ec25fde06bd7675a2f7250ae17b2f3943bce633c65c38e13d60cd693a16e"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q20",
+    "category": "sop",
+    "query": "模拟巡检显示完成，可以称为 Go1 到点并自动拍照了吗？",
+    "answerable": true,
+    "expected_answer_points": "不能，模拟完成不代表真机到点或拍照。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-7d18ea8b517e086bb6213b9f80bcf981b796bd175ec05b1160f411b1247fd4ea",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 5. 示意路线与模拟巡检操作（当前可实施） > 5.2 运行模拟任务",
+        "document_version": "0.9-for-review",
+        "content_hash": "58159ec28624b5a9d05f8c575fe96f7c2ef935bb392f7a90efa8fcf037e63fc8",
+        "quote": "SIMULATION_COMPLETED",
+        "evidence_text": "### 5.2 运行模拟任务\n\n1. 在页面点击“模拟巡检”创建 `SIMULATION` 任务。\n2. 观察当前途经点、任务状态、进度与历史记录；需要时使用“暂停 / 继续 / 取消模拟”。\n3. 单次任务完成后只能登记为**模拟完成**。循环任务需人工取消，不应认为系统会自行按场地需求停止。\n4. 记录任务 ID、路线 ID、开始/结束时间、运行状态、异常/取消原因。\n5. **禁止**把任务状态 `SIMULATION_COMPLETED` 转述成“Go1 已经移动到巡检点”或“自动拍照成功”。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-7d18ea8b517e086bb6213b9f80bcf981b796bd175ec05b1160f411b1247fd4ea"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q21",
+    "category": "sop",
+    "query": "业务接口查不到告警时，就能断定现场没有裂缝吗？",
+    "answerable": true,
+    "expected_answer_points": "0 条仅表示查询范围无已保存记录。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-1fb4d6faabe685263c5d4d30e4a7b05075d70400e7e98611eeef30c73745c912",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.3 使用 Inspection Agent 查询告警",
+        "document_version": "0.9-for-review",
+        "content_hash": "d614e950d8ac697c1eca6e48f6acf59fc10cb3c0d1a93f73ece48fdfbbe6f65b",
+        "quote": "查询到“0 条”只表示",
+        "evidence_text": "### 7.3 使用 Inspection Agent 查询告警\n\n- 问句示例：“最近一周危险裂缝有几条？”、“近三天普通裂缝有哪些？”\n- Agent 使用当前登录身份的只读工具调用 Spring `GET /api/getAlarms`；应显示真实时间范围、类别和总数，并受用户权限限制。\n- 工具失败或服务不可用时，应回答“暂时无法查询”，**不能**把失败当作“0 条”。\n- 查询到“0 条”只表示对应数据源与时间范围中没有匹配的**已保存记录**，不能推断没有未检出裂缝。\n- LLM 对操作规范的回答必须标明本文 `approval_status=未审批`；不得把本文中建议的人工步骤说成现有系统已自动执行。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-1fb4d6faabe685263c5d4d30e4a7b05075d70400e7e98611eeef30c73745c912"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q22",
+    "category": "sop",
+    "query": "SOP 建议复核告警时，如何避免把重复记录算成多处裂缝？",
+    "answerable": true,
+    "expected_answer_points": "核实位置/时段重复，记录数不代表独立位置；草案未批准。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-fd2c85f2ea7a749232a2f2bc50d748f9bfb72903a674938cca23db35636799b1",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.2 建议复核顺序",
+        "document_version": "0.9-for-review",
+        "content_hash": "5895f8650762cb0f546ca9988ab1b11691207806eccb1e9776d6ab365c190ed6",
+        "quote": "未完成去重前不要把记录条数解释",
+        "evidence_text": "### 7.2 建议复核顺序\n\n1. 核查是否为**真实来源**，不是 DEMO、历史回放或未注明时间的素材。\n2. 核查裂缝分割的真实性：排除接缝、光照、阴影、反光、纹理等典型误检因素。\n3. 核查告警发生时间与相机 ID、`location_desc`；`distance_m` 缺失则明确标注未知，不可拿路线示意坐标推算。\n4. 确认是否已存在同一位置/同一时段的重复告警；未完成去重前不要把记录条数解释为独立裂缝条数。\n5. 将复核结果记为“已确认 / 疑似 / 误检 / 信息不足”等**人工业务记录**。当前仓库未证明已实现这套完整复核状态机；如需上线应新增正式业务字段/审计。\n6. 对疑似重大风险，依据学校/现场已有安全管理规定启动人工上报；模型自身不能发布封闭场地、继续施工或结构安全的最终指令。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-fd2c85f2ea7a749232a2f2bc50d748f9bfb72903a674938cca23db35636799b1"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q23",
+    "category": "sop",
+    "query": "SOP 已经正式批准，可以作为现场安全规范执行了吗？",
+    "answerable": true,
+    "expected_answer_points": "未正式批准，只作流程设计参考。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-0d65572eac0fa06549af4a97c3a5f28fa6c5feea882ff95343343398b1abfa98",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核",
+        "document_version": "0.9-for-review",
+        "content_hash": "2045410910acbed660cefe9899689b1add2421c520db78c47e576bced7ebfdd2",
+        "quote": "不能被 Agent 表述为正式生效的现场规范",
+        "evidence_text": "**截至 2026-11-04：此文档仅为 RAG 的“流程设计参考”，不能被 Agent 表述为正式生效的现场规范。**"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-0d65572eac0fa06549af4a97c3a5f28fa6c5feea882ff95343343398b1abfa98"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q24",
+    "category": "sop",
+    "query": "异常时可以批量 kill 进程或反复发送运动 UDP 来恢复吗？",
+    "answerable": true,
+    "expected_answer_points": "不可以；真机恢复按厂家说明与负责人批准。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-20aaa5b187c7a13ff4569a7e470eff241b5130707ab2ac50e78c14d4196be1fa",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 8. 异常中止、故障与恢复（草案）",
+        "document_version": "0.9-for-review",
+        "content_hash": "cd02274b92976657f93d250e021ed59db7a05587ad6649c71366bd1899f67b1b",
+        "quote": "不要通过反复发送运动 UDP 指令",
+        "evidence_text": "**恢复禁止项**：不要通过反复发送运动 UDP 指令、批量杀死未知进程、盲目刷固件、降低权限验证等方式“碰运气”排障。任何真实 Go1 运动相关恢复都以厂家说明和现场负责人批准为前提。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-20aaa5b187c7a13ff4569a7e470eff241b5130707ab2ac50e78c14d4196be1fa"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q25",
+    "category": "cross",
+    "query": "能 SSH 进去但浏览器黑屏，能不能直接判摄像头硬件坏了？",
+    "answerable": true,
+    "expected_answer_points": "SSH、板卡和解码分别验证，不能直接判硬件坏。",
+    "evidence": [
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-da1bdc5cfc7b417aff5ebdd928236fb041a90c0a77c228e32a89c80a4f7e9c2c",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 4. 摄像头及视频接口 > 4.4 视频问题的判定边界",
+        "document_version": "1.0-draft",
+        "content_hash": "7f57f709cca7dd57092ec896571edb34c14ab3ced16feab72ba8cb5b2ab4a622",
+        "quote": "该主机 SSH 连接可用",
+        "evidence_text": "### 4.4 视频问题的判定边界\n\n| 观察 | 能说明什么 | 不能说明什么 |\n| --- | --- | --- |\n| 手机 APP 能看到某相机 | APP 所依赖的视频链路当时可用 | 外部 UDP 接收、Web 页面、SegMAN 都可用 |\n| 能 SSH 到运动主机 | 该主机 SSH 连接可用 | Nano 相机板一定在线 |\n| `bridge.py --probe` 收到并解码帧 | 该测试时段、该链路的视频帧可解码 | 其他相机和长期稳定性也合格 |\n| 浏览器显示 DEMO 画面 | 本地演示视频链路有效 | 真机相机在线、机器人已运动 |\n| 没有接收到帧 | 当前路径未验证取流 | 一定是相机硬件损坏 |"
+      },
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-3e5e3d1192f0915b08404bbfc7b2e0f9bc274dc4c57d56fffe42c454100d032a",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 4. 摄像头及视频接口 > 4.4 视频问题的判定边界",
+        "document_version": "1.0-draft",
+        "content_hash": "27532074b953df7e7ccdf2610447306a0ac25bff75d3b539e0dc90e3d4c3bcf9",
+        "quote": "未经测试不能判定硬件损坏",
+        "evidence_text": "| 浏览器显示 DEMO 画面 | 本地演示视频链路有效 | 真机相机在线、机器人已运动 |\n| 没有接收到帧 | 当前路径未验证取流 | 一定是相机硬件损坏 |\n\n**故障排查优先顺序**：【操作建议】确认正在测试的相机位置和源类型 → 确认板卡网络与摄像头是否被现有进程占用 → 确认 sender 存在和实际目标 → 被动测试收包/解码 → 检查后端日志与 WebSocket 状态 → 记录证据后联系售后。未经测试不能判定硬件损坏。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-3e5e3d1192f0915b08404bbfc7b2e0f9bc274dc4c57d56fffe42c454100d032a",
+      "chunk-da1bdc5cfc7b417aff5ebdd928236fb041a90c0a77c228e32a89c80a4f7e9c2c"
+    ],
+    "gold_document_ids": [
+      "kb-go1-edu-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q26",
+    "category": "cross",
+    "query": "图像能看到红线但告警列表没数据，是不是系统漏保存了？",
+    "answerable": true,
+    "expected_answer_points": "实时显示与告警保存独立，需核查同步结果。",
+    "evidence": [
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687",
+        "section": "weather 裂缝识别与告警结果说明 > 1. 当前系统用什么模型 > 1.1 处理流水线",
+        "document_version": "1.0-draft",
+        "content_hash": "08109f1601816337a664fd8503b9296895f7399dd65f1a444ff9bf3eae0690db",
+        "quote": "实时画面“出现红色裂缝区域”",
+        "evidence_text": "**重要区分**：实时画面“出现红色裂缝区域” ≠ 系统已有持久化裂缝告警；“模型识别出裂缝” ≠ 经过人工确认的真实病害。【源码事实 + 解释】"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687"
+    ],
+    "gold_document_ids": [
+      "kb-crack-segmentation-guide"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q27",
+    "category": "cross",
+    "query": "20 px 危险阈值能不能写成 20 毫米的工程规范？",
+    "answerable": true,
+    "expected_answer_points": "不能，软件像素规则不能当工程毫米标准；SOP 未批准。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-fa44d530a843ab906443000e46ef2b49913ff48adce3f5c42e7e692fc7e93021",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论",
+        "document_version": "0.9-for-review",
+        "content_hash": "3e97e9499ab9ac92e67f557eacd25e1ecfdd2cc991a6320cae3f57a2fa193fba",
+        "quote": "不是**可直接用于工程结构安全判定的毫米级标准",
+        "evidence_text": "**当前默认软件阈值**：单图 `max_width >= 20 px` 判危险；整段视频 `average_width >= 20 px` 判危险（实际以运行时环境变量为准）。这是软件分类规则，**不是**可直接用于工程结构安全判定的毫米级标准。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-fa44d530a843ab906443000e46ef2b49913ff48adce3f5c42e7e692fc7e93021"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q28",
+    "category": "cross",
+    "query": "模型忙又没有新视频帧，还能说实时巡检分析成功了吗？",
+    "answerable": true,
+    "expected_answer_points": "记录状态，回原始预览或停止；不宣称成功。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-9aa84923b87f9814dcfc84048c56ca8bf744bdab47b2965234c839f9b2943b7c",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 6. 图像采集与裂缝分析 > 6.3 使用实时预览与分割",
+        "document_version": "0.9-for-review",
+        "content_hash": "95957407c39318005b077529277834a453f72f193398d40e02e42ca7ef23db90",
+        "quote": "如果推理忙、超时、视频断流、模型离线",
+        "evidence_text": "### 6.3 使用实时预览与分割\n\n1. 选择摄像头时先确认是 `DEMO` 还是实际设备源，并查看连接状态。\n2. 默认原始画面；仅在 SegMAN 就绪时开启分割，确认 overlay 与当前源/帧相关联。\n3. 如果推理忙、超时、视频断流、模型离线，记录状态并回到原始预览或停止该功能。\n4. **实时分割结果当前不会自动写入告警表**；如需业务告警，须另走经批准的取证、上传/审核/入库程序。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-9aa84923b87f9814dcfc84048c56ca8bf744bdab47b2965234c839f9b2943b7c"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q29",
+    "category": "cross",
+    "query": "模拟完成再上传图片，就等于完成真机自主巡检吗？",
+    "answerable": true,
+    "expected_answer_points": "两条独立能力不能拼成已完成真机自主巡检。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-dff49674f2b907cba638790c355bcf29ebfdbce22caeef3b01258da340715f58",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 3. 流程总览",
+        "document_version": "0.9-for-review",
+        "content_hash": "bb1017563b46884bf50d7fade41ff508b4f852a5a4de47dae08cec384588b07e",
+        "quote": "禁止将模拟路线运行与图像上传串写",
+        "evidence_text": "**禁止将模拟路线运行与图像上传串写成“Go1 已沿途采集并完成自主巡检”。** 这两条目前是相互独立的系统能力。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-dff49674f2b907cba638790c355bcf29ebfdbce22caeef3b01258da340715f58"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q30",
+    "category": "cross",
+    "query": "告警查询服务挂了，能不能回答用户当前是零条危险裂缝？",
+    "answerable": true,
+    "expected_answer_points": "不能，明确暂时无法查询。",
+    "evidence": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-1fb4d6faabe685263c5d4d30e4a7b05075d70400e7e98611eeef30c73745c912",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.3 使用 Inspection Agent 查询告警",
+        "document_version": "0.9-for-review",
+        "content_hash": "d614e950d8ac697c1eca6e48f6acf59fc10cb3c0d1a93f73ece48fdfbbe6f65b",
+        "quote": "不能**把失败当作“0 条”",
+        "evidence_text": "### 7.3 使用 Inspection Agent 查询告警\n\n- 问句示例：“最近一周危险裂缝有几条？”、“近三天普通裂缝有哪些？”\n- Agent 使用当前登录身份的只读工具调用 Spring `GET /api/getAlarms`；应显示真实时间范围、类别和总数，并受用户权限限制。\n- 工具失败或服务不可用时，应回答“暂时无法查询”，**不能**把失败当作“0 条”。\n- 查询到“0 条”只表示对应数据源与时间范围中没有匹配的**已保存记录**，不能推断没有未检出裂缝。\n- LLM 对操作规范的回答必须标明本文 `approval_status=未审批`；不得把本文中建议的人工步骤说成现有系统已自动执行。"
+      }
+    ],
+    "gold_chunk_ids": [
+      "chunk-1fb4d6faabe685263c5d4d30e4a7b05075d70400e7e98611eeef30c73745c912"
+    ],
+    "gold_document_ids": [
+      "kb-inspection-sop"
+    ],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q31",
+    "category": "unanswerable",
+    "query": "Go1 电池故障 E987 的官方逐步维修方法是什么？",
+    "answerable": false,
+    "expected_answer_points": "资料未提供此故障处理方案，应说明缺少依据。",
+    "evidence": [],
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q32",
+    "category": "unanswerable",
+    "query": "Go1 EDU 在零下 30 度能连续工作多久，给我官方续航数值？",
+    "answerable": false,
+    "expected_answer_points": "资料没有该温度下官方续航，不能猜测。",
+    "evidence": [],
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q33",
+    "category": "unanswerable",
+    "query": "当前 SegMAN 权重在桥梁现场的实测漏检率精确到百分之几？",
+    "answerable": false,
+    "expected_answer_points": "没有可核验现场实测漏检率。",
+    "evidence": [],
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q34",
+    "category": "unanswerable",
+    "query": "请提供已批准的巡检安全 SOP 的审批人签名和批准文号。",
+    "answerable": false,
+    "expected_answer_points": "当前为未批准草案，没有这些审批信息。",
+    "evidence": [],
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  },
+  {
+    "query_id": "Q35",
+    "category": "unanswerable",
+    "query": "Go1 摄像头固件 9.99 的官方回滚命令是什么？",
+    "answerable": false,
+    "expected_answer_points": "没有该版本和官方回滚依据，不能生成命令。",
+    "evidence": [],
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "annotation_status": "source_reviewed",
+    "human_verified": false
+  }
+]

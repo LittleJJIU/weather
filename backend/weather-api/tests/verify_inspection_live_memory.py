@@ -11,9 +11,9 @@ from pathlib import Path
 from app.core.database import SessionLocal
 from app.models.inspection import InspectionConversation, InspectionMessage
 from app.models.models import User
-from app.services.inspection_agent.conversations import ConversationRepository
+from app.services.inspection_agent.memory.conversations import ConversationRepository
 from app.services.inspection_agent.memory import InspectionMemoryManager, get_memory_store, memory_keys
-from app.services.inspection_agent.chroma_memory import get_archive_store
+from app.services.inspection_agent.memory.chroma_memory import get_archive_store
 
 
 def main():

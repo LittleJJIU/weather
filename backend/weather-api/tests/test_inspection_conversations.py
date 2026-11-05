@@ -18,11 +18,11 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from app.api.v1 import auth, inspection_agent as api
 from app.core.database import get_db
 from app.core.security import create_access_token, get_password_hash
-from app.models.models import User
+from app.models.models import User, RefreshSession, RefreshCredential
 from app.models.inspection import INSPECTION_TABLES, InspectionConversation as Conversation, InspectionMessage as Message, InspectionTurn as Turn
 from app.services.inspection_agent import orchestrator
-from app.services.inspection_agent.conversations import ConversationRepository
-from app.services.inspection_agent.chroma_memory import DisabledArchive
+from app.services.inspection_agent.memory.conversations import ConversationRepository
+from app.services.inspection_agent.memory.chroma_memory import DisabledArchive
 from app.services.inspection_agent.tools import alarms
 from scripts.admin.migrate_inspection_conversations import check_schema, migrate
 import test_inspection_agent_tools as tool_fixtures
@@ -43,6 +43,8 @@ class InspectionConversationsTest(unittest.TestCase):
                 connection.execute('PRAGMA foreign_keys=ON')
         self.addCleanup(self.engine.dispose)
         User.__table__.create(self.engine)
+        RefreshSession.__table__.create(self.engine)
+        RefreshCredential.__table__.create(self.engine)
         migrate(self.engine)
         self.sessions = sessionmaker(bind=self.engine)
         self.password = secrets.token_urlsafe(12)

@@ -1,5 +1,5 @@
 import request from '../../utils/request'
-import type { AgentChatRequest, AgentChatResponse } from '../../types/agent'
+import type { AgentChatRequest, AgentChatResponse, AgentKnowledgeSource } from '../../types/agent'
 
 export type InspectionChatRequest = AgentChatRequest & { workspace: 'inspection' }
 
@@ -8,7 +8,7 @@ export interface InspectionConversation {
 }
 export interface InspectionMessage {
   id: number; sequence: number; role: 'user' | 'assistant'; content: string
-  createdAt: string; clientRequestId: string
+  createdAt: string; clientRequestId: string; sources: AgentKnowledgeSource[]
 }
 export interface InspectionDetail extends InspectionConversation {
   messages: InspectionMessage[]; hasMore: boolean; nextBeforeSequence: number | null
@@ -40,7 +40,27 @@ export async function chatInspection(body: AgentChatRequest, signal?: AbortSigna
       data.requestId !== body.clientRequestId || typeof data.model !== 'string') {
     throw new Error('巡检模型返回无效响应，请重试。')
   }
+  const sources = normalizeSources(data.sources)
+  if (sources === null) throw new Error('巡检模型返回无效响应，请重试。')
+  data.sources = sources
   return data
+}
+
+function normalizeSources(value: unknown): AgentKnowledgeSource[] | null {
+  if (value === undefined) return [] // Compatible with servers before sources.
+  if (!Array.isArray(value) || value.length > 5) return null
+  const result: AgentKnowledgeSource[] = []
+  for (const item of value) {
+    if (!item || typeof item !== 'object') return null
+    const source = item as Record<string, unknown>
+    const documentId = source.document_id ?? source.documentId
+    const chunkId = source.chunk_id ?? source.chunkId
+    if (typeof documentId !== 'string' || !documentId || typeof chunkId !== 'string' || !chunkId ||
+        typeof source.title !== 'string' || !source.title || typeof source.section !== 'string') return null
+    result.push({ document_id: documentId, chunk_id: chunkId,
+      title: source.title, section: source.section })
+  }
+  return result
 }
 
 export function inspectionErrorMessage(error: unknown): string {

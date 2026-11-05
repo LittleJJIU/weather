@@ -4,7 +4,7 @@ import re
 
 from app.services.inspection_llm import complete_summary
 from .chroma_memory import InspectionChromaArchive, PROFILE_FIELDS
-from .memory_config import MemorySettings
+from .config import MemorySettings
 
 
 PROFILE_SYSTEM_PROMPT = """你是巡检用户画像增量提取器。

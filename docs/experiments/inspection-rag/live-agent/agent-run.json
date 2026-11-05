@@ -1,0 +1,13 @@
+{
+  "model": "inspection-qwen3-8b",
+  "index_sha256_before": "b0b4705967694e91321eac26388153e1307ebb41daca9ab60e6cfa55ed5364a1",
+  "index_sha256_after": "b0b4705967694e91321eac26388153e1307ebb41daca9ab60e6cfa55ed5364a1",
+  "scope": "real Qwen + real BGE + existing Chroma; isolated SQLite repository",
+  "cases": 15,
+  "no_production_redis_mysql_writes": true,
+  "blocked": [
+    "Authenticated live alarm/mixed/follow-up: controlled test credentials not supplied",
+    "Production MySQL replay/recovery: prohibited production-history writes; isolate environment required"
+  ],
+  "failure_injection_scope": "Separate engineering regression only; excluded from live quality scores"
+}

@@ -1,0 +1,22 @@
+{
+  "git_commit": "af4b70355ef341924f52bc9e3b1d59d4703636bc",
+  "cases_sha256": "c2a0f5df367af8852ffd666a0d3ddb55762154c03e2dcaf230de30d9a502daed",
+  "files": {
+    "backend/weather-api/tests/evaluate_inspection_rag_real.py": "0ba2b8dca2b7a2df4900121fc89d503f624be931c1a0e01ec9f9967adae34909",
+    "backend/weather-api/tests/evaluate_inspection_rag_real_agent.py": "55222a94d9a2d67e21094d25abf4beb0c054d47eeb594ec1e45f4ea140a6b80b",
+    "backend/weather-api/tests/evaluate_inspection_rag_authenticated.py": "87aa377f0c49d974c85306b0f9d63e8d18e4f2e11a6f8d52fa001d4043440edc",
+    "backend/weather-api/tests/verify_inspection_rag_authenticated_recovery.py": "1efcaaee2c432846be780c3876cad6bb8186f8d20769e23d55ccf3f43d75db41",
+    "backend/weather-api/tests/report_inspection_rag_real.py": "b73daad469abf5e0d21078e804d4498f2333834b6225eb8618dc1021a1c6598d",
+    "backend/weather-api/tests/test_inspection_rag_real_metrics.py": "dca522513eaf8d01e94c5cce89862970f6d22d5e5b1a6b89d7ceed22d511ba7f",
+    "backend/weather-api/tests/fixtures/inspection_rag_real_eval/cases.json": "039bbda4ab7022a258ccf3bf308d69349b5ab421fba87959ff599b8471500460",
+    "backend/weather-api/tests/fixtures/inspection_rag_real_eval/question_spec.json": "46d3b0a286460f08df25ec9ccd2e33b7ac8b060761c22300482797f552220bba",
+    "backend/weather-api/tests/fixtures/inspection_rag_real_eval/annotation_review.json": "bd2943696aa9feba43d0501bfc25eb09498e26317fa404d250d19488b9efab86",
+    "backend/weather-api/tests/fixtures/inspection_rag_real_eval/index-inventory.json": "191f323e6f502748bbea7a717f5e6f95a32b06c584eb4c91bce45d6aa52ffe15",
+    "backend/weather-api/app/services/inspection_agent/rag/retrieval.py": "49d176dc0321dba1ba2c5f397c177c8cad02082040f65a06ea9742189255ca76",
+    "backend/weather-api/app/services/inspection_agent/rag/knowledge_base.py": "a59f534e643407b601d3edfca7ab88cd777fa02245ab6c545bb4064275584818",
+    "backend/weather-api/app/services/inspection_agent/rag/document_loader.py": "3a765484cfa79b0a299d7f992adc3e7fc1230debaca957996ec4662a334072d7",
+    "backend/weather-api/app/services/inspection_agent/tools/knowledge.py": "05ad14ff5f75b223c8c6324be0e3816fb5d516696710d1e0b85aba1856c6c07b",
+    "backend/weather-api/app/services/inspection_agent/orchestrator.py": "9838b2f59424463f16b228bd8b66c5a0a1a97bdec7db2e700bc5247766199573",
+    "backend/weather-api/app/services/inspection_llm.py": "7ed3f66127541a7f0f0528313abf2db3388e0cf95afd92d6960060beefa27a0f"
+  }
+}

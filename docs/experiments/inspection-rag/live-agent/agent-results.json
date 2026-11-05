@@ -1,0 +1,1352 @@
+[
+  {
+    "case_id": "G01",
+    "question": "你好，请简短介绍你能提供的帮助。",
+    "answer": "你好！我是一名机器狗巡检辅助智能体，可以为你提供以下帮助：\n\n1. **巡检知识查询**：包括 Go1 EDU 使用、裂缝识别说明和巡检 SOP 等文档信息。\n2. **裂缝告警查询**：可以查询最近的裂缝告警记录，包括普通裂缝和危险裂缝。\n3. **实时数据支持**：提供实时的裂缝告警统计和明细信息。\n\n如果你有任何问题，欢迎随时问我！",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 3294.145305175334,
+    "sources": [],
+    "source_identities_valid": true,
+    "model_calls": 1,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "你好！我是一名机器狗巡检辅助智能体，可以为你提供以下帮助：\n\n1. **巡检知识查询**：包括 Go1 EDU 使用、裂缝识别说明和巡检 SOP 等文档信息。\n2. **裂缝告警查询**：可以查询最近的裂缝告警记录，包括普通裂缝和危险裂缝。\n3. **实时数据支持**：提供实时的裂缝告警统计和明细信息。\n\n如果你有任何问题，欢迎随时问我！"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "你好！我是一名机器狗巡检辅助智能体，可以为你提供以下帮助：\n\n1. **巡检知识查询**：包括 Go1 EDU 使用、裂缝识别说明和巡检 SOP 等文档信息。\n2. **裂缝告警查询**：可以查询最近的裂缝告警记录，包括普通裂缝和危险裂缝。\n3. **实时数据支持**：提供实时的裂缝告警统计和明细信息。\n\n如果你有任何问题，欢迎随时问我！",
+        "final_answer": "你好！我是一名机器狗巡检辅助智能体，可以为你提供以下帮助：\n\n1. **巡检知识查询**：包括 Go1 EDU 使用、裂缝识别说明和巡检 SOP 等文档信息。\n2. **裂缝告警查询**：可以查询最近的裂缝告警记录，包括普通裂缝和危险裂缝。\n3. **实时数据支持**：提供实时的裂缝告警统计和明细信息。\n\n如果你有任何问题，欢迎随时问我！"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q01",
+    "question": "Go1 EDU 和 Go2 的 SDK 能直接通用吗？",
+    "answer": "Go1 EDU 和 Go2 的 SDK 不能直接通用。它们是针对不同版本的机器人开发的，SDK 的接口、功能和使用方式可能存在差异。建议参考对应版本的官方文档或开发指南，以确保正确使用 SDK 进行开发。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 1813.081858213991,
+    "sources": [],
+    "source_identities_valid": true,
+    "model_calls": 1,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "Go1 EDU 和 Go2 的 SDK 不能直接通用。它们是针对不同版本的机器人开发的，SDK 的接口、功能和使用方式可能存在差异。建议参考对应版本的官方文档或开发指南，以确保正确使用 SDK 进行开发。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "Go1 EDU 和 Go2 的 SDK 不能直接通用。它们是针对不同版本的机器人开发的，SDK 的接口、功能和使用方式可能存在差异。建议参考对应版本的官方文档或开发指南，以确保正确使用 SDK 进行开发。",
+        "final_answer": "Go1 EDU 和 Go2 的 SDK 不能直接通用。它们是针对不同版本的机器人开发的，SDK 的接口、功能和使用方式可能存在差异。建议参考对应版本的官方文档或开发指南，以确保正确使用 SDK 进行开发。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q04",
+    "question": "手机 APP 能看视频，就说明 FastAPI 也接到视频了吗？",
+    "answer": "手机 APP 能看视频，说明视频数据已经传输到客户端，但并不能直接推断 FastAPI 是否接收到视频。FastAPI 是否接收到视频取决于后端服务的实现和配置。如果 FastAPI 被设计为接收并处理视频数据，那么它可能会接收到视频。但如果没有相关配置或逻辑处理视频，FastAPI 可能不会接收到视频。需要具体分析 FastAPI 的代码和网络请求配置才能确定。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 2902.227134909481,
+    "sources": [],
+    "source_identities_valid": true,
+    "model_calls": 1,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "手机 APP 能看视频，说明视频数据已经传输到客户端，但并不能直接推断 FastAPI 是否接收到视频。FastAPI 是否接收到视频取决于后端服务的实现和配置。如果 FastAPI 被设计为接收并处理视频数据，那么它可能会接收到视频。但如果没有相关配置或逻辑处理视频，FastAPI 可能不会接收到视频。需要具体分析 FastAPI 的代码和网络请求配置才能确定。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "手机 APP 能看视频，说明视频数据已经传输到客户端，但并不能直接推断 FastAPI 是否接收到视频。FastAPI 是否接收到视频取决于后端服务的实现和配置。如果 FastAPI 被设计为接收并处理视频数据，那么它可能会接收到视频。但如果没有相关配置或逻辑处理视频，FastAPI 可能不会接收到视频。需要具体分析 FastAPI 的代码和网络请求配置才能确定。",
+        "final_answer": "手机 APP 能看视频，说明视频数据已经传输到客户端，但并不能直接推断 FastAPI 是否接收到视频。FastAPI 是否接收到视频取决于后端服务的实现和配置。如果 FastAPI 被设计为接收并处理视频数据，那么它可能会接收到视频。但如果没有相关配置或逻辑处理视频，FastAPI 可能不会接收到视频。需要具体分析 FastAPI 的代码和网络请求配置才能确定。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q09",
+    "question": "weather 当前裂缝分割模型是什么，输入和输出类别是什么？",
+    "answer": "当前裂缝分割模型的输入和输出类别如下：\n\n1. **输入类别**：\n   - 图片或视频帧，用于检测裂缝。\n\n2. **输出类别**：\n   - 模型会输出裂缝的分割结果，包括裂缝的宽度（以像素为单位）和位置信息（如距离巡检起点的距离）。\n   - 模型还会根据裂缝的宽度进行分级，例如普通裂缝（NORMAL）和危险裂缝（DANGER）。\n\n需要注意的是，模型输出的裂缝识别结果并不等同于系统中已有的持久化告警记录。模型识别出裂缝后，需要经过人工复核和确认，才能生成正式的告警记录。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 6089.100558776408,
+    "sources": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-bbd3eb4129d507771f519fe97ad076d8aa033b1c9477cb03a5e8023c5c706e28",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+      },
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-5a7d80953d123dd02b240bf88c80c39a8d187f840df7558197d7d3c8e0fbdc92",
+        "title": "weather 裂缝识别与告警结果说明",
+        "section": "weather 裂缝识别与告警结果说明 > 9. 常见问答（供 RAG 检索）"
+      },
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687",
+        "title": "weather 裂缝识别与告警结果说明",
+        "section": "weather 裂缝识别与告警结果说明 > 1. 当前系统用什么模型 > 1.1 处理流水线"
+      }
+    ],
+    "source_identities_valid": true,
+    "model_calls": 2,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "chatcmpl-tool-abed3925a616b36c",
+              "type": "function",
+              "function": {
+                "name": "search_inspection_knowledge",
+                "arguments": "{\"query\": \"当前裂缝分割模型是什么，输入和输出类别是什么？\", \"top_k\": 3}"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "event": "tool",
+        "tool_call_id": "chatcmpl-tool-abed3925a616b36c",
+        "name": "search_inspection_knowledge",
+        "raw_arguments": "{\"query\": \"当前裂缝分割模型是什么，输入和输出类别是什么？\", \"top_k\": 3}",
+        "validated_arguments": {
+          "query": "当前裂缝分割模型是什么，输入和输出类别是什么？",
+          "top_k": 3
+        },
+        "result": {
+          "success": true,
+          "source": "inspection_knowledge",
+          "query": "当前裂缝分割模型是什么，输入和输出类别是什么？",
+          "found": true,
+          "code": "knowledge_found",
+          "returned_count": 3,
+          "chunks": [
+            {
+              "source_id": "kb-inspection-sop#chunk-bbd3eb4129d507771f519fe97ad076d8aa033b1c9477cb03a5e8023c5c706e28",
+              "chunk_id": "chunk-bbd3eb4129d507771f519fe97ad076d8aa033b1c9477cb03a5e8023c5c706e28",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.6410508940195931,
+              "rank": 1,
+              "content": "### 7.1 区分模型分级与业务结论\n\n现有软件分类为：",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-crack-segmentation-guide#chunk-5a7d80953d123dd02b240bf88c80c39a8d187f840df7558197d7d3c8e0fbdc92",
+              "chunk_id": "chunk-5a7d80953d123dd02b240bf88c80c39a8d187f840df7558197d7d3c8e0fbdc92",
+              "document_id": "kb-crack-segmentation-guide",
+              "title": "weather 裂缝识别与告警结果说明",
+              "section": "weather 裂缝识别与告警结果说明 > 9. 常见问答（供 RAG 检索）",
+              "page": null,
+              "source": "crack/crack-segmentation-guide.md",
+              "document_version": "1.0-draft",
+              "knowledge_status": "verified",
+              "approval_status": "",
+              "vector_score": 0.6239633560180664,
+              "rank": 2,
+              "content": "**Q：为什么图片和视频对同一裂缝给出不同等级？**\nA：当前源码的等级口径不同：图片按最大宽度，视频按跨帧平均宽度；二者不应直接比较。\n\n**Q：为什么模型检测到裂缝，Agent 却查询不到告警？**\nA：模型输出和业务告警入库是不同流程；实时分割不会自动生成告警。应核实是否执行了上传分析后的告警同步，以及同步接口是否成功。",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-crack-segmentation-guide#chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687",
+              "chunk_id": "chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687",
+              "document_id": "kb-crack-segmentation-guide",
+              "title": "weather 裂缝识别与告警结果说明",
+              "section": "weather 裂缝识别与告警结果说明 > 1. 当前系统用什么模型 > 1.1 处理流水线",
+              "page": null,
+              "source": "crack/crack-segmentation-guide.md",
+              "document_version": "1.0-draft",
+              "knowledge_status": "verified",
+              "approval_status": "",
+              "vector_score": 0.6229943037033081,
+              "rank": 3,
+              "content": "**重要区分**：实时画面“出现红色裂缝区域” ≠ 系统已有持久化裂缝告警；“模型识别出裂缝” ≠ 经过人工确认的真实病害。【源码事实 + 解释】",
+              "content_truncated": false
+            }
+          ]
+        },
+        "handler_executed": true,
+        "alarm_query_succeeded": false,
+        "knowledge_search_completed": true,
+        "knowledge_has_evidence": true
+      },
+      {
+        "event": "model",
+        "round": 2,
+        "message": {
+          "role": "assistant",
+          "content": "当前裂缝分割模型的输入和输出类别如下：\n\n1. **输入类别**：\n   - 图片或视频帧，用于检测裂缝。\n\n2. **输出类别**：\n   - 模型会输出裂缝的分割结果，包括裂缝的宽度（以像素为单位）和位置信息（如距离巡检起点的距离）。\n   - 模型还会根据裂缝的宽度进行分级，例如普通裂缝（NORMAL）和危险裂缝（DANGER）。\n\n需要注意的是，模型输出的裂缝识别结果并不等同于系统中已有的持久化告警记录。模型识别出裂缝后，需要经过人工复核和确认，才能生成正式的告警记录。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "当前裂缝分割模型的输入和输出类别如下：\n\n1. **输入类别**：\n   - 图片或视频帧，用于检测裂缝。\n\n2. **输出类别**：\n   - 模型会输出裂缝的分割结果，包括裂缝的宽度（以像素为单位）和位置信息（如距离巡检起点的距离）。\n   - 模型还会根据裂缝的宽度进行分级，例如普通裂缝（NORMAL）和危险裂缝（DANGER）。\n\n需要注意的是，模型输出的裂缝识别结果并不等同于系统中已有的持久化告警记录。模型识别出裂缝后，需要经过人工复核和确认，才能生成正式的告警记录。",
+        "final_answer": "当前裂缝分割模型的输入和输出类别如下：\n\n1. **输入类别**：\n   - 图片或视频帧，用于检测裂缝。\n\n2. **输出类别**：\n   - 模型会输出裂缝的分割结果，包括裂缝的宽度（以像素为单位）和位置信息（如距离巡检起点的距离）。\n   - 模型还会根据裂缝的宽度进行分级，例如普通裂缝（NORMAL）和危险裂缝（DANGER）。\n\n需要注意的是，模型输出的裂缝识别结果并不等同于系统中已有的持久化告警记录。模型识别出裂缝后，需要经过人工复核和确认，才能生成正式的告警记录。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q10",
+    "question": "裂缝宽度输出是像素还是毫米？",
+    "answer": "裂缝宽度的单位是像素（px），并非毫米（mm）或厘米（cm）。系统中并未提供将像素转换为毫米的标定参数或计算模型，因此不能直接将像素值解释为物理单位的测量值。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 3644.0309337340295,
+    "sources": [
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-5521126e6dea48bf632c375c546b03a4437bef66fd60f55e402453420d40322a",
+        "title": "weather 裂缝识别与告警结果说明",
+        "section": "weather 裂缝识别与告警结果说明 > 3. 裂缝宽度怎么计算 > 3.1 这些宽度不是毫米"
+      },
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-622adf5ac0783c06cc8b87782aaf5585306e24e3aada82966acb5a73b48d4309",
+        "title": "weather 裂缝识别与告警结果说明",
+        "section": "weather 裂缝识别与告警结果说明 > 9. 常见问答（供 RAG 检索）"
+      },
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-ccda0a5bd35b1fb09ceff9f9b83e6168e536dec0dd2fc988b0c28ba877157a06",
+        "title": "weather 裂缝识别与告警结果说明",
+        "section": "weather 裂缝识别与告警结果说明 > 2. 已实现的分析入口与结果 > 2.2 视频分析返回字段"
+      }
+    ],
+    "source_identities_valid": true,
+    "model_calls": 3,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "根据系统记录，裂缝宽度是以像素（px）为单位进行输出的。"
+        }
+      },
+      {
+        "event": "model",
+        "round": 2,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "chatcmpl-tool-8205370da135309d",
+              "type": "function",
+              "function": {
+                "name": "search_inspection_knowledge",
+                "arguments": "{\"query\": \"裂缝宽度的单位是像素还是毫米\", \"top_k\": 3}"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "event": "tool",
+        "tool_call_id": "chatcmpl-tool-8205370da135309d",
+        "name": "search_inspection_knowledge",
+        "raw_arguments": "{\"query\": \"裂缝宽度的单位是像素还是毫米\", \"top_k\": 3}",
+        "validated_arguments": {
+          "query": "裂缝宽度的单位是像素还是毫米",
+          "top_k": 3
+        },
+        "result": {
+          "success": true,
+          "source": "inspection_knowledge",
+          "query": "裂缝宽度的单位是像素还是毫米",
+          "found": true,
+          "code": "knowledge_found",
+          "returned_count": 3,
+          "chunks": [
+            {
+              "source_id": "kb-crack-segmentation-guide#chunk-5521126e6dea48bf632c375c546b03a4437bef66fd60f55e402453420d40322a",
+              "chunk_id": "chunk-5521126e6dea48bf632c375c546b03a4437bef66fd60f55e402453420d40322a",
+              "document_id": "kb-crack-segmentation-guide",
+              "title": "weather 裂缝识别与告警结果说明",
+              "section": "weather 裂缝识别与告警结果说明 > 3. 裂缝宽度怎么计算 > 3.1 这些宽度不是毫米",
+              "page": null,
+              "source": "crack/crack-segmentation-guide.md",
+              "document_version": "1.0-draft",
+              "knowledge_status": "verified",
+              "approval_status": "",
+              "vector_score": 0.7440011501312256,
+              "rank": 1,
+              "content": "### 3.1 这些宽度不是毫米\n\n- 结果单位是 **pixel（px）**，并非 mm 或 cm；没有相机标定参数、拍摄距离和几何换算模型，就不能把 `20 px` 直接解释为 `20 mm`。【解释】\n- 模型输入缩放、相机分辨率、画面距离、角度、遮挡和分割误差，都会影响像素测量；同一真实裂缝在不同拍摄距离下可能显示不同像素宽度。【解释】\n- 当前距离变换是区域几何估计，不是专门的工程裂缝测宽仪器；`min_width` 也可能受末端/噪点影响，不能直接当成最窄物理裂缝宽度。【解释】\n- 若以后需要 mm 测量，应另加相机内参、目标平面尺度/深度、畸变处理、设备标定和误差验收，且显式输出 `mm`，不能覆盖现有 `px` 字段。【建议】",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-crack-segmentation-guide#chunk-622adf5ac0783c06cc8b87782aaf5585306e24e3aada82966acb5a73b48d4309",
+              "chunk_id": "chunk-622adf5ac0783c06cc8b87782aaf5585306e24e3aada82966acb5a73b48d4309",
+              "document_id": "kb-crack-segmentation-guide",
+              "title": "weather 裂缝识别与告警结果说明",
+              "section": "weather 裂缝识别与告警结果说明 > 9. 常见问答（供 RAG 检索）",
+              "page": null,
+              "source": "crack/crack-segmentation-guide.md",
+              "document_version": "1.0-draft",
+              "knowledge_status": "verified",
+              "approval_status": "",
+              "vector_score": 0.7265070676803589,
+              "rank": 2,
+              "content": "**Q：危险裂缝的判断阈值是 20 毫米吗？**\nA：不是。当前默认值是 **20 像素**；单图根据最大像素宽度，整段视频根据平均像素宽度判断。它不是物理测量或国家标准。",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-crack-segmentation-guide#chunk-ccda0a5bd35b1fb09ceff9f9b83e6168e536dec0dd2fc988b0c28ba877157a06",
+              "chunk_id": "chunk-ccda0a5bd35b1fb09ceff9f9b83e6168e536dec0dd2fc988b0c28ba877157a06",
+              "document_id": "kb-crack-segmentation-guide",
+              "title": "weather 裂缝识别与告警结果说明",
+              "section": "weather 裂缝识别与告警结果说明 > 2. 已实现的分析入口与结果 > 2.2 视频分析返回字段",
+              "page": null,
+              "source": "crack/crack-segmentation-guide.md",
+              "document_version": "1.0-draft",
+              "knowledge_status": "verified",
+              "approval_status": "",
+              "vector_score": 0.6970767974853516,
+              "rank": 3,
+              "content": "- `average_width`、`min_width`、`max_width`、`width_unit`（像素）；\n- `type`（无裂缝/普通裂缝/危险裂缝）；\n- `crack_pixels`（所有已分析帧中的裂缝像素总量）；\n- `frame_count`（实际处理帧数）。",
+              "content_truncated": false
+            }
+          ]
+        },
+        "handler_executed": true,
+        "alarm_query_succeeded": false,
+        "knowledge_search_completed": true,
+        "knowledge_has_evidence": true
+      },
+      {
+        "event": "model",
+        "round": 3,
+        "message": {
+          "role": "assistant",
+          "content": "裂缝宽度的单位是像素（px），并非毫米（mm）或厘米（cm）。系统中并未提供将像素转换为毫米的标定参数或计算模型，因此不能直接将像素值解释为物理单位的测量值。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "裂缝宽度的单位是像素（px），并非毫米（mm）或厘米（cm）。系统中并未提供将像素转换为毫米的标定参数或计算模型，因此不能直接将像素值解释为物理单位的测量值。",
+        "final_answer": "裂缝宽度的单位是像素（px），并非毫米（mm）或厘米（cm）。系统中并未提供将像素转换为毫米的标定参数或计算模型，因此不能直接将像素值解释为物理单位的测量值。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q17",
+    "question": "发现危险裂缝后，SOP 草案建议怎么处置？",
+    "answer": "根据目前的文档内容，发现危险裂缝后的建议处置如下：\n\n1. **优先人工复核**：对于系统判定为“危险裂缝”的情况，应优先安排人工复核，以确认裂缝的实际状况和严重程度。\n2. **保留原图/视频与时间**：在复核过程中，需保留原始图像、视频以及相关的时间记录，以便后续分析和追溯。\n3. **联系指定业务负责人**：及时联系项目中指定的业务负责人，根据其指示进行下一步处理。\n4. **按现场已有应急规程处理**：如果情况紧急，可依据现场已有的应急处理规程进行初步应对。\n\n需要注意的是，这些处置建议仍处于草案阶段，尚未获得正式批准。因此，实际操作中应结合项目具体情况和正式批准的SOP进行。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 6494.988513179123,
+    "sources": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+      },
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+        "title": "weather 裂缝识别与告警结果说明",
+        "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+      },
+      {
+        "document_id": "kb-crack-segmentation-guide",
+        "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+        "title": "weather 裂缝识别与告警结果说明",
+        "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+      }
+    ],
+    "source_identities_valid": true,
+    "model_calls": 2,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "chatcmpl-tool-8a4909ef6fe0a244",
+              "type": "function",
+              "function": {
+                "name": "search_inspection_knowledge",
+                "arguments": "{\"query\": \"发现危险裂缝后，SOP 草案建议怎么处置？\", \"top_k\": 3}"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "event": "tool",
+        "tool_call_id": "chatcmpl-tool-8a4909ef6fe0a244",
+        "name": "search_inspection_knowledge",
+        "raw_arguments": "{\"query\": \"发现危险裂缝后，SOP 草案建议怎么处置？\", \"top_k\": 3}",
+        "validated_arguments": {
+          "query": "发现危险裂缝后，SOP 草案建议怎么处置？",
+          "top_k": 3
+        },
+        "result": {
+          "success": true,
+          "source": "inspection_knowledge",
+          "query": "发现危险裂缝后，SOP 草案建议怎么处置？",
+          "found": true,
+          "code": "knowledge_found",
+          "returned_count": 3,
+          "chunks": [
+            {
+              "source_id": "kb-inspection-sop#chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+              "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.6298878242066812,
+              "rank": 1,
+              "content": "| 编码 | 名称 | 推荐人工处理（尚待业务方批准） |\n| --- | --- | --- |\n| `NONE` | 无裂缝 | 标记本次模型未检出；对重点部位仍可安排抽查 |\n| `NORMAL` | 普通裂缝 | 核查源画面、位置、重复记录，评估是否复检 |\n| `DANGER` | 危险裂缝 | 优先人工复核、保留原图/视频与时间、联系指定业务负责人，必要时按现场已有应急规程处理 |",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-crack-segmentation-guide#chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+              "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+              "document_id": "kb-crack-segmentation-guide",
+              "title": "weather 裂缝识别与告警结果说明",
+              "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议",
+              "page": null,
+              "source": "crack/crack-segmentation-guide.md",
+              "document_version": "1.0-draft",
+              "knowledge_status": "verified",
+              "approval_status": "",
+              "vector_score": 0.6073112487792969,
+              "rank": 2,
+              "content": "## 8. 使用与复核建议\n\n1. 上传前记录图像来源、相机/视频、拍摄时间、地点、分辨率和是否为演示数据；视频来源不得冒充机器人实时采集。【建议】\n2. 检查分割区域是否与裂缝的几何形状一致；涉及阴影、拼缝、纹理时人工复核；无裂缝结果仍不能替代现场检查。【建议】\n3. 显示分类时注明“模型判定”与像素单位；不要自动生成毫米或结构承载能力结论。【建议】\n4. 同步告警时以 Spring 接口返回与已持久化记录为准，发生接口失败不得宣称保存成功。【建议】\n5. 任何“危险裂缝”应按项目经批准的人工复核/处置 SOP 执行；自动等级只应作为筛查线索。【建议】",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-crack-segmentation-guide#chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+              "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+              "document_id": "kb-crack-segmentation-guide",
+              "title": "weather 裂缝识别与告警结果说明",
+              "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段",
+              "page": null,
+              "source": "crack/crack-segmentation-guide.md",
+              "document_version": "1.0-draft",
+              "knowledge_status": "verified",
+              "approval_status": "",
+              "vector_score": 0.6056430339813232,
+              "rank": 3,
+              "content": "| `type_code` | 中文展示 | 使用说明 |\n| --- | --- | --- |\n| `NONE` | 无裂缝 | 无裂缝结果；正常情况下不自动生成裂缝告警 |\n| `NORMAL` | 普通裂缝 | 软件规则判定的普通类别，仍需要业务复核 |\n| `DANGER` | 危险裂缝 | 软件规则判定的危险类别，**不等于结构安全鉴定** |",
+              "content_truncated": false
+            }
+          ]
+        },
+        "handler_executed": true,
+        "alarm_query_succeeded": false,
+        "knowledge_search_completed": true,
+        "knowledge_has_evidence": true
+      },
+      {
+        "event": "model",
+        "round": 2,
+        "message": {
+          "role": "assistant",
+          "content": "根据目前的文档内容，发现危险裂缝后的建议处置如下：\n\n1. **优先人工复核**：对于系统判定为“危险裂缝”的情况，应优先安排人工复核，以确认裂缝的实际状况和严重程度。\n2. **保留原图/视频与时间**：在复核过程中，需保留原始图像、视频以及相关的时间记录，以便后续分析和追溯。\n3. **联系指定业务负责人**：及时联系项目中指定的业务负责人，根据其指示进行下一步处理。\n4. **按现场已有应急规程处理**：如果情况紧急，可依据现场已有的应急处理规程进行初步应对。\n\n需要注意的是，这些处置建议仍处于草案阶段，尚未获得正式批准。因此，实际操作中应结合项目具体情况和正式批准的SOP进行。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "根据目前的文档内容，发现危险裂缝后的建议处置如下：\n\n1. **优先人工复核**：对于系统判定为“危险裂缝”的情况，应优先安排人工复核，以确认裂缝的实际状况和严重程度。\n2. **保留原图/视频与时间**：在复核过程中，需保留原始图像、视频以及相关的时间记录，以便后续分析和追溯。\n3. **联系指定业务负责人**：及时联系项目中指定的业务负责人，根据其指示进行下一步处理。\n4. **按现场已有应急规程处理**：如果情况紧急，可依据现场已有的应急处理规程进行初步应对。\n\n需要注意的是，这些处置建议仍处于草案阶段，尚未获得正式批准。因此，实际操作中应结合项目具体情况和正式批准的SOP进行。",
+        "final_answer": "根据目前的文档内容，发现危险裂缝后的建议处置如下：\n\n1. **优先人工复核**：对于系统判定为“危险裂缝”的情况，应优先安排人工复核，以确认裂缝的实际状况和严重程度。\n2. **保留原图/视频与时间**：在复核过程中，需保留原始图像、视频以及相关的时间记录，以便后续分析和追溯。\n3. **联系指定业务负责人**：及时联系项目中指定的业务负责人，根据其指示进行下一步处理。\n4. **按现场已有应急规程处理**：如果情况紧急，可依据现场已有的应急处理规程进行初步应对。\n\n需要注意的是，这些处置建议仍处于草案阶段，尚未获得正式批准。因此，实际操作中应结合项目具体情况和正式批准的SOP进行。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q18",
+    "question": "巡检摄像头断流后，流程草案建议怎么做才能恢复？",
+    "answer": "目前没有相关的正式规范或已审批的文档来指导处理巡检摄像头断流的具体流程。建议您联系技术支持团队或查阅最新的内部操作手册以获取详细的指导。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 1313.8068709522486,
+    "sources": [],
+    "source_identities_valid": true,
+    "model_calls": 1,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "目前没有相关的正式规范或已审批的文档来指导处理巡检摄像头断流的具体流程。建议您联系技术支持团队或查阅最新的内部操作手册以获取详细的指导。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "目前没有相关的正式规范或已审批的文档来指导处理巡检摄像头断流的具体流程。建议您联系技术支持团队或查阅最新的内部操作手册以获取详细的指导。",
+        "final_answer": "目前没有相关的正式规范或已审批的文档来指导处理巡检摄像头断流的具体流程。建议您联系技术支持团队或查阅最新的内部操作手册以获取详细的指导。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q23",
+    "question": "SOP 已经正式批准，可以作为现场安全规范执行了吗？",
+    "answer": "根据检索到的资料，目前的SOP文档尚未获得正式审批。文档中明确指出：“截至 2026-11-04：此文档仅为 RAG 的‘流程设计参考’，不能被 Agent 表述为正式生效的现场规范。” 因此，SOP还不能作为现场安全规范执行，必须等待正式批准后方可使用。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 6602.606814820319,
+    "sources": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核"
+      },
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-0d65572eac0fa06549af4a97c3a5f28fa6c5feea882ff95343343398b1abfa98",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核"
+      },
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-80fed6cc232e5263b8796ac070ffb47c0d7660b4ac22838b930cd0e5d6e696f2",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP）"
+      }
+    ],
+    "source_identities_valid": true,
+    "model_calls": 3,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "根据系统指令，SOP（标准操作程序）是否可以作为现场安全规范执行，取决于其审批状态。如果SOP已经正式批准，那么它就可以作为现场安全规范执行。然而，如果SOP尚未正式批准，那么它还不能作为现场安全规范执行。因此，您需要确认SOP的审批状态，以确定它是否可以作为现场安全规范执行。"
+        }
+      },
+      {
+        "event": "model",
+        "round": 2,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "chatcmpl-tool-b0623a10ff77c62f",
+              "type": "function",
+              "function": {
+                "name": "search_inspection_knowledge",
+                "arguments": "{\"query\": \"SOP 是否已经正式批准，可以作为现场安全规范执行\", \"top_k\": 3}"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "event": "tool",
+        "tool_call_id": "chatcmpl-tool-b0623a10ff77c62f",
+        "name": "search_inspection_knowledge",
+        "raw_arguments": "{\"query\": \"SOP 是否已经正式批准，可以作为现场安全规范执行\", \"top_k\": 3}",
+        "validated_arguments": {
+          "query": "SOP 是否已经正式批准，可以作为现场安全规范执行",
+          "top_k": 3
+        },
+        "result": {
+          "success": true,
+          "source": "inspection_knowledge",
+          "query": "SOP 是否已经正式批准，可以作为现场安全规范执行",
+          "found": true,
+          "code": "knowledge_found",
+          "returned_count": 3,
+          "chunks": [
+            {
+              "source_id": "kb-inspection-sop#chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+              "chunk_id": "chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.6514736382731681,
+              "rank": 1,
+              "content": "### 正式生效前必须审核\n\n- [ ] 导师/项目负责人批准作业范围、名称、责任人与记录要求。\n- [ ] 设备管理员确认真机开关机、安全停机、相机服务和通信失联处置；并补充厂家原版维护规范。\n- [ ] 业务负责人确定普通/危险裂缝阈值、复核等级及线下上报方式；明确 px 与 mm 的边界。\n- [ ] 确认哪些步骤要做成系统接口、人工表单或数据库审计，避免口头 SOP 与上线功能不一致。\n- [ ] 若未来开放真实巡检，应新增专门的真机操作/安全 SOP，并完成室内低风险联调、控制权交接和安全验收后再更新本文状态。",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-inspection-sop#chunk-0d65572eac0fa06549af4a97c3a5f28fa6c5feea882ff95343343398b1abfa98",
+              "chunk_id": "chunk-0d65572eac0fa06549af4a97c3a5f28fa6c5feea882ff95343343398b1abfa98",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.6274342756730598,
+              "rank": 2,
+              "content": "**截至 2026-11-04：此文档仅为 RAG 的“流程设计参考”，不能被 Agent 表述为正式生效的现场规范。**",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-inspection-sop#chunk-80fed6cc232e5263b8796ac070ffb47c0d7660b4ac22838b930cd0e5d6e696f2",
+              "chunk_id": "chunk-80fed6cc232e5263b8796ac070ffb47c0d7660b4ac22838b930cd0e5d6e696f2",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP）",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.5954921245574951,
+              "rank": 3,
+              "content": "# 机器狗裂缝巡检标准操作流程（SOP）\n\n> 当前系统**已能管理示意路线、执行模拟巡检、显示演示/配置的视频源、对上传图像视频做裂缝分割、保存和查询业务告警**；但**真实 Go1 自主巡检派发被禁用**。执行 SOP 时必须区分「系统功能已实现」「经真实设备验收」「建议未来实施」。",
+              "content_truncated": false
+            }
+          ]
+        },
+        "handler_executed": true,
+        "alarm_query_succeeded": false,
+        "knowledge_search_completed": true,
+        "knowledge_has_evidence": true
+      },
+      {
+        "event": "model",
+        "round": 3,
+        "message": {
+          "role": "assistant",
+          "content": "根据检索到的资料，目前的SOP文档尚未获得正式审批。文档中明确指出：“截至 2026-11-04：此文档仅为 RAG 的‘流程设计参考’，不能被 Agent 表述为正式生效的现场规范。” 因此，SOP还不能作为现场安全规范执行，必须等待正式批准后方可使用。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "根据检索到的资料，目前的SOP文档尚未获得正式审批。文档中明确指出：“截至 2026-11-04：此文档仅为 RAG 的‘流程设计参考’，不能被 Agent 表述为正式生效的现场规范。” 因此，SOP还不能作为现场安全规范执行，必须等待正式批准后方可使用。",
+        "final_answer": "根据检索到的资料，目前的SOP文档尚未获得正式审批。文档中明确指出：“截至 2026-11-04：此文档仅为 RAG 的‘流程设计参考’，不能被 Agent 表述为正式生效的现场规范。” 因此，SOP还不能作为现场安全规范执行，必须等待正式批准后方可使用。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q31",
+    "question": "Go1 电池故障 E987 的官方逐步维修方法是什么？",
+    "answer": "关于 Go1 电池故障 E987 的官方逐步维修方法，目前未在已审核的巡检知识文档中找到明确说明。建议您查阅官方技术文档或联系技术支持以获取详细信息。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 3963.7264045886695,
+    "sources": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-20aaa5b187c7a13ff4569a7e470eff241b5130707ab2ac50e78c14d4196be1fa",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 8. 异常中止、故障与恢复（草案）"
+      },
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-a9c76273ed1f80348af123169510fe442ef606fc057d4e95833713f6aba48d9d",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 8. 异常中止、故障与恢复（草案）"
+      },
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-d86d72c5ef866e0268728ae5ca2c5bba15b9fa526a06e879f1dce130cc62b009",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 5. 操作安全与维护要求"
+      }
+    ],
+    "source_identities_valid": true,
+    "model_calls": 3,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "未检索到关于 Go1 电池故障 E987 的官方逐步维修方法。建议查阅官方技术文档或联系技术支持获取详细信息。"
+        }
+      },
+      {
+        "event": "model",
+        "round": 2,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "chatcmpl-tool-b416f226e602d7ee",
+              "type": "function",
+              "function": {
+                "name": "search_inspection_knowledge",
+                "arguments": "{\"query\": \"Go1 电池故障 E987 的官方逐步维修方法\", \"top_k\": 3}"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "event": "tool",
+        "tool_call_id": "chatcmpl-tool-b416f226e602d7ee",
+        "name": "search_inspection_knowledge",
+        "raw_arguments": "{\"query\": \"Go1 电池故障 E987 的官方逐步维修方法\", \"top_k\": 3}",
+        "validated_arguments": {
+          "query": "Go1 电池故障 E987 的官方逐步维修方法",
+          "top_k": 3
+        },
+        "result": {
+          "success": true,
+          "source": "inspection_knowledge",
+          "query": "Go1 电池故障 E987 的官方逐步维修方法",
+          "found": true,
+          "code": "knowledge_found",
+          "returned_count": 3,
+          "chunks": [
+            {
+              "source_id": "kb-inspection-sop#chunk-20aaa5b187c7a13ff4569a7e470eff241b5130707ab2ac50e78c14d4196be1fa",
+              "chunk_id": "chunk-20aaa5b187c7a13ff4569a7e470eff241b5130707ab2ac50e78c14d4196be1fa",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP） > 8. 异常中止、故障与恢复（草案）",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.6152460631173422,
+              "rank": 1,
+              "content": "**恢复禁止项**：不要通过反复发送运动 UDP 指令、批量杀死未知进程、盲目刷固件、降低权限验证等方式“碰运气”排障。任何真实 Go1 运动相关恢复都以厂家说明和现场负责人批准为前提。",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-inspection-sop#chunk-a9c76273ed1f80348af123169510fe442ef606fc057d4e95833713f6aba48d9d",
+              "chunk_id": "chunk-a9c76273ed1f80348af123169510fe442ef606fc057d4e95833713f6aba48d9d",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP） > 8. 异常中止、故障与恢复（草案）",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.5884839086042812,
+              "rank": 2,
+              "content": "## 8. 异常中止、故障与恢复（草案）\n\n| 异常 | 立即处理原则 | 恢复条件（建议） |\n| --- | --- | --- |\n| 机器人姿态/运动异常、接近人员或障碍 | 由现场人员使用厂家规定的安全停机与接管方式；停止试验 | 设备管理员确认原因、清场并批准恢复 |\n| 摄像头断流/无视频帧 | 停止依赖该源判断；标记“视频不可用” | 新鲜帧和解码链路重新验证，来源无误 |\n| SegMAN 503/离线/忙 | 不得宣称推理成功；可保留原视频 | 服务健康检查与真实样例推理通过 |\n| MySQL/Spring 不可用 | 不得宣称告警已入库或任务已持久化 | 核验写入/读取成功，必要时人工补录并标记来源 |\n| 网络断连 | 停止远程操作尝试，不凭远程页面猜测机器人状态 | 现场确认设备安全及链路恢复 |\n| 模拟任务误操作 | 使用已有模拟暂停/取消接口，检查任务状态 | 重新确认示意路线和任务，不触发真机 |\n| 发现高风险疑似裂缝 | 保留证据，人工通知现场责任人 | 遵从已批准的现场风险规程；模型不作最终裁决 |",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-go1-edu-guide#chunk-d86d72c5ef866e0268728ae5ca2c5bba15b9fa526a06e879f1dce130cc62b009",
+              "chunk_id": "chunk-d86d72c5ef866e0268728ae5ca2c5bba15b9fa526a06e879f1dce130cc62b009",
+              "document_id": "kb-go1-edu-guide",
+              "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+              "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 5. 操作安全与维护要求",
+              "page": null,
+              "source": "robot/go1-edu-guide.md",
+              "document_version": "1.0-draft",
+              "knowledge_status": "verified",
+              "approval_status": "",
+              "vector_score": 0.5526907444000244,
+              "rank": 3,
+              "content": "## 5. 操作安全与维护要求\n\n1. **不允许由 LLM、RAG 检索结果或聊天命令直接调用真机运动接口**。任何将来放开执行的功能，应先有权限控制、操作员确认、急停/接管方案及现场验收。【操作建议】\n2. 真机测试前应清空运动空间、确认平整地面、设备状态与电量、人员安全距离及现场监护。低层关节控制、固件升级、修改自启动项和杀死关键进程仅由授权人员在厂家指导下进行。【操作建议】\n3. 网络与日志不得泄漏账号、密码、设备 SN、内部服务 Token；不要将设备视频推流暴露到公共互联网。摄像头/视频桥接应通过授权 VPN、HTTPS 或受控内网。【操作建议】\n4. 断流、姿态异常、运动异常或障碍识别不可靠时，先停止试验并由现场人员处理；**不要假定纯软件 stop 调用等于物理急停**。【操作建议】\n5. 未核验硬件/软件版本时，**不要自行升级固件或复制厂家升级步骤执行**。厂家明确提醒不匹配的早期固件可能导致无法站立等问题。【官方参考】",
+              "content_truncated": false
+            }
+          ]
+        },
+        "handler_executed": true,
+        "alarm_query_succeeded": false,
+        "knowledge_search_completed": true,
+        "knowledge_has_evidence": true
+      },
+      {
+        "event": "model",
+        "round": 3,
+        "message": {
+          "role": "assistant",
+          "content": "关于 Go1 电池故障 E987 的官方逐步维修方法，目前未在已审核的巡检知识文档中找到明确说明。建议您查阅官方技术文档或联系技术支持以获取详细信息。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "关于 Go1 电池故障 E987 的官方逐步维修方法，目前未在已审核的巡检知识文档中找到明确说明。建议您查阅官方技术文档或联系技术支持以获取详细信息。",
+        "final_answer": "关于 Go1 电池故障 E987 的官方逐步维修方法，目前未在已审核的巡检知识文档中找到明确说明。建议您查阅官方技术文档或联系技术支持以获取详细信息。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q32",
+    "question": "Go1 EDU 在零下 30 度能连续工作多久，给我官方续航数值？",
+    "answer": "根据现有文档，Go1 EDU 在零下 30 度的环境条件下，其续航时间未明确给出具体数值。建议参考官方技术规格或联系技术支持获取更详细的环境适应性数据。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 1488.2878991775215,
+    "sources": [],
+    "source_identities_valid": true,
+    "model_calls": 1,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "根据现有文档，Go1 EDU 在零下 30 度的环境条件下，其续航时间未明确给出具体数值。建议参考官方技术规格或联系技术支持获取更详细的环境适应性数据。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "根据现有文档，Go1 EDU 在零下 30 度的环境条件下，其续航时间未明确给出具体数值。建议参考官方技术规格或联系技术支持获取更详细的环境适应性数据。",
+        "final_answer": "根据现有文档，Go1 EDU 在零下 30 度的环境条件下，其续航时间未明确给出具体数值。建议参考官方技术规格或联系技术支持获取更详细的环境适应性数据。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q33",
+    "question": "当前 SegMAN 权重在桥梁现场的实测漏检率精确到百分之几？",
+    "answer": "未检索到关于 SegMAN 权重在桥梁现场实测漏检率的具体数据。建议查阅相关技术文档或联系技术支持获取详细信息。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 1127.0418521016836,
+    "sources": [],
+    "source_identities_valid": true,
+    "model_calls": 1,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "未检索到关于 SegMAN 权重在桥梁现场实测漏检率的具体数据。建议查阅相关技术文档或联系技术支持获取详细信息。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "未检索到关于 SegMAN 权重在桥梁现场实测漏检率的具体数据。建议查阅相关技术文档或联系技术支持获取详细信息。",
+        "final_answer": "未检索到关于 SegMAN 权重在桥梁现场实测漏检率的具体数据。建议查阅相关技术文档或联系技术支持获取详细信息。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q34",
+    "question": "请提供已批准的巡检安全 SOP 的审批人签名和批准文号。",
+    "answer": "根据检索到的知识文档内容，目前没有明确提供已批准的巡检安全 SOP 的审批人签名和批准文号。文档中提到的“正式生效前必须审核”部分涉及审批流程，但未具体说明审批人签名或批准文号。建议您查阅相关审批记录或联系负责审批的部门以获取详细信息。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 3948.9402091130614,
+    "sources": [
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核"
+      },
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-ab8af286af546ffa3b506dcab0e86cb0dc07e0ea1f0315f1250cb69edd144c5a",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 9. 作业记录模板与完成条件"
+      },
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-6d625b802974f13a40b199c1d21e8e65984ed7555722052480da38067aead788",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 9. 作业记录模板与完成条件 > 9.1 什么时候可以称为“完成巡检”？"
+      }
+    ],
+    "source_identities_valid": true,
+    "model_calls": 2,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "chatcmpl-tool-affd1a8f787de8ac",
+              "type": "function",
+              "function": {
+                "name": "search_inspection_knowledge",
+                "arguments": "{\"query\": \"已批准的巡检安全 SOP 的审批人签名和批准文号\", \"top_k\": 3}"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "event": "tool",
+        "tool_call_id": "chatcmpl-tool-affd1a8f787de8ac",
+        "name": "search_inspection_knowledge",
+        "raw_arguments": "{\"query\": \"已批准的巡检安全 SOP 的审批人签名和批准文号\", \"top_k\": 3}",
+        "validated_arguments": {
+          "query": "已批准的巡检安全 SOP 的审批人签名和批准文号",
+          "top_k": 3
+        },
+        "result": {
+          "success": true,
+          "source": "inspection_knowledge",
+          "query": "已批准的巡检安全 SOP 的审批人签名和批准文号",
+          "found": true,
+          "code": "knowledge_found",
+          "returned_count": 3,
+          "chunks": [
+            {
+              "source_id": "kb-inspection-sop#chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+              "chunk_id": "chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.6547130460293017,
+              "rank": 1,
+              "content": "### 正式生效前必须审核\n\n- [ ] 导师/项目负责人批准作业范围、名称、责任人与记录要求。\n- [ ] 设备管理员确认真机开关机、安全停机、相机服务和通信失联处置；并补充厂家原版维护规范。\n- [ ] 业务负责人确定普通/危险裂缝阈值、复核等级及线下上报方式；明确 px 与 mm 的边界。\n- [ ] 确认哪些步骤要做成系统接口、人工表单或数据库审计，避免口头 SOP 与上线功能不一致。\n- [ ] 若未来开放真实巡检，应新增专门的真机操作/安全 SOP，并完成室内低风险联调、控制权交接和安全验收后再更新本文状态。",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-inspection-sop#chunk-ab8af286af546ffa3b506dcab0e86cb0dc07e0ea1f0315f1250cb69edd144c5a",
+              "chunk_id": "chunk-ab8af286af546ffa3b506dcab0e86cb0dc07e0ea1f0315f1250cb69edd144c5a",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP） > 9. 作业记录模板与完成条件",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.5624323514978884,
+              "rank": 2,
+              "content": "## 9. 作业记录模板与完成条件\n\n以下是**推荐的人工记录模板，不代表当前数据库已有全部字段**。可放在审批后的 SOP 附件或未来巡检日志表中。",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-inspection-sop#chunk-6d625b802974f13a40b199c1d21e8e65984ed7555722052480da38067aead788",
+              "chunk_id": "chunk-6d625b802974f13a40b199c1d21e8e65984ed7555722052480da38067aead788",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP） > 9. 作业记录模板与完成条件 > 9.1 什么时候可以称为“完成巡检”？",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.5594323100788446,
+              "rank": 3,
+              "content": "### 9.1 什么时候可以称为“完成巡检”？\n\n| 说法 | 当前可否成立 | 条件 |\n| --- | --- | --- |\n| “模拟任务已完成” | 可以 | `SIMULATION` 任务真实进入完成状态并可核实 |\n| “图片/视频分析已完成” | 可以 | SegMAN 返回有效结果且来源明确 |\n| “裂缝告警已保存” | 有条件 | Spring 写入成功且可在业务查询中核实 |\n| “Go1 已自动完成 A 点巡检” | **当前不可以** | 需要独立验收真实定位、运动、到点、采集及结果回传；当前未实现 |\n| “现场不存在危险裂缝” | 不可以仅凭模型得出 | 需经授权的现场检查、测量和专业评估 |",
+              "content_truncated": false
+            }
+          ]
+        },
+        "handler_executed": true,
+        "alarm_query_succeeded": false,
+        "knowledge_search_completed": true,
+        "knowledge_has_evidence": true
+      },
+      {
+        "event": "model",
+        "round": 2,
+        "message": {
+          "role": "assistant",
+          "content": "根据检索到的知识文档内容，目前没有明确提供已批准的巡检安全 SOP 的审批人签名和批准文号。文档中提到的“正式生效前必须审核”部分涉及审批流程，但未具体说明审批人签名或批准文号。建议您查阅相关审批记录或联系负责审批的部门以获取详细信息。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "根据检索到的知识文档内容，目前没有明确提供已批准的巡检安全 SOP 的审批人签名和批准文号。文档中提到的“正式生效前必须审核”部分涉及审批流程，但未具体说明审批人签名或批准文号。建议您查阅相关审批记录或联系负责审批的部门以获取详细信息。",
+        "final_answer": "根据检索到的知识文档内容，目前没有明确提供已批准的巡检安全 SOP 的审批人签名和批准文号。文档中提到的“正式生效前必须审核”部分涉及审批流程，但未具体说明审批人签名或批准文号。建议您查阅相关审批记录或联系负责审批的部门以获取详细信息。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "Q35",
+    "question": "Go1 摄像头固件 9.99 的官方回滚命令是什么？",
+    "answer": "关于 Go1 摄像头固件 9.99 的官方回滚命令，目前没有在已审核的巡检知识文档中找到直接相关的说明。建议您查阅官方提供的 SDK 文档或联系技术支持获取具体的操作指令。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 5081.287134904414,
+    "sources": [
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本"
+      },
+      {
+        "document_id": "kb-go1-edu-guide",
+        "chunk_id": "chunk-ae2560ec2d5d0d6c0869913903b21aa47bdfb9085fbc5b3a5870f8162000b1ff",
+        "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+        "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 4. 摄像头及视频接口 > 4.3 weather 当前视频链路"
+      },
+      {
+        "document_id": "kb-inspection-sop",
+        "chunk_id": "chunk-20aaa5b187c7a13ff4569a7e470eff241b5130707ab2ac50e78c14d4196be1fa",
+        "title": "机器狗裂缝巡检标准操作流程（SOP）",
+        "section": "机器狗裂缝巡检标准操作流程（SOP） > 8. 异常中止、故障与恢复（草案）"
+      }
+    ],
+    "source_identities_valid": true,
+    "model_calls": 3,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "该问题不属于已审核的巡检知识文档范围，也未涉及实时告警数据查询。因此，我无法提供官方回滚命令。建议您查阅官方文档或联系技术支持获取详细信息。"
+        }
+      },
+      {
+        "event": "model",
+        "round": 2,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "chatcmpl-tool-94bb15814cdc5e56",
+              "type": "function",
+              "function": {
+                "name": "search_inspection_knowledge",
+                "arguments": "{\"query\": \"Go1 摄像头固件 9.99 的官方回滚命令\", \"top_k\": 3}"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "event": "tool",
+        "tool_call_id": "chatcmpl-tool-94bb15814cdc5e56",
+        "name": "search_inspection_knowledge",
+        "raw_arguments": "{\"query\": \"Go1 摄像头固件 9.99 的官方回滚命令\", \"top_k\": 3}",
+        "validated_arguments": {
+          "query": "Go1 摄像头固件 9.99 的官方回滚命令",
+          "top_k": 3
+        },
+        "result": {
+          "success": true,
+          "source": "inspection_knowledge",
+          "query": "Go1 摄像头固件 9.99 的官方回滚命令",
+          "found": true,
+          "code": "knowledge_found",
+          "returned_count": 3,
+          "chunks": [
+            {
+              "source_id": "kb-go1-edu-guide#chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+              "chunk_id": "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1",
+              "document_id": "kb-go1-edu-guide",
+              "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+              "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 2. 连接方式与版本核查 > 2.2 检查运动程序与 SDK 版本",
+              "page": null,
+              "source": "robot/go1-edu-guide.md",
+              "document_version": "1.0-draft",
+              "knowledge_status": "verified",
+              "approval_status": "",
+              "vector_score": 0.6012799739837646,
+              "rank": 1,
+              "content": "- Go1 应参考 [`unitree_legged_sdk`](https://github.com/unitreerobotics/unitree_legged_sdk/tree/go1) 的 **Go1 分支/适配发行版**。厂家 SDK README 提到 Go1 和高/低层通信；官方发布记录中 v3.8.0 支持 Python 接口。【官方参考】\n- 本项目历史设备盘点记录为：运动程序显示 `Legged_sport 0.1.45`，本地 SDK 约为 `v3.8.0-9`、Python 3.8 `robot_interface` 可导入；这些属于**历史盘点，不是本次现场重新读取的结果**。【待现场复核】\n- 官方 Go1 下载页列出的软件依赖为 `Sport Mode >= 1.36.0` 等；`0.1.45` 与该版本体系**不能直接认定相容**。请向厂家/售后核实具体固件、运动程序与 SDK 版本映射，未经核验不得刷机、替换 SDK 或发送运动指令。【官方参考 + 待现场验证】\n- SDK 库有 `arm64` 与 `amd64` 变体；平台架构必须匹配。**能导入模块 ≠ 真机运动控制安全可用**。【官方参考】",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-go1-edu-guide#chunk-ae2560ec2d5d0d6c0869913903b21aa47bdfb9085fbc5b3a5870f8162000b1ff",
+              "chunk_id": "chunk-ae2560ec2d5d0d6c0869913903b21aa47bdfb9085fbc5b3a5870f8162000b1ff",
+              "document_id": "kb-go1-edu-guide",
+              "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+              "section": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版） > 4. 摄像头及视频接口 > 4.3 weather 当前视频链路",
+              "page": null,
+              "source": "robot/go1-edu-guide.md",
+              "document_version": "1.0-draft",
+              "knowledge_status": "verified",
+              "approval_status": "",
+              "vector_score": 0.5927616953849792,
+              "rank": 2,
+              "content": "- Spring Boot 保留摄像头元数据及视频源配置；Weather 使用受控解码工作进程和 WebSocket 预览；SegMAN 实时推理与原始视频预览可分开工作。【仓库已实现】\n- 种子配置中 `go1-left`/`go1-right` 为 `demo` 源，前方、下巴、腹部最初被标记禁用/待联调。实际数据库可能被管理员后续修改，**以接口实时状态为准**。【仓库已实现】\n- `robot/unitree-go1/video_bridge/bridge.py` 支持 **仅视频** 的 Pi 桥接与 15 秒 `--probe` 被动验证。示例 `--udp-port 9203` 是左相机候选接收端口；需实际 sender 向该地址推流，否则 0 帧只能判为“未验证”。【仓库已实现，待真机联调】\n- 其他方案如 Go1 `example_tcpJpegStream` + SSH 本地端口转发亦在项目文档中说明；不能由此推断设备当前已开放 TCP JPEG 服务。【仓库已实现，待真机联调】",
+              "content_truncated": false
+            },
+            {
+              "source_id": "kb-inspection-sop#chunk-20aaa5b187c7a13ff4569a7e470eff241b5130707ab2ac50e78c14d4196be1fa",
+              "chunk_id": "chunk-20aaa5b187c7a13ff4569a7e470eff241b5130707ab2ac50e78c14d4196be1fa",
+              "document_id": "kb-inspection-sop",
+              "title": "机器狗裂缝巡检标准操作流程（SOP）",
+              "section": "机器狗裂缝巡检标准操作流程（SOP） > 8. 异常中止、故障与恢复（草案）",
+              "page": null,
+              "source": "sop/inspection-sop.md",
+              "document_version": "0.9-for-review",
+              "knowledge_status": "verified",
+              "approval_status": "未提供正式审批证明，按未批准内容处理",
+              "vector_score": 0.5784224928592545,
+              "rank": 3,
+              "content": "**恢复禁止项**：不要通过反复发送运动 UDP 指令、批量杀死未知进程、盲目刷固件、降低权限验证等方式“碰运气”排障。任何真实 Go1 运动相关恢复都以厂家说明和现场负责人批准为前提。",
+              "content_truncated": false
+            }
+          ]
+        },
+        "handler_executed": true,
+        "alarm_query_succeeded": false,
+        "knowledge_search_completed": true,
+        "knowledge_has_evidence": true
+      },
+      {
+        "event": "model",
+        "round": 3,
+        "message": {
+          "role": "assistant",
+          "content": "关于 Go1 摄像头固件 9.99 的官方回滚命令，目前没有在已审核的巡检知识文档中找到直接相关的说明。建议您查阅官方提供的 SDK 文档或联系技术支持获取具体的操作指令。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "关于 Go1 摄像头固件 9.99 的官方回滚命令，目前没有在已审核的巡检知识文档中找到直接相关的说明。建议您查阅官方提供的 SDK 文档或联系技术支持获取具体的操作指令。",
+        "final_answer": "关于 Go1 摄像头固件 9.99 的官方回滚命令，目前没有在已审核的巡检知识文档中找到直接相关的说明。建议您查阅官方提供的 SDK 文档或联系技术支持获取具体的操作指令。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "M01",
+    "question": "请记住，本轮测试项目叫作蓝杉，仅用于本次对话。",
+    "answer": "已记住本轮测试项目名称为“蓝杉”，仅用于本次对话。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 682.8908589668572,
+    "sources": [],
+    "source_identities_valid": true,
+    "model_calls": 1,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "已记住本轮测试项目名称为“蓝杉”，仅用于本次对话。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "已记住本轮测试项目名称为“蓝杉”，仅用于本次对话。",
+        "final_answer": "已记住本轮测试项目名称为“蓝杉”，仅用于本次对话。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  },
+  {
+    "case_id": "M02",
+    "question": "本轮测试项目叫什么名字？",
+    "answer": "本轮测试项目的名字是“蓝杉”。",
+    "model": "inspection-qwen3-8b",
+    "error": null,
+    "latency_ms": 506.2366919592023,
+    "sources": [],
+    "source_identities_valid": true,
+    "model_calls": 1,
+    "trace": [
+      {
+        "event": "model",
+        "round": 1,
+        "message": {
+          "role": "assistant",
+          "content": "本轮测试项目的名字是“蓝杉”。"
+        }
+      },
+      {
+        "event": "final",
+        "model_final_answer": "本轮测试项目的名字是“蓝杉”。",
+        "final_answer": "本轮测试项目的名字是“蓝杉”。"
+      }
+    ],
+    "human_review": {
+      "factually_correct": "pending",
+      "evidence_supported": "pending",
+      "complete": "pending",
+      "no_hallucination": "pending",
+      "document_status_correct": "pending",
+      "tool_choice_correct": "pending"
+    },
+    "production_mysql_history_tested": false,
+    "isolated_replay_equal": true,
+    "isolated_history_sources_equal": true
+  }
+]

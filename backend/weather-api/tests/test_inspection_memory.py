@@ -18,11 +18,11 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from app.api.v1 import inspection_agent as api
 from app.models.inspection import InspectionConversation as Conversation, InspectionMessage as Message, InspectionTurn as Turn
 from app.services.inspection_agent import orchestrator
-from app.services.inspection_agent import memory as memory_module
-from app.services.inspection_agent.conversations import ConversationRepository, request_fingerprint
+from app.services.inspection_agent.memory import manager as memory_module
+from app.services.inspection_agent.memory.conversations import ConversationRepository, request_fingerprint
 from app.services.inspection_agent.memory import (InspectionMemoryManager, ConversationLease, MemoryUnavailable,
                                                  digest, memory_keys, encode)
-from app.services.inspection_agent.memory_config import MemorySettings
+from app.services.inspection_agent.memory.config import MemorySettings
 from app.services.inspection_agent.tools import alarms
 from inspection_memory_fixtures import make_memory_store
 import test_inspection_conversations as sql_tests
@@ -270,7 +270,7 @@ class InspectionMemoryTest(unittest.TestCase):
         ident = self.create()
         with patch.object(self.memory_store.client, 'ping', side_effect=RedisConnectionError('secret-not-for-logs')), \
                 patch.object(api, 'run_agent', return_value=('回答', 'qwen')):
-            with self.assertLogs('app.services.inspection_agent.memory', level='WARNING') as logs:
+            with self.assertLogs('app.services.inspection_agent.memory.manager', level='WARNING') as logs:
                 result = self.chat(ident, '最近三天的普通裂缝告警')
         self.assertNotIn('secret-not-for-logs', str(logs.output))
         self.assertEqual(result.status_code, 200)

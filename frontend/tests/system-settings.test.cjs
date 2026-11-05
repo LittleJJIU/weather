@@ -23,6 +23,7 @@ const policy = () => ({ automatic: true, total_fps_limit: null, min_fps: 2, targ
   weight: 1, max_frame_age_seconds: 2, cameras: {} })
 axios.defaults.adapter = async config => {
   calls.push(config)
+  if (config.url === '/api/v1/auth/refresh') throw { config, response: { status: 401 } }
   if (config.url.startsWith('/api/v1/settings/scheduling') && failure) {
     const status = config.url.endsWith('/status') ? failure.status : failure.config
     if (status) throw { config, response: { status, data: { detail: 'test error' } } }
@@ -87,7 +88,7 @@ test('403 explains administrator access and stops polling without logging out', 
   assert.equal(redirects.length, 0)
 })
 
-test('401 expires the sent identity and does not continue status polling', async () => {
+test('401 with revoked refresh expires the sent identity and does not continue status polling', async () => {
   failure = { config: 401, status: 401 }
   state.currentTab = 'scheduling'; await settle()
   assert.match(state.schedulingError, /登录/)
