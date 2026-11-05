@@ -99,6 +99,16 @@
                     <div class="live-tag tag-sim">
                          <span class="blinking-dot purple"></span> 主视角
                     </div>
+                    <!-- 新增：数字孪生正式入口 -->
+                    <router-link
+                        to="/digital-twin"
+                        class="digital-twin-entry"
+                        title="进入数字孪生场景重建与轨迹分析"
+                    >
+                        <span>◈</span>
+                        <span>数字孪生</span>
+                        <span>↗</span>
+                    </router-link>
                 </div>
                 <div v-if="!simResult.main" class="sim-placeholder">
                     <div v-if="isSimulating" class="hex-loader"></div>
@@ -1008,4 +1018,40 @@ onUnmounted(() => {
     width: 100%; height: 2px; background: linear-gradient(90deg, transparent, #0ea5e9, transparent);
     position: absolute; top: 0; animation: scan 3s infinite linear; opacity: 0.3;
 }
+
+/* 数字孪生入口按钮 */
+.block-sim-main .box-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.digital-twin-entry {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-left: auto;
+    padding: 5px 12px;
+
+    color: #7dd3fc;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+
+    background: rgba(0, 80, 150, 0.35);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    border-radius: 4px;
+
+    transition: all 0.2s ease;
+}
+
+.digital-twin-entry:hover {
+    color: #ffffff;
+    background: rgba(0, 130, 220, 0.45);
+    border-color: #67e8f9;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+}
+
 </style>
