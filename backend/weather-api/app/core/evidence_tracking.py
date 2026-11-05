@@ -115,7 +115,7 @@ def target_guidance(manifest, metadata, *, event_id=None, scene_event=False):
         result["frames"].append({"frameIndex": index, "timestampSeconds": round(index / fps, 6), "bbox": box, "state": state})
     result["available"] = continuous > 0 or used_fallback
     result["mode"] = "tracked" if continuous else "trigger_only" if used_fallback else "unavailable"
-    result["note"] = {"tracked": "T1仅指示待核对车辆；无可靠定位的帧不保留旧框，目标身份仍需核对。",
+    result["note"] = {"tracked": "黄色框用于提示待核对车辆；缺框不代表车辆消失，可结合外观、位置和运动继续辨认。",
                       "trigger_only": "仅有触发时刻定位，缺少逐帧跟踪；提示框仅在该帧显示，不推测前后轨迹。",
                       "unavailable": "此录像没有可用的逐帧目标定位数据。"}[result["mode"]]
     return result

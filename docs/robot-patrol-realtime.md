@@ -236,7 +236,7 @@ A：无机器狗 / 无 GPU：
 cd frontend
 npm run build
 cd ../backend/weather-api
-python -m pip install -r requirements-test.txt
+python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 cd ../inspection-api
 ./mvnw -pl inspection-main -am package
@@ -362,7 +362,7 @@ Nano 1 下巴与 Nano 3 腹部默认仍禁用。Windows 本机接入 Go1 画面�
 - `backend/weather-api/app/robot_video/api.py`
 - `backend/weather-api/app/robot_video/capture.py`
 - `backend/weather-api/app/robot_video/manager.py`
-- `backend/weather-api/requirements-test.txt`
+- `backend/weather-api/requirements.txt`（现统一包含测试依赖）
 - `backend/weather-api/tests/test_robot_video.py`
 - `backend/weather-api/tools/robot_video_smoke.py`
 - `backend/inspection-api/inspection-main/src/main/java/com/swjtu/inspection/patrol/PatrolModels.java`

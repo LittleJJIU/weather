@@ -68,7 +68,7 @@ beforeEach(() => {
   chatHandler = successful
   uploadHandler = config => response(config, { id: 'a'.repeat(32), name: decodeURIComponent(config.headers['X-Attachment-Name']),
     kind: 'video', size: 20, source: 'upload' })
-  reviewHandler = config => response(config, { prompt: '请复核事件 #7，引用可见证据和时间点。',
+  reviewHandler = config => response(config, { prompt: '请复核事件 #7，请聚焦黄色框提示的车辆，引用可见证据和时间点。',
     attachment: { id: 'event-7', name: '事件7证据.mp4', kind: 'video', size: 200, source: 'event', eventId: 7 } })
   inspectionHandler = (config, body) => response(config, { ...successful(config, body).data,
     message: '已完成巡检问答', model: 'inspection-qwen3-8b' })
@@ -315,11 +315,13 @@ test('event review prepares a separate editable draft and sends no model request
   assert.equal(store.currentConversation.messages.length, 0)
   assert.equal(store.draftAttachments[0].id, 'event-7')
   assert.match(store.draft, /复核事件/)
+  assert.match(store.draft, /请聚焦黄色框/)
   assert.equal(calls.filter(c => c.url.endsWith('/chat')).length, 0)
   store.setDraft('我修改后的复核问题')
   await store.sendMessage()
   const body = JSON.parse(calls.find(c => c.url === '/api/v1/agent/chat').data)
   assert.equal(body.message, '我修改后的复核问题')
+  assert.ok(!body.message.includes('T1'), 'Editing the visible question must not silently restore target instructions')
   assert.deepEqual(body.attachmentIds, ['event-7'])
   assert.equal(calls.find(c => c.url === '/api/v1/agent/chat').timeout, 610000)
   assert.ok(!JSON.stringify(body).includes('video_path'))

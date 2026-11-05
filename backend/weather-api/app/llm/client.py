@@ -1,5 +1,6 @@
 """No SDK dependency, no proxy inheritance, no redirects or automatic retries."""
 import json
+import logging
 import re
 import time
 
@@ -9,6 +10,11 @@ from urllib3.exceptions import ReadTimeoutError
 from .errors import AgentError
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+audit = logging.getLogger("traffic.agent.llm")
+
+
+def _token_count(value):
+    return value if type(value) is int and 0 <= value <= 1_000_000 else None
 
 
 def final_answer_text(message):
@@ -36,6 +42,8 @@ class LLMClient:
             raise AgentError("timeout", "大模型请求超时，请稍后重试。", 504)
         payload = {"model": self.config.model, "messages": messages,
                    "max_tokens": self.config.max_tokens, "stream": False}
+        if self.config.thinking_token_budget:
+            payload["thinking_token_budget"] = self.config.thinking_token_budget
         if tools:
             payload.update(tools=tools, tool_choice="auto")
         if media_options:
@@ -65,13 +73,27 @@ class LLMClient:
             message = choice["message"]
             if not isinstance(message, dict) or message.get("role") != "assistant":
                 raise ValueError("message")
+            usage = data.get("usage")
+            usage = usage if isinstance(usage, dict) else {}
+            details = usage.get("completion_tokens_details")
+            details = details if isinstance(details, dict) else {}
+            finish = choice.get("finish_reason")
+            finish = finish if finish in {"stop", "length", "tool_calls", "content_filter"} else "other"
+            audit.info("llm_result finish=%s prompt_tokens=%s completion_tokens=%s reasoning_tokens=%s final_chars=%s max_tokens=%s thinking_budget=%s",
+                       finish, _token_count(usage.get("prompt_tokens")), _token_count(usage.get("completion_tokens")),
+                       _token_count(details.get("reasoning_tokens")), len(final_answer_text(message)),
+                       self.config.max_tokens, self.config.thinking_token_budget)
             # Never expose reasoning_content, gateway metadata or raw errors.
             if choice.get("finish_reason") == "length":
                 if message.get("tool_calls") or "<tool_call>" in (message.get("content") or ""):
                     raise AgentError("output_limit", "本轮工具请求被截断，未执行该请求，请重试或联系管理员调整输出预算。")
                 content = final_answer_text(message)
                 if not content:
-                    raise AgentError("output_limit", "模型思考耗尽了输出预算，尚未生成最终回答，请重试或联系管理员提高 Token 上限。")
+                    prompt_tokens = _token_count(usage.get("prompt_tokens"))
+                    generated_tokens = _token_count(usage.get("completion_tokens"))
+                    if prompt_tokens is not None and generated_tokens is not None and generated_tokens < self.config.max_tokens:
+                        raise AgentError("output_limit", f"本次输入占用{prompt_tokens} Token，实际输出{generated_tokens} Token，低于配置预算{self.config.max_tokens}，仍无最终回答；请检查上游上下文及输出限制。")
+                    raise AgentError("output_limit", "模型输出达到Token上限，但尚无最终回答，请检查思考预算与总输出预算设置。")
                 # Keep useful final text, but explicitly mark it incomplete.
                 # This is not a retry and never executes partial tool arguments.
                 message = {**message, "content": content, "_truncated": True}

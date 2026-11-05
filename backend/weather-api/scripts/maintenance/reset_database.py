@@ -5,9 +5,7 @@ from pathlib import Path
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND_ROOT))
 
-from sqlalchemy import create_engine, MetaData
-from sqlalchemy.orm import sessionmaker
-from app.core.database import SessionLocal, engine
+from app.core.database import SessionLocal
 from app.models.models import Event, TrafficStats
 
 def reset_db_events():
