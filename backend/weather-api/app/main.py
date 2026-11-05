@@ -46,7 +46,7 @@ from app.robot_video.manager import manager as robot_video_manager
 from app.core.redis_subscriber import start_redis_subscriber
 
 # Auth dependencies
-from app.api.v1 import auth, inspection_agent, agent
+from app.api.v1 import auth, inspection_agent, inspection_knowledge_admin, agent
 from app.models import models
 from app.core.security import get_password_hash
 from app.core.redis_subscriber import start_redis_subscriber
@@ -121,6 +121,7 @@ app.include_router(events.router, prefix="/api/v1/events")
 app.include_router(simulation.router, prefix="/api/v1")
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(inspection_agent.router, prefix="/api/v1")
+app.include_router(inspection_knowledge_admin.router, prefix="/api/v1")
 app.include_router(agent.router, prefix="/api/v1/agent", tags=["agent"])
 app.include_router(stats.router, prefix="/api/v1/stats", tags=["stats"])
 app.include_router(detect.router, prefix="/api/v1", tags=["detect"])

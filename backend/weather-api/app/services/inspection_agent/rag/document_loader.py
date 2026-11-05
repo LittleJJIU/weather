@@ -58,7 +58,7 @@ class DocumentLoader:
         self.allowed_roots = roots
         self.max_bytes = int(max_bytes)
 
-    def load(self, path) -> LoadedDocument:
+    def load(self, path, metadata_defaults=None) -> LoadedDocument:
         resolved, root = self._controlled_path(path)
         suffix = resolved.suffix.lower()
         if suffix not in self.SUPPORTED_SUFFIXES:
@@ -85,6 +85,13 @@ class DocumentLoader:
             else:
                 title = str(metadata.get("title") or resolved.stem)
                 raw_sections = [("", None, text.strip())]
+
+        if metadata_defaults:
+            if not isinstance(metadata_defaults, Mapping):
+                raise DocumentLoadError("文档默认元数据必须是键值对象。")
+            metadata = dict(metadata)
+            for key, value in metadata_defaults.items():
+                metadata.setdefault(key, value)
 
         document_id = self._document_id(metadata, source)
         doc_type = self._doc_type(metadata, source)

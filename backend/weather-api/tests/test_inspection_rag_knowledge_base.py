@@ -57,6 +57,22 @@ class FailOnceCollection:
         return getattr(self.wrapped, name)
 
 
+class FailDeleteOnceCollection:
+    """Delete rows, fail once, then permit KnowledgeBase snapshot restore."""
+    def __init__(self, wrapped):
+        self.wrapped = wrapped
+        self.failed = False
+
+    def delete(self, **kwargs):
+        self.wrapped.delete(**kwargs)
+        if not self.failed:
+            self.failed = True
+            raise RuntimeError("synthetic partial delete failure")
+
+    def __getattr__(self, name):
+        return getattr(self.wrapped, name)
+
+
 class KnowledgeBaseTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="inspection-rag-kb-")
@@ -147,6 +163,14 @@ review_status: "待技术负责人审核"
         self.assertEqual(self.kb.delete_document("doc-first"), 1)
         self.assertEqual(self.kb.get_chunks("doc-first"), [])
         self.assertTrue(self.kb.get_chunks("doc-second"))
+
+    def test_partial_delete_failure_restores_target_document(self):
+        path = self.write_document("delete-restore.md", "1", "保留资料。" * 20, "doc-restore")
+        created = self.kb.import_file(path)
+        self.kb._collection = FailDeleteOnceCollection(self.kb._collection)
+        with self.assertRaises(KnowledgeBaseUnavailable):
+            self.kb.delete_document("doc-restore")
+        self.assertEqual(len(self.kb.get_chunks("doc-restore")), created.chunk_count)
 
     def test_restart_reads_persistent_index_and_explicit_rebuild(self):
         path = self.write_document("restart.md", "1", "持久化资料。" * 30, "doc-restart")

@@ -211,15 +211,15 @@ class KnowledgeBase:
         path = Path(value).expanduser() if value else Path(default)
         return (path if path.is_absolute() else base / path).resolve()
 
-    def prepare(self, path) -> PreparedKnowledgeDocument:
-        document = self.loader.load(path)
+    def prepare(self, path, metadata_defaults=None) -> PreparedKnowledgeDocument:
+        document = self.loader.load(path, metadata_defaults=metadata_defaults)
         chunks = tuple(self.chunker.chunk(document))
         if not chunks:
             raise KnowledgeBaseError("文档没有生成可导入的 Chunk。")
         return PreparedKnowledgeDocument(document, chunks)
 
-    def prepare_for_import(self, path) -> PreparedKnowledgeDocument:
-        prepared = self.prepare(path)
+    def prepare_for_import(self, path, metadata_defaults=None) -> PreparedKnowledgeDocument:
+        prepared = self.prepare(path, metadata_defaults=metadata_defaults)
         if not prepared.document.import_allowed:
             raise DocumentNotApproved("文档未经 verified + allow_import 明确批准，不能进入正式知识库。")
         return prepared
@@ -332,9 +332,9 @@ class KnowledgeBase:
         except Exception as exc:
             raise KnowledgeEmbeddingUnavailable("本地中文 Embedding 模型不可用。") from exc
 
-    def import_file(self, path, force=False, expected_version=None):
+    def import_file(self, path, force=False, expected_version=None, metadata_defaults=None):
         return self.import_prepared(
-            self.prepare_for_import(path), force=force,
+            self.prepare_for_import(path, metadata_defaults=metadata_defaults), force=force,
             expected_version=expected_version)
 
     def import_prepared(self, prepared, force=False, expected_version=None):
@@ -430,6 +430,11 @@ class KnowledgeBase:
             try:
                 collection.delete(where=self._where_document(document_id))
             except Exception as exc:
+                try:
+                    self._restore(document_id, snapshot)
+                except Exception as rollback_error:
+                    raise KnowledgeBaseUnavailable(
+                        "删除知识文档及旧版恢复均失败，需要检查该文档索引。") from rollback_error
                 raise KnowledgeBaseUnavailable("删除知识文档失败。") from exc
             return len(snapshot["ids"])
 
@@ -461,6 +466,8 @@ class KnowledgeBase:
                 "source": chunk["source"],
                 "document_version": chunk["document_version"],
                 "knowledge_status": chunk["knowledge_status"],
+                "approval_status": chunk.get("approval_status", ""),
+                "original_filename": chunk.get("original_filename", ""),
                 "chunk_count": 0,
             })
             if current["document_version"] != chunk["document_version"]:
