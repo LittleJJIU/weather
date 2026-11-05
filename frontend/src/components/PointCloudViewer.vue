@@ -55,6 +55,7 @@ const props = defineProps<{
   boxesUrl: string;
   nextPointcloudUrl?: string;
   nextBoxesUrl?: string;
+  viewMode?: '3d' | 'bev';
 }>();
 
 const emit = defineEmits<{
@@ -106,6 +107,14 @@ let scene: THREE.Scene | null = null;
 let camera: THREE.PerspectiveCamera | null = null;
 let renderer: THREE.WebGLRenderer | null = null;
 let controls: OrbitControls | null = null;
+let bevCamera: THREE.OrthographicCamera | null = null;
+
+let activeView: '3d' | 'bev' = '3d';
+let bevHalfHeight = 150;
+let bevConfigured = false;
+
+const view3dTarget = new THREE.Vector3();
+const bevTarget = new THREE.Vector3();
 
 let currentCloud: THREE.Points | null = null;
 let currentBoxes: THREE.Group | null = null;
@@ -459,6 +468,114 @@ function preloadNextFrame() {
 // Three.js 场景初始化
 // ============================================
 
+function createControls(
+  selectedCamera:
+    THREE.PerspectiveCamera | THREE.OrthographicCamera
+): OrbitControls {
+  if (!renderer) {
+    throw new Error('Three.js Renderer 尚未初始化');
+  }
+
+  const instance = new OrbitControls(
+    selectedCamera,
+    renderer.domElement
+  );
+
+  instance.enableDamping = true;
+  instance.enablePan = true;
+  instance.enableZoom = true;
+  instance.enableRotate = activeView === '3d';
+
+  instance.mouseButtons = {
+    LEFT: THREE.MOUSE.ROTATE,
+    MIDDLE: THREE.MOUSE.PAN,
+    RIGHT: null
+  };
+
+  instance.target.copy(
+    activeView === 'bev'
+      ? bevTarget
+      : view3dTarget
+  );
+
+  instance.update();
+  return instance;
+}
+
+function configureBevCamera(
+  geometry: THREE.BufferGeometry
+) {
+  if (!bevCamera || !containerRef.value) return;
+
+  geometry.computeBoundingBox();
+
+  const bounds = geometry.boundingBox;
+  if (!bounds) return;
+
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
+
+  bounds.getCenter(center);
+  bounds.getSize(size);
+
+  const aspect = Math.max(
+    containerRef.value.clientWidth /
+      Math.max(containerRef.value.clientHeight, 1),
+    0.1
+  );
+
+  bevHalfHeight = Math.max(
+    40,
+    size.y * 0.65,
+    (size.x * 0.65) / aspect
+  );
+
+  bevTarget.copy(center);
+
+  bevCamera.up.set(0, 1, 0);
+  bevCamera.position.set(
+    center.x,
+    center.y,
+    center.z + 500
+  );
+
+  bevCamera.lookAt(center);
+  bevConfigured = true;
+
+  resize();
+}
+
+function switchViewMode() {
+  if (!camera || !bevCamera || !renderer) return;
+
+  const nextMode =
+    props.viewMode === 'bev' ? 'bev' : '3d';
+
+  if (activeView === nextMode) return;
+
+  // 保存当前模式的平移中心
+  if (controls) {
+    if (activeView === '3d') {
+      view3dTarget.copy(controls.target);
+    } else {
+      bevTarget.copy(controls.target);
+    }
+
+    controls.dispose();
+  }
+
+  activeView = nextMode;
+
+  // 还没有读入第一帧时保持默认 BEV 位置
+  if (nextMode === 'bev' && !bevConfigured) {
+    bevTarget.set(0, 0, 0);
+  }
+
+  controls = createControls(
+    nextMode === 'bev' ? bevCamera : camera
+  );
+}
+
 function preventContextMenu(
   event: MouseEvent
 ) {
@@ -485,11 +602,17 @@ function resize() {
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
 
-  renderer.setSize(
-    width,
-    height,
-    false
-  );
+  if (bevCamera) {
+    const aspect = width / height;
+
+    bevCamera.left = -bevHalfHeight * aspect;
+    bevCamera.right = bevHalfHeight * aspect;
+    bevCamera.top = bevHalfHeight;
+    bevCamera.bottom = -bevHalfHeight;
+    bevCamera.updateProjectionMatrix();
+  }
+
+  renderer.setSize(width, height, false);
 }
 
 function animate() {
@@ -505,7 +628,12 @@ function animate() {
 
   try {
     controls.update();
-    renderer.render(scene, camera);
+    renderer.render(
+      scene,
+      activeView === 'bev' && bevCamera
+        ? bevCamera
+        : camera
+    );
 
     animationId =
       requestAnimationFrame(animate);
@@ -544,6 +672,14 @@ function initializeScene() {
     120
   );
 
+  bevCamera = new THREE.OrthographicCamera(
+    -150, 150, 150, -150, 0.1, 5000
+  );
+
+  bevCamera.up.set(0, 1, 0);
+  bevCamera.position.set(0, 0, 500);
+  bevCamera.lookAt(0, 0, 0);
+
   renderer = new THREE.WebGLRenderer({
     antialias: true
   });
@@ -568,19 +704,8 @@ function initializeScene() {
     renderer.domElement
   );
 
-  controls = new OrbitControls(
-    camera,
-    renderer.domElement
-  );
-
-  controls.enableDamping = true;
-
-  // 左键旋转，中键平移
-  controls.mouseButtons = {
-    LEFT: THREE.MOUSE.ROTATE,
-    MIDDLE: THREE.MOUSE.PAN,
-    RIGHT: null
-  };
+  activeView = '3d';
+  controls = createControls(camera);
 
   renderer.domElement.addEventListener(
     'contextmenu',
@@ -732,6 +857,13 @@ function setInitialView(
   camera.updateProjectionMatrix();
   camera.lookAt(center);
 
+  view3dTarget.copy(center);
+  configureBevCamera(geometry);
+
+  if (activeView === '3d') {
+    controls.target.copy(center);
+  }
+
   controls.update();
 }
 
@@ -870,6 +1002,11 @@ watch(
   }
 );
 
+watch(
+  () => props.viewMode,
+  () => switchViewMode()
+);
+
 onBeforeUnmount(() => {
   disposed = true;
   requestId++;
@@ -905,6 +1042,7 @@ onBeforeUnmount(() => {
 
   scene = null;
   camera = null;
+  bevCamera = null;
   renderer = null;
   controls = null;
   currentBoxes = null;

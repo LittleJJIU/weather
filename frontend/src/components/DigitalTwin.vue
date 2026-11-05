@@ -78,14 +78,26 @@
           </div>
 
           <div class="view-options">
-            <span class="view-label active">3D</span>
-            <span class="view-label disabled">BEV</span>
+            <button
+              type="button"
+              class="view-label"
+              :class="{ active: viewMode === '3d' }"
+              @click="viewMode = '3d'"
+            >3D</button>
+
+            <button
+              type="button"
+              class="view-label"
+              :class="{ active: viewMode === 'bev' }"
+              @click="viewMode = 'bev'"
+            >BEV</button>
           </div>
         </div>
 
         <div class="scene-viewport">
           <PointCloudViewer
             v-if="currentFrame"
+            :view-mode="viewMode"
             :pointcloud-url="
               assetUrl(currentFrame.pointcloud)
             "
@@ -324,6 +336,7 @@ const cameras: Array<{
 const frames = ref<FrameMeta[]>([]);
 const frameIndex = ref(0);
 const playing = ref(false);
+const viewMode = ref<'3d' | 'bev'>('3d');
 const loadError = ref('');
 
 const cameraErrors = ref<
@@ -1081,5 +1094,18 @@ onBeforeUnmount(() => {
     padding: 6px 8px;
     font-size: 11px;
   }
+}
+.view-options .view-label {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.view-options .view-label:hover {
+  border-color: #38bdf8;
+}
+
+.view-options .view-label.active {
+  background: #0b3b68;
+  color: #67e8f9;
 }
 </style>
