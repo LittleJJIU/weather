@@ -14,7 +14,7 @@
     </header>
 
     <main class="twin-layout">
-      <!-- 左侧五路 RGB 相机 -->
+      <!-- 五路 RGB 相机 -->
       <section class="panel camera-panel">
         <div class="panel-header">
           <span class="panel-dot"></span>
@@ -36,10 +36,7 @@
 
             <div class="camera-content">
               <img
-                v-if="
-                  currentFrame &&
-                  !cameraErrors[cam.key]
-                "
+                v-if="currentFrame && !cameraErrors[cam.key]"
                 class="camera-image"
                 :src="getCameraUrl(cam.key)"
                 :alt="cam.label"
@@ -69,7 +66,7 @@
         </div>
       </section>
 
-      <!-- 中间三维场景 -->
+      <!-- 三维场景 -->
       <section class="panel scene-panel">
         <div class="panel-header scene-header">
           <div class="scene-title">
@@ -83,27 +80,26 @@
               class="view-label"
               :class="{ active: viewMode === '3d' }"
               @click="viewMode = '3d'"
-            >3D</button>
+            >
+              3D
+            </button>
 
             <button
               type="button"
               class="view-label"
               :class="{ active: viewMode === 'bev' }"
               @click="viewMode = 'bev'"
-            >BEV</button>
+            >
+              BEV
+            </button>
           </div>
         </div>
 
         <div class="scene-viewport">
           <PointCloudViewer
             v-if="currentFrame"
-            :view-mode="viewMode"
-            :pointcloud-url="
-              assetUrl(currentFrame.pointcloud)
-            "
-            :boxes-url="
-              assetUrl(currentFrame.boxes)
-            "
+            :pointcloud-url="assetUrl(currentFrame.pointcloud)"
+            :boxes-url="assetUrl(currentFrame.boxes)"
             :next-pointcloud-url="
               nextFrame
                 ? assetUrl(nextFrame.pointcloud)
@@ -114,13 +110,18 @@
                 ? assetUrl(nextFrame.boxes)
                 : undefined
             "
+            :frame-index="frameIndex"
+            :view-mode="viewMode"
+            :show-tracks="showTracks"
+            :selected-track-id="selectedTrackId"
+            :focus-request-id="focusRequestId"
+            tracks-url="/twin-data/replay/tracks.json"
             @frame-ready="onPointCloudReady"
+            @tracks-loaded="onTracksLoaded"
+            @focus-result="onFocusResult"
           />
 
-          <div
-            v-else
-            class="scene-placeholder"
-          >
+          <div v-else class="scene-placeholder">
             {{ loadError || '正在连接场景数据...' }}
           </div>
 
@@ -128,9 +129,89 @@
             <span class="scene-badge-dot"></span>
             LiDAR + 3D GT
           </div>
+
+          <!-- 新增：目标轨迹控制面板 -->
+          <div class="track-panel">
+            <div class="track-panel-title">
+              <span>动态目标与运动轨迹</span>
+              <span class="track-count">
+                {{ trackRecords.length }} TRACKS
+              </span>
+            </div>
+
+            <div class="track-panel-controls">
+              <label class="track-checkbox">
+                <input
+                  v-model="showTracks"
+                  type="checkbox"
+                />
+                <span>显示轨迹</span>
+              </label>
+
+              <select
+                v-model="selectedTrackId"
+                class="track-select"
+                aria-label="选择目标轨迹"
+              >
+                <option value="">选择目标</option>
+
+                <option
+                  v-for="track in trackRecords"
+                  :key="track.track_id"
+                  :value="track.track_id"
+                >
+                  {{ trackLabel(track) }}
+                </option>
+              </select>
+
+              <button
+                class="focus-button"
+                type="button"
+                :disabled="!canFocus"
+                @click="focusSelectedTrack"
+              >
+                聚焦
+              </button>
+            </div>
+
+            <div
+              v-if="selectedTrack"
+              class="track-detail"
+            >
+              <div>
+                <span class="detail-label">目标：</span>
+                {{ selectedTrack.category }}
+                · {{ shortId(selectedTrack.track_id) }}
+              </div>
+
+              <div>
+                <span class="detail-label">位置：</span>
+                <template v-if="selectedPosition">
+                  ({{ formatCoord(selectedPosition.center[0]) }},
+                  {{ formatCoord(selectedPosition.center[1]) }},
+                  {{ formatCoord(selectedPosition.center[2]) }}) m
+                </template>
+                <template v-else>
+                  当前帧无该目标
+                </template>
+              </div>
+
+              <div>
+                <span class="detail-label">轨迹：</span>
+                {{ selectedTrack.points.length }} 个位置点
+              </div>
+            </div>
+
+            <div
+              v-if="focusMessage"
+              class="focus-message"
+            >
+              {{ focusMessage }}
+            </div>
+          </div>
         </div>
 
-        <!-- 回放控制 -->
+        <!-- 时间轴 -->
         <div class="timeline">
           <button
             class="timeline-button"
@@ -182,7 +263,7 @@
         </div>
       </section>
 
-      <!-- 右侧场景信息 -->
+      <!-- 场景信息 -->
       <aside class="panel info-panel">
         <div class="panel-header">
           <span class="panel-dot"></span>
@@ -208,6 +289,13 @@
           <div class="info-item">
             <span class="info-name">运行模式</span>
             <span class="info-value">离线回放</span>
+          </div>
+
+          <div class="info-item">
+            <span class="info-name">观察视角</span>
+            <span class="info-value">
+              {{ viewMode === 'bev' ? 'BEV 俯视' : '3D 三维' }}
+            </span>
           </div>
 
           <div class="info-item">
@@ -238,6 +326,23 @@
             <span class="info-name">GT 目标数</span>
             <span class="info-value">
               {{ currentFrame?.object_count ?? '--' }}
+            </span>
+          </div>
+
+          <div class="info-item">
+            <span class="info-name">目标轨迹数</span>
+            <span class="info-value">
+              {{ trackRecords.length || '--' }}
+            </span>
+          </div>
+
+          <div class="info-item">
+            <span class="info-name">轨迹状态</span>
+            <span
+              class="info-value"
+              :class="showTracks ? 'status-success' : ''"
+            >
+              {{ showTracks ? '已开启' : '已关闭' }}
             </span>
           </div>
 
@@ -294,9 +399,10 @@
 <script setup lang="ts">
 import {
   computed,
-  onMounted,
   onBeforeUnmount,
-  ref
+  onMounted,
+  ref,
+  watch
 } from 'vue';
 
 import PointCloudViewer from './PointCloudViewer.vue';
@@ -307,6 +413,8 @@ type CameraKey =
   | 'south1'
   | 'south2'
   | 'vehicle';
+
+type Vec3 = [number, number, number];
 
 interface FrameMeta {
   index: number;
@@ -320,6 +428,19 @@ interface FrameMeta {
   object_count: number;
   gt_image?: string;
   cameras: Record<CameraKey, string>;
+}
+
+interface TrackPoint {
+  frame: number;
+  timestamp: number;
+  center: Vec3;
+}
+
+interface TrackRecord {
+  track_id: string;
+  category: string;
+  frame_count: number;
+  points: TrackPoint[];
 }
 
 const cameras: Array<{
@@ -336,8 +457,16 @@ const cameras: Array<{
 const frames = ref<FrameMeta[]>([]);
 const frameIndex = ref(0);
 const playing = ref(false);
-const viewMode = ref<'3d' | 'bev'>('3d');
 const loadError = ref('');
+
+const viewMode = ref<'3d' | 'bev'>('3d');
+
+// 轨迹相关状态
+const showTracks = ref(false);
+const trackRecords = ref<TrackRecord[]>([]);
+const selectedTrackId = ref('');
+const focusRequestId = ref(0);
+const focusMessage = ref('');
 
 const cameraErrors = ref<
   Partial<Record<CameraKey, boolean>>
@@ -355,6 +484,27 @@ const nextFrame = computed<FrameMeta | null>(
   () => frames.value[frameIndex.value + 1] ?? null
 );
 
+const selectedTrack = computed(
+  () =>
+    trackRecords.value.find(
+      track => track.track_id === selectedTrackId.value
+    ) ?? null
+);
+
+const selectedPosition = computed(
+  () =>
+    selectedTrack.value?.points.find(
+      point => point.frame === frameIndex.value
+    ) ?? null
+);
+
+const canFocus = computed(
+  () =>
+    !!currentFrame.value &&
+    !!selectedTrackId.value &&
+    !!selectedPosition.value
+);
+
 const imageTimeDelta = computed(() => {
   if (!currentFrame.value) return '--';
 
@@ -366,30 +516,22 @@ const imageTimeDelta = computed(() => {
   ).toFixed(1);
 });
 
-// 演示播放间隔，非真实采集帧率
 const PLAY_INTERVAL_MS = 1000;
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let manifestController: AbortController | null = null;
 let disposed = false;
 
-// 当前已成功显示的三维数据 URL
 const readyPointcloudUrl = ref('');
-
-// 预加载过的相机图片
 const imageCache = new Set<string>();
 
 function assetUrl(path: string): string {
-  const normalized = path
-    .replace(/^\.\//, '')
-    .replace(/^\/+/, '');
-
-  return '/twin-data/' + normalized;
+  return '/twin-data/' +
+    path.replace(/^\.\//, '').replace(/^\/+/, '');
 }
 
 function getCameraUrl(key: CameraKey): string {
   const path = currentFrame.value?.cameras?.[key];
-
   return path ? assetUrl(path) : '';
 }
 
@@ -400,7 +542,68 @@ function onCameraError(key: CameraKey) {
   };
 }
 
-// 预加载五路相机图片，不改变当前画面
+function onTracksLoaded(records: TrackRecord[]) {
+  trackRecords.value = [...records].sort((a, b) =>
+    a.category.localeCompare(b.category) ||
+    a.track_id.localeCompare(b.track_id)
+  );
+
+  // 默认选择第一条轨迹
+  if (
+    !selectedTrackId.value &&
+    trackRecords.value.length
+  ) {
+    selectedTrackId.value =
+      trackRecords.value[0].track_id;
+  }
+}
+
+function shortId(id: string): string {
+  return id.slice(0, 12);
+}
+
+function trackLabel(track: TrackRecord): string {
+  return (
+    `${track.category} · ` +
+    `${shortId(track.track_id)} ` +
+    `(${track.frame_count}帧)`
+  );
+}
+
+function formatCoord(value: number): string {
+  return value.toFixed(2);
+}
+
+function focusSelectedTrack() {
+  if (!canFocus.value) {
+    focusMessage.value = '该目标在当前帧没有位置数据';
+    return;
+  }
+
+  // 每次点击递增，允许连续聚焦同一个目标
+  focusRequestId.value++;
+  focusMessage.value = '';
+}
+
+function onFocusResult(
+  success: boolean,
+  message: string
+) {
+  focusMessage.value = message;
+
+  if (!success) {
+    console.warn('[DigitalTwin] 聚焦失败:', message);
+  }
+}
+
+// 切换目标或时间轴时清除旧提示
+watch(
+  [selectedTrackId, frameIndex],
+  () => {
+    focusMessage.value = '';
+  }
+);
+
 function preloadImages(frame: FrameMeta | null) {
   if (!frame) return;
 
@@ -435,11 +638,12 @@ function pause() {
   clearPlayTimer();
 }
 
-// 当前三维帧已加载完成后，才安排下一帧
 function scheduleNextFrame() {
   clearPlayTimer();
 
-  if (!playing.value || !currentFrame.value) return;
+  if (!playing.value || !currentFrame.value) {
+    return;
+  }
 
   const expectedUrl = assetUrl(
     currentFrame.value.pointcloud
@@ -477,14 +681,9 @@ function setFrame(index: number) {
 
   frameIndex.value = next;
   cameraErrors.value = {};
-
-  // 必须等待对应点云加载完成
   readyPointcloudUrl.value = '';
 
-  // 后续帧的五路相机提前读取
-  preloadImages(
-    frames.value[next + 1] ?? null
-  );
+  preloadImages(frames.value[next + 1] ?? null);
 }
 
 function previousFrame() {
@@ -504,7 +703,6 @@ function onTimelineInput(event: Event) {
   setFrame(Number(target.value));
 }
 
-// 子组件完成点云与 GT 加载后触发
 function onPointCloudReady(url: string) {
   if (!currentFrame.value) return;
 
@@ -515,8 +713,6 @@ function onPointCloudReady(url: string) {
   }
 
   readyPointcloudUrl.value = url;
-
-  // 继续播放之前先确认对应帧已加载
   scheduleNextFrame();
 }
 
@@ -536,8 +732,9 @@ function togglePlay() {
   scheduleNextFrame();
 }
 
-// 读取回放数据清单
 async function loadManifest() {
+  loadError.value = '';
+
   manifestController = new AbortController();
 
   try {
@@ -570,8 +767,7 @@ async function loadManifest() {
       typeof item.object_count === 'number' &&
       item.cameras &&
       cameras.every(
-        cam =>
-          typeof item.cameras[cam.key] === 'string'
+        cam => typeof item.cameras[cam.key] === 'string'
       )
     );
 
@@ -586,11 +782,6 @@ async function loadManifest() {
 
     preloadImages(frames.value[0]);
     preloadImages(frames.value[1] ?? null);
-
-    console.info(
-      '[DigitalTwin] 帧数:',
-      frames.value.length
-    );
   } catch (error) {
     if (disposed) return;
 
@@ -604,7 +795,7 @@ async function loadManifest() {
     loadError.value =
       error instanceof Error
         ? error.message
-        : '数据加载失败';
+        : '场景数据加载失败';
 
     console.error('[DigitalTwin]', error);
   }
@@ -866,9 +1057,12 @@ onBeforeUnmount(() => {
 
 .view-label {
   padding: 3px 10px;
+  background: transparent;
   border: 1px solid #1d4f81;
   color: #64748b;
+  font-family: inherit;
   font-size: 11px;
+  cursor: pointer;
 }
 
 .view-label.active {
@@ -877,8 +1071,8 @@ onBeforeUnmount(() => {
   border-color: #38bdf8;
 }
 
-.view-label.disabled {
-  opacity: 0.65;
+.view-label:hover {
+  border-color: #38bdf8;
 }
 
 .scene-viewport {
@@ -932,6 +1126,132 @@ onBeforeUnmount(() => {
   border-radius: 50%;
 }
 
+/* 新增：轨迹聚焦面板 */
+.track-panel {
+  position: absolute;
+  top: 42px;
+  right: 12px;
+  z-index: 5;
+
+  width: 300px;
+  max-width: calc(100% - 24px);
+
+  box-sizing: border-box;
+  padding: 10px;
+
+  background: rgba(5, 22, 49, 0.94);
+  border: 1px solid #265d8c;
+  border-radius: 5px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+}
+
+.track-panel-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 9px;
+  color: #7dd3fc;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.track-count {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.track-panel-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: #cbd5e1;
+  font-size: 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.track-checkbox input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: #38bdf8;
+}
+
+.track-select {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  color: #e0f2fe;
+  background: #102f5d;
+  border: 1px solid #356793;
+  border-radius: 3px;
+  outline: none;
+  font-size: 10px;
+}
+
+.track-select:focus {
+  border-color: #38bdf8;
+}
+
+.track-select option {
+  color: #e0f2fe;
+  background: #102f5d;
+}
+
+.focus-button {
+  height: 26px;
+  padding: 0 9px;
+  flex-shrink: 0;
+  color: #e0f2fe;
+  background: #164b80;
+  border: 1px solid #328aca;
+  border-radius: 3px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.focus-button:hover:not(:disabled) {
+  background: #1d639f;
+}
+
+.focus-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.track-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #24476f;
+  color: #bdd9ec;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.detail-label {
+  color: #7a9dba;
+}
+
+.focus-message {
+  margin-top: 7px;
+  color: #67e8f9;
+  font-size: 10px;
+}
+
 /* 时间轴 */
 .timeline {
   display: flex;
@@ -980,7 +1300,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-/* 右侧信息 */
+/* 场景信息 */
 .info-panel {
   height: 100%;
   overflow-y: auto;
@@ -1094,18 +1414,16 @@ onBeforeUnmount(() => {
     padding: 6px 8px;
     font-size: 11px;
   }
-}
-.view-options .view-label {
-  font-family: inherit;
-  cursor: pointer;
-}
 
-.view-options .view-label:hover {
-  border-color: #38bdf8;
-}
+  .track-panel {
+    top: 42px;
+    right: 6px;
+    width: 278px;
+    max-width: calc(100% - 12px);
+  }
 
-.view-options .view-label.active {
-  background: #0b3b68;
-  color: #67e8f9;
+  .view-label {
+    padding: 3px 6px;
+  }
 }
 </style>

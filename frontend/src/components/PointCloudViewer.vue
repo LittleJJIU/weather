@@ -1,7 +1,6 @@
 
 <template>
   <div ref="containerRef" class="pointcloud-viewer">
-    <!-- 只保留真正发生错误时的提示 -->
     <div
       v-if="errorMessage"
       class="viewer-message error"
@@ -9,7 +8,6 @@
       {{ errorMessage }}
     </div>
 
-    <!-- 数据统计不因切帧而消失 -->
     <div v-if="loaded" class="viewer-info">
       <span>
         LiDAR:
@@ -26,14 +24,21 @@
         {{ objectCount }}
         boxes
       </span>
+
+      <span v-if="showTracks && tracksLoaded">
+        轨迹：
+        {{ displayedTrackCount }}
+        /
+        {{ tracks.length }}
+      </span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import {
-  onMounted,
   onBeforeUnmount,
+  onMounted,
   ref,
   watch
 } from 'vue';
@@ -46,21 +51,9 @@ import { OrbitControls } from
 import { PLYLoader } from
   'three/examples/jsm/loaders/PLYLoader.js';
 
-// ============================================
-// 组件参数与事件
-// ============================================
-
-const props = defineProps<{
-  pointcloudUrl: string;
-  boxesUrl: string;
-  nextPointcloudUrl?: string;
-  nextBoxesUrl?: string;
-  viewMode?: '3d' | 'bev';
-}>();
-
-const emit = defineEmits<{
-  (e: 'frame-ready', url: string): void;
-}>();
+// ====================================================
+// 类型
+// ====================================================
 
 type Vec3 = [number, number, number];
 
@@ -77,6 +70,19 @@ interface GTBox {
   ];
 }
 
+interface TrackPoint {
+  frame: number;
+  timestamp: number;
+  center: Vec3;
+}
+
+interface TrackRecord {
+  track_id: string;
+  category: string;
+  frame_count: number;
+  points: TrackPoint[];
+}
+
 interface FrameData {
   geometry: THREE.BufferGeometry;
   boxes: GTBox[];
@@ -85,9 +91,52 @@ interface FrameData {
   anchor: THREE.Vector3;
 }
 
-// ============================================
-// Vue 响应式状态
-// ============================================
+// ====================================================
+// Props / Emits
+// ====================================================
+
+const props = withDefaults(defineProps<{
+  pointcloudUrl: string;
+  boxesUrl: string;
+  nextPointcloudUrl?: string;
+  nextBoxesUrl?: string;
+
+  frameIndex: number;
+
+  viewMode?: '3d' | 'bev';
+
+  showTracks?: boolean;
+  tracksUrl?: string;
+
+  // 新增：目标聚焦
+  selectedTrackId?: string;
+  focusRequestId?: number;
+}>(), {
+  viewMode: '3d',
+  showTracks: false,
+  tracksUrl: '/twin-data/replay/tracks.json',
+  selectedTrackId: '',
+  focusRequestId: 0
+});
+
+const emit = defineEmits<{
+  (e: 'frame-ready', url: string): void;
+
+  (
+    e: 'tracks-loaded',
+    records: TrackRecord[]
+  ): void;
+
+  (
+    e: 'focus-result',
+    success: boolean,
+    message: string
+  ): void;
+}>();
+
+// ====================================================
+// Vue 状态
+// ====================================================
 
 const containerRef = ref<HTMLElement | null>(null);
 
@@ -96,28 +145,29 @@ const errorMessage = ref('');
 
 const pointCount = ref(0);
 const sourcePointCount = ref(0);
+
 const objectCount = ref(0);
 const visibleBoxCount = ref(0);
 
-// ============================================
-// Three.js 场景
-// ============================================
+const tracks = ref<TrackRecord[]>([]);
+const tracksLoaded = ref(false);
+const displayedTrackCount = ref(0);
+
+// ====================================================
+// Three.js
+// ====================================================
 
 let scene: THREE.Scene | null = null;
-let camera: THREE.PerspectiveCamera | null = null;
 let renderer: THREE.WebGLRenderer | null = null;
-let controls: OrbitControls | null = null;
+
+let camera: THREE.PerspectiveCamera | null = null;
 let bevCamera: THREE.OrthographicCamera | null = null;
 
-let activeView: '3d' | 'bev' = '3d';
-let bevHalfHeight = 150;
-let bevConfigured = false;
-
-const view3dTarget = new THREE.Vector3();
-const bevTarget = new THREE.Vector3();
+let controls: OrbitControls | null = null;
 
 let currentCloud: THREE.Points | null = null;
 let currentBoxes: THREE.Group | null = null;
+let trackGroup: THREE.Group | null = null;
 
 let animationId = 0;
 let resizeObserver: ResizeObserver | null = null;
@@ -125,6 +175,20 @@ let resizeObserver: ResizeObserver | null = null;
 let disposed = false;
 let requestId = 0;
 let initialViewSet = false;
+
+let activeView: '3d' | 'bev' = '3d';
+
+let bevHalfHeight = 150;
+let bevConfigured = false;
+
+const view3dTarget = new THREE.Vector3();
+const bevTarget = new THREE.Vector3();
+
+let displayedFrameIndex = -1;
+let displayedAnchor = new THREE.Vector3();
+
+// 若点云正在加载，延后执行聚焦
+let pendingFocusRequestId = 0;
 
 const loader = new PLYLoader();
 
@@ -140,15 +204,22 @@ const categoryColors: Record<string, number> = {
   TRUCK: 0xffb347,
   TRAILER: 0xb49aff,
   VAN: 0x74e9a5,
-  PEDESTRIAN: 0xff70bf
+  PEDESTRIAN: 0xff70bf,
+  BICYCLE: 0xfacc15,
+  CYCLIST: 0xfacc15,
+  MOTORCYCLE: 0xfb923c
 };
 
-// ============================================
-// 点云帧缓存
-//
-// 每帧只下载和解析一次
-// 切回已加载帧时直接使用缓存
-// ============================================
+function getCategoryColor(category: string): number {
+  return (
+    categoryColors[category.toUpperCase()] ??
+    0xff5333
+  );
+}
+
+// ====================================================
+// 点云数据缓存
+// ====================================================
 
 const frameCache = new Map<
   string,
@@ -161,10 +232,6 @@ function cacheKey(
 ): string {
   return `${pointcloudUrl}|${boxesUrl}`;
 }
-
-// ============================================
-// 数据检查与异常点过滤
-// ============================================
 
 function median(values: number[]): number {
   if (!values.length) return 0;
@@ -207,15 +274,13 @@ function getAnchor(
 
   if (valid.length) {
     return new THREE.Vector3(
-      median(valid.map(b => b.center[0])),
-      median(valid.map(b => b.center[1])),
-      median(valid.map(b => b.center[2]))
+      median(valid.map(box => box.center[0])),
+      median(valid.map(box => box.center[1])),
+      median(valid.map(box => box.center[2]))
     );
   }
 
-  const position = geometry.getAttribute(
-    'position'
-  );
+  const position = geometry.getAttribute('position');
 
   if (!position || !position.count) {
     return new THREE.Vector3();
@@ -273,14 +338,11 @@ function inDisplayRange(
   );
 }
 
-// 保留原来成功运行的坐标过滤逻辑
 function sanitizePointCloud(
   input: THREE.BufferGeometry,
   anchor: THREE.Vector3
 ): THREE.BufferGeometry {
-  const positions = input.getAttribute(
-    'position'
-  );
+  const positions = input.getAttribute('position');
 
   if (!positions) {
     throw new Error(
@@ -290,22 +352,13 @@ function sanitizePointCloud(
 
   const filtered: number[] = [];
 
-  for (
-    let i = 0;
-    i < positions.count;
-    i++
-  ) {
+  for (let i = 0; i < positions.count; i++) {
     const x = positions.getX(i);
     const y = positions.getY(i);
     const z = positions.getZ(i);
 
     if (
-      inDisplayRange(
-        x,
-        y,
-        z,
-        anchor
-      )
+      inDisplayRange(x, y, z, anchor)
     ) {
       filtered.push(x, y, z);
     }
@@ -313,7 +366,7 @@ function sanitizePointCloud(
 
   if (!filtered.length) {
     throw new Error(
-      '未找到有效点云，请检查坐标系'
+      '未找到有效点云，请检查 PLY / GT 坐标系'
     );
   }
 
@@ -333,16 +386,11 @@ function sanitizePointCloud(
   return output;
 }
 
-// ============================================
-// 加载并缓存一帧
-// ============================================
-
 async function fetchFrameData(
   pointcloudUrl: string,
   boxesUrl: string
 ): Promise<FrameData> {
-  let rawGeometry:
-    THREE.BufferGeometry | null = null;
+  let rawGeometry: THREE.BufferGeometry | null = null;
 
   try {
     const [raw, response] = await Promise.all([
@@ -358,7 +406,8 @@ async function fetchFrameData(
       );
     }
 
-    const boxes: GTBox[] = await response.json();
+    const boxes: GTBox[] =
+      await response.json();
 
     if (!Array.isArray(boxes)) {
       throw new Error(
@@ -396,14 +445,6 @@ async function fetchFrameData(
         )
     ).length;
 
-    console.info(
-      '[DigitalTwin] 缓存点云:',
-      pointcloudUrl,
-      geometry.getAttribute('position').count,
-      '/',
-      sourceCount
-    );
-
     return {
       geometry,
       boxes,
@@ -433,7 +474,6 @@ function getFrameData(
     pointcloudUrl,
     boxesUrl
   ).catch(error => {
-    // 加载失败允许下次重试
     frameCache.delete(key);
     throw error;
   });
@@ -443,7 +483,6 @@ function getFrameData(
   return promise;
 }
 
-// 预加载下一帧
 function preloadNextFrame() {
   if (
     disposed ||
@@ -464,16 +503,23 @@ function preloadNextFrame() {
   });
 }
 
-// ============================================
-// Three.js 场景初始化
-// ============================================
+// ====================================================
+// Three.js 控制器
+// ====================================================
+
+function preventContextMenu(event: MouseEvent) {
+  event.preventDefault();
+}
 
 function createControls(
   selectedCamera:
-    THREE.PerspectiveCamera | THREE.OrthographicCamera
+    THREE.PerspectiveCamera |
+    THREE.OrthographicCamera
 ): OrbitControls {
   if (!renderer) {
-    throw new Error('Three.js Renderer 尚未初始化');
+    throw new Error(
+      'Renderer 尚未初始化'
+    );
   }
 
   const instance = new OrbitControls(
@@ -484,7 +530,10 @@ function createControls(
   instance.enableDamping = true;
   instance.enablePan = true;
   instance.enableZoom = true;
-  instance.enableRotate = activeView === '3d';
+
+  // BEV 不允许旋转
+  instance.enableRotate =
+    activeView === '3d';
 
   instance.mouseButtons = {
     LEFT: THREE.MOUSE.ROTATE,
@@ -499,87 +548,8 @@ function createControls(
   );
 
   instance.update();
+
   return instance;
-}
-
-function configureBevCamera(
-  geometry: THREE.BufferGeometry
-) {
-  if (!bevCamera || !containerRef.value) return;
-
-  geometry.computeBoundingBox();
-
-  const bounds = geometry.boundingBox;
-  if (!bounds) return;
-
-  const center = new THREE.Vector3();
-  const size = new THREE.Vector3();
-
-  bounds.getCenter(center);
-  bounds.getSize(size);
-
-  const aspect = Math.max(
-    containerRef.value.clientWidth /
-      Math.max(containerRef.value.clientHeight, 1),
-    0.1
-  );
-
-  bevHalfHeight = Math.max(
-    40,
-    size.y * 0.65,
-    (size.x * 0.65) / aspect
-  );
-
-  bevTarget.copy(center);
-
-  bevCamera.up.set(0, 1, 0);
-  bevCamera.position.set(
-    center.x,
-    center.y,
-    center.z + 500
-  );
-
-  bevCamera.lookAt(center);
-  bevConfigured = true;
-
-  resize();
-}
-
-function switchViewMode() {
-  if (!camera || !bevCamera || !renderer) return;
-
-  const nextMode =
-    props.viewMode === 'bev' ? 'bev' : '3d';
-
-  if (activeView === nextMode) return;
-
-  // 保存当前模式的平移中心
-  if (controls) {
-    if (activeView === '3d') {
-      view3dTarget.copy(controls.target);
-    } else {
-      bevTarget.copy(controls.target);
-    }
-
-    controls.dispose();
-  }
-
-  activeView = nextMode;
-
-  // 还没有读入第一帧时保持默认 BEV 位置
-  if (nextMode === 'bev' && !bevConfigured) {
-    bevTarget.set(0, 0, 0);
-  }
-
-  controls = createControls(
-    nextMode === 'bev' ? bevCamera : camera
-  );
-}
-
-function preventContextMenu(
-  event: MouseEvent
-) {
-  event.preventDefault();
 }
 
 function resize() {
@@ -605,14 +575,132 @@ function resize() {
   if (bevCamera) {
     const aspect = width / height;
 
-    bevCamera.left = -bevHalfHeight * aspect;
-    bevCamera.right = bevHalfHeight * aspect;
+    bevCamera.left =
+      -bevHalfHeight * aspect;
+
+    bevCamera.right =
+      bevHalfHeight * aspect;
+
     bevCamera.top = bevHalfHeight;
     bevCamera.bottom = -bevHalfHeight;
+
     bevCamera.updateProjectionMatrix();
   }
 
-  renderer.setSize(width, height, false);
+  renderer.setSize(
+    width,
+    height,
+    false
+  );
+}
+
+function configureBevCamera(
+  geometry: THREE.BufferGeometry
+) {
+  if (
+    !bevCamera ||
+    !containerRef.value
+  ) {
+    return;
+  }
+
+  geometry.computeBoundingBox();
+
+  const bounds = geometry.boundingBox;
+  if (!bounds) return;
+
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
+
+  bounds.getCenter(center);
+  bounds.getSize(size);
+
+  const aspect = Math.max(
+    containerRef.value.clientWidth /
+      Math.max(
+        containerRef.value.clientHeight,
+        1
+      ),
+    0.1
+  );
+
+  bevHalfHeight = Math.max(
+    40,
+    size.y * 0.65,
+    size.x * 0.65 / aspect
+  );
+
+  bevTarget.copy(center);
+
+  bevCamera.up.set(0, 1, 0);
+
+  bevCamera.position.set(
+    center.x,
+    center.y,
+    center.z + 500
+  );
+
+  bevCamera.lookAt(center);
+
+  bevConfigured = true;
+
+  resize();
+
+  if (
+    activeView === 'bev' &&
+    controls
+  ) {
+    controls.target.copy(center);
+    controls.update();
+  }
+}
+
+function switchViewMode() {
+  if (
+    !camera ||
+    !bevCamera ||
+    !renderer
+  ) {
+    return;
+  }
+
+  const nextMode =
+    props.viewMode === 'bev'
+      ? 'bev'
+      : '3d';
+
+  if (activeView === nextMode) {
+    return;
+  }
+
+  if (controls) {
+    if (activeView === '3d') {
+      view3dTarget.copy(
+        controls.target
+      );
+    } else {
+      bevTarget.copy(
+        controls.target
+      );
+    }
+
+    controls.dispose();
+  }
+
+  activeView = nextMode;
+
+  if (
+    nextMode === 'bev' &&
+    !bevConfigured
+  ) {
+    bevTarget.set(0, 0, 0);
+  }
+
+  controls = createControls(
+    nextMode === 'bev'
+      ? bevCamera
+      : camera
+  );
 }
 
 function animate() {
@@ -628,6 +716,7 @@ function animate() {
 
   try {
     controls.update();
+
     renderer.render(
       scene,
       activeView === 'bev' && bevCamera
@@ -639,7 +728,7 @@ function animate() {
       requestAnimationFrame(animate);
   } catch (error) {
     console.error(
-      '[DigitalTwin] 三维渲染失败:',
+      '[DigitalTwin] 渲染失败:',
       error
     );
 
@@ -654,6 +743,7 @@ function initializeScene() {
   if (!containerRef.value) return;
 
   scene = new THREE.Scene();
+
   scene.background =
     new THREE.Color(0x07111e);
 
@@ -664,7 +754,6 @@ function initializeScene() {
     3000
   );
 
-  // 与原工程一致：Z 轴向上
   camera.up.set(0, 0, 1);
   camera.position.set(
     100,
@@ -672,12 +761,24 @@ function initializeScene() {
     120
   );
 
-  bevCamera = new THREE.OrthographicCamera(
-    -150, 150, 150, -150, 0.1, 5000
-  );
+  bevCamera =
+    new THREE.OrthographicCamera(
+      -150,
+      150,
+      150,
+      -150,
+      0.1,
+      5000
+    );
 
   bevCamera.up.set(0, 1, 0);
-  bevCamera.position.set(0, 0, 500);
+
+  bevCamera.position.set(
+    0,
+    0,
+    500
+  );
+
   bevCamera.lookAt(0, 0, 0);
 
   renderer = new THREE.WebGLRenderer({
@@ -705,6 +806,7 @@ function initializeScene() {
   );
 
   activeView = '3d';
+
   controls = createControls(camera);
 
   renderer.domElement.addEventListener(
@@ -714,6 +816,9 @@ function initializeScene() {
 
   currentBoxes = new THREE.Group();
   scene.add(currentBoxes);
+
+  trackGroup = new THREE.Group();
+  scene.add(trackGroup);
 
   resizeObserver =
     new ResizeObserver(resize);
@@ -726,9 +831,9 @@ function initializeScene() {
   animate();
 }
 
-// ============================================
-// 三维框
-// ============================================
+// ====================================================
+// GT 三维框
+// ====================================================
 
 function clearCurrentFrame() {
   if (!scene || !currentBoxes) return;
@@ -736,25 +841,23 @@ function clearCurrentFrame() {
   if (currentCloud) {
     scene.remove(currentCloud);
 
-    // 不释放 geometry
-    // 它由帧缓存持有，可重复使用
+    // 点云 geometry 由缓存持有
     currentCloud = null;
   }
 
   for (
-    const child of [...currentBoxes.children]
+    const child of [
+      ...currentBoxes.children
+    ]
   ) {
     currentBoxes.remove(child);
 
     if (
-      child instanceof
-      THREE.LineSegments
+      child instanceof THREE.LineSegments
     ) {
       child.geometry.dispose();
 
-      if (
-        Array.isArray(child.material)
-      ) {
+      if (Array.isArray(child.material)) {
         child.material.forEach(
           material => material.dispose()
         );
@@ -783,9 +886,9 @@ function createGTBox(item: GTBox) {
   const box = new THREE.LineSegments(
     edges,
     new THREE.LineBasicMaterial({
-      color:
-        categoryColors[item.category] ??
-        0xff5333
+      color: getCategoryColor(
+        item.category
+      )
     })
   );
 
@@ -808,10 +911,6 @@ function createGTBox(item: GTBox) {
   currentBoxes.add(box);
 }
 
-// ============================================
-// 初始相机视角
-// ============================================
-
 function setInitialView(
   geometry: THREE.BufferGeometry
 ) {
@@ -819,16 +918,11 @@ function setInitialView(
 
   geometry.computeBoundingBox();
 
-  const bounds =
-    geometry.boundingBox;
-
+  const bounds = geometry.boundingBox;
   if (!bounds) return;
 
-  const center =
-    new THREE.Vector3();
-
-  const size =
-    new THREE.Vector3();
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
 
   bounds.getCenter(center);
   bounds.getSize(size);
@@ -843,7 +937,7 @@ function setInitialView(
       500
     );
 
-  controls.target.copy(center);
+  view3dTarget.copy(center);
 
   camera.position.set(
     center.x + distance * 0.7,
@@ -853,23 +947,377 @@ function setInitialView(
 
   camera.near = 0.1;
   camera.far = 3000;
-
   camera.updateProjectionMatrix();
-  camera.lookAt(center);
 
-  view3dTarget.copy(center);
-  configureBevCamera(geometry);
+  camera.lookAt(center);
 
   if (activeView === '3d') {
     controls.target.copy(center);
+    controls.update();
   }
 
-  controls.update();
+  configureBevCamera(geometry);
 }
 
-// ============================================
+// ====================================================
+// 目标轨迹
+// ====================================================
+
+function validTrackPoint(
+  point: TrackPoint
+): boolean {
+  return (
+    Number.isInteger(point.frame) &&
+    point.frame >= 0 &&
+    Array.isArray(point.center) &&
+    point.center.length === 3 &&
+    point.center.every(Number.isFinite)
+  );
+}
+
+async function loadTracks() {
+  try {
+    const response = await fetch(
+      props.tracksUrl
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        `tracks.json 请求失败：HTTP ${response.status}`
+      );
+    }
+
+    const data: unknown =
+      await response.json();
+
+    if (!Array.isArray(data)) {
+      throw new Error(
+        'tracks.json 格式不是数组'
+      );
+    }
+
+    const valid =
+      data.filter((item: any) =>
+        typeof item.track_id === 'string' &&
+        typeof item.category === 'string' &&
+        Array.isArray(item.points)
+      ) as TrackRecord[];
+
+    if (disposed) return;
+
+    tracks.value = valid;
+    tracksLoaded.value = true;
+
+    // 将实际轨迹数据发送给父组件，
+    // 用于生成下拉菜单
+    emit('tracks-loaded', valid);
+
+    console.info(
+      '[DigitalTwin] 轨迹加载完成:',
+      valid.length
+    );
+
+    updateTrackView();
+  } catch (error) {
+    if (disposed) return;
+
+    console.warn(
+      '[DigitalTwin] 轨迹加载失败:',
+      error
+    );
+  }
+}
+
+function clearTrackLines() {
+  if (!trackGroup) return;
+
+  for (
+    const child of [
+      ...trackGroup.children
+    ]
+  ) {
+    trackGroup.remove(child);
+
+    if (
+      child instanceof THREE.Line ||
+      child instanceof THREE.Mesh
+    ) {
+      child.geometry.dispose();
+
+      if (
+        Array.isArray(child.material)
+      ) {
+        child.material.forEach(
+          material => material.dispose()
+        );
+      } else {
+        child.material.dispose();
+      }
+    }
+  }
+
+  displayedTrackCount.value = 0;
+}
+
+function updateTrackView() {
+  if (!trackGroup) return;
+
+  clearTrackLines();
+
+  trackGroup.visible =
+    !!props.showTracks;
+
+  if (
+    !props.showTracks ||
+    !tracksLoaded.value ||
+    displayedFrameIndex < 0
+  ) {
+    return;
+  }
+
+  for (const track of tracks.value) {
+    const history = track.points
+      .filter(
+        point =>
+          validTrackPoint(point) &&
+          point.frame <=
+            displayedFrameIndex &&
+          inDisplayRange(
+            ...point.center,
+            displayedAnchor
+          )
+      )
+      .sort(
+        (a, b) =>
+          a.frame - b.frame
+      );
+
+    if (!history.length) continue;
+
+    const color = getCategoryColor(
+      track.category
+    );
+
+    // 历史轨迹线
+    if (history.length >= 2) {
+      const geometry =
+        new THREE.BufferGeometry();
+
+      geometry.setFromPoints(
+        history.map(
+          point =>
+            new THREE.Vector3(
+              point.center[0],
+              point.center[1],
+              point.center[2] + 0.15
+            )
+        )
+      );
+
+      const material =
+        new THREE.LineBasicMaterial({
+          color,
+          transparent: true,
+          opacity: 0.95,
+          depthTest: false
+        });
+
+      const line = new THREE.Line(
+        geometry,
+        material
+      );
+
+      line.renderOrder = 2;
+      line.userData.trackId =
+        track.track_id;
+
+      trackGroup.add(line);
+    }
+
+    const latest =
+      history[history.length - 1];
+
+    // 当前帧存在目标才画圆点
+    if (
+      latest.frame ===
+      displayedFrameIndex
+    ) {
+      // 原半径 0.65 -> 0.30
+      const markerGeometry =
+        new THREE.SphereGeometry(
+          0.30,
+          8,
+          8
+        );
+
+      const markerMaterial =
+        new THREE.MeshBasicMaterial({
+          color,
+          depthTest: false
+        });
+
+      const marker = new THREE.Mesh(
+        markerGeometry,
+        markerMaterial
+      );
+
+      marker.position.set(
+        latest.center[0],
+        latest.center[1],
+        latest.center[2] + 0.2
+      );
+
+      marker.renderOrder = 3;
+      marker.userData.trackId =
+        track.track_id;
+
+      trackGroup.add(marker);
+    }
+
+    displayedTrackCount.value++;
+  }
+}
+
+// ====================================================
+// 新增：目标聚焦
+// ====================================================
+
+function focusOnTrack(): boolean {
+  if (
+    !camera ||
+    !bevCamera ||
+    !controls
+  ) {
+    emit(
+      'focus-result',
+      false,
+      '相机尚未初始化'
+    );
+    return false;
+  }
+
+  const track = tracks.value.find(
+    item =>
+      item.track_id ===
+      props.selectedTrackId
+  );
+
+  if (!track) {
+    emit(
+      'focus-result',
+      false,
+      '没有找到选中的目标'
+    );
+    return false;
+  }
+
+  // 只使用当前帧的目标位置
+  const point = track.points.find(
+    item =>
+      item.frame ===
+      displayedFrameIndex &&
+      validTrackPoint(item)
+  );
+
+  if (!point) {
+    emit(
+      'focus-result',
+      false,
+      '该目标在当前帧没有位置数据'
+    );
+    return false;
+  }
+
+  const target = new THREE.Vector3(
+    ...point.center
+  );
+
+  if (activeView === 'bev') {
+    // BEV：保持正上方俯视，仅改变中心和缩放
+    bevTarget.copy(target);
+
+    bevCamera.position.set(
+      target.x,
+      target.y,
+      target.z + 500
+    );
+
+    bevCamera.up.set(0, 1, 0);
+
+    bevCamera.lookAt(target);
+
+    // 适度放大目标周围区域
+    bevCamera.zoom = 3.0;
+    bevCamera.updateProjectionMatrix();
+
+    controls.target.copy(target);
+    controls.update();
+  } else {
+    // 3D：保持当前观察方向，移动到目标附近
+    const direction =
+      new THREE.Vector3().subVectors(
+        camera.position,
+        controls.target
+      );
+
+    // 避免原始相机距离过大，
+    // 聚焦后仍看不到选中目标
+    if (direction.lengthSq() < 0.001) {
+      direction.set(1, -1, 0.8);
+    }
+
+    direction.normalize().multiplyScalar(
+      45
+    );
+
+    // 稍微确保有俯视高度
+    if (direction.z < 10) {
+      direction.z = 15;
+    }
+
+    camera.position.copy(target).add(
+      direction
+    );
+
+    view3dTarget.copy(target);
+
+    controls.target.copy(target);
+    camera.lookAt(target);
+    controls.update();
+  }
+
+  emit(
+    'focus-result',
+    true,
+    `已聚焦 ${track.category} · ` +
+      track.track_id.slice(0, 12)
+  );
+
+  return true;
+}
+
+// 处理用户点击聚焦按钮的请求
+function handleFocusRequest() {
+  if (!props.focusRequestId) return;
+
+  // 若正在加载下一帧，先保存请求
+  if (
+    displayedFrameIndex !==
+    props.frameIndex
+  ) {
+    pendingFocusRequestId =
+      props.focusRequestId;
+    return;
+  }
+
+  pendingFocusRequestId = 0;
+
+  focusOnTrack();
+}
+
+// ====================================================
 // 显示指定帧
-// ============================================
+// ====================================================
 
 async function loadFrame() {
   if (
@@ -881,18 +1329,25 @@ async function loadFrame() {
   }
 
   const ticket = ++requestId;
+
   const requestedUrl =
     props.pointcloudUrl;
+
+  const requestedBoxesUrl =
+    props.boxesUrl;
+
+  const requestedFrameIndex =
+    props.frameIndex;
 
   errorMessage.value = '';
 
   try {
     const data = await getFrameData(
-      props.pointcloudUrl,
-      props.boxesUrl
+      requestedUrl,
+      requestedBoxesUrl
     );
 
-    // 快速拖动只允许最后一次请求更新画面
+    // 丢弃快速拖动时过期的请求
     if (
       disposed ||
       ticket !== requestId ||
@@ -904,15 +1359,12 @@ async function loadFrame() {
 
     clearCurrentFrame();
 
-    currentCloud =
-      new THREE.Points(
-        data.geometry,
-        pointMaterial
-      );
+    currentCloud = new THREE.Points(
+      data.geometry,
+      pointMaterial
+    );
 
-    currentCloud.frustumCulled =
-      false;
-
+    currentCloud.frustumCulled = false;
     scene.add(currentCloud);
 
     for (const box of data.boxes) {
@@ -928,9 +1380,9 @@ async function loadFrame() {
     }
 
     pointCount.value =
-      data.geometry.getAttribute(
-        'position'
-      ).count;
+      data.geometry
+        .getAttribute('position')
+        .count;
 
     sourcePointCount.value =
       data.sourceCount;
@@ -942,25 +1394,40 @@ async function loadFrame() {
       data.visibleCount;
 
     if (!initialViewSet) {
-      setInitialView(
-        data.geometry
-      );
-
+      setInitialView(data.geometry);
       initialViewSet = true;
     }
 
+    displayedFrameIndex =
+      requestedFrameIndex;
+
+    displayedAnchor.copy(
+      data.anchor
+    );
+
     loaded.value = true;
 
-    // 通知父组件：
-    // 当前三维帧已经准备好
+    updateTrackView();
+
     emit(
       'frame-ready',
       requestedUrl
     );
 
-    // 当前帧正常显示后，再预加载下一帧
     preloadNextFrame();
 
+    // 若有待执行的聚焦请求，
+    // 等这一帧真正显示后再聚焦
+    if (
+      pendingFocusRequestId > 0 &&
+      pendingFocusRequestId ===
+        props.focusRequestId &&
+      displayedFrameIndex ===
+        props.frameIndex
+    ) {
+      pendingFocusRequestId = 0;
+      focusOnTrack();
+    }
   } catch (error) {
     if (
       disposed ||
@@ -978,24 +1445,29 @@ async function loadFrame() {
       error instanceof Error
         ? error.message
         : '点云加载失败';
-
-    // 不清除上一帧，让画面保持可见
   }
 }
 
-// ============================================
-// Vue 生命周期
-// ============================================
+// ====================================================
+// 生命周期与监听
+// ====================================================
 
 onMounted(() => {
   initializeScene();
+
+  void loadTracks();
   void loadFrame();
+
+  if (props.viewMode === 'bev') {
+    switchViewMode();
+  }
 });
 
 watch(
   () => [
     props.pointcloudUrl,
-    props.boxesUrl
+    props.boxesUrl,
+    props.frameIndex
   ],
   () => {
     void loadFrame();
@@ -1004,7 +1476,23 @@ watch(
 
 watch(
   () => props.viewMode,
-  () => switchViewMode()
+  () => {
+    switchViewMode();
+  }
+);
+
+watch(
+  () => props.showTracks,
+  () => {
+    updateTrackView();
+  }
+);
+
+watch(
+  () => props.focusRequestId,
+  () => {
+    handleFocusRequest();
+  }
 );
 
 onBeforeUnmount(() => {
@@ -1023,10 +1511,17 @@ onBeforeUnmount(() => {
     preventContextMenu
   );
 
+  clearTrackLines();
   clearCurrentFrame();
 
-  // 释放所有已缓存的点云几何体
-  for (const promise of frameCache.values()) {
+  if (trackGroup && scene) {
+    scene.remove(trackGroup);
+  }
+
+  for (
+    const promise of
+    frameCache.values()
+  ) {
     void promise.then(
       data => data.geometry.dispose(),
       () => {}
@@ -1046,6 +1541,7 @@ onBeforeUnmount(() => {
   renderer = null;
   controls = null;
   currentBoxes = null;
+  trackGroup = null;
 });
 </script>
 
@@ -1066,16 +1562,13 @@ onBeforeUnmount(() => {
   left: 50%;
   z-index: 2;
   transform: translate(-50%, -50%);
-
   padding: 12px 18px;
   color: #93c5fd;
   font-size: 13px;
   text-align: center;
-
   background: rgba(3, 15, 35, 0.88);
   border: 1px solid #225b8d;
   border-radius: 5px;
-
   pointer-events: none;
 }
 
@@ -1095,7 +1588,6 @@ onBeforeUnmount(() => {
   gap: 5px;
 
   padding: 8px 12px;
-
   color: #bdeaff;
   font-size: 12px;
 
