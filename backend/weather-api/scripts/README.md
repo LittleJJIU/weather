@@ -40,7 +40,7 @@ python -m scripts.admin.migrate_inspection_conversations --apply
 ```bash
 python -m scripts.admin.purge_inspection_memory          # 只读统计
 python -m scripts.admin.purge_inspection_memory --apply  # 不改写原始 SQL 聊天
-python -m pip install -r requirements-test.txt           # Mock Redis/Lua 测试依赖
+python -m pip install -r requirements.txt                # 已包含 Mock Redis/Lua 测试依赖
 python tests/verify_inspection_redis.py --run            # 独立真实 Redis + SQLite + Mock
 ```
 

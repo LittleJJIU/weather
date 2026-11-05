@@ -24,7 +24,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BACKEND_ROOT.parent.parent
 sys.path.insert(0, str(BACKEND_ROOT))
 
-from app.core.database import SessionLocal, engine
+from app.core.database import SessionLocal
 from app.core.event_types import (
     CONGESTION_WARNING,
     ILLEGAL_LANE_CHANGE,

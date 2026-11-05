@@ -11,7 +11,12 @@ manifests, environment templates, and top-level resources.
 - `datasets/` and `uploads/`: local runtime data; not source code.
 - `run_server.py`: Weather API entry point.
 - `inference_server.py`: independent 2D YOLO inference entry point.
-- `requirements*.txt`: runtime, simulation, and test dependency sets.
+- `requirements.txt`: unified runtime, simulation, and test dependencies.
+
+Install the matching PyTorch build first, then install `requirements.txt` in the
+existing Weather environment. The local MetaDrive engine and assets still use
+`deploy/scripts/setup-weather-simulation.sh`; no separate test or simulation
+requirements file is needed. See the repository [`setup.md`](../../setup.md).
 
 Mutable settings are stored under the repository-level
 `.runtime/weather-api/config/` directory instead of beside the source files.
@@ -26,6 +31,22 @@ dependency. Its client lives in `app/llm/`, orchestration and read-only tools in
 `app/agent/`, and routes in `app/api/v1/agent.py`. See
 [`docs/traffic-agent.md`](../../docs/traffic-agent.md) for configuration, permissions,
 extension points and short validation commands. Inspection remains independent.
+
+Traffic Agent modules are grouped by responsibility:
+
+- `app/llm/`: lazy configuration, authenticated gateway client, and safe errors.
+- `app/agent/media/store.py`: upload ownership, retention, and event resolution.
+- `app/agent/media/processing.py`: bounded local decoding and image encoding.
+- `app/agent/media/prepare.py`: timestamped samples, visual inputs, and batch limits.
+- `app/agent/media/types.py`: internal limits and prepared-input containers.
+- `app/agent/review/`: editable review drafts, spatial rules, and trajectory data.
+- `app/agent/service.py` and `runtime.py`: model/tool orchestration and admission.
+- `app/agent/tools/`: authorized, read-only business queries.
+
+API callers continue to import `MediaStore` and `media_store` from
+`app.agent.media`. Keep generated diagnostics under `.runtime/qa/`, runtime
+configuration under `.runtime/weather-api/config/`, and synthetic tests under
+`tests/`; none belongs in the application source directories.
 
 Inspection's phase-one OpenAI tool loop is in `app/services/inspection_agent/`.
 Its only tool reads authorized crack alarms from Spring Boot. See the

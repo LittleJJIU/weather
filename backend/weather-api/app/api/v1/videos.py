@@ -11,7 +11,6 @@ from datetime import datetime
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
-from typing import List
 
 from app.core.database import get_db
 from app.models.models import SourceVideo

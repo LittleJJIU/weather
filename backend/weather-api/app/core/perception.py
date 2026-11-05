@@ -13,7 +13,6 @@ import os
 import numpy as np
 import requests
 from typing import List, Dict, Generator
-from app.core.rules import rule_engine
 
 # ── 2D/分割推理服务──────────────────────────────────────────────────────────
 INFERENCE_SERVER_URL = os.getenv("INFERENCE_SERVER_URL", "http://127.0.0.1:8000")

@@ -12,7 +12,7 @@
     "test:auth": "node --test tests/auth-session.test.cjs",
     "test:auth-browser": "node tests/auth-browser.cjs",
     "test:settings": "node --test tests/system-settings.test.cjs",
-    "test:tracking": "node --test tests/frame-overlays.test.cjs",
+    "test:tracking": "node --test tests/frame-overlays.test.cjs tests/evidence-tracking.test.cjs",
     "test:inspection-browser": "node tests/inspection-browser.cjs"
   },
   "dependencies": {

@@ -1,5 +1,7 @@
 # Inspection Agent 阶段二实施记录
 
+当前安装说明：Weather 的运行、仿真和测试依赖已统一到 `backend/weather-api/requirements.txt`。下文历史记录中的 `requirements-test.txt` 是当时的文件名，当前无需单独安装。
+
 更新日期：2026-11-03。步骤一至七的代码已实现，包括 Inspection 服务端历史前端、JWT 自动过期与真实组件/浏览器联调。用户已回传 admin 与两个普通用户的真实交互验收结果，35 项通过；独立 MySQL 测试库仍因权限限制未运行。以下早期记录保留当时结果，以文末最新步骤为准。
 
 ## 范围与代码基线
@@ -379,7 +381,7 @@ Inspection 使用独立 redis.Redis 连接池、PING、默认连接超时 0.5 �
 ```bash
 conda activate weather
 cd backend/weather-api
-python -m pip install -r requirements-test.txt  # 仅运行自动测试时需要
+python -m pip install -r requirements.txt  # 运行、仿真及自动测试依赖已统一
 python -m scripts.admin.migrate_inspection_conversations  # 只读检查
 ```
 
