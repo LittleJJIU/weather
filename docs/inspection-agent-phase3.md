@@ -228,3 +228,9 @@ node --test tests/inspection-server.test.cjs tests/alarm-contract.test.cjs
 步骤七首次运行只用临时 SQLite 验证来源恢复及重放。随后用户提供受控测试账号并授权该账号生成评测会话，已追加 [真实认证联调报告](experiments/inspection-rag/authenticated-evaluation.md)：3 个新会话、17 个真实 HTTP 问答及同请求回放，真实告警/混合/追问 Trace，以及实际 MySQL、Redis 和 Chroma checkpoint 验证。所有告警操作为只读，原有用户历史未被修改；初次隔离实验原始记录仍保留。
 
 真实服务故障注入、冷缓存删除、跨用户访问和服务重启仍未在业务环境执行。生产 Rewrite/Rerank 开关保持原状，未据探索性指标自动切换。
+
+## 11. 后续策略修复：RAG 为可选增强
+
+当前工作区后续调整见 [RAG 可选调用与真实性修复](experiments/inspection-rag/optional-rag-fix.md)。取消了知识主题词和“知识工具曾被请求”对正常回答的强制完成门槛：Qwen 可直接回答一般知识，RAG 空/失败可如实说明未核实后继续提供帮助；实时告警仍必须取得真实工具结果。
+
+新增后端 NOT_SEARCHED/FOUND/EMPTY/FAILED 逐次状态及声明矛盾检查，来源仍只来自真实成功的 Chunk。FOUND 不等于证据充分，后续失败不抹掉已取得的证据。该策略不改检索算法、Memory、告警契约、三轮上限或 API 来源格式。此前步骤七报告为旧策略的历史实测；当前服务不可连接，新策略真实 Qwen 验证仍待完成，不能复用旧结果宣称已验证。

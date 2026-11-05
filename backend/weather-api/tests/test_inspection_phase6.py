@@ -295,7 +295,10 @@ class TokenBudgetTest(unittest.TestCase):
             captured.append(copy.deepcopy(messages))
             return replies[len(captured) - 1], 'mock-qwen'
 
+        # ByteTokenizer counts UTF-8 bytes, not real Qwen tokens. Keep this
+        # trimming/recount test independent of production prompt wording/size.
         with patch.object(orchestrator, 'TokenBudgetManager', return_value=manager), \
+                patch.object(orchestrator, 'SYSTEM_PROMPT', '测试系统：按工具结果回答，RAG 可选。'), \
                 patch.object(orchestrator, 'TOOLS', tools), \
                 patch.object(orchestrator, 'complete_turn', side_effect=model):
             answer, _ = orchestrator.run_agent([{'role': 'user', 'content': '裂缝告警'}],

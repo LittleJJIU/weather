@@ -43,7 +43,7 @@ def requires_alarm_query(message):
 
 
 def requires_knowledge_search(message):
-    """Conservative document intent; real-time alarm intent remains separate."""
+    """Legacy topic hint for callers/tests; never a run_agent execution gate."""
     if re.search(r'巡检\s*(?:SOP|sop)|裂缝(?:识别|分割)(?:说明|输出|结果)?|使用手册', message):
         return True
     document_topic = bool(re.search(

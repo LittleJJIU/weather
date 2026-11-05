@@ -96,8 +96,11 @@ class InspectionChatTest(unittest.TestCase):
         args, kwargs = session.post.call_args
         self.assertEqual(args[0], 'http://127.0.0.1:18080/v1/chat/completions')
         self.assertEqual(kwargs['headers']['Authorization'], 'Bearer private-test-key')
-        self.assertEqual(kwargs['json']['messages'], [
-            {'role': 'system', 'content': llm.SYSTEM_PROMPT}, *history, {'role': 'user', 'content': '你好'}])
+        wire=kwargs['json']['messages']
+        self.assertEqual(wire[0],{'role':'system','content':llm.SYSTEM_PROMPT})
+        self.assertEqual(wire[1]['role'],'system')
+        self.assertIn('"state": "NOT_SEARCHED"',wire[1]['content'])
+        self.assertEqual(wire[2:],[*history,{'role':'user','content':'你好'}])
         self.assertFalse(kwargs['allow_redirects'])
         self.assertLess(sum(kwargs['timeout']), 120)
         self.assertFalse(session.trust_env)

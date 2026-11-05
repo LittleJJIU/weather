@@ -221,10 +221,11 @@ class AgentRagToolTest(unittest.TestCase):
 
         unavailable = MagicMock(side_effect=knowledge.KnowledgeToolError(
             "knowledge_unavailable", "知识库暂不可用。"))
-        with self.assertRaises(HTTPException) as failure:
-            self.run_agent(question, [call, final("模型自行编造连接方式"), final("继续编造")],
-                           knowledge_handler=unavailable)
-        self.assertEqual(failure.exception.detail["code"], "knowledge_query_incomplete")
+        answer, failed_trace, _, _ = self.run_agent(
+            question, [call, final("当前无法访问项目知识库，尚未核实项目连接配置。一般可检查 IP 与路由。")],
+            knowledge_handler=unavailable)
+        self.assertIn("一般可检查", answer[0])
+        self.assertEqual(failed_trace[-1]["knowledge_execution"]["state"], "FAILED")
 
     def test_j_invalid_duplicate_unknown_and_third_round_are_closed(self):
         with self.assertRaises(ToolInputError):
@@ -241,11 +242,13 @@ class AgentRagToolTest(unittest.TestCase):
             self.run_agent("Go1怎么使用？", [duplicate])
         self.assertEqual(failure.exception.detail["code"], "model_invalid_response")
 
-        calls = [final("稍后检索"), final("仍未检索"), assistant_calls(
+        calls = [assistant_calls(tool_call(
+            "search_inspection_knowledge", '{"query":"Go1"}', "first")), assistant_calls(tool_call(
+            "search_inspection_knowledge", '{"query":"Go1使用"}', "second")), assistant_calls(
             tool_call("search_inspection_knowledge", '{"query":"Go1"}', "third"))]
         with self.assertRaises(HTTPException) as failure:
             self.run_agent("Go1怎么使用？", calls)
-        self.assertEqual(failure.exception.detail["code"], "knowledge_query_incomplete")
+        self.assertEqual(failure.exception.detail["code"], "agent_round_limit")
 
     def test_registry_schema_is_separate_and_read_only(self):
         schema = KNOWLEDGE_TOOL.openai_schema()["function"]["parameters"]
