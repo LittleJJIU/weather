@@ -13,7 +13,8 @@ const summary = (item: api.InspectionConversation, messages: AgentMessage[] = []
 })
 const fromServer = (item: api.InspectionMessage): AgentMessage => ({
   id: 'sql-' + item.id, role: item.role, content: item.content, status: 'completed',
-  createdAt: Date.parse(item.createdAt), clientRequestId: item.clientRequestId, metadata: { sequence: item.sequence },
+  createdAt: Date.parse(item.createdAt), clientRequestId: item.clientRequestId,
+  metadata: { sequence: item.sequence }, sources: item.sources || [],
 })
 
 export function createInspectionServerState() {
@@ -30,7 +31,7 @@ export function createInspectionServerState() {
   let detailRevisions: Record<string, number> = {}
   let initialization: Promise<void> | null = null
   const controllers = new Set<AbortController>()
-  const userId = computed(() => verifiedToken.value === auth.token && auth.token ? identity.value : null)
+  const userId = computed(() => verifiedToken.value === auth.sessionKey && auth.sessionKey ? identity.value : null)
   const currentConversation = computed(() => conversations.value.find(item => item.id === currentId.value) ?? null)
   const draft = computed(() => drafts.value[currentId.value ?? 'new'] ?? '')
   const activeOutbox = computed(() => currentId.value ? outbox.value[currentId.value] : undefined)
@@ -52,7 +53,7 @@ export function createInspectionServerState() {
     hasMoreConversations.value = false; storageNotice.value = ''; failure.value = ''; connected.value = false; offset = 0
     legacyNoticeDismissed.value = false
   }
-  watch(() => auth.token, clear, { flush: 'sync' })
+  watch(() => auth.sessionKey, clear, { flush: 'sync' })
 
   function persist() {
     if (!key || !userId.value) return
@@ -153,14 +154,14 @@ export function createInspectionServerState() {
   }
   async function initialize() {
     if (initialization) return initialization
-    if (initialized === auth.token && ready.value) return
-    const version = epoch, token = auth.token
+    if (initialized === auth.sessionKey && ready.value) return
+    const version = epoch, token = auth.sessionKey
     initialization = (async () => {
       if (!token) return
       try {
         if (!await auth.ensureSession()) throw new Error('Unverified login')
         const owner = auth.user
-        if (version !== epoch || token !== auth.token) return
+        if (version !== epoch || token !== auth.sessionKey) return
         auth.user = owner; identity.value = String(owner.id); verifiedToken.value = token
         key = `weather:inspection:ui:v2:user:${encodeURIComponent(identity.value)}`; restoreUI()
         const selection = currentId.value

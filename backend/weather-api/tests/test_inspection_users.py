@@ -19,7 +19,7 @@ from app.api.v1 import auth, inspection_agent, settings
 from app.core.database import get_db
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.core import security
-from app.models.models import User
+from app.models.models import User, RefreshSession, RefreshCredential
 from app.models.inspection import INSPECTION_TABLES
 from app.services.inspection_agent import orchestrator
 from app.services.inspection_agent.tools import alarms
@@ -52,6 +52,8 @@ class InspectionUsersTest(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
         User.__table__.create(self.engine)
+        RefreshSession.__table__.create(self.engine)
+        RefreshCredential.__table__.create(self.engine)
         for table in INSPECTION_TABLES:
             table.create(self.engine)
         self.sessions = sessionmaker(bind=self.engine)
@@ -130,6 +132,36 @@ class InspectionUsersTest(unittest.TestCase):
                 self.assertEqual(business.get.call_args.args[0], 'http://127.0.0.1:8081/api/getAlarms')
                 self.assertEqual(business.get.call_args.kwargs['headers'], headers)
                 business.post.assert_not_called()
+
+    def test_refresh_forwards_new_bearer_and_chat_receipt_avoids_duplicate_tool(self):
+        old_headers = self.login('inspection_test_a')
+        claims = jwt.decode(old_headers['Authorization'][7:], security.SECRET_KEY, algorithms=[security.ALGORITHM])
+        claims.pop('exp')
+        expired = create_access_token(claims, timedelta(seconds=-1))
+        body = {'message': '查询裂缝告警', 'clientRequestId': secrets.token_hex(12)}
+        with patch.object(orchestrator, 'complete_turn') as model:
+            self.assertEqual(self.client.post('/api/v1/agent/inspection/chat', json=body,
+                headers={'Authorization': 'Bearer ' + expired}).status_code, 401)
+            model.assert_not_called()
+        raw = self.client.cookies.get(auth.sessions.COOKIE_NAME)
+        renewed = self.client.post('/api/v1/auth/refresh', headers={
+            'Origin': auth.sessions.ALLOWED_ORIGINS[0], 'X-Weather-CSRF': '1',
+            'Cookie': auth.sessions.COOKIE_NAME + '=' + raw})
+        self.assertEqual(renewed.status_code, 200)
+        headers = {'Authorization': 'Bearer ' + renewed.json()['access_token']}
+        self.assertNotEqual(headers, old_headers)
+        business = fixtures.http_session(fixtures.page(0, []))
+        with patch.object(orchestrator, 'complete_turn', side_effect=[(fixtures.call(), 'mock-qwen'),
+                (fixtures.final('查询成功'), 'mock-qwen')]), \
+                patch.object(orchestrator, 'now_shanghai', return_value=fixtures.NOW), \
+                patch.object(alarms.requests, 'Session', return_value=business):
+            result = self.client.post('/api/v1/agent/inspection/chat', json=body, headers=headers)
+            self.assertEqual(result.status_code, 200)
+            replay = self.client.post('/api/v1/agent/inspection/chat', json={**body,
+                'conversationId': result.json()['conversationId']}, headers=headers)
+            self.assertEqual(replay.status_code, 200)
+            business.get.assert_called_once()
+            self.assertEqual(business.get.call_args.kwargs['headers'], headers)
 
     def test_anonymous_or_invalid_token_never_calls_model(self):
         for headers in ({}, {'Authorization': 'Bearer invalid'}, {'Authorization': 'Bearer ' + create_access_token({'username': 'missing'})}):

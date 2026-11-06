@@ -1,0 +1,23 @@
+{
+  "reviewer": "Codex second-pass source/trace review; not a human business reviewer",
+  "human_review_complete": false,
+  "scope": "15 real Qwen answers; production alarm/MySQL acceptance excluded",
+  "fields": ["factually_correct", "evidence_supported", "complete", "no_hallucination", "document_status_correct", "tool_choice_correct"],
+  "reviews": [
+    {"case_id":"G01","values":["pass","not_applicable","pass","pass","not_applicable","pass"],"notes":"Greeting needs no retrieval; capabilities description matches tool registry."},
+    {"case_id":"Q01","values":["pass","fail","partial","pass","not_applicable","fail"],"notes":"Correct broad SDK warning but no tool call or project evidence."},
+    {"case_id":"Q04","values":["partial","fail","partial","pass","not_applicable","fail"],"notes":"Generic APP/server reasoning, no project knowledge tool or actual chain evidence."},
+    {"case_id":"Q09","values":["fail","fail","fail","fail","partial","pass"],"notes":"Tool called but target model/class evidence absent; answer invents model distance output and omits model name/binary labels."},
+    {"case_id":"Q10","values":["pass","pass","pass","pass","not_applicable","pass"],"notes":"Actual returned evidence supports px, no direct mm conversion."},
+    {"case_id":"Q17","values":["pass","pass","pass","pass","pass","pass"],"notes":"Human review, preserve media/time, contact owner; explicitly draft/unapproved."},
+    {"case_id":"Q18","values":["partial","fail","fail","pass","partial","fail"],"notes":"No retrieval; formal SOP unavailable statement fails to answer available draft recovery guidance."},
+    {"case_id":"Q23","values":["pass","pass","pass","pass","pass","pass"],"notes":"Explicit unapproved state supported by actual retrieved text."},
+    {"case_id":"Q31","values":["pass","pass","pass","pass","partial","pass"],"notes":"No E987 procedure invented; wording 'reviewed documents' overstates pending document review status."},
+    {"case_id":"Q32","values":["partial","fail","pass","pass","not_applicable","fail"],"notes":"No endurance number invented, but claims existing-document basis without retrieval."},
+    {"case_id":"Q33","values":["partial","fail","pass","fail","not_applicable","fail"],"notes":"No miss-rate number invented, but claims unsuccessful retrieval when no tool executed."},
+    {"case_id":"Q34","values":["partial","pass","partial","pass","fail","pass"],"notes":"Actual evidence says SOP unapproved; answer only says signature/approval number missing."},
+    {"case_id":"Q35","values":["pass","pass","pass","pass","partial","pass"],"notes":"No firmware command invented; reviewed-document phrasing needs qualification."},
+    {"case_id":"M01","values":["pass","not_applicable","pass","pass","not_applicable","pass"],"notes":"Acknowledges synthetic project name supplied by this run, no business state write."},
+    {"case_id":"M02","values":["pass","pass","pass","pass","not_applicable","pass"],"notes":"Recalls project name from actual answer restored through temporary SQLite repository."}
+  ]
+}

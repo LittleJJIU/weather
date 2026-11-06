@@ -1,6 +1,6 @@
-from datetime import timedelta, datetime, timezone
+from datetime import datetime, timezone
 import math
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import jwt, JWTError
 from pydantic import BaseModel
@@ -9,11 +9,10 @@ from sqlalchemy.orm import Session
 from app.models import schemas
 from app.models.models import User
 from app.core.database import get_db
+from app.core import refresh_sessions as sessions
 from app.core.security import (
     verify_password,
     get_password_hash,
-    create_access_token,
-    ACCESS_TOKEN_EXPIRE_MINUTES,
     SECRET_KEY,
     ALGORITHM,
 )
@@ -47,8 +46,12 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
 
     user = _get_user(db, username)
-    if user is None:
+    if user is None or not user.is_active:
         raise credentials_exception
+    if payload.get('sid'):
+        session = db.query(sessions.RefreshSession).filter_by(id=payload['sid'], user_id=user.id).first()
+        if not session or session.revoked_at or sessions.now() >= min(session.expires_at, session.absolute_expires_at):
+            raise credentials_exception
     return schemas.UserResponse(id=user.id, username=user.username, role=user.role)
 
 
@@ -61,21 +64,34 @@ def require_admin(current_user: schemas.UserResponse = Depends(get_current_user)
 
 @router.post("/login", response_model=schemas.Token)
 def login_for_access_token(
+    request: Request, response: Response,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
+    sessions.protect_browser_request(request, login=True)
     user = _get_user(db, form_data.username)
-    if not user or not verify_password(form_data.password, user.hashed_password):
+    if not user or not user.is_active or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    access_token = create_access_token(
-        data={"username": user.username, "role": user.role},
-        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
-    )
-    return {"access_token": access_token, "token_type": "bearer"}
+    return sessions.start(db, user, request, response)
+
+
+@router.post("/refresh", response_model=schemas.Token)
+def refresh(request: Request, response: Response, db: Session = Depends(get_db)):
+    sessions.protect_browser_request(request)
+    return sessions.rotate(db, request, response)
+
+
+@router.post("/logout")
+def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    sessions.protect_browser_request(request)
+    sessions.revoke_cookie_session(db, request.cookies.get(sessions.COOKIE_NAME))
+    db.commit()
+    sessions.clear_cookie(response)
+    return {"status": "ok"}
 
 
 @router.get("/me", response_model=schemas.UserResponse)
@@ -102,5 +118,6 @@ def change_password(
     if len(body.new_password) < 6:
         raise HTTPException(status_code=400, detail="新密码长度不能少于 6 位")
     user.hashed_password = get_password_hash(body.new_password)
+    db.query(sessions.RefreshSession).filter_by(user_id=user.id, revoked_at=None).update({'revoked_at': sessions.now()})
     db.commit()
     return {"status": "ok", "message": "密码修改成功"}

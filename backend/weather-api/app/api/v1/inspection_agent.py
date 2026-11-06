@@ -11,11 +11,20 @@ from app.models.schemas import UserResponse
 from app.core.database import get_db
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import sessionmaker
-from app.services.inspection_agent.conversations import ConversationRepository, conversation_data, database_errors, error
 from app.services.inspection_agent.orchestrator import run_agent
-from app.services.inspection_agent.memory import InspectionMemoryManager, MemoryUnavailable, get_memory_store
-from app.services.inspection_agent.chroma_memory import ArchiveUnavailable, ProfileVersionConflict, get_archive_store
-from app.services.inspection_agent.maintenance import maintain_conversation
+from app.services.inspection_agent.memory import (
+    ArchiveUnavailable,
+    ConversationRepository,
+    InspectionMemoryManager,
+    MemoryUnavailable,
+    ProfileVersionConflict,
+    conversation_data,
+    database_errors,
+    error,
+    get_archive_store,
+    get_memory_store,
+    maintain_conversation,
+)
 
 
 router = APIRouter(prefix="/agent/inspection", tags=["inspection-agent"])
@@ -58,11 +67,34 @@ class ChatRequest(BaseModel):
         extra = "forbid"  # Includes user_id, system prompts and client-supplied model settings.
 
 
+class KnowledgeSource(BaseModel):
+    document_id: constr(strict=True, min_length=1, max_length=256)
+    chunk_id: constr(strict=True, min_length=1, max_length=256)
+    title: constr(strict=True, min_length=1, max_length=300)
+    section: constr(strict=True, max_length=500)
+
+    @root_validator(pre=True)
+    def normalize_legacy_identities(cls, values):
+        # Accept the richer phase-three shape already stored in MySQL/Redis,
+        # but expose only the four current public fields.
+        values = dict(values or {})
+        return {
+            "document_id": values.get("document_id", values.get("documentId")),
+            "chunk_id": values.get("chunk_id", values.get("chunkId")),
+            "title": values.get("title"),
+            "section": values.get("section", ""),
+        }
+
+    class Config:
+        extra = "forbid"
+
+
 class ChatResponse(BaseModel):
     message: str
     conversationId: str
     requestId: str
     model: str
+    sources: List[KnowledgeSource] = Field(default_factory=list, max_items=5)
 
 
 class ConversationCreate(BaseModel):
@@ -99,6 +131,7 @@ class MessageResponse(BaseModel):
     content: str
     createdAt: datetime
     clientRequestId: str
+    sources: List[KnowledgeSource] = Field(default_factory=list, max_items=5)
 
 
 class ConversationDetail(ConversationResponse):
@@ -285,7 +318,9 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
             try:
                 messages = memory.get_context(current_user.id, ident, body.message)
                 db.rollback()  # No SQL connection held during model/tool HTTP work.
-                message, model = run_agent(messages, body.clientRequestId, current_user, token)
+                sources = []
+                message, model = run_agent(
+                    messages, body.clientRequestId, current_user, token, None, sources)
             except HTTPException as failure:
                 memory.cache_turn(SimpleNamespace(**repo.failed(ident, turn_id, failure)))
                 failure.headers = {**(failure.headers or {}), 'X-Inspection-Memory': memory.mode}
@@ -295,7 +330,9 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                 memory.cache_turn(SimpleNamespace(**repo.failed(ident, turn_id, failure)))
                 failure.headers = {'X-Inspection-Memory': memory.mode}
                 raise failure from None
-            result = ChatResponse(message=message, conversationId=ident, requestId=body.clientRequestId, model=model).dict()
+            result = ChatResponse(message=message, conversationId=ident,
+                                  requestId=body.clientRequestId, model=model,
+                                  sources=sources).dict()
             memory.commit_turn(ident, turn_id, result)
             if archive.enabled:
                 background_tasks.add_task(

@@ -43,8 +43,7 @@ from app.robot_video.api import router as robot_video_router
 from app.robot_video.manager import manager as robot_video_manager
 
 # Auth dependencies
-from app.api.v1 import auth, inspection_agent, agent
-# Register ORM models before initializing the database.
+from app.api.v1 import auth, inspection_agent, inspection_knowledge_admin, agent
 from app.models import models
 
 @asynccontextmanager
@@ -98,7 +97,7 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allow all origins for dev
+    allow_origins=auth.sessions.ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -114,6 +113,7 @@ app.include_router(events.router, prefix="/api/v1/events")
 app.include_router(simulation.router, prefix="/api/v1")
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(inspection_agent.router, prefix="/api/v1")
+app.include_router(inspection_knowledge_admin.router, prefix="/api/v1")
 app.include_router(agent.router, prefix="/api/v1/agent", tags=["agent"])
 app.include_router(stats.router, prefix="/api/v1/stats", tags=["stats"])
 app.include_router(detect.router, prefix="/api/v1", tags=["detect"])

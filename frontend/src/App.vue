@@ -67,7 +67,7 @@
              <router-link to="/settings" class="settings-btn" title="系统设置" aria-label="系统设置" :class="{active: route.path==='/settings'}">
                 <component :is="IconMap.Setting" />
              </router-link>
-             <button v-if="auth.isAuthenticated" class="settings-btn" title="退出登录" aria-label="退出登录" @click="auth.logout()">
+             <button v-if="auth.isAuthenticated" class="settings-btn" title="退出登录" aria-label="退出登录" @click="handleLogout">
                 <component :is="IconMap.SwitchButton" />
              </button>
           </div>
@@ -89,11 +89,16 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus'
+
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import * as Icons from '@element-plus/icons-vue';
 import { useAuthStore } from './store/auth';
-const auth = useAuthStore();
+const auth = useAuthStore()
+const handleLogout = async () => {
+  try { await auth.logout() } catch { ElMessage.error('退出未完成，请检查网络后重试。') }
+};
 
 const IconMap = Icons as any; 
 const route = useRoute();

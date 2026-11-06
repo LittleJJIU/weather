@@ -3,7 +3,8 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { buildSync } = require('esbuild')
 const axios = require('axios')
-global.localStorage = { getItem: () => 'test-token' }
+const { TOKEN1 } = require('./inspection-server-fixture.cjs')
+global.localStorage = { getItem: key => key === 'token' ? TOKEN1 : null }
 const calls = []
 axios.defaults.adapter = async config => {
   calls.push(config)

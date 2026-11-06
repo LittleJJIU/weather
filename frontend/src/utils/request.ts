@@ -1,46 +1,37 @@
 import axios from 'axios'
-import { expireSession, jwtExpired } from './authSession'
+import { expireSession, needsRefresh, refreshAccessToken, sessionEpoch, sessionIdentity } from './authSession'
 
-export const handleRequestError = (error: any) => {
-    if (error.response?.status === 401) {
-        const sent = error.config?.headers?.Authorization || error.response?.config?.headers?.Authorization
-        if (typeof sent === 'string' && sent.startsWith('Bearer ')) expireSession(sent.slice(7))
-    }
-    return Promise.reject(error)
+const service = axios.create({ baseURL: '', timeout: 5000, withCredentials: true })
+const authEndpoint = (url = '') => /\/auth\/(login|refresh|logout)$/.test(url)
+
+export async function attachAccessToken(config: any) {
+    if (authEndpoint(config.url)) return config
+    const epoch = sessionEpoch()
+    if (config._authEpoch !== undefined && config._authEpoch !== epoch) throw new axios.CanceledError('登录会话已改变')
+    config._authEpoch = epoch
+    let token = localStorage.getItem('token') || ''
+    const identity = sessionIdentity(token)
+    if (token && needsRefresh(token)) token = await refreshAccessToken(token)
+    if (sessionEpoch() !== epoch || (identity && sessionIdentity(token) !== identity)) throw new axios.CanceledError('登录会话已改变')
+    if (token) config.headers.Authorization = 'Bearer ' + token
+    return config
 }
 
-// Create axios instance
-const service = axios.create({
-    baseURL: '', // If proxy is used in vite
-    timeout: 5000 // Request timeout
-})
-
-// Request interceptor
-service.interceptors.request.use(
-    config => {
-        // Attach token if exists
-        const token = localStorage.getItem('token')
-        if (token && config.url !== '/api/v1/auth/login') {
-            if (jwtExpired(token)) {
-                expireSession(token)
-                return Promise.reject(new axios.CanceledError('登录已过期'))
-            }
-            config.headers['Authorization'] = 'Bearer ' + token
-        }
-        return config
-    },
-    error => {
-        console.log(error)
-        return Promise.reject(error)
-    }
-)
-
-// Response interceptor
-service.interceptors.response.use(
-    response => {
-        return response.data
-    },
-    handleRequestError
-)
-
+export async function handleRequestError(error: any, client: any = service): Promise<any> {
+    const config = error.config || error.response?.config
+    const sent = config?.headers?.Authorization
+    if (error.response?.status !== 401 || !config || authEndpoint(config.url) || typeof sent !== 'string' || !sent.startsWith('Bearer ')) throw error
+    const old = sent.slice(7), current = localStorage.getItem('token') || ''
+    if (!current || sessionIdentity(old) !== sessionIdentity(current) ||
+        (config._authEpoch !== undefined && config._authEpoch !== sessionEpoch())) throw error
+    if (config._authRetried) { expireSession(current); throw error }
+    config._authRetried = true
+    const epoch = sessionEpoch()
+    const next = current !== old ? current : await refreshAccessToken(old)
+    if (sessionEpoch() !== epoch || sessionIdentity(next) !== sessionIdentity(old)) throw new axios.CanceledError('登录会话已改变')
+    config.headers.Authorization = 'Bearer ' + next
+    return client.request(config)
+}
+service.interceptors.request.use(attachAccessToken)
+service.interceptors.response.use(response => response.data, error => handleRequestError(error))
 export default service

@@ -12,7 +12,7 @@ import chromadb
 from chromadb.config import Settings
 from dotenv import load_dotenv
 
-from app.services.inspection_agent.chroma_memory import InspectionChromaArchive, ProfileVersionConflict
+from app.services.inspection_agent.memory.chroma_memory import InspectionChromaArchive, ProfileVersionConflict
 
 
 class TestEmbedding:

@@ -8,15 +8,15 @@ from unittest.mock import MagicMock, patch
 
 from app.api.v1 import inspection_agent as api
 from app.services import inspection_llm as llm
-from app.services.inspection_agent.chroma_memory import (
+from app.services.inspection_agent.memory.chroma_memory import (
     ArchiveUnavailable, CHECKPOINT_COLLECTION, EPISODIC_COLLECTION,
     InspectionChromaArchive, archive_id,
 )
-from app.services.inspection_agent.conversations import ConversationRepository
-from app.services.inspection_agent.maintenance import maintain_conversation
-from app.services.inspection_agent import maintenance as maintenance_module
+from app.services.inspection_agent.memory.conversations import ConversationRepository
+from app.services.inspection_agent.memory.maintenance import maintain_conversation
+from app.services.inspection_agent.memory import maintenance as maintenance_module
 from app.services.inspection_agent.memory import InspectionMemoryManager, memory_keys
-from app.services.inspection_agent.summary import SummaryGenerationError
+from app.services.inspection_agent.memory.summary import SummaryGenerationError
 from inspection_memory_fixtures import FakeArchive
 import test_inspection_conversations as sql_tests
 

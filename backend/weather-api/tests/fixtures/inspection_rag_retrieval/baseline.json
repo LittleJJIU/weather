@@ -1,0 +1,13 @@
+{
+  "fixture": "synthetic-test-fixture; not official documentation",
+  "embedding_model": "/DATACENTER2/zhengying.xian/models/bge-small-zh-v1.5",
+  "qwen": "deterministic interface test double; not a live-Qwen quality benchmark",
+  "queries": 20,
+  "labeled_queries": 17,
+  "results": {
+    "A_vector": {"recall_at_3": 0.9412, "mrr": 0.8725, "avg_latency_ms": 12.43, "p95_latency_ms": 18.09, "failures": 0},
+    "B_vector_rewrite": {"recall_at_3": 0.9412, "mrr": 0.8824, "avg_latency_ms": 98.95, "p95_latency_ms": 115.12, "failures": 0},
+    "C_vector_rerank": {"recall_at_3": 0.9412, "mrr": 0.9412, "avg_latency_ms": 13.36, "p95_latency_ms": 14.07, "failures": 0},
+    "D_rewrite_rerank": {"recall_at_3": 0.9412, "mrr": 0.9412, "avg_latency_ms": 102.54, "p95_latency_ms": 122.0, "failures": 0}
+  }
+}

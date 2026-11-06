@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { handleRequestError } from '../utils/request'
+import { handleRequestError, attachAccessToken } from '../utils/request'
 
 export interface RobotApiResponse<T> {
   code: number
@@ -134,12 +134,8 @@ const robotService = axios.create({
   timeout: 8000,
 })
 
-robotService.interceptors.request.use(config => {
-  const token = localStorage.getItem('token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
-robotService.interceptors.response.use(response => response, handleRequestError)
+robotService.interceptors.request.use(attachAccessToken)
+robotService.interceptors.response.use(response => response, error => handleRequestError(error, robotService))
 
 const robotAlgorithmService = axios.create({
   baseURL: '/robot-algorithm',
@@ -460,12 +456,8 @@ export interface RealtimeFrame extends CameraSource {
   }
 }
 const robotVideo = axios.create({ baseURL: '/robot-video', timeout: 8000 })
-robotVideo.interceptors.request.use(config => {
-  const token = localStorage.getItem('token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
-robotVideo.interceptors.response.use(response => response, handleRequestError)
+robotVideo.interceptors.request.use(attachAccessToken)
+robotVideo.interceptors.response.use(response => response, error => handleRequestError(error, robotVideo))
 export function getRobots(): Promise<RobotDevice[]> {
   return unwrap(robotService.get('/robots'))
 }

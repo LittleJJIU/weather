@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 
-from .memory_config import TokenBudgetSettings
+from .memory.config import TokenBudgetSettings
 
 logger = logging.getLogger('uvicorn.error.inspection_budget')
 
@@ -159,8 +159,9 @@ class TokenBudgetManager:
             work.remove(question)
             work.remove(answer)
             trimmed += 2
-        # Business adapter has already validated these JSON fields. Remove
-        # complete records only; total, scope, type, source, success/error stay.
+        # Business adapters have already validated these JSON fields. Remove
+        # complete low-priority rows only; totals, scopes, stable source IDs,
+        # success/error and each assistant/tool_call_id pair stay intact.
         for item in work:
             if item['role'] != 'tool':
                 continue
@@ -168,17 +169,25 @@ class TokenBudgetManager:
                 payload = json.loads(item['content'])
             except (TypeError, ValueError):
                 continue
-            records = payload.get('records') if isinstance(payload, dict) else None
-            if not isinstance(records, list):
+            if not isinstance(payload, dict):
                 continue
-            original = len(records) + payload.get('omitted_record_count', 0)
-            while over() and records:
-                records.pop()
-                payload['included_record_count'] = len(records)
-                payload['omitted_record_count'] = original - len(records)
-                payload['records_compacted_for_context'] = True
-                item['content'] = json.dumps(payload, ensure_ascii=False, allow_nan=False)
-                trimmed += 1
+            collections = (
+                ('records', 'record'),
+                ('chunks', 'chunk'),
+            )
+            for field, label in collections:
+                values = payload.get(field)
+                if not isinstance(values, list):
+                    continue
+                original = len(values) + payload.get(f'omitted_{label}_count', 0)
+                minimum = 1 if field == 'chunks' else 0
+                while over() and len(values) > minimum:
+                    values.pop()  # Retrieval order is best-first; remove lowest relevance.
+                    payload[f'included_{label}_count'] = len(values)
+                    payload[f'omitted_{label}_count'] = original - len(values)
+                    payload[f'{field}_compacted_for_context'] = True
+                    item['content'] = json.dumps(payload, ensure_ascii=False, allow_nan=False)
+                    trimmed += 1
         actual = count()
         available = self.settings.model_window - actual - margin
         if available < output and available >= self.settings.minimum_output:

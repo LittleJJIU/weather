@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from app.services.inspection_agent.memory import InspectionRedisStore
-from app.services.inspection_agent.memory_config import MemorySettings
-from app.services.inspection_agent.chroma_memory import ArchiveUnavailable, SummaryCheckpoint
-from app.services.inspection_agent.chroma_memory import InspectionChromaArchive, UserProfile
+from app.services.inspection_agent.memory.config import MemorySettings
+from app.services.inspection_agent.memory.chroma_memory import ArchiveUnavailable, SummaryCheckpoint
+from app.services.inspection_agent.memory.chroma_memory import InspectionChromaArchive, UserProfile
 
 
 def make_memory_store(**settings):

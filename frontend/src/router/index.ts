@@ -40,8 +40,13 @@ const router = createRouter({
 // Global Guard
 router.beforeEach(async to => {
   const auth = useAuthStore();
-  auth.checkExpiry();
-  if (!to.meta.public && !await auth.ensureSession()) {
+  const authenticated = await auth.ensureSession();
+  if (to.path === '/login' && authenticated) {
+    const redirect = to.query.redirect;
+    return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+      && !/[\\\r\n]/.test(redirect) && !redirect.startsWith('/login') ? redirect : '/';
+  }
+  if (!to.meta.public && !authenticated) {
     return { path: '/login', query: { redirect: to.fullPath } };
   }
 });

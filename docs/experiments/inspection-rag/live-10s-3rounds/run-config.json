@@ -1,0 +1,62 @@
+{
+  "git_commit": "af4b70355ef341924f52bc9e3b1d59d4703636bc",
+  "started_at": "2026-11-05T07:39:07.927106+00:00",
+  "index_sha256_before": "b0b4705967694e91321eac26388153e1307ebb41daca9ab60e6cfa55ed5364a1",
+  "collection": "inspection_knowledge",
+  "embedding_model": "BAAI/bge-small-zh-v1.5",
+  "stored_embedding_model_id": "/DATACENTER2/zhengying.xian/models/bge-small-zh-v1.5",
+  "documents": [
+    {
+      "document_id": "kb-crack-segmentation-guide",
+      "title": "weather 裂缝识别与告警结果说明",
+      "doc_type": "crack",
+      "source": "crack/crack-segmentation-guide.md",
+      "document_version": "1.0-draft",
+      "knowledge_status": "verified",
+      "approval_status": "",
+      "original_filename": "crack-segmentation-guide.md",
+      "chunk_count": 46
+    },
+    {
+      "document_id": "kb-go1-edu-guide",
+      "title": "Go1 EDU 使用与开发参考手册（机器狗巡检知识库版）",
+      "doc_type": "robot",
+      "source": "robot/go1-edu-guide.md",
+      "document_version": "1.0-draft",
+      "knowledge_status": "verified",
+      "approval_status": "",
+      "original_filename": "go1-edu-guide.md",
+      "chunk_count": 34
+    },
+    {
+      "document_id": "kb-inspection-sop",
+      "title": "机器狗裂缝巡检标准操作流程（SOP）",
+      "doc_type": "sop",
+      "source": "sop/inspection-sop.md",
+      "document_version": "0.9-for-review",
+      "knowledge_status": "verified",
+      "approval_status": "",
+      "original_filename": "inspection-sop.md",
+      "chunk_count": 45
+    }
+  ],
+  "chunk_count": 125,
+  "questions": 35,
+  "cases_sha256": "c2a0f5df367af8852ffd666a0d3ddb55762154c03e2dcaf230de30d9a502daed",
+  "repeats": 3,
+  "timeout_seconds": 10,
+  "candidate_k": 10,
+  "top_k": 5,
+  "rewrite_count": 2,
+  "rerank_summary_chars": 300,
+  "quality_status": "exploratory unless explicitly human_verified",
+  "preflight": {
+    "served_model": "inspection-qwen3-8b",
+    "embedding_dimension": 512,
+    "warmup_ms": 6417.991034220904,
+    "qwen_boundary": "production QwenRetrievalClient -> complete_summary -> HTTP",
+    "token_usage": "unavailable; production adapter discards upstream usage"
+  },
+  "index_sha256_after": "b0b4705967694e91321eac26388153e1307ebb41daca9ab60e6cfa55ed5364a1",
+  "finished_at": "2026-11-05T07:47:32.684703+00:00"
+}
