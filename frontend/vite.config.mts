@@ -45,6 +45,11 @@ export default defineConfig(({ mode }) => {
           ws: true,
           changeOrigin: true,
         },
+        '/coop3d-data': {
+          target: env.VITE_COOP3D_DATA_BASE_URL || 'http://127.0.0.1:8767',
+          changeOrigin: true,
+          rewrite: path => path.replace(/^\/coop3d-data(?=\/|$)/, ''),
+        },
         '/twin-data': {
           target: twinDataBackend,
           changeOrigin: true,

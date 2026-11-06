@@ -101,6 +101,15 @@
                     </div>
                     <!-- 新增：数字孪生正式入口 -->
                     <router-link
+                        to="/detection-3d"
+                        class="digital-twin-entry"
+                        title="CoopDet3D 3D Detection"
+                    >
+                        <span>3D</span>
+                        <span>3D 检测</span>
+                        <span>&#8599;</span>
+                    </router-link>
+                    <router-link
                         to="/digital-twin"
                         class="digital-twin-entry"
                         title="进入数字孪生场景重建与轨迹分析"
