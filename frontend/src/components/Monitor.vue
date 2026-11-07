@@ -1062,5 +1062,9 @@ onUnmounted(() => {
     border-color: #67e8f9;
     box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
 }
-
+/* 恢复三维感知与数字孪生入口的点击事件 */
+.block-sim-main .box-header > .digital-twin-entry {
+    pointer-events: auto;
+    cursor: pointer;
+}
 </style>

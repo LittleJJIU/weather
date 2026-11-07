@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
   const robotAlgorithm = env.VITE_ROBOT_ALGORITHM_BASE_URL || 'http://localhost:5001';
   const robotAlgorithmTimeout = Number(env.VITE_ROBOT_ALGORITHM_PROXY_TIMEOUT_MS || 1800000);
   const twinDataBackend = env.VITE_TWIN_DATA_BASE_URL || 'http://127.0.0.1:8765';
+  const useRemoteTwinData = env.VITE_USE_REMOTE_TWIN_DATA === 'true';
 
   return {
     plugins: [vue()],
@@ -50,11 +51,18 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: path => path.replace(/^\/coop3d-data(?=\/|$)/, ''),
         },
-        '/twin-data': {
-          target: twinDataBackend,
-          changeOrigin: true,
-          rewrite: path => path.replace(/^\/twin-data(?=\/|$)/, ''),
-        },
+        // 数字孪生静态数据：默认读取本地 public/twin-data
+        // 设置 VITE_USE_REMOTE_TWIN_DATA=true 时才代理到 Linux
+        ...(useRemoteTwinData
+          ? {
+              '/twin-data': {
+                target: twinDataBackend,
+                changeOrigin: true,
+                rewrite: (path: string) =>
+                  path.replace(/^\/twin-data(?=\/|$)/, ''),
+              },
+            }
+          : {}),
       },
     },
   };

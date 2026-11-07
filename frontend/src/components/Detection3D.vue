@@ -67,15 +67,19 @@
           <div class="dual-view">
             <div class="dual-view-title">RGB 三维检测</div>
             <div class="dual-view-image">
-              <img v-if="currentFrame && !rgbError && rgbUrl" :src="rgbUrl" :alt="`第${frameIndex + 1}帧 RGB 3D 检测`" @error="rgbError = true" />
-              <div v-else class="result-empty">{{ rgbError ? 'RGB 图片加载失败' : loadError || '正在加载 RGB 图像...' }}</div>
+              <img v-if="currentFrame && rgbUrl && !rgbError" :src="rgbUrl" :alt="`第 ${frameIndex + 1} 帧 RGB 三维检测`" @load="preloadNextFrame" @error="rgbError = true" />
+              <div v-else class="result-empty">
+                <strong>{{ rgbError ? 'RGB 图片加载失败' : loadError || '正在加载 RGB 结果...' }}</strong>
+              </div>
             </div>
           </div>
           <div class="dual-view">
             <div class="dual-view-title">BEV 鸟瞰检测</div>
             <div class="dual-view-image">
-              <img v-if="currentFrame && !bevError && bevUrl" :src="bevUrl" :alt="`第${frameIndex + 1}帧 BEV 检测`" @error="bevError = true" />
-              <div v-else class="result-empty">{{ bevError ? 'BEV 图片加载失败' : loadError || '正在加载 BEV 图像...' }}</div>
+              <img v-if="currentFrame && bevUrl && !bevError" :src="bevUrl" :alt="`第 ${frameIndex + 1} 帧 BEV 鸟瞰检测`" @error="bevError = true" />
+              <div v-else class="result-empty">
+                <strong>{{ bevError ? 'BEV 图片加载失败' : loadError || '正在加载 BEV 结果...' }}</strong>
+              </div>
             </div>
           </div>
         </div>
@@ -110,15 +114,17 @@ const bevError = ref(false);
 const loadError = ref('');
 const currentFrame = computed(() => frames.value[frameIndex.value] ?? null);
 const controller = new AbortController();
-let playbackTimer: ReturnType<typeof setInterval> | null = null;
 const imageCache = new Set<string>();
+let playbackTimer: ReturnType<typeof setInterval> | null = null;
 
-function safeAsset(path: string | undefined): string {
-  if (!path || path.startsWith('/') || path.includes('..') || path.includes('\\') || /^[a-z]+:/i.test(path)) return '';
-  return `/coop3d-data/${path}`;
+// 统一指向已解压到 frontend/public/coopdet3d-fusion-demo 的静态资源。
+const REPLAY_BASE = `${import.meta.env.BASE_URL}coopdet3d-fusion-demo/`;
+function assetUrl(path?: string): string {
+  if (!path || path.startsWith('/') || path.includes('..') || path.includes('\\') || /^[a-z][a-z0-9+.-]*:/i.test(path)) return '';
+  return REPLAY_BASE + path.replace(/^\.\//, '');
 }
-const rgbUrl = computed(() => safeAsset(currentFrame.value?.rgb3d));
-const bevUrl = computed(() => safeAsset(currentFrame.value?.bev));
+const rgbUrl = computed(() => assetUrl(currentFrame.value?.rgb3d));
+const bevUrl = computed(() => assetUrl(currentFrame.value?.bev));
 
 function stopPlayback() {
   playing.value = false;
@@ -153,7 +159,7 @@ function preloadNextFrame() {
   const next = frames.value[frameIndex.value + 1];
   if (!next) return;
   for (const path of [next.rgb3d, next.bev]) {
-    const url = safeAsset(path);
+    const url = assetUrl(path);
     if (!url || imageCache.has(url)) continue;
     imageCache.add(url);
     const image = new Image();
@@ -170,7 +176,7 @@ watch(moduleTab, tab => { if (tab !== 'detection') stopPlayback(); });
 
 onMounted(async () => {
   try {
-    const response = await fetch('/coop3d-data/manifest.json', { signal: controller.signal });
+    const response = await fetch(`${REPLAY_BASE}manifest.json`, { signal: controller.signal, cache: 'no-cache' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const manifest = await response.json() as ReplayManifest;
     if (!Array.isArray(manifest.frames)) throw new Error('manifest 格式不正确');
@@ -322,15 +328,22 @@ const classScores = [
   .detection-panels .result-viewport { min-height: 270px; }
 }
 
-/* RGB + BEV paired replay: preserve input panel while making two images readable. */
+
+/* RGB + BEV synchronized dual-view playback */
 .detection-panels { grid-template-columns: minmax(0, .42fr) minmax(0, 1.58fr); }
-.dual-replay-title { color:#bdeaff; font-size:13px; }
-.dual-viewport { display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(0, 1fr); gap:10px; flex:1 1 auto; min-height:280px; }
-.dual-view { display:flex; flex-direction:column; min-width:0; min-height:0; border:1px solid #244662; border-radius:6px; background:#071525; overflow:hidden; }
-.dual-view-title { padding:9px 12px; background:#102b43; color:#98dafa; font-size:12px; font-weight:600; }
-.dual-view-image { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; overflow:hidden; }
-.dual-view-image img { display:block; width:100%; height:100%; object-fit:contain; }
-.replay-controls button { white-space:nowrap; }
-@media(max-width:1100px){ .detection-panels { grid-template-columns:1fr; } .dual-viewport { min-height:360px; } }
-@media(max-width:700px){ .dual-viewport { grid-template-columns:1fr; min-height:600px; } .dual-view { min-height:260px; } }
+.dual-replay-title { color: #c3edff; font-size: 13px; }
+.dual-viewport { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 10px; flex: 1 1 auto; min-height: 300px; }
+.dual-view { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid #244662; border-radius: 6px; background: #071525; overflow: hidden; }
+.dual-view-title { padding: 9px 12px; color: #98dafa; background: #102b43; font-size: 12px; font-weight: 600; }
+.dual-view-image { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; overflow: hidden; }
+.dual-view-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.replay-controls button { white-space: nowrap; }
+@media(max-width: 1100px) {
+  .detection-panels { grid-template-columns: 1fr; }
+  .dual-viewport { min-height: 380px; }
+}
+@media(max-width: 700px) {
+  .dual-viewport { grid-template-columns: 1fr; min-height: 600px; }
+  .dual-view { min-height: 260px; }
+}
 </style>
