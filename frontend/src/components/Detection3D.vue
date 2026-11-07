@@ -60,26 +60,31 @@
       <section class="panel preview-panel">
         <div class="panel-title"><span>02</span> 三维检测输出 <em>DETECTION OUTPUT</em></div>
         <div class="replay-toolbar">
-          <div class="replay-tabs">
-            <button type="button" :class="{ active: resultMode === 'rgb3d' }" @click="resultMode = 'rgb3d'">RGB 3D 框</button>
-            <button type="button" :class="{ active: resultMode === 'bev' }" @click="resultMode = 'bev'">BEV 俯视图</button>
-          </div>
-          <span class="frame-counter">{{ frames.length ? `Frame ${frameIndex + 1} / ${frames.length}` : '等待回放数据' }}</span>
+          <strong class="dual-replay-title">RGB 3D + BEV 同步回放</strong>
+          <span class="frame-counter">{{ frames.length ? `Frame ${String(frameIndex + 1).padStart(3, '0')} / ${frames.length}` : '等待回放数据' }}</span>
         </div>
-        <div class="result-viewport">
-          <img v-if="currentFrame && !imageError" :key="currentImageUrl" :src="currentImageUrl"
-               :alt="resultMode === 'rgb3d' ? 'CoopDet3D RGB 三维检测输出' : 'CoopDet3D BEV 检测输出'"
-               @load="onImageLoaded" @error="imageError = true" />
-          <div v-else class="result-empty">
-            <strong>{{ imageError ? '当前帧图片加载失败' : loadError || '正在读取离线检测结果...' }}</strong>
-            <p>{{ imageError ? '请检查 8767 端口转发及图片路径' : '正在连接 CoopDet3D 静态回放数据' }}</p>
+        <div class="dual-viewport">
+          <div class="dual-view">
+            <div class="dual-view-title">RGB 三维检测</div>
+            <div class="dual-view-image">
+              <img v-if="currentFrame && !rgbError && rgbUrl" :src="rgbUrl" :alt="`第${frameIndex + 1}帧 RGB 3D 检测`" @error="rgbError = true" />
+              <div v-else class="result-empty">{{ rgbError ? 'RGB 图片加载失败' : loadError || '正在加载 RGB 图像...' }}</div>
+            </div>
+          </div>
+          <div class="dual-view">
+            <div class="dual-view-title">BEV 鸟瞰检测</div>
+            <div class="dual-view-image">
+              <img v-if="currentFrame && !bevError && bevUrl" :src="bevUrl" :alt="`第${frameIndex + 1}帧 BEV 检测`" @error="bevError = true" />
+              <div v-else class="result-empty">{{ bevError ? 'BEV 图片加载失败' : loadError || '正在加载 BEV 图像...' }}</div>
+            </div>
           </div>
         </div>
         <div class="replay-controls">
-          <button type="button" :disabled="!frames.length || frameIndex === 0" @click="changeFrame(frameIndex - 1)">上一帧</button>
+          <button type="button" :disabled="!frames.length || frameIndex === 0" @click="stepFrame(-1)">上一帧</button>
+          <button type="button" :disabled="frames.length < 2" @click="togglePlayback">{{ playing ? '暂停' : '播放' }}</button>
           <input type="range" min="0" :max="Math.max(frames.length - 1, 0)" :value="frameIndex"
                  :disabled="!frames.length" aria-label="选择回放帧" @input="onFrameSlider" />
-          <button type="button" :disabled="!frames.length || frameIndex === frames.length - 1" @click="changeFrame(frameIndex + 1)">下一帧</button>
+          <button type="button" :disabled="!frames.length || frameIndex === frames.length - 1" @click="stepFrame(1)">下一帧</button>
         </div>
         <div class="result-note"><span class="dot"></span>真实离线检测结果 · 无在线推理 · {{ currentFrame ? `样本 ${currentFrame.frame_id}` : '数据待连接' }}</div>
       </section>
@@ -93,48 +98,75 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-type ReplayMode = 'rgb3d' | 'bev';
 const moduleTab = ref<'metrics' | 'detection'>('metrics');
-interface ReplayFrame { index: number; frame_id: string; rgb3d: string; bev: string }
+interface ReplayFrame { index?: number; frame_id: string; rgb3d: string; bev: string }
 interface ReplayManifest { frames: ReplayFrame[]; frame_count: number }
 
 const frames = ref<ReplayFrame[]>([]);
 const frameIndex = ref(0);
-const resultMode = ref<ReplayMode>('rgb3d');
-const imageError = ref(false);
+const playing = ref(false);
+const rgbError = ref(false);
+const bevError = ref(false);
 const loadError = ref('');
 const currentFrame = computed(() => frames.value[frameIndex.value] ?? null);
-const currentImageUrl = computed(() => {
-  if (!currentFrame.value) return '';
-  const path = currentFrame.value[resultMode.value];
-  // Reject absolute paths and parent traversal in the remote manifest.
-  if (!path || path.startsWith('/') || path.includes('..') || /^[a-z]+:/i.test(path)) return '';
-  return `/coop3d-data/${path}`;
-});
 const controller = new AbortController();
+let playbackTimer: ReturnType<typeof setInterval> | null = null;
 const imageCache = new Set<string>();
 
+function safeAsset(path: string | undefined): string {
+  if (!path || path.startsWith('/') || path.includes('..') || path.includes('\\') || /^[a-z]+:/i.test(path)) return '';
+  return `/coop3d-data/${path}`;
+}
+const rgbUrl = computed(() => safeAsset(currentFrame.value?.rgb3d));
+const bevUrl = computed(() => safeAsset(currentFrame.value?.bev));
+
+function stopPlayback() {
+  playing.value = false;
+  if (playbackTimer !== null) {
+    clearInterval(playbackTimer);
+    playbackTimer = null;
+  }
+}
 function changeFrame(index: number) {
   if (!frames.value.length) return;
   frameIndex.value = Math.min(frames.value.length - 1, Math.max(0, index));
 }
+function stepFrame(delta: number) {
+  stopPlayback();
+  changeFrame(frameIndex.value + delta);
+}
 function onFrameSlider(event: Event) {
+  stopPlayback();
   changeFrame(Number((event.target as HTMLInputElement).value));
 }
-function onImageLoaded() {
-  // Only preload one adjacent image after the visible image is ready.
+function togglePlayback() {
+  if (playing.value) { stopPlayback(); return; }
+  if (frames.value.length < 2) return;
+  if (frameIndex.value >= frames.value.length - 1) changeFrame(0);
+  playing.value = true;
+  playbackTimer = setInterval(() => {
+    if (frameIndex.value >= frames.value.length - 1) { stopPlayback(); return; }
+    changeFrame(frameIndex.value + 1);
+  }, 1000);
+}
+function preloadNextFrame() {
   const next = frames.value[frameIndex.value + 1];
   if (!next) return;
-  const path = next[resultMode.value];
-  if (!path || path.startsWith('/') || path.includes('..') || /^[a-z]+:/i.test(path)) return;
-  const url = `/coop3d-data/${path}`;
-  if (imageCache.has(url)) return;
-  imageCache.add(url);
-  const image = new Image();
-  image.onerror = () => imageCache.delete(url);
-  image.src = url;
+  for (const path of [next.rgb3d, next.bev]) {
+    const url = safeAsset(path);
+    if (!url || imageCache.has(url)) continue;
+    imageCache.add(url);
+    const image = new Image();
+    image.onerror = () => imageCache.delete(url);
+    image.src = url;
+  }
 }
-watch([frameIndex, resultMode], () => { imageError.value = false; });
+watch(frameIndex, () => {
+  rgbError.value = false;
+  bevError.value = false;
+  preloadNextFrame();
+});
+watch(moduleTab, tab => { if (tab !== 'detection') stopPlayback(); });
 
 onMounted(async () => {
   try {
@@ -145,12 +177,13 @@ onMounted(async () => {
     frames.value = manifest.frames.filter(item =>
       typeof item.frame_id === 'string' && typeof item.rgb3d === 'string' && typeof item.bev === 'string');
     if (!frames.value.length) throw new Error('没有可用的回放帧');
+    preloadNextFrame();
   } catch (err) {
     if (controller.signal.aborted) return;
     loadError.value = `数据连接失败：${err instanceof Error ? err.message : String(err)}`;
   }
 });
-onBeforeUnmount(() => { controller.abort(); imageCache.clear(); });
+onBeforeUnmount(() => { controller.abort(); stopPlayback(); imageCache.clear(); });
 
 const classScores = [
   { name: 'CAR', value: 93.0 },
@@ -289,4 +322,15 @@ const classScores = [
   .detection-panels .result-viewport { min-height: 270px; }
 }
 
+/* RGB + BEV paired replay: preserve input panel while making two images readable. */
+.detection-panels { grid-template-columns: minmax(0, .42fr) minmax(0, 1.58fr); }
+.dual-replay-title { color:#bdeaff; font-size:13px; }
+.dual-viewport { display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(0, 1fr); gap:10px; flex:1 1 auto; min-height:280px; }
+.dual-view { display:flex; flex-direction:column; min-width:0; min-height:0; border:1px solid #244662; border-radius:6px; background:#071525; overflow:hidden; }
+.dual-view-title { padding:9px 12px; background:#102b43; color:#98dafa; font-size:12px; font-weight:600; }
+.dual-view-image { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.dual-view-image img { display:block; width:100%; height:100%; object-fit:contain; }
+.replay-controls button { white-space:nowrap; }
+@media(max-width:1100px){ .detection-panels { grid-template-columns:1fr; } .dual-viewport { min-height:360px; } }
+@media(max-width:700px){ .dual-viewport { grid-template-columns:1fr; min-height:600px; } .dual-view { min-height:260px; } }
 </style>
