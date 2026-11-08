@@ -50,6 +50,8 @@ def http_session(data=None, status=200):
 
 class AgentToolTest(unittest.TestCase):
     def setUp(self):
+        from tool_runtime_fixtures import install_runtime
+        self.tool_runtime = install_runtime(self)
         self.env = patch.dict(os.environ, {'INSPECTION_ALARM_ALLOWED_ROLES': 'admin',
             'INSPECTION_ALARM_BASE_URL': 'http://127.0.0.1:8081'})
         self.env.start()
@@ -264,6 +266,9 @@ class AgentToolTest(unittest.TestCase):
             session.get.side_effect = exc
             sessions.append(session)
         for session in sessions:
+            # These are independent transport scenarios, not a breaker sequence.
+            from app.services.inspection_agent.circuit_breaker import BREAKER_NAMESPACE
+            self.tool_runtime.cache.client.delete(BREAKER_NAMESPACE + 'get_recent_alarms')
             with self.subTest(session=session):
                 result, trace, wire, _, model = self.run_loop('查询裂缝告警', session=session, expect_incomplete=True)
                 tool = json.loads(wire[1][-1]['content'])

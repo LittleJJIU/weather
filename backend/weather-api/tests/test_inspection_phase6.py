@@ -195,6 +195,8 @@ class ProfileFailureContainmentTest(unittest.TestCase):
 
 class TokenBudgetTest(unittest.TestCase):
     def setUp(self):
+        from tool_runtime_fixtures import install_runtime
+        self.tool_runtime = install_runtime(self)
         self.manager = TokenBudgetManager(ByteTokenizer(), TokenBudgetSettings(
             model_window=4096, output_reserve=512, safety_margin=256, minimum_output=512))
         self.system = '固定系统指令'

@@ -14,6 +14,8 @@ class AlarmTypeFilterTest(unittest.TestCase):
     run_loop = agent_tests.AgentToolTest.run_loop
 
     def setUp(self):
+        from tool_runtime_fixtures import install_runtime
+        self.tool_runtime = install_runtime(self)
         agent_tests.AgentToolTest.setUp(self)
         # The first page contains four ordinary cracks and just one dangerous
         # crack. The other two dangerous cracks fall on the second page.

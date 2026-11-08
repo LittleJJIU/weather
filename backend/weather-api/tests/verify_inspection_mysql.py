@@ -20,6 +20,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.database import engine
 from test_inspection_conversations import InspectionConversationsTest
 from test_inspection_titles import TitleTaskTest
+from test_inspection_tool_runtime import RevisionProtocolTest
+from app.services.inspection_agent.knowledge_revision import KnowledgeRevision, SQLRevisionStore
+from sqlalchemy.orm import sessionmaker
 
 
 def server_url():
@@ -51,6 +54,16 @@ class MySQLTitleTaskTest(TitleTaskTest):
     make_engine = MySQLConversationsTest.make_engine
 
 
+class MySQLRevisionProtocolTest(RevisionProtocolTest):
+    make_engine = MySQLConversationsTest.make_engine
+
+    def setUp(self):
+        bind = self.make_engine('')
+        self.addCleanup(bind.dispose)
+        KnowledgeRevision.__table__.create(bind)
+        self.store = SQLRevisionStore('mysql-test-scope', sessionmaker(bind=bind), wait_seconds=0)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true', help='explicitly run isolated MySQL schema tests')
@@ -78,5 +91,5 @@ if __name__ == '__main__':
         preflight.dispose()
     # Load only the MySQL subclass, not its imported SQLite base class.
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(case)
-                               for case in (MySQLConversationsTest, MySQLTitleTaskTest))
+                               for case in (MySQLConversationsTest, MySQLTitleTaskTest, MySQLRevisionProtocolTest))
     sys.exit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())

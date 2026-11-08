@@ -50,6 +50,8 @@ class InspectionUsersTest(unittest.TestCase):
             model.assert_not_called()
 
     def setUp(self):
+        from tool_runtime_fixtures import install_runtime
+        self.tool_runtime = install_runtime(self)
         title_model = patch('app.services.inspection_agent.titles.generate_title', return_value='巡检主题咨询')
         title_model.start()
         self.addCleanup(title_model.stop)

@@ -12,6 +12,8 @@ from .time_ranges import ToolInputError, now_shanghai
 from .query_context import (ALARM_TIME_SCOPE, ALARM_SUBJECT, requires_alarm_query,
                             resolve_query_context)
 from .tool_registry import TOOLS, validate_arguments
+from .tool_results import _collect_knowledge_sources
+from .tool_runtime import get_tool_runtime
 from .tools.alarms import AlarmToolError
 from .tools.knowledge import KnowledgeToolError
 
@@ -33,6 +35,7 @@ class KnowledgeExecution:
     handler_executed: bool
     chunks: tuple = ()
     error_code: str = ''
+    cached: bool = False
 
 
 @dataclass
@@ -45,14 +48,14 @@ class KnowledgeExecutions:
     """
     attempts: list = field(default_factory=list)
 
-    def record(self, tool_call_id, query, result, handler_executed):
-        succeeded = handler_executed and isinstance(result, dict) and result.get('success') is True
+    def record(self, tool_call_id, query, result, handler_executed, cached=False):
+        succeeded = (handler_executed or cached) and isinstance(result, dict) and result.get('success') is True
         chunks = tuple((item['document_id'], item['chunk_id'])
                        for item in result['chunks']) if succeeded else ()
         state = (KnowledgeState.FOUND if chunks else KnowledgeState.EMPTY) if succeeded else KnowledgeState.FAILED
         self.attempts.append(KnowledgeExecution(
             tool_call_id, query, state, handler_executed, chunks,
-            '' if succeeded else str(result.get('code') or 'knowledge_unavailable')))
+            '' if succeeded else str(result.get('code') or 'knowledge_unavailable'), cached))
 
     @property
     def state(self):
@@ -64,7 +67,7 @@ class KnowledgeExecutions:
         return {'state': self.state.value, 'executions': [
             {'tool_call_id': item.tool_call_id, 'query': item.query,
              'state': item.state.value, 'chunk_count': len(item.chunks),
-             'handler_executed': item.handler_executed,
+             'handler_executed': item.handler_executed, 'cached': item.cached,
              'error_code': item.error_code} for item in self.attempts]}
 
     def control_message(self):
@@ -79,7 +82,7 @@ class KnowledgeExecutions:
                 '本轮检索成功但没有 Chunk，可如实说明未找到相关资料并补充一般知识；'
                 '不能编造文档名称、来源 ID 或项目特有结论。',
             KnowledgeState.FOUND:
-                '本轮已有真实相似 Chunk，之后的失败不抹掉证据；逐次状态都保留。'
+                '本轮已有真实相似 Chunk，cached=true 表示取得有效缓存，并未重新进行底层向量检索。之后的失败不抹掉证据；逐次状态都保留。'
                 'FOUND 不代表足以回答，以正文明确支持为准；资料不足应说明未提供所需信息，'
                 '补充一般知识时须区分来源。',
         }
@@ -183,57 +186,6 @@ class AgentLoopToolError(Exception):
         self.code, self.message = code, message
         super().__init__(message)
 
-
-def _collect_knowledge_sources(result, sources, chunk_ids):
-    """Collect bounded public metadata from validated, actually returned chunks."""
-    if (type(result.get('found')) is not bool or not isinstance(result.get('chunks'), list)
-            or type(result.get('returned_count')) is not int):
-        raise ValueError('invalid knowledge result contract')
-    if result.get('found') is not True:
-        if result.get('chunks') not in ([], None) or result.get('returned_count') != 0:
-            raise ValueError('invalid empty knowledge result')
-        return
-    chunks = result.get('chunks')
-    if (not isinstance(chunks, list) or not 1 <= len(chunks) <= 5
-            or result.get('returned_count') != len(chunks)):
-        raise ValueError('invalid knowledge chunks')
-    validated = []
-    for chunk in chunks:
-        required = ('document_id', 'chunk_id', 'title', 'section', 'page', 'source',
-                    'document_version', 'knowledge_status', 'approval_status', 'content')
-        if (not isinstance(chunk, dict) or any(key not in chunk for key in required)
-                or any(not isinstance(chunk[key], str) for key in required if key != 'page')
-                or not chunk['document_id'] or len(chunk['document_id']) > 256
-                or not chunk['chunk_id'] or len(chunk['chunk_id']) > 256
-                or not chunk['title'] or len(chunk['title']) > 300
-                or len(chunk['section']) > 500
-                or not chunk['document_version'] or len(chunk['document_version']) > 128
-                or chunk['knowledge_status'] not in {'verified', 'experimental', 'planned'}
-                or len(chunk['approval_status']) > 500
-                or chunk['page'] is not None
-                and (type(chunk['page']) is not int or chunk['page'] < 1)):
-            raise ValueError('invalid knowledge metadata')
-        validated.append(chunk)
-    bounded = []
-    for chunk in validated:
-        identity = (chunk['document_id'], chunk['chunk_id'])
-        source_id = chunk_ids.get(identity)
-        if source_id is None:
-            if len(sources) >= 5:
-                continue
-            source_id = True
-            chunk_ids[identity] = source_id
-            sources.append({
-                'document_id': chunk['document_id'],
-                'chunk_id': chunk['chunk_id'],
-                'title': chunk['title'][:300],
-                'section': chunk['section'][:500],
-            })
-        bounded.append(chunk)
-    result['chunks'] = bounded
-    result['returned_count'] = len(bounded)
-    result['found'] = bool(bounded)
-    result['code'] = 'knowledge_found' if bounded else 'knowledge_no_match'
 
 def _public_sources(sources):
     return [dict(item) for item in sources]
@@ -357,6 +309,8 @@ def run_agent(messages, request_id, user, token, trace=None, source_collector=No
             wants_alarms = wants_alarms or name == 'get_recent_alarms'
             validated = None
             handler_executed = False
+            cached = False
+            runtime_info = {}
             knowledge_result_for_state = None
             try:
                 if round_number == MAX_MODEL_CALLS:
@@ -365,9 +319,12 @@ def run_agent(messages, request_id, user, token, trace=None, source_collector=No
                 if spec is None:
                     raise AgentLoopToolError('unknown_tool', '工具不在允许调用的白名单中。')
                 validated = validate_arguments(spec, raw, context.user_message, context.now, query_context=resolution)
-                handler_executed = True
-                has_executed_tool = True
-                result = spec.handler(context, validated)
+                execution = get_tool_runtime().execute(spec, context, validated)
+                handler_executed, cached = execution.handler_executed, execution.cached
+                has_executed_tool = has_executed_tool or handler_executed
+                runtime_info = {'cached': cached, 'latency_ms': execution.latency_ms,
+                                'breaker_backend': execution.breaker_backend}
+                result = execution.result
                 if name == 'search_inspection_knowledge':
                     if not isinstance(result, dict) or type(result.get('success')) is not bool:
                         raise AgentLoopToolError('knowledge_invalid_response', '知识检索返回格式无效。')
@@ -398,7 +355,7 @@ def run_agent(messages, request_id, user, token, trace=None, source_collector=No
                               'error': '告警查询异常，无法取得实时告警数据。'}
             alarm_query_succeeded = (handler_executed and name == 'get_recent_alarms'
                                      and isinstance(result, dict) and result.get('success') is True)
-            knowledge_search_completed = (handler_executed and name == 'search_inspection_knowledge'
+            knowledge_search_completed = ((handler_executed or cached) and name == 'search_inspection_knowledge'
                                           and isinstance(result, dict) and result.get('success') is True)
             knowledge_has_evidence = (knowledge_search_completed and result.get('found') is True
                                       and type(result.get('returned_count')) is int
@@ -406,12 +363,13 @@ def run_agent(messages, request_id, user, token, trace=None, source_collector=No
             has_successful_alarm_query = has_successful_alarm_query or alarm_query_succeeded
             if name == 'search_inspection_knowledge':
                 knowledge.record(call['id'], (validated or {}).get('query', ''),
-                                 knowledge_result_for_state or result, handler_executed)
+                                 knowledge_result_for_state or result, handler_executed, cached)
             # One result per tool_call_id, including validation and permission failures.
             messages.append({'role': 'tool', 'tool_call_id': call['id'],
                              'content': json.dumps(result, ensure_ascii=False, allow_nan=False)})
             trace.append({'event': 'tool', 'tool_call_id': call['id'], 'name': name,
                           'raw_arguments': raw, 'validated_arguments': validated, 'result': result,
+                          **runtime_info,
                           'handler_executed': handler_executed,
                           'alarm_query_succeeded': alarm_query_succeeded,
                           'knowledge_search_completed': knowledge_search_completed,

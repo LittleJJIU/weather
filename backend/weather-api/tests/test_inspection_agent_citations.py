@@ -43,12 +43,16 @@ def result(count):
 
 
 class CitationOrchestratorTest(unittest.TestCase):
+    def setUp(self):
+        from tool_runtime_fixtures import install_runtime
+        self.tool_runtime = install_runtime(self)
+
     def execute(self, replies, knowledge_result=None, question="Go1怎么使用？"):
         handler = MagicMock(return_value=knowledge_result if knowledge_result is not None else result(1))
         alarm = MagicMock(return_value={"success": True, "source": "alarm", "total": 0,
                                        "returned_count": 0, "records": []})
         tools = {ALARM_TOOL.name: replace(ALARM_TOOL, handler=alarm),
-                 KNOWLEDGE_TOOL.name: replace(KNOWLEDGE_TOOL, handler=handler)}
+                 KNOWLEDGE_TOOL.name: replace(KNOWLEDGE_TOOL, handler=handler, cache_ttl=0)}
         sources, trace = [], []
         with patch.object(orchestrator, "TOOLS", tools), \
                 patch.object(orchestrator, "TokenBudgetManager", return_value=PassBudget()), \

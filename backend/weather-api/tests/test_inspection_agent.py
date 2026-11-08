@@ -25,6 +25,8 @@ from inspection_memory_fixtures import make_memory_store
 
 class InspectionChatTest(unittest.TestCase):
     def setUp(self):
+        from tool_runtime_fixtures import install_runtime
+        self.tool_runtime = install_runtime(self)
         # Isolate the independent title call from chat model assertions.
         title_model = patch('app.services.inspection_agent.titles.generate_title', return_value='巡检主题咨询')
         self.title_model = title_model.start()

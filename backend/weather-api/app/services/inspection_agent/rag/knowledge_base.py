@@ -16,6 +16,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Mapping, Optional, Tuple
 
+from ..knowledge_revision import SQLRevisionStore, RevisionUnavailable, knowledge_scope
+
 
 KNOWLEDGE_COLLECTION = "inspection_knowledge"
 KNOWLEDGE_SCHEMA_VERSION = 1
@@ -142,7 +144,7 @@ class KnowledgeBase:
 
     def __init__(self, loader, chunker, client=None, embedding_function=None,
                  embedding_model=None, collection_name=KNOWLEDGE_COLLECTION,
-                 persist_path=None, lock_timeout=10):
+                 persist_path=None, lock_timeout=10, revision_store=None):
         self.loader = loader
         self.chunker = chunker
         self.client = client
@@ -166,6 +168,7 @@ class KnowledgeBase:
             self._lock_path = lock_root / ".knowledge-locks"
             self._lock_path.mkdir(parents=True, exist_ok=True)
             self._collection = self._open_collection()
+        self.revisions = revision_store or SQLRevisionStore(knowledge_scope(self.persist_path, collection_name))
 
     @classmethod
     def from_env(cls):
@@ -337,6 +340,14 @@ class KnowledgeBase:
             self.prepare_for_import(path, metadata_defaults=metadata_defaults), force=force,
             expected_version=expected_version)
 
+    @contextmanager
+    def _revision_guard(self):
+        try:
+            with self.revisions.mutation() as mutation:
+                yield mutation
+        except RevisionUnavailable as exc:
+            raise KnowledgeBaseUnavailable('知识库修订状态不可用或更新中，已禁止缓存发布和新的索引写入。') from exc
+
     def import_prepared(self, prepared, force=False, expected_version=None):
         collection = self._require_collection()
         document, chunks = prepared.document, tuple(prepared.chunks)
@@ -350,7 +361,7 @@ class KnowledgeBase:
         metadatas = [self._chunk_metadata(chunk) for chunk in chunks]
         documents = [chunk.content for chunk in chunks]
 
-        with self._document_guard(document.document_id):
+        with self._revision_guard() as mutation, self._document_guard(document.document_id):
             old = self._snapshot(document.document_id)
             versions = {item.get("document_version") for item in old["metadatas"]}
             if len(versions) > 1 and not force:
@@ -359,21 +370,16 @@ class KnowledgeBase:
             if expected_version is not None and current_version != expected_version:
                 raise DocumentVersionConflict("文档版本已被其他导入任务更新。")
             old_ids = set(old["ids"])
-            old_hashes = {item.get("chunk_id"): item.get("content_hash")
-                          for item in old["metadatas"]}
-            new_hashes = {item["chunk_id"]: item["content_hash"] for item in metadatas}
-            old_status = {item.get("chunk_id"): (
-                item.get("knowledge_status"), item.get("approval_status", ""))
-                for item in old["metadatas"]}
-            new_status = {item["chunk_id"]: (
-                item["knowledge_status"], item["approval_status"])
-                for item in metadatas}
-            unchanged = (old_ids == set(ids) and old_hashes == new_hashes
-                         and old_status == new_status)
+            # Metadata changes (title/source/approval/version) also change the
+            # evidence returned to the model, even with identical content IDs.
+            old_metadata = dict(zip(old['ids'], old['metadatas']))
+            new_metadata = dict(zip(ids, metadatas))
+            unchanged = old_ids == set(ids) and old_metadata == new_metadata
             if unchanged and not force:
                 return ImportResult(document.document_id, document.version, "unchanged",
                                     len(old_ids), len(ids))
             embeddings = self._embed(documents)
+            mutation.restored = False
             try:
                 collection.upsert(
                     ids=ids, embeddings=embeddings,
@@ -384,10 +390,12 @@ class KnowledgeBase:
             except Exception as exc:
                 try:
                     self._restore(document.document_id, old)
+                    mutation.restored = True
                 except Exception as rollback_error:
                     raise KnowledgeBaseUnavailable(
                         "知识索引写入及旧版恢复均失败，需要检查该文档索引。") from rollback_error
                 raise KnowledgeBaseUnavailable("知识索引写入失败，已保留旧版文档。") from exc
+            mutation.restored = True
             action = "rebuilt" if force and old_ids else ("updated" if old_ids else "created")
             return ImportResult(document.document_id, document.version, action,
                                 len(old_ids), len(ids))
@@ -425,17 +433,20 @@ class KnowledgeBase:
 
     def delete_document(self, document_id):
         collection = self._require_collection()
-        with self._document_guard(document_id):
+        with self._revision_guard() as mutation, self._document_guard(document_id):
             snapshot = self._snapshot(document_id)
+            mutation.restored = False
             try:
                 collection.delete(where=self._where_document(document_id))
             except Exception as exc:
                 try:
                     self._restore(document_id, snapshot)
+                    mutation.restored = True
                 except Exception as rollback_error:
                     raise KnowledgeBaseUnavailable(
                         "删除知识文档及旧版恢复均失败，需要检查该文档索引。") from rollback_error
                 raise KnowledgeBaseUnavailable("删除知识文档失败。") from exc
+            mutation.restored = True
             return len(snapshot["ids"])
 
     def get_chunks(self, document_id=None):

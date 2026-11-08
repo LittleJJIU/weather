@@ -1,5 +1,6 @@
 """Explicit tool specifications and dispatch; no reflection or model-selected URLs."""
 import json
+import math
 from dataclasses import dataclass
 from typing import Callable
 
@@ -15,6 +16,17 @@ class AgentToolSpec:
     description: str
     input_schema: dict
     handler: Callable
+    cache_ttl: float = 0
+    timeout_seconds: float = 30
+    failure_threshold: int = 5
+    recovery_seconds: float = 60
+
+    def __post_init__(self):
+        if (not all(type(value) in {int, float} and math.isfinite(value) for value in
+                    (self.cache_ttl, self.timeout_seconds, self.recovery_seconds))
+                or self.cache_ttl < 0 or self.timeout_seconds <= 0
+                or type(self.failure_threshold) is not int or self.failure_threshold < 1 or self.recovery_seconds <= 0):
+            raise ValueError('Invalid tool runtime policy')
 
     def openai_schema(self):
         return {'type': 'function', 'function': {
@@ -22,11 +34,11 @@ class AgentToolSpec:
         }}
 
 
-def make_tool(name, description, properties, handler, required=()):
+def make_tool(name, description, properties, handler, required=(), **policy):
     return AgentToolSpec(name, description, {
         'type': 'object', 'properties': properties, 'required': list(required),
         'additionalProperties': False,
-    }, handler)
+    }, handler, **policy)
 
 
 ALARM_TOOL = make_tool(
@@ -40,7 +52,7 @@ ALARM_TOOL = make_tool(
         'limit': {'type': 'integer', 'description': '返回的明细条数，默认5，总数另见total', 'minimum': 1, 'maximum': 20},
         'type': {'type': 'string', 'enum': list(ALARM_TYPES),
                  'description': '用户要求的类型编码：普通裂缝=NORMAL，危险裂缝=DANGER；未指定则省略'},
-    }, get_recent_alarms,
+    }, get_recent_alarms, timeout_seconds=12,
 )
 
 KNOWLEDGE_TOOL = make_tool(
@@ -52,7 +64,7 @@ KNOWLEDGE_TOOL = make_tool(
                   'minLength': 1, 'maxLength': 500},
         'top_k': {'type': 'integer', 'description': '最多返回的相关知识块，默认3，最大5',
                   'minimum': 1, 'maximum': 5},
-    }, search_inspection_knowledge, required=('query',),
+    }, search_inspection_knowledge, required=('query',), cache_ttl=300, timeout_seconds=35,
 )
 TOOLS = {tool.name: tool for tool in (ALARM_TOOL, KNOWLEDGE_TOOL)}
 
