@@ -19,6 +19,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from app.core.database import engine
 from test_inspection_conversations import InspectionConversationsTest
+from test_inspection_titles import TitleTaskTest
 
 
 def server_url():
@@ -44,6 +45,10 @@ class MySQLConversationsTest(InspectionConversationsTest):
         self.addCleanup(cleanup)
         return create_engine(server_url().set(database=name), hide_parameters=True,
                              connect_args={'connect_timeout': 3, 'read_timeout': 15})
+
+
+class MySQLTitleTaskTest(TitleTaskTest):
+    make_engine = MySQLConversationsTest.make_engine
 
 
 if __name__ == '__main__':
@@ -72,5 +77,6 @@ if __name__ == '__main__':
                 connection.execute(text('DROP DATABASE `' + name + '`'))
         preflight.dispose()
     # Load only the MySQL subclass, not its imported SQLite base class.
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(MySQLConversationsTest)
+    suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(case)
+                               for case in (MySQLConversationsTest, MySQLTitleTaskTest))
     sys.exit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())

@@ -1,4 +1,5 @@
 """Authenticated Inspection conversations and durable server-owned chat history."""
+import logging
 from datetime import datetime
 from typing import List, Literal, Optional
 from types import SimpleNamespace
@@ -12,6 +13,7 @@ from app.core.database import get_db
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import sessionmaker
 from app.services.inspection_agent.orchestrator import run_agent
+from app.services.inspection_agent.titles import name_conversation
 from app.services.inspection_agent.memory import (
     ArchiveUnavailable,
     ConversationRepository,
@@ -313,6 +315,8 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
             if receipt is not None:
                 response.headers['X-Inspection-Memory'] = memory.mode
                 return receipt
+            initial = repo.owned(ident)
+            needs_title = initial.message_count == 0 and initial.title_source == "pending"
             # Browser history is never imported into trusted memory or filters.
             # Context contains a Python-only resolution alongside model messages.
             try:
@@ -334,6 +338,12 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                                   requestId=body.clientRequestId, model=model,
                                   sources=sources).dict()
             memory.commit_turn(ident, turn_id, result)
+            if needs_title:
+                try:
+                    background_tasks.add_task(name_conversation, sessionmaker(bind=db.get_bind()),
+                                              current_user.id, ident, turn_id)
+                except Exception:
+                    logging.getLogger(__name__).warning("Inspection title scheduling failed")
             if archive.enabled:
                 background_tasks.add_task(
                     maintain_conversation, sessionmaker(bind=db.get_bind()),

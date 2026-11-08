@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, getCurrentScope, onScopeDispose } from 'vue'
 import { useAuthStore } from '../auth'
 import * as api from '../../api/agent/inspection'
 import type { AgentConversation, AgentMessage } from '../../types/agent'
@@ -31,7 +31,17 @@ export function createInspectionServerState() {
   let detailRevisions: Record<string, number> = {}
   let initialization: Promise<void> | null = null
   const controllers = new Set<AbortController>()
+  let titleRefresh: { id: string; timer?: ReturnType<typeof setTimeout>; controller?: AbortController } | null = null
+  function stopTitleRefresh(id?: string) {
+    if (!titleRefresh || (id && titleRefresh.id !== id)) return
+    if (titleRefresh.timer) clearTimeout(titleRefresh.timer)
+    titleRefresh.controller?.abort()
+    titleRefresh = null
+  }
+  watch(currentId, () => stopTitleRefresh(), { flush: 'sync' })
+  if (getCurrentScope()) onScopeDispose(() => stopTitleRefresh())
   const userId = computed(() => verifiedToken.value === auth.sessionKey && auth.sessionKey ? identity.value : null)
+  const historyConversations = computed(() => conversations.value.filter(item => (item.messageCount ?? 0) > 0))
   const currentConversation = computed(() => conversations.value.find(item => item.id === currentId.value) ?? null)
   const draft = computed(() => drafts.value[currentId.value ?? 'new'] ?? '')
   const activeOutbox = computed(() => currentId.value ? outbox.value[currentId.value] : undefined)
@@ -45,6 +55,7 @@ export function createInspectionServerState() {
   const valid = (version: number) => version === epoch && !!userId.value
 
   function clear() {
+    stopTitleRefresh()
     epoch += 1; detailRevisions = {}
     controllers.forEach(controller => controller.abort()); controllers.clear()
     conversations.value = []; currentId.value = null; drafts.value = {}; outbox.value = {}; pages.value = {}
@@ -104,6 +115,35 @@ export function createInspectionServerState() {
     if (existing) Object.assign(existing, summary(item, existing.messages))
     else conversations.value.push(summary(item))
     conversations.value.sort((a, b) => b.updatedAt - a.updatedAt || b.id.localeCompare(a.id))
+  }
+  function refreshFirstTitle(id: string) {
+    const target = conversations.value.find(item => item.id === id)
+    if (currentId.value !== id || target?.title !== '新会话' || target.messageCount !== 2) return
+    stopTitleRefresh()
+    const task = { id } as NonNullable<typeof titleRefresh>, version = epoch
+    titleRefresh = task
+    const delays = [1000, 2000, 3000, 5000, 8000, 12000]
+    const active = () => titleRefresh === task && valid(version) && currentId.value === id
+    function schedule(attempt: number) {
+      if (!active() || attempt >= delays.length) { if (titleRefresh === task) stopTitleRefresh(); return }
+      task.timer = setTimeout(async () => {
+        task.controller = new AbortController()
+        try {
+          const data = await api.getInspectionConversation(id, undefined, task.controller.signal)
+          if (!active()) return
+          const row = conversations.value.find(item => item.id === id)
+          // Only the title changes; a late poll must not replace messages or recency.
+          if (!row) { stopTitleRefresh(id); return }
+          row.title = data.title
+          if (data.title !== '新会话' || data.messageCount !== 2) { stopTitleRefresh(id); return }
+        } catch (cause: any) {
+          if (!active()) return
+          if ([401, 404].includes(cause.response?.status)) { stopTitleRefresh(id); return }
+        }
+        schedule(attempt + 1)
+      }, delays[attempt])
+    }
+    schedule(0)
   }
   function decorate(id: string, messages: AgentMessage[]) {
     const item = outbox.value[id]
@@ -169,7 +209,10 @@ export function createInspectionServerState() {
         if (!valid(version)) return
         currentId.value = selection || conversations.value[0]?.id || null
         if (currentId.value) await loadMessages(currentId.value)
-        if (valid(version)) { ready.value = true; initialized = token }
+        if (valid(version)) {
+          ready.value = true; initialized = token
+          if (currentId.value) refreshFirstTitle(currentId.value)
+        }
       } catch { if (version === epoch) failure.value = '无法验证登录身份，请重新登录或稍后重试。' }
     })()
     try { await initialization } finally { if (version === epoch) initialization = null }
@@ -193,9 +236,11 @@ export function createInspectionServerState() {
   async function selectConversation(id: string) {
     if (!ready.value) return
     currentId.value = id; failure.value = ''; persist(); await loadMessages(id)
+    refreshFirstTitle(id)
   }
   async function renameConversation(id: string, title: string) {
     if (!ready.value || !title.trim()) return
+    stopTitleRefresh(id)
     const version = epoch
     try {
       const data = await operation(signal => api.renameInspectionConversation(id, title.trim(), signal))
@@ -208,6 +253,7 @@ export function createInspectionServerState() {
     }
     const version = epoch
     try {
+      stopTitleRefresh(id)
       await operation(signal => api.deleteInspectionConversation(id, signal))
       if (!valid(version)) return
       conversations.value = conversations.value.filter(item => item.id !== id)
@@ -220,6 +266,7 @@ export function createInspectionServerState() {
     } catch (cause) { if (valid(version)) failure.value = api.inspectionErrorMessage(cause) }
   }
   async function dispatch(id: string, item: Outbox, attempt = 0) {
+    stopTitleRefresh(id)
     const version = epoch
     item.status = 'pending'; item.error = undefined; failure.value = ''
     const conversation = conversations.value.find(value => value.id === id)
@@ -231,6 +278,7 @@ export function createInspectionServerState() {
       if (!valid(version) || outbox.value[id]?.requestId !== item.requestId) return
       delete outbox.value[id]; delete drafts.value['recovery:' + id]; connected.value = true
       await loadMessages(id) // SQL IDs, order and timestamps replace optimistic UI.
+      if (valid(version)) refreshFirstTitle(id)
     } catch (cause: any) {
       if (!valid(version) || outbox.value[id]?.requestId !== item.requestId) return
       const status = cause.response?.status, detail = cause.response?.data?.detail
@@ -240,7 +288,8 @@ export function createInspectionServerState() {
         (status >= 500 && detail?.requestId !== item.requestId)
       item.status = unknown ? 'unknown' : 'failed'; item.error = api.inspectionErrorMessage(cause)
       await loadMessages(id)
-      if (!valid(version) || !outbox.value[id]) return
+      if (!valid(version)) return
+      if (!outbox.value[id]) { refreshFirstTitle(id); return }
       if (unknown && !status && attempt === 0) { await dispatch(id, item, 1); return }
     } finally {
       if (valid(version)) {
@@ -254,7 +303,7 @@ export function createInspectionServerState() {
     if (!canSend.value || !draft.value.trim()) return
     if (draft.value.trim().length > 4000) { failure.value = '单条问题最多 4000 字。'; return }
     const content = draft.value.trim(), version = epoch
-    const id = currentId.value || await newConversation(content.replace(/\s+/g, ' ').slice(0, 28))
+    const id = currentId.value || await newConversation()
     if (!id || !valid(version) || outbox.value[id]) return
     outbox.value[id] = { requestId: makeId(), content, status: 'pending' }; delete drafts.value[id]; persist()
     await dispatch(id, outbox.value[id])
@@ -276,7 +325,7 @@ export function createInspectionServerState() {
   watch(() => auth.isAuthenticated, authenticated => {
     if (authenticated && !ready.value) void initialize()
   })
-  return { conversations, currentId, currentConversation, draft, ready, storageNotice, storageNoticeDismissible,
+  return { conversations, historyConversations, currentId, currentConversation, draft, ready, storageNotice, storageNoticeDismissible,
     dismissStorageNotice, userId,
     pending, requestError, retryMessageId, modelStatus, canSend, loading, listing, hasMoreMessages,
     hasMoreConversations, initialize, setDraft, newConversation, selectConversation, renameConversation,

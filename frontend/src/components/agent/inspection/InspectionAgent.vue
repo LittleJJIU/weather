@@ -6,13 +6,13 @@ import { inspectionConfig } from './inspectionConfig'
 import { useInspectionAgentStore } from '../../../store/agent/inspection'
 
 const store = useInspectionAgentStore()
-const { conversations, currentConversation, currentId, draft, ready, storageNotice, storageNoticeDismissible,
+const { historyConversations, currentConversation, currentId, draft, ready, storageNotice, storageNoticeDismissible,
   pending, requestError, userId, hasMoreConversations, hasMoreMessages, loading, listing, canSend } = storeToRefs(store)
 onMounted(() => { void store.initialize() })
 </script>
 
 <template>
-  <AgentWorkbench :config="inspectionConfig" :conversations="conversations"
+  <AgentWorkbench :config="inspectionConfig" :conversations="historyConversations"
     :conversation="currentConversation" :current-id="currentId" :draft="draft"
     :ready="ready" :storage-notice="storageNotice"
     :storage-notice-dismissible="storageNoticeDismissible" @dismiss-storage-notice="store.dismissStorageNotice"

@@ -26,6 +26,8 @@ class InspectionConversation(Base):
     id = Column(opaque_string(36), primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     title = Column(String(80), nullable=False)
+    # Existing titles are preserved as manual during schema upgrades.
+    title_source = Column(String(12), nullable=False, default="manual", server_default="manual")
     created_at = Column(utc_datetime(), nullable=False, default=datetime.utcnow)
     updated_at = Column(utc_datetime(), nullable=False, default=datetime.utcnow)
     is_deleted = Column(Boolean, nullable=False, default=False, server_default="0")

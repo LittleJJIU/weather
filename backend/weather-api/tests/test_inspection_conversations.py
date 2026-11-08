@@ -34,6 +34,10 @@ ROOT = '/api/v1/agent/inspection'
 
 class InspectionConversationsTest(unittest.TestCase):
     def setUp(self):
+        # Isolate the independent title call from chat model assertions.
+        title_model = patch('app.services.inspection_agent.titles.generate_title', return_value='巡检主题咨询')
+        self.title_model = title_model.start()
+        self.addCleanup(title_model.stop)
         folder = tempfile.TemporaryDirectory(prefix='inspection-sql-test-')
         self.addCleanup(folder.cleanup)
         self.engine = self.make_engine(folder.name)

@@ -84,7 +84,7 @@ def load_settings(request_id: str):
 
 
 def _complete(messages: list, request_id: str, system_prompt: str,
-              tools=None, temperature=0.4, max_tokens=None):
+              tools=None, temperature=0.4, max_tokens=None, timeout=(3, 100)):
     base_url, model, api_key = load_settings(request_id)
     from .inspection_agent.token_budget import TokenBudgetManager, TokenBudgetError, TokenizerUnavailable
     try:
@@ -109,7 +109,7 @@ def _complete(messages: list, request_id: str, system_prompt: str,
                     "max_tokens": max_tokens,
                     **({"tools": tools, "tool_choice": "auto"} if tools else {}),
                 },
-                timeout=(3, 100),
+                timeout=timeout,
                 allow_redirects=False,
             )
     except requests.Timeout:

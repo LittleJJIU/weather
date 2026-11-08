@@ -90,6 +90,7 @@ class ConversationRepository:
     def create(self, title="新会话", conversation_id=None):
         now = datetime.utcnow()
         row = Conversation(id=conversation_id or str(uuid4()), user_id=self.user_id, title=title,
+                           title_source="pending" if title == "新会话" else "manual",
                            created_at=now, updated_at=now, message_count=0, is_deleted=False)
         self.db.add(row)
         self.db.commit()
@@ -135,7 +136,7 @@ class ConversationRepository:
 
     def rename(self, conversation_id, title):
         row = self.owned(conversation_id, lock=True)
-        row.title, row.updated_at = title, datetime.utcnow()
+        row.title, row.updated_at, row.title_source = title, datetime.utcnow(), "manual"
         self.db.commit()
         return conversation_data(row)
 
@@ -160,7 +161,7 @@ class ConversationRepository:
         if existing is not None:
             return self.owned(ident).id  # Deleted conversations must never revive.
         try:
-            self.create(" ".join(message.split())[:28], ident)
+            self.create("新会话", ident)
         except IntegrityError:
             self.db.rollback()  # Another worker created the same initial request.
             self.owned(ident)
