@@ -84,7 +84,10 @@ def load_settings(request_id: str):
 
 
 def _complete(messages: list, request_id: str, system_prompt: str,
-              tools=None, temperature=0.4, max_tokens=None, timeout=(3, 100)):
+              tools=None, temperature=0.4, max_tokens=None, timeout=(3, 100),
+              response_format=None):
+    from .inspection_agent.request_control import bounded_timeout
+    timeout = bounded_timeout(timeout)
     base_url, model, api_key = load_settings(request_id)
     from .inspection_agent.token_budget import TokenBudgetManager, TokenBudgetError, TokenizerUnavailable
     try:
@@ -94,6 +97,7 @@ def _complete(messages: list, request_id: str, system_prompt: str,
         fail(503, 'inspection_tokenizer_unavailable', '巡检模型分词器暂不可用，请联系管理员。', request_id)
     except TokenBudgetError:
         fail(422, 'inspection_context_limit', '本次上下文超过模型容量，请缩短问题或新建会话。', request_id)
+    timeout = bounded_timeout(timeout)
     try:
         with requests.Session() as session:
             # The local model must not be sent through a machine-wide proxy.
@@ -108,6 +112,7 @@ def _complete(messages: list, request_id: str, system_prompt: str,
                     "temperature": temperature,
                     "max_tokens": max_tokens,
                     **({"tools": tools, "tool_choice": "auto"} if tools else {}),
+                    **({"response_format": response_format} if response_format else {}),
                 },
                 timeout=timeout,
                 allow_redirects=False,
@@ -167,10 +172,10 @@ def _complete(messages: list, request_id: str, system_prompt: str,
     return {"role": "assistant", "content": content}, model
 
 
-def complete_turn(messages: list, request_id: str, tools=None):
+def complete_turn(messages: list, request_id: str, tools=None, system_prompt=None):
     from .inspection_agent.memory.config import TokenBudgetSettings
     output = getattr(messages, 'output_tokens', TokenBudgetSettings.from_env().output_reserve)
-    return _complete(messages, request_id, SYSTEM_PROMPT, tools=tools, max_tokens=output)
+    return _complete(messages, request_id, system_prompt or SYSTEM_PROMPT, tools=tools, max_tokens=output)
 
 
 def complete_summary(messages: list, request_id: str, system_prompt: str):

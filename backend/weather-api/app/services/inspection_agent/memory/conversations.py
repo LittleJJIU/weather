@@ -23,8 +23,12 @@ def error(status, code, message, request_id=None):
     return HTTPException(status_code=status, detail=detail)
 
 
-def request_fingerprint(message):
-    return hashlib.sha256(json.dumps({'message': message}, ensure_ascii=False,
+def request_fingerprint(message, attachment_ids=()):
+    from ..attachments import normalize_ids
+    identifiers = normalize_ids(attachment_ids)
+    payload = {'message': message}
+    if identifiers: payload['attachmentIds'] = identifiers  # Preserve old text-only fingerprints.
+    return hashlib.sha256(json.dumps(payload, ensure_ascii=False,
                                     sort_keys=True).encode('utf-8')).hexdigest()
 
 
@@ -115,10 +119,16 @@ class ConversationRepository:
         return {**conversation_data(row), "messages": [
             {"id": item.id, "sequence": item.sequence, "role": item.role, "content": item.content,
              "createdAt": timestamp(item.created_at), "clientRequestId": request_id,
-             "sources": sources if item.role == "assistant" else []}
+             "sources": sources if item.role == "assistant" else [],
+             "attachments": self._attachments(item)}
             for item, request_id, sources in self._with_turn_data(rows)],
             "limit": limit, "hasMore": more,
             "nextBeforeSequence": rows[0].sequence if more else None}
+
+    def _attachments(self, message):
+        from ..attachments import AttachmentManager
+        return [item for item in AttachmentManager().for_turn(self.db, self.user_id, message.turn_id)
+                if bool(item['metadata'].get('derived')) == (message.role == 'assistant')]
 
     def _with_turn_data(self, rows):
         if not rows:
@@ -190,8 +200,8 @@ class ConversationRepository:
             raise HTTPException(status_code=row.http_status, detail=row.response["detail"])
         raise error(503, "turn_state_invalid", "请求状态异常，请联系管理员。", row.client_request_id)
 
-    def reserve(self, conversation_id, request_id, message):
-        fingerprint = request_fingerprint(message)
+    def reserve(self, conversation_id, request_id, message, attachment_ids=()):
+        fingerprint = request_fingerprint(message, attachment_ids)
         self.owned(conversation_id)
         existing = self.turn(conversation_id, request_id)
         if existing is not None:
@@ -216,6 +226,10 @@ class ConversationRepository:
         row = Turn(id=str(uuid4()), conversation_id=conversation_id, client_request_id=request_id,
                    fingerprint=fingerprint, message=message, status="processing")
         self.db.add(row)
+        if attachment_ids:
+            from ..attachments import AttachmentManager
+            self.db.flush()
+            AttachmentManager().bind(self.db, self.user_id, conversation_id, row.id, attachment_ids)
         self.db.commit()  # Durable before any model/tool execution.
         return row.id, None
 
@@ -234,6 +248,11 @@ class ConversationRepository:
                           {"role": "assistant", "content": answer.content}]
             budget -= cost
         return pairs + [{"role": "user", "content": query}]
+
+    def has_private_attachments(self, conversation_id):
+        from app.models.inspection import InspectionTurnAttachment
+        return self.db.query(InspectionTurnAttachment.turn_id).join(Turn,
+            Turn.id == InspectionTurnAttachment.turn_id).filter(Turn.conversation_id == conversation_id).first() is not None
 
     def working_messages(self, conversation_id, limit, after_sequence=0):
         self.owned(conversation_id)

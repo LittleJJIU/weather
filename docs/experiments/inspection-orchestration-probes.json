@@ -1,0 +1,300 @@
+{
+  "tested_at": "2026-11-08T17:02:42+08:00",
+  "records": [
+    {
+      "scenario": "single_agent",
+      "mode": "real existing Qwen; synthetic business handlers; labeled model fault injection in failure case",
+      "question": "你好",
+      "status": "success",
+      "content": "你好！有什么可以帮你的吗？",
+      "sources": [],
+      "error_code": "",
+      "trace": [
+        {
+          "event": "intent",
+          "primary_intent": "general_chat",
+          "secondary_intents": [],
+          "confidence": 0.95,
+          "recognition_source": "llm"
+        },
+        {
+          "event": "routing",
+          "primary_agent": "knowledge_agent",
+          "supporting_agents": [],
+          "mode": "single",
+          "requires_alarm": false,
+          "dependencies": [],
+          "unsupported_intents": [],
+          "reason": "单一咨询或知识任务。",
+          "confidence": 0.95
+        },
+        {
+          "event": "agent_execution",
+          "agent_name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "event": "final_result",
+          "status": "success",
+          "error_code": "",
+          "model_calls": 2,
+          "sources_count": 0
+        }
+      ]
+    },
+    {
+      "scenario": "dual_agent",
+      "mode": "real existing Qwen; synthetic business handlers; labeled model fault injection in failure case",
+      "question": "最近三天危险告警有多少，按照 SOP 怎么处理",
+      "status": "degraded",
+      "content": "查询范围：2026-11-05 17:02:32 至 2026-11-08 17:02:32（Asia/Shanghai）。\n共查询到0条危险裂缝告警。\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "sources": [],
+      "error_code": "partial_failure",
+      "trace": [
+        {
+          "event": "intent",
+          "primary_intent": "alarm_query",
+          "secondary_intents": [
+            "knowledge_query"
+          ],
+          "confidence": 0.95,
+          "recognition_source": "llm"
+        },
+        {
+          "event": "routing",
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "mode": "parallel",
+          "requires_alarm": true,
+          "dependencies": [],
+          "unsupported_intents": [],
+          "reason": "两个独立只读任务允许受限并行。",
+          "confidence": 0.95
+        },
+        {
+          "event": "agent_execution",
+          "agent_name": "inspection_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "event": "tool_execution",
+          "agent_name": "inspection_agent",
+          "tool_name": "get_recent_alarms",
+          "success": true,
+          "handler_executed": true,
+          "cached": false,
+          "error_code": ""
+        },
+        {
+          "event": "agent_execution",
+          "agent_name": "knowledge_agent",
+          "status": "failed",
+          "error_code": "knowledge_provenance_invalid"
+        },
+        {
+          "event": "final_result",
+          "status": "degraded",
+          "error_code": "partial_failure",
+          "model_calls": 4,
+          "sources_count": 0
+        }
+      ]
+    },
+    {
+      "scenario": "knowledge_model_failure",
+      "mode": "real existing Qwen; synthetic business handlers; labeled model fault injection in failure case",
+      "question": "最近三天危险告警有多少，按照 SOP 怎么处理",
+      "status": "degraded",
+      "content": "查询范围：2026-11-05 17:02:40 至 2026-11-08 17:02:40（Asia/Shanghai）。\n共查询到0条危险裂缝告警。\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "sources": [],
+      "error_code": "partial_failure",
+      "trace": [
+        {
+          "event": "intent",
+          "primary_intent": "alarm_query",
+          "secondary_intents": [
+            "knowledge_query"
+          ],
+          "confidence": 0.95,
+          "recognition_source": "llm"
+        },
+        {
+          "event": "routing",
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "mode": "parallel",
+          "requires_alarm": true,
+          "dependencies": [],
+          "unsupported_intents": [],
+          "reason": "两个独立只读任务允许受限并行。",
+          "confidence": 0.95
+        },
+        {
+          "event": "agent_execution",
+          "agent_name": "inspection_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "event": "tool_execution",
+          "agent_name": "inspection_agent",
+          "tool_name": "get_recent_alarms",
+          "success": true,
+          "handler_executed": true,
+          "cached": false,
+          "error_code": ""
+        },
+        {
+          "event": "agent_execution",
+          "agent_name": "knowledge_agent",
+          "status": "failed",
+          "error_code": "model_unavailable"
+        },
+        {
+          "event": "final_result",
+          "status": "degraded",
+          "error_code": "partial_failure",
+          "model_calls": 4,
+          "sources_count": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rag_failure_replay",
+      "mode": "scripted model replies; actual shared loops and isolated ToolRuntime; no production data",
+      "question": "最近三天危险告警有多少，按照 SOP 怎么处理",
+      "status": "degraded",
+      "content": "查询范围：2026-10-27 12:30:00 至 2026-10-30 12:30:00（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-10-30 12:30:00\n本页返回1条明细，总数以上述查询结果为准。\n\n知识库不可用，未能核实项目资料。一般建议人工复核。",
+      "sources": [],
+      "error_code": "partial_failure",
+      "trace": [
+        {
+          "event": "intent",
+          "primary_intent": "alarm_query",
+          "secondary_intents": [
+            "knowledge_query"
+          ],
+          "confidence": 0.95,
+          "recognition_source": "llm"
+        },
+        {
+          "event": "routing",
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "mode": "parallel",
+          "requires_alarm": true,
+          "dependencies": [],
+          "unsupported_intents": [],
+          "reason": "两个独立只读任务允许受限并行。",
+          "confidence": 0.95
+        },
+        {
+          "event": "agent_execution",
+          "agent_name": "inspection_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "event": "tool_execution",
+          "agent_name": "inspection_agent",
+          "tool_name": "get_recent_alarms",
+          "success": true,
+          "handler_executed": true,
+          "cached": false,
+          "error_code": ""
+        },
+        {
+          "event": "agent_execution",
+          "agent_name": "knowledge_agent",
+          "status": "degraded",
+          "error_code": "knowledge_unavailable"
+        },
+        {
+          "event": "tool_execution",
+          "agent_name": "knowledge_agent",
+          "tool_name": "search_inspection_knowledge",
+          "success": false,
+          "handler_executed": true,
+          "cached": false,
+          "error_code": "knowledge_unavailable"
+        },
+        {
+          "event": "final_result",
+          "status": "degraded",
+          "error_code": "partial_failure",
+          "model_calls": 5,
+          "sources_count": 0
+        }
+      ]
+    },
+    {
+      "scenario": "dual_agent_general_knowledge",
+      "mode": "real existing Qwen; isolated synthetic business handlers; no production data",
+      "question": "最近三天危险告警有多少，同时解释裂缝检测的一般原理",
+      "status": "success",
+      "content": "查询范围：2026-11-05 17:04:25 至 2026-11-08 17:04:25（Asia/Shanghai）。\n共查询到0条危险裂缝告警。\n\n关于最近三天的危险告警数量，我无法提供具体数据，因为这需要查询实时告警系统，而我只能检索巡检知识文档，不能访问实时告警信息。\n\n裂缝检测的一般原理是通过图像识别技术来检测结构中的裂缝。具体来说，系统会使用高分辨率摄像头捕捉结构表面的图像，然后利用计算机视觉算法分析这些图像，识别出可能存在的裂缝。裂缝检测算法通常包括图像预处理、特征提取和分类等步骤。图像预处理用于增强图像质量，特征提取用于识别裂缝的形状和位置，分类则用于判断裂缝的严重程度。这些步骤共同作用，以实现对裂缝的自动检测和评估。",
+      "sources": [],
+      "error_code": "",
+      "trace": [
+        {
+          "event": "intent",
+          "primary_intent": "alarm_query",
+          "secondary_intents": [
+            "knowledge_query"
+          ],
+          "confidence": 0.95,
+          "recognition_source": "llm"
+        },
+        {
+          "event": "routing",
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "mode": "parallel",
+          "requires_alarm": true,
+          "dependencies": [],
+          "unsupported_intents": [],
+          "reason": "两个独立只读任务允许受限并行。",
+          "confidence": 0.95
+        },
+        {
+          "event": "agent_execution",
+          "agent_name": "inspection_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "event": "tool_execution",
+          "agent_name": "inspection_agent",
+          "tool_name": "get_recent_alarms",
+          "success": true,
+          "handler_executed": true,
+          "cached": false,
+          "error_code": ""
+        },
+        {
+          "event": "agent_execution",
+          "agent_name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "event": "final_result",
+          "status": "success",
+          "error_code": "",
+          "model_calls": 4,
+          "sources_count": 0
+        }
+      ]
+    }
+  ]
+}

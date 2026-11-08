@@ -15,6 +15,7 @@ const props = defineProps<{
   attachmentsEnabled?: boolean
   attachmentAccept?: string
   uploading?: boolean
+  attachmentHint?: string
 }>()
 
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void; (event: 'send'): void;
@@ -100,7 +101,7 @@ defineExpose({ fillPrompt })
           <Top /><span>{{ sending ? '等待中' : '发送' }}</span>
         </button>
       </div>
-      <p v-if="attachmentsEnabled && attachments?.length" class="media-hint">附件随本条消息发送，可移除；视频按时间抽帧复核，完整过程请结合原录像核对。</p>
+      <p v-if="attachmentsEnabled && attachments?.length" class="media-hint">{{ attachmentHint || '附件随本条消息发送，可移除；视频按时间抽帧复核，完整过程请结合原录像核对。' }}</p>
     </form>
 
   </div>

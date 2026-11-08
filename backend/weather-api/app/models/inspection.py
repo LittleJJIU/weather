@@ -73,6 +73,63 @@ class InspectionMessage(Base):
     created_at = Column(utc_datetime(), nullable=False, default=datetime.utcnow)
 
 
+class InspectionAttachment(Base):
+    __tablename__ = 'inspection_attachments'
+    __table_args__ = (Index('ix_inspection_attachment_owner', 'user_id', 'conversation_id'),
+                      {'mysql_engine': 'InnoDB', 'mysql_charset': 'utf8mb4'})
+    id = Column(opaque_string(32), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    conversation_id = Column(opaque_string(36), ForeignKey('inspection_conversations.id'), nullable=True)
+    name = Column(String(160), nullable=False)
+    kind = Column(String(16), nullable=False)
+    mime = Column(String(100), nullable=False)
+    size = Column(Integer, nullable=False)
+    sha256 = Column(opaque_string(64), nullable=False)
+    metadata_json = Column(JSON, nullable=False)
+    # Parsed local chunks are private data, never Chroma/global knowledge.
+    chunks = Column(JSON, nullable=False)
+    created_at = Column(utc_datetime(), nullable=False, default=datetime.utcnow)
+    expires_at = Column(utc_datetime(), nullable=True)
+    is_deleted = Column(Boolean, nullable=False, default=False)
+
+
+class InspectionTurnAttachment(Base):
+    __tablename__ = 'inspection_turn_attachments'
+    __table_args__ = {'mysql_engine': 'InnoDB', 'mysql_charset': 'utf8mb4'}
+    turn_id = Column(opaque_string(36), ForeignKey('inspection_turns.id'), primary_key=True)
+    attachment_id = Column(opaque_string(32), ForeignKey('inspection_attachments.id'), primary_key=True)
+
+
+class InspectionPerceptionResult(Base):
+    __tablename__ = 'inspection_perception_results'
+    __table_args__ = {'mysql_engine': 'InnoDB', 'mysql_charset': 'utf8mb4'}
+    id = Column(opaque_string(32), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    attachment_id = Column(opaque_string(32), ForeignKey('inspection_attachments.id'), nullable=False)
+    turn_id = Column(opaque_string(36), ForeignKey('inspection_turns.id'), nullable=False)
+    metrics = Column(JSON, nullable=False)
+    overlay_attachment_id = Column(opaque_string(32), ForeignKey('inspection_attachments.id'), nullable=False)
+    created_at = Column(utc_datetime(), nullable=False, default=datetime.utcnow)
+
+
+class InspectionAlarmWrite(Base):
+    __tablename__ = 'inspection_alarm_writes'
+    __table_args__ = (UniqueConstraint('user_id', 'client_request_id', name='uq_inspection_alarm_write_request'),
+                      UniqueConstraint('result_id', name='uq_inspection_alarm_write_result'),
+                      {'mysql_engine': 'InnoDB', 'mysql_charset': 'utf8mb4'})
+    id = Column(opaque_string(32), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    client_request_id = Column(opaque_string(128), nullable=False)
+    result_id = Column(opaque_string(32), ForeignKey('inspection_perception_results.id'), nullable=False)
+    fingerprint = Column(opaque_string(64), nullable=False)
+    confirmation_hash = Column(opaque_string(64), nullable=False)
+    expires_at = Column(utc_datetime(), nullable=False)
+    status = Column(String(20), nullable=False)  # prepared / processing / completed / uncertain
+    response = Column(JSON, nullable=True)
+
+
 INSPECTION_TABLES = (
     InspectionConversation.__table__, InspectionTurn.__table__, InspectionMessage.__table__,
+    InspectionAttachment.__table__, InspectionTurnAttachment.__table__,
+    InspectionPerceptionResult.__table__, InspectionAlarmWrite.__table__,
 )

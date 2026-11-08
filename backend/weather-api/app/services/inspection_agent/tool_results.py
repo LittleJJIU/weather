@@ -59,3 +59,27 @@ def validate_result(name, result):
         raise ValueError('invalid tool response')
     if name == 'search_inspection_knowledge' and result['success']:
         _collect_knowledge_sources(deepcopy(result), [], {})
+    if name == 'segment_crack_image' and result['success']:
+        import math
+        import re
+        for field in ('result_id', 'attachment_id', 'overlay_attachment_id'):
+            if not isinstance(result.get(field), str) or not re.fullmatch(r'[a-f0-9]{32}', result[field]):
+                raise ValueError('invalid segmentation reference')
+        if set(result) != {'success', 'result_id', 'attachment_id', 'overlay_attachment_id', 'metrics', 'result_url'}:
+            raise ValueError('invalid segmentation payload')
+        metrics = result['metrics']
+        if (not isinstance(metrics, dict) or metrics.get('width_unit') != 'px'
+                or type(metrics.get('detected')) is not bool
+                or metrics.get('type') not in {'无裂缝', '普通裂缝', '危险裂缝'}
+                or type(metrics.get('crack_pixels')) is not int or metrics['crack_pixels'] < 0
+                or type(metrics.get('image_width')) is not int or not 1 <= metrics['image_width'] <= 24000000
+                or type(metrics.get('image_height')) is not int or not 1 <= metrics['image_height'] <= 24000000
+                or metrics['image_width'] * metrics['image_height'] > 24000000
+                or metrics['crack_pixels'] > metrics['image_width'] * metrics['image_height']
+                or metrics['detected'] != (metrics['crack_pixels'] > 0)):
+            raise ValueError('invalid segmentation metrics')
+        if any(type(metrics.get(key)) not in (int, float) or not math.isfinite(metrics[key]) or metrics[key] < 0
+               for key in ('min_width_px', 'max_width_px', 'avg_width_px')):
+            raise ValueError('invalid segmentation widths')
+        if len(str(result)) > 3000 or result['result_url'] != '/api/v1/agent/inspection/perception-results/' + result['result_id']:
+            raise ValueError('unbounded segmentation result')

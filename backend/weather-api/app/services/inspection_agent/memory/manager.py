@@ -206,12 +206,16 @@ def get_memory_store():
 
 class InspectionContext(list):
     """Model-visible messages plus a Python-only authoritative resolution."""
-    def __init__(self, messages, query_resolution, summary='', relevant_history=None, user_profile=None):
+    def __init__(self, messages, query_resolution, summary='', relevant_history=None, user_profile=None,
+                 attachments=None, attachment_chunks=None, attachment_access=None):
         super().__init__(messages)
         self.query_resolution = query_resolution
         self.summary = summary
         self.relevant_history = relevant_history or []
         self.user_profile = user_profile or {}
+        self.attachments = tuple(attachments or ())
+        self.attachment_chunks = tuple(attachment_chunks or ())
+        self.attachment_access = attachment_access
 
 
 class InspectionMemoryManager:
@@ -244,13 +248,13 @@ class InspectionMemoryManager:
     def _fallback(self):
         self.mode = 'mysql-fallback'
 
-    def replay(self, conversation_id, request_id, message):
+    def replay(self, conversation_id, request_id, message, attachment_ids=()):
         """SQL confirms terminal state before a cache can return any response."""
         self.repo.owned(conversation_id)
         state = self.repo.receipt_state(conversation_id, request_id)
         if state is None:
             return None
-        fingerprint = request_fingerprint(message)
+        fingerprint = request_fingerprint(message, attachment_ids)
         if state.fingerprint != fingerprint or state.status not in ('completed', 'failed'):
             return self.repo.replay(self.repo.turn(conversation_id, request_id), fingerprint)
         keys = memory_keys(self.repo.user_id, conversation_id)

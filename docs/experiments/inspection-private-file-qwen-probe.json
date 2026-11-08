@@ -1,0 +1,7 @@
+{
+  "mode": "REAL existing Qwen; isolated SQL/files; RAG disabled; NO GPU and NO alarm writes",
+  "http_status": 200,
+  "message": "设备A的温度是42。",
+  "model": "inspection-qwen3-8b",
+  "sources": []
+}

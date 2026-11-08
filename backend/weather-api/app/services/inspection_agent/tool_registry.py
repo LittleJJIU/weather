@@ -7,6 +7,7 @@ from typing import Callable
 from .time_ranges import ToolInputError, normalize_range
 from .tools.alarms import get_recent_alarms
 from .tools.knowledge import search_inspection_knowledge
+from .perception import segment_crack_image
 from .alarm_contract import ALARM_TYPES, TYPE_NAMES, type_code
 
 
@@ -67,6 +68,12 @@ KNOWLEDGE_TOOL = make_tool(
     }, search_inspection_knowledge, required=('query',), cache_ttl=300, timeout_seconds=35,
 )
 TOOLS = {tool.name: tool for tool in (ALARM_TOOL, KNOWLEDGE_TOOL)}
+SEGMENT_TOOL = make_tool('segment_crack_image',
+    '使用已有 SegMAN-S 服务分割本轮已授权单张图片；不能修改告警或分析视频，不接受文件路径或 URL。',
+    {'attachment_id': {'type': 'string', 'description': '当前消息服务端授权的图片附件 ID',
+                       'pattern': '^[a-f0-9]{32}$'}}, segment_crack_image,
+    required=('attachment_id',), cache_ttl=0, timeout_seconds=45)
+TOOLS[SEGMENT_TOOL.name] = SEGMENT_TOOL
 
 
 def resolved_time_message(query_context):
@@ -173,6 +180,11 @@ def _validate_alarm_arguments(spec, args, user_message, now, query_context=None)
 
 def validate_arguments(spec, raw, user_message, now, query_context=None):
     args = _parse_arguments(spec, raw)
+    if spec.name == SEGMENT_TOOL.name:
+        import re
+        if not isinstance(args.get('attachment_id'), str) or not re.fullmatch(r'[a-f0-9]{32}', args['attachment_id']):
+            raise ToolInputError('需要当前消息中已授权的图片附件 ID。')
+        return args
     if spec.name == ALARM_TOOL.name:
         return _validate_alarm_arguments(spec, args, user_message, now, query_context)
     if spec.name == KNOWLEDGE_TOOL.name:

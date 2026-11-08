@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
+from contextvars import copy_context
 
 from .circuit_breaker import CircuitBreaker
 from .knowledge_revision import SQLRevisionStore, knowledge_scope
@@ -13,12 +14,14 @@ from .tool_results import validate_result
 from .time_ranges import ToolInputError
 from .tools.alarms import AlarmToolError
 from .tools.knowledge import KnowledgeToolError
+from .request_control import RequestLimitError
 
 STATS_NAMESPACE = 'inspection:tools:stats:v1:'
 INFRASTRUCTURE_CODES = frozenset({
     'alarm_timeout', 'alarm_unavailable', 'alarm_service_error', 'alarm_invalid_response',
     'alarm_tool_error', 'knowledge_unavailable', 'knowledge_invalid_response', 'knowledge_tool_error',
     'tool_timeout',
+    'segmentation_unavailable', 'segmentation_invalid_response',
 })
 
 
@@ -144,7 +147,10 @@ class ToolRuntime:
             return failed('tool_runtime_busy', '工具执行繁忙，暂时无法取得有效数据。', backend=permit.backend)
         executed = False
         try:
-            future = executor.submit(spec.handler, context, deepcopy(args))
+            # Carry the request deadline into tool workers without recreating
+            # runtime/cache/breaker instances or changing their shared state.
+            execution_context = copy_context()
+            future = executor.submit(execution_context.run, spec.handler, context, deepcopy(args))
             executed = True
             # Release capacity only when the real synchronous work ends, even
             # after the caller timed out. Late results never publish cache/stats.
@@ -163,8 +169,11 @@ class ToolRuntime:
             result = {'success': False, 'code': exc.code, 'error': exc.message}
         except ToolInputError as exc:
             result = {'success': False, 'code': 'invalid_tool_arguments', 'error': str(exc)}
+        except RequestLimitError as exc:
+            result = {'success': False, 'code': exc.code, 'error': '本次请求已结束或超过执行限额。'}
         except Exception:
-            code = 'knowledge_invalid_response' if spec.name == 'search_inspection_knowledge' else 'alarm_tool_error'
+            code = ('knowledge_invalid_response' if spec.name == 'search_inspection_knowledge' else
+                    'segmentation_invalid_response' if spec.name == 'segment_crack_image' else 'alarm_tool_error')
             result = {'success': False, 'code': code, 'error': '工具返回无效结果，无法取得有效数据。'}
         outcome = ('success' if result['success'] else
                    'failure' if result.get('code') in INFRASTRUCTURE_CODES else 'neutral')

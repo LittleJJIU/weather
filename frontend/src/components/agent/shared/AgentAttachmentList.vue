@@ -9,10 +9,10 @@ const kindLabel = { video: '视频', image: '图片', text: '文本' }
 <template>
   <div v-if="attachments.length" class="attachment-list" aria-label="消息附件">
     <div v-for="attachment in attachments" :key="attachment.id" class="attachment-card">
-      <button type="button" class="attachment-preview" :title="`预览${attachment.name}`"
+      <button type="button" class="attachment-preview" :disabled="attachment.available === false" :title="`预览${attachment.name}`"
         @click="$emit('preview', { attachment })">
         <Paperclip /><span class="attachment-name">{{ attachment.name }}</span>
-        <small>{{ kindLabel[attachment.kind] }} · {{ (attachment.size / 1024 / 1024).toFixed(2) }} MB</small>
+        <small>{{ attachment.available === false ? '已删除或过期' : kindLabel[attachment.kind] }} · {{ (attachment.size / 1024 / 1024).toFixed(2) }} MB</small>
       </button>
       <button v-if="removable" type="button" class="attachment-remove" :disabled="disabled"
         :aria-label="`移除附件${attachment.name}`" @click="$emit('remove', attachment.id)"><Close /></button>

@@ -21,6 +21,10 @@ _active = set()
 
 def _archive_batch(repo, archive, settings, user_id, conversation_id, generator, profile_generator=None):
     conversation = repo.owned(conversation_id)
+    if hasattr(repo, 'has_private_attachments') and repo.has_private_attachments(conversation_id):
+        # Private files and subsequent paraphrases stay in this conversation's
+        # SQL/working memory, never in cross-conversation archive/profile data.
+        return False
     sequence = conversation.message_count
     if sequence < settings.compression_trigger:
         return False

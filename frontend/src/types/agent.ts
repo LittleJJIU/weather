@@ -9,6 +9,9 @@ export interface AgentAttachment {
   size: number
   source: 'upload' | 'event'
   eventId?: number | null
+  mime?: string
+  metadata?: Record<string, unknown>
+  available?: boolean
 }
 
 export interface AgentEvidence extends AgentAttachment {

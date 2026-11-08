@@ -1,0 +1,97 @@
+{
+  "tested_at": "2026-11-08T16:09:49+08:00",
+  "model": "existing Qwen endpoint; real model calls",
+  "tools": "synthetic handlers with isolated real ToolRuntime; no production business data queried",
+  "records": [
+    {
+      "message": "你好",
+      "result": {
+        "agent_name": "knowledge_agent",
+        "status": "success",
+        "content": "你好！有什么可以帮你的吗？",
+        "sources": [],
+        "evidence": {
+          "knowledge_execution": {
+            "state": "NOT_SEARCHED",
+            "executions": []
+          },
+          "alarm_query_succeeded": false,
+          "tool_executions": []
+        },
+        "error_code": "",
+        "model": "inspection-qwen3-8b"
+      }
+    },
+    {
+      "message": "请查巡检 SOP，说明危险裂缝如何处理",
+      "result": {
+        "agent_name": "knowledge_agent",
+        "status": "success",
+        "content": "根据一般知识，处理危险裂缝的步骤通常包括以下几点：\n\n1. **识别裂缝**：首先需要确认裂缝的类型和位置，判断其是否属于危险裂缝。危险裂缝通常指那些可能影响结构安全或导致进一步损坏的裂缝。\n\n2. **评估风险**：对裂缝进行风险评估，判断其对结构安全的影响程度。这可能包括裂缝的宽度、长度、深度以及裂缝扩展的趋势。\n\n3. **记录和报告**：详细记录裂缝的位置、尺寸、形状等信息，并及时向上级或相关负责人报告，以便采取进一步的措施。\n\n4. **采取临时措施**：在确认裂缝为危险裂缝后，应采取临时措施以防止裂缝进一步扩大，例如使用支撑结构或临时加固措施。\n\n5. **专业评估和修复**：联系专业的结构工程师或相关专家对裂缝进行详细评估，并制定修复方案。修复工作应由具备相应资质的专业人员进行。\n\n6. **监控和维护**：修复完成后，应定期对结构进行监控和维护，确保裂缝不会再次出现或扩大。\n\n请注意，以上步骤是一般性的指导建议，具体处理方法应根据实际情况和相关规范进行调整。如果需要更详细的指导，建议查阅具体的巡检 SOP 或咨询相关专业人士。",
+        "sources": [],
+        "evidence": {
+          "knowledge_execution": {
+            "state": "NOT_SEARCHED",
+            "executions": []
+          },
+          "alarm_query_succeeded": false,
+          "tool_executions": []
+        },
+        "error_code": "",
+        "model": "inspection-qwen3-8b"
+      }
+    },
+    {
+      "message": "最近三天危险裂缝告警有多少",
+      "result": {
+        "agent_name": "inspection_agent",
+        "status": "success",
+        "content": "最近三天内没有危险裂缝的告警记录。",
+        "sources": [],
+        "evidence": {
+          "knowledge_execution": {
+            "state": "NOT_SEARCHED",
+            "executions": []
+          },
+          "alarm_query_succeeded": true,
+          "tool_executions": [
+            {
+              "tool_call_id": "chatcmpl-tool-b63f3759d9269477",
+              "name": "get_recent_alarms",
+              "validated_arguments": {
+                "days": 3,
+                "start_time": "2026-11-05 16:09:47",
+                "end_time": "2026-11-08 16:09:47",
+                "timezone": "Asia/Shanghai",
+                "limit": 5,
+                "default_time_range_applied": false,
+                "type": "DANGER"
+              },
+              "result": {
+                "success": true,
+                "source": "synthetic-phase42-probe-not-production",
+                "days": 3,
+                "start_time": "2026-11-05 16:09:47",
+                "end_time": "2026-11-08 16:09:47",
+                "timezone": "Asia/Shanghai",
+                "limit": 5,
+                "default_time_range_applied": false,
+                "type": "DANGER",
+                "total": 0,
+                "returned_count": 0,
+                "records": []
+              },
+              "handler_executed": true,
+              "cached": false,
+              "alarm_query_succeeded": true,
+              "knowledge_search_completed": false,
+              "knowledge_has_evidence": false
+            }
+          ]
+        },
+        "error_code": "",
+        "model": "inspection-qwen3-8b"
+      }
+    }
+  ]
+}
