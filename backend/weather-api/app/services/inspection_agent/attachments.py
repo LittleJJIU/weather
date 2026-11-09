@@ -196,8 +196,21 @@ class AttachmentManager:
             db.add(Link(turn_id=turn_id, attachment_id=ident))
 
     def for_turn(self, db, user_id, turn_id):
-        return [self.metadata(row) for row in db.query(Attachment).join(Link, Link.attachment_id == Attachment.id)
-                .filter(Link.turn_id == turn_id, Attachment.user_id == user_id).order_by(Attachment.id)]
+        from app.models.inspection import InspectionPerceptionResult as Result
+        rows = db.query(Attachment).join(Link, Link.attachment_id == Attachment.id).filter(
+            Link.turn_id == turn_id, Attachment.user_id == user_id).order_by(Attachment.id).all()
+        # Derive the original reference from durable, owner-scoped result records.
+        # This also supports results created before inline previews were introduced.
+        originals = {result.overlay_attachment_id: original for result, original in db.query(Result, Attachment)
+            .join(Attachment, Attachment.id == Result.attachment_id)
+            .filter(Result.turn_id == turn_id, Result.user_id == user_id, Attachment.user_id == user_id).all()}
+        items = []
+        for row in rows:
+            item = self.metadata(row)
+            if row.id in originals:
+                item['metadata'] = {**item['metadata'], 'sourceAttachment': self.metadata(originals[row.id])}
+            items.append(item)
+        return items
 
     def context_data(self, db, user_id, conversation_id, identifiers, question):
         # Local lexical retrieval stays scoped to the explicitly attached files.

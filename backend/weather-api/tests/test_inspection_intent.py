@@ -25,7 +25,7 @@ def model_data(primary='alarm_query', secondary=None, **changes):
 
 
 def reply(data):
-    return {'role': 'assistant', 'content': json.dumps(data, ensure_ascii=False)}, 'inspection-qwen3-8b'
+    return {'role': 'assistant', 'content': json.dumps({'context_relation': 'standalone', **data}, ensure_ascii=False)}, 'inspection-qwen3-8b'
 
 
 def server_context(*questions):

@@ -170,3 +170,35 @@ PYTHONPATH=. python scripts/maintenance/verify_inspection_segman.py \
 - 现有真实Qwen + 隔离SQL/文件 + 禁用RAG：上传CSV后正确回答“设备A的温度是42”，sources为空。
   记录见 [inspection-private-file-qwen-probe.json](experiments/inspection-private-file-qwen-probe.json)。
 - SegMAN相关测试为Mock合同与集成验证，**真实GPU推理尚未验证**。
+
+### 裂缝报告与聊天内图片对照
+
+分割回复的检测结论、裂缝类型、两位小数的 px 宽度及整数像素数量，由服务端根据本轮已独立审计的 metrics 生成。未检出使用独立模板，不输出不适用的宽度分析。Qwen3-8B 是文本模型，不声称观察过图片。
+
+PerceptionAgent 的最终解释使用严格 JSON：`analysis`、`recommendations`、`limitations` 为非空字符串数组。模型从各自的受控语句库选择、排序和组合解释，默认约 200～400 字，可按详细报告要求增加语句。服务端逐句校验，拒绝额外字段、重复键、自由改写、编造测量值或视觉结论；异常输出整体回退到安全报告。此处刻意限制解释自由度，避免用数字正则漏过汉字数字或无数值的虚假安全结论。不新增模型调用或工具执行。
+
+派生图片通过助手消息显示缩略图；原图引用从同一用户的持久化分割结果关联恢复，兼容旧结果，无需迁移。图片仍通过 Bearer 鉴权的附件接口获取为 Blob，文件路径不公开；组件处理加载失败重试、删除状态、会话切换、鉴权会话变化和卸载时的取消与 Blob URL 释放。点击图片复用现有预览弹窗。
+
+回归命令（在各自 backend/weather-api 与 frontend 目录运行）：
+
+```bash
+INSPECTION_MULTI_AGENT_ENABLED=false PYTHONPATH=.:tests python -m unittest test_inspection_perception_report test_inspection_perception test_inspection_attachments test_inspection_multi_agent test_inspection_business_agents
+node --test tests/inspection-attachments.test.cjs tests/inspection-server.test.cjs tests/traffic-agent.test.cjs
+node tests/inspection-result-images-browser.cjs
+```
+
+以上 SegMAN 返回使用 Mock，浏览器使用隔离 HTTP 数据，不能视为真实 GPU 模型推理成功。
+
+本次验证：后端相关回归 82 项通过（33.205 秒），前端单元回归 51 项通过；新增图片对照 Chromium 测试与原附件 Chromium 测试均通过。最终 Vite 构建通过（16.25 秒，仅保留已有的大分包警告）。解释解析器补充超长和深层 JSON 防护后，报告单元测试 4 项再次通过。
+
+### 多轮任务延续
+
+IntentRecognizer 接收最近服务端对话与上一轮审计任务摘要（Agent、任务类型、成功工具名称、完成状态），由 Qwen 判断 `context_relation` 为 standalone / continuation / uncertain。该字段只用于模型分类合同，不改变公开 IntentResult 的六个字段。分类输入仅传当前授权附件的类型、MIME 与大小，不传文件名、附件 ID、历史图片或完整工具结果；具体附件 ID 只在业务执行阶段提供。
+
+RoutingDecision 接受模型识别的 perception_query，不再要求本轮文字包含检测、分割或裂缝等正向关键词。服务端仍验证当前单张可用原图与操作冲突，ToolRuntime/AttachmentAccess 只允许处理本轮授权集合。当前明确的新意图不会被历史任务覆盖。unknown 仅在模型明确声明 continuation、置信度足够、存在唯一成功同类任务且本轮附件类型匹配时有限恢复；uncertain、缺少任务、多任务歧义、失败任务或附件冲突继续澄清，不新增省略词正则表。
+
+任务摘要作为私有字段与现有 SQL turn 回执原子提交，不新增记忆系统或表，不改变 Redis TTL。公开返回、SQL 幂等重放和 Redis 回执不携带此私有字段；每次仅在服务端 context_loader 内读取当前用户、当前会话的上一终态任务。Redis 丢失仍能恢复；上一终态失败不继承更早成功任务。更新前的旧会话可从当前会话最近完成轮次的真实 InspectionPerceptionResult 恢复分割任务，不相信历史助手自称成功或仅有上传记录。
+
+新增 `tests/test_inspection_task_continuation.py` 覆盖图片/PDF 延续、原理咨询切换、模糊澄清、受限 unknown 恢复、当前附件与旧 ID 隔离、跨会话/跨用户、Redis 丢失和旧分割记录恢复。真实既有 Qwen3-8B 分类记录见 `docs/experiments/inspection-task-continuation-qwen.json`；该记录使用合成服务端上下文，证明分类调用成功，不代表 GPU 推理联调。
+
+多轮变更验证记录：Inspection 全量 434 项通过（200.905 秒）；补充旧会话 SQL 证据恢复及最终执行校验后，定向 114 项通过（78.079 秒），最终意图/路由/多轮复查 43 项通过（10.430 秒）。真实 Qwen 四个样例全部通过，SegMAN 工具链测试使用 Mock，本次未重新开展 GPU 推理联调。测试注入 Redis、RAG、自动命名等故障时的日志属于回归预期，不改变相应系统实现。

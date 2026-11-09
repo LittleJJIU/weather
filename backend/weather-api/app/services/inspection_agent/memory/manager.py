@@ -207,7 +207,7 @@ def get_memory_store():
 class InspectionContext(list):
     """Model-visible messages plus a Python-only authoritative resolution."""
     def __init__(self, messages, query_resolution, summary='', relevant_history=None, user_profile=None,
-                 attachments=None, attachment_chunks=None, attachment_access=None):
+                 attachments=None, attachment_chunks=None, attachment_access=None, task_state=None):
         super().__init__(messages)
         self.query_resolution = query_resolution
         self.summary = summary
@@ -216,6 +216,7 @@ class InspectionContext(list):
         self.attachments = tuple(attachments or ())
         self.attachment_chunks = tuple(attachment_chunks or ())
         self.attachment_access = attachment_access
+        self.task_state = task_state
 
 
 class InspectionMemoryManager:
@@ -458,12 +459,14 @@ class InspectionMemoryManager:
             question, answer = recent[index:index + 2]
             pairs[0:0] = [MemoryMessage(item['role'], item['content'], 'recent') for item in (question, answer)]
         return InspectionContext(reference + pairs + [{'role': 'user', 'content': query}],
-                                 self.resolution, self.summary, accepted_hits, profile_data)
+                                 self.resolution, self.summary, accepted_hits, profile_data,
+                                 task_state=self.repo.latest_task_state(conversation_id))
 
-    def commit_turn(self, conversation_id, turn_id, response):
+    def commit_turn(self, conversation_id, turn_id, response, *, task_state=None):
         # This is the commit boundary: SQL success is never undone/reported as a
         # failed answer just because subsequent Redis maintenance fails.
-        sequence, receipt = self.repo.complete(conversation_id, turn_id, response)
+        sequence, receipt = (self.repo.complete(conversation_id, turn_id, response, task_state=task_state)
+                             if task_state is not None else self.repo.complete(conversation_id, turn_id, response))
         turn = SimpleNamespace(**receipt)
         self.messages.extend([{'sequence': sequence - 1, 'role': 'user', 'content': turn.message},
                               {'sequence': sequence, 'role': 'assistant', 'content': response['message']}])

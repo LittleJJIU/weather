@@ -44,6 +44,7 @@ class OrchestrationResult:
     agent_results: tuple = ()
     trace: tuple = ()
     query_resolution: object = None
+    task_state: object = None
 
 
 # Private bounded diagnostics only. There is deliberately no user-facing API.
@@ -156,6 +157,7 @@ class AgentOrchestrator:
         events = []
         control = RequestControl(self.limits)
         decision, resolution, results = None, None, []
+        intent = None
         worker_events = {}
         try:
             loaded = context_loader()  # SQL stays in the calling thread.
@@ -165,7 +167,8 @@ class AgentOrchestrator:
             context = InspectionContext(deepcopy(list(loaded)), deepcopy(loaded.query_resolution),
                 attachments=deepcopy(getattr(loaded, 'attachments', ())),
                 attachment_chunks=deepcopy(getattr(loaded, 'attachment_chunks', ())),
-                attachment_access=getattr(loaded, 'attachment_access', None))
+                attachment_access=getattr(loaded, 'attachment_access', None),
+                task_state=deepcopy(getattr(loaded, 'task_state', None)))
             resolution = resolve_routing_query(context, message, now_shanghai())
             context.query_resolution = resolution
             future = self.scheduler.submit(control, lambda: self.recognizer.recognize(
@@ -251,7 +254,8 @@ class AgentOrchestrator:
             trace.extend(deepcopy(events))
         with _TRACE_LOCK:
             _RECENT_TRACES.append(safe_trace)
-        return replace(outcome, trace=safe_trace, query_resolution=resolution)
+        from .task_context import execution_state
+        return replace(outcome, trace=safe_trace, query_resolution=resolution, task_state=execution_state(outcome, intent))
 
     @staticmethod
     def _compose(decision, results):
@@ -281,12 +285,8 @@ class AgentOrchestrator:
                 item = next(item['result'] for item in reversed(result.evidence['tool_executions'])
                             if item['name'] == 'segment_crack_image' and item['result'].get('success') is True)
                 metrics = item['metrics']
-                # Qwen interprets the actual tool response; independently render
-                # the measurements so prose cannot fabricate units or numbers.
-                content = ('SegMAN-S 检测结果：' + metrics['type'] + '。\n'
-                    + '最小/最大/平均宽度：' + str(metrics['min_width_px']) + ' / ' + str(metrics['max_width_px'])
-                    + ' / ' + str(metrics['avg_width_px']) + ' px。裂缝像素数量：' + str(metrics['crack_pixels']) + '。\n'
-                    + metrics['limitations'] + '\n结果叠加图已附在本条回复，可预览。未写入告警库。')
+                from .perception_report import render_report
+                content = render_report(metrics, result.content)
             if result.agent_name == KNOWLEDGE and decision.requires_alarm and re.search(
                     r'(?:告警|裂缝).{0,12}\d+\s*条|\d+\s*条.{0,8}(?:告警|裂缝)', content):
                 sections.append('知识部分包含未经独立核实的告警统计，已略去；项目处置建议未能核实。')

@@ -96,10 +96,11 @@ def decide_routing(intent, message, resolution, attachments=()):
     metadata = tuple({'id': item['id'], 'kind': item['kind'], 'mime': item['mime'],
                       'size': item['size'], 'metadata': item.get('metadata', {})} for item in attachments)
     original_intents = {intent.primary_intent, *intent.secondary_intents}
-    images = [item for item in attachments if item['kind'] == 'image' and not item.get('metadata', {}).get('derived')]
+    images = [item for item in attachments if item['kind'] == 'image' and item.get('available') is not False
+              and not item.get('metadata', {}).get('derived')]
     documents = any(item['kind'] == 'text' for item in attachments)
     if documents and (IntentType.DOCUMENT_ANALYSIS in original_intents or (
-            re.search(FILE_REFERENCE, message, re.I) and not resolution.is_query)):
+            intent.primary_intent != IntentType.UNKNOWN and re.search(FILE_REFERENCE, message, re.I) and not resolution.is_query)):
         primary = intent.primary_intent
         if primary == IntentType.DOCUMENT_ANALYSIS or not resolution.is_query: primary = IntentType.KNOWLEDGE_QUERY
         secondary = [IntentType.KNOWLEDGE_QUERY if item == IntentType.DOCUMENT_ANALYSIS else item
@@ -108,7 +109,16 @@ def decide_routing(intent, message, resolution, attachments=()):
         intent = intent.copy(update={'primary_intent': primary,
             'secondary_intents': list(dict.fromkeys(item for item in secondary if item != primary))})
     base = _base_routing(intent, message, resolution)
-    visual = bool(images) and bool(re.search(r'分割|检测|裂缝|分析|识别|看看', message))
+    # Semantics belong to the recognizer. No positive action keyword gate here.
+    visual = bool(images) and IntentType.PERCEPTION_QUERY in original_intents
+    denied = bool(re.search(r'(?:不要|不需要|不用|别|禁止|不做).{0,8}(?:检测|分割|识别|分析图片)|'
+                            r'只(?:需|要)?(?:解释|讲解|讨论).{0,8}(?:原理|方法)', message))
+    conflict = IntentType.PATROL_COMMAND in original_intents
+    if visual and (denied or conflict):
+        if base.requires_alarm:
+            return replace(base, attachment_metadata=metadata)
+        return RoutingDecision(None, mode='clarify', reason='当前要求与图像操作存在冲突，请明确是否执行本轮图片检测。',
+                               attachment_metadata=metadata)
     if intent.recognition_source == 'input_guard' or resolution.clarification:
         return replace(base, attachment_metadata=metadata)
     if not visual:

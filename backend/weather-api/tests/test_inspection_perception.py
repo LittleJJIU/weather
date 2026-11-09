@@ -109,10 +109,11 @@ class PerceptionApiTest(unittest.TestCase):
         self.assertEqual(uploaded.status_code, 201, uploaded.text)
         self.attachment = uploaded.json()['id']
 
-    def detect(self, *, fail=False, forged_id=None, client_request_id='perception-id', message='检测这张图片的裂缝', recognized=None, payload=None):
+    def detect(self, *, fail=False, forged_id=None, client_request_id='perception-id', message='检测这张图片的裂缝', recognized=None, payload=None, explanation_content=None, recognizer=None):
         reply = call(json.dumps({'attachment_id': forged_id or self.attachment}), SEGMENT_TOOL.name)
-        scripts = deque([reply, final('真实工具返回普通裂缝，像素宽度为2到4px。'), final('不应编造9999毫米')])
-        recognition = MagicMock(); recognition.recognize.return_value = recognized or intent('perception_query')
+        scripts = deque([reply, final(explanation_content or '真实工具返回普通裂缝，像素宽度为2到4px。'), final('不应编造9999毫米')])
+        recognition = recognizer or MagicMock()
+        if recognizer is None: recognition.recognize.return_value = recognized or intent('perception_query')
         coordinator = orchestrator.AgentOrchestrator(recognizer=recognition)
         self.model_messages = []
         def model(messages, *args, **kwargs):
@@ -153,7 +154,9 @@ class PerceptionApiTest(unittest.TestCase):
     def test_mock_segman_full_chain_persists_protected_overlay_without_alarm_write(self):
         response, session = self.detect()
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertIn('2.0 / 4.0 / 3.0 px', response.json()['message'])
+        self.assertIn('最小宽度：2.00 px', response.json()['message'])
+        self.assertIn('最大宽度：4.00 px', response.json()['message'])
+        self.assertIn('平均宽度：3.00 px', response.json()['message'])
         self.assertIn('10', response.json()['message'])
         self.assertNotIn('9999', response.text)
         self.assertNotIn('base64', json.dumps(self.model_messages))
@@ -168,10 +171,37 @@ class PerceptionApiTest(unittest.TestCase):
         detail = self.fixture.client.get(fixtures.ROOT + '/conversations/' + self.cid, headers=self.fixture.headers['admin']).json()
         overlay = detail['messages'][1]['attachments'][0]
         self.assertTrue(overlay['metadata']['derived'])
+        self.assertEqual(overlay['metadata']['sourceAttachment']['id'], self.attachment)
+        self.assertTrue(overlay['metadata']['sourceAttachment']['available'])
         self.assertEqual(overlay['metadata']['resultId'], self.result_id)
         good = self.fixture.client.get(fixtures.ROOT + '/attachments/' + overlay['id'] + '/content', headers=self.fixture.headers['admin'])
         bad = self.fixture.client.get(fixtures.ROOT + '/attachments/' + overlay['id'] + '/content', headers=self.fixture.headers['a'])
         self.assertEqual(good.status_code, 200); self.assertEqual(bad.status_code, 404)
+
+    def test_valid_qwen_commentary_survives_full_audited_api_chain(self):
+        from app.services.inspection_agent.perception_report import COMMENTARY
+        selected = {key: list(lines) for key, lines in COMMENTARY.items()}
+        response, _ = self.detect(explanation_content=json.dumps(selected, ensure_ascii=False))
+        self.assertEqual(response.status_code, 200, response.text)
+        text = response.json()['message']
+        self.assertIn(COMMENTARY['analysis'][-1], text)
+        self.assertIn(COMMENTARY['recommendations'][-1], text)
+        self.assertIn('最大宽度：4.00 px', text)
+        self.assertIn('裂缝像素数量：10', text)
+        self.assertNotIn('"analysis"', text)
+
+    def test_inline_source_reference_tracks_deleted_original_on_history_reload(self):
+        response, _ = self.detect()
+        self.assertEqual(response.status_code, 200, response.text)
+        deleted = self.fixture.client.delete(fixtures.ROOT + '/attachments/' + self.attachment,
+            headers=self.fixture.headers['admin'])
+        self.assertEqual(deleted.status_code, 204)
+        detail = self.fixture.client.get(fixtures.ROOT + '/conversations/' + self.cid,
+            headers=self.fixture.headers['admin']).json()
+        overlay = detail['messages'][1]['attachments'][0]
+        self.assertTrue(overlay['available'])
+        self.assertFalse(overlay['metadata']['sourceAttachment']['available'])
+        self.assertEqual(overlay['metadata']['sourceAttachment']['id'], self.attachment)
 
     def test_unavailable_segman_cannot_return_old_or_invented_detection(self):
         response, session = self.detect(fail=True)

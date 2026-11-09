@@ -26,7 +26,7 @@ onMounted(() => { void store.initialize() })
     :loading-history="loading" :loading-list="listing" :send-blocked="!canSend && !pending"
     :retry-enabled="!!userId && !loading"
     attachments-enabled :attachments="attachments" :uploading="uploading"
-    attachment-hint="附件只用于本次消息或授权会话。视频仅存储，图片分割结果不会自动写入告警。"
+    attachment-hint=""
     attachment-accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.md,.json,.csv,.docx,.xlsx,.mp4,.mov,.webm,.m4v"
     @upload="store.uploadAttachments" @remove-attachment="store.removeAttachment" @preview="preview = $event"
     refresh-enabled refresh-label="重新加载会话" @refresh="store.refresh"

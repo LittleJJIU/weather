@@ -1,0 +1,29 @@
+{
+  "validation": "Real existing Qwen3-8B intent calls with synthetic server-owned history/task metadata. No SegMAN/GPU or Java writes.",
+  "cases": [
+    {
+      "case": "image-continuation",
+      "primary_intent": "perception_query",
+      "source": "llm",
+      "reason": "用户提及'还有这张'，结合历史任务状态显示上一轮已完成图像裂缝检测任务，当前附件为图片类型，符合视觉内容分析意图"
+    },
+    {
+      "case": "principles-only",
+      "primary_intent": "knowledge_query",
+      "source": "llm",
+      "reason": "用户明确要求解释原理，属于知识查询类意图"
+    },
+    {
+      "case": "no-task",
+      "primary_intent": "unknown",
+      "source": "llm",
+      "reason": "上下文存在歧义，请明确本轮附件要执行的任务。"
+    },
+    {
+      "case": "document-continuation",
+      "primary_intent": "document_analysis",
+      "source": "llm",
+      "reason": "用户要求对当前附件进行总结，符合文档分析意图"
+    }
+  ]
+}

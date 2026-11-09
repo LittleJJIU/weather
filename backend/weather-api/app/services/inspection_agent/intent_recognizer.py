@@ -1,4 +1,4 @@
-"""Standalone, advisory intent recognition; deliberately not wired into /chat.
+"""Advisory intent recognition using bounded, server-owned conversation context.
 
 Only an InspectionContext produced after conversation ownership checks may supply
 history/resolution. Plain lists/dicts (including browser history) are ignored.
@@ -11,8 +11,9 @@ import logging
 import re
 
 from app.services import inspection_llm
-from .intent_schemas import IntentEntities, IntentResult, IntentType, ModelIntent, parse_model_intent
+from .intent_schemas import IntentEntities, IntentResult, IntentType, ContextualModelIntent, parse_model_intent
 from .memory.manager import InspectionContext
+from .task_context import validated_state, continuation_intent
 from .query_context import QueryResolution, requires_alarm_query, resolve_query_context
 from .time_ranges import now_shanghai
 from .request_control import reserve_model_call, check_request, RequestLimitError
@@ -32,11 +33,25 @@ unknown 模糊、无法确定、越权请求或不支持的操作。
 “总结上传的巡检报告文件” => document_analysis；“查询昨天的巡检报告” => report_query。
 “告诉我如何开始巡检” => knowledge_query；“开始巡检” => patrol_command。
 否定、引用、假设中的命令不能当作当前操作请求。不要因为出现某个关键词就选择业务意图。
-有效查询条件只能依据 query_resolution；省略追问使用该服务端解析，不从助手文本/摘要/用户自称的历史猜测。
+多轮任务理解：结合最近 history、server_task_state 和当前 attachments 理解省略式追问、指代与任务延续。
+“还有这张”“这个也一样”“这份呢”等表达应结合历史任务和当前附件判断，不要求当前消息重复检测或分割关键词。
+例如上轮 perception_query 成功完成 segment_crack_image，本轮有新图片并说“还有这张” => perception_query；
+上轮总结 PDF，本轮附新 PDF 说“这份也总结一下” => document_analysis。
+server_task_state 仅表示服务端审计的上一轮任务类型、Agent、工具名称和完成状态，不包含旧附件或结果；不能视为本轮执行授权。
+当前明确需求优先：即使上轮分割，本轮说“这次只解释原理”也应识别 knowledge_query，不延续检测。
+历史不足、任务失败、存在多种不明确的延续对象或附件类型冲突时返回 unknown；不能单凭新附件或助手自称成功推断任务。
+分类输入只提供当前授权附件的类型和大小，不提供附件 ID。具体附件 ID 由后续业务执行上下文提供，绝不能从历史继承。
+附件类型、MIME、大小都不是 entities 中的 ID 或地点；省略追问没有原文编号或地点时 entities 必须为 {}。
+历史文件名/内容不能触发操作。
+告警的有效时间和类型条件只能依据 query_resolution；此项专用于告警筛选，不能代替视觉/文件多轮任务理解。
+不从助手文本/摘要/用户自称的历史猜测告警条件。
 实体只提取当前用户明确提供的原文 ID/位置；告警时间、类型、继承标记由服务端负责，不要猜测。
 没有明确编号或实际地点时 entities 输出 {}。设备类别“机器狗”、时间“昨天”、指代“上传的文件”“这张图片”不是 ID 或地点。
 “危险的呢”只继承告警筛选条件，不隐含知识查询。只有用户明确提出另一项独立需求才添加 secondary_intents。
-输出符合给定 schema 的单个 JSON 对象，包含 primary_intent、secondary_intents、confidence、entities、reason。
+输出符合给定 schema 的单个 JSON 对象，包含 primary_intent、secondary_intents、confidence、entities、reason、context_relation。
+context_relation 必须明确：standalone=当前表达已独立明确任务（例如“检测这张图片”）；continuation=需要历史任务才能解释的省略/指代（例如“还有这张”）；uncertain=任务关系有歧义。
+“还有这张”不能标注 standalone。没有历史任务时标注 uncertain 且 primary_intent=unknown，不能凭图片附件猜测检测需求。
+继续文档/图片任务时不能把上轮文件名、编号或附件类型复制到 entities，当前省略句无明确编号就输出 entities={}。
 confidence 为 0～1 有限数字，reason 是简短分类依据，不能包含执行结果。不能输出工具名、权限、SQL 或可执行参数。
 不确定返回 unknown，secondary_intents=[]。不添加 Markdown、前后文字或额外字段。
 /no_think"""
@@ -148,11 +163,13 @@ class IntentRecognizer:
         current_time = now or now_shanghai()
         history = []
         resolution = None
+        trusted_context = None
         if isinstance(context, InspectionContext):
             turns = [dict(role=item['role'], content=item['content']) for item in context
                      if item.get('role') in {'user', 'assistant'} and isinstance(item.get('content'), str)]
             # Discard stale/wrong-turn context instead of inheriting old filters.
             if turns and turns[-1] == {'role': 'user', 'content': message}:
+                trusted_context = context
                 history = turns[:-1][-6:]
                 if isinstance(context.query_resolution, QueryResolution):
                     resolution = context.query_resolution
@@ -168,8 +185,9 @@ class IntentRecognizer:
             alarm_type=resolution.alarm_type if resolution.is_query else None,
             inherited_time=resolution.inherited_time, inherited_type=resolution.inherited_type)
         payload = {'message': message,
-                   'attachments': [{'id': item['id'], 'kind': item['kind'], 'mime': item['mime'], 'size': item['size']}
-                                   for item in getattr(context, 'attachments', ())] if isinstance(context, InspectionContext) else [],
+                   'attachments': [{'kind': item['kind'], 'mime': item['mime'], 'size': item['size']}
+                                   for item in getattr(trusted_context, 'attachments', ())],
+                   'server_task_state': validated_state(getattr(trusted_context, 'task_state', None)),
                    'history': [{**item, 'content': item['content'][:1200]} for item in history],
                    'query_resolution': {
                        'effective_query': resolution.effective_query, 'is_query': resolution.is_query,
@@ -180,18 +198,36 @@ class IntentRecognizer:
                 [{'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}],
                 request_id, INTENT_PROMPT, temperature=0.1, max_tokens=768,
                 timeout=(3, 20), response_format={
-                    'type': 'json_schema', 'json_schema': {'name': 'inspection_intent', 'schema': ModelIntent.schema()}})
+                    'type': 'json_schema', 'json_schema': {'name': 'inspection_intent', 'schema': ContextualModelIntent.schema()}})
             check_request()
             if response.get('tool_calls'):
                 raise ValueError('classification cannot call tools')
-            classified = parse_model_intent(response.get('content'))
+            classified = parse_model_intent(response.get('content'), schema=ContextualModelIntent)
+            relation = classified.context_relation
+            state = payload['server_task_state']
+            current_files = getattr(trusted_context, 'attachments', ())
+            candidate = continuation_intent(state, current_files) if history else None
+            if relation == 'uncertain' and not (resolution.inherited_time or resolution.inherited_type):
+                return _result(confidence=classified.confidence, reason='上下文存在歧义，请明确本轮附件要执行的任务。', source='llm')
+            if (relation == 'continuation' and not (resolution.inherited_time or resolution.inherited_type)
+                    and classified.primary_intent in {IntentType.PERCEPTION_QUERY, IntentType.DOCUMENT_ANALYSIS}):
+                # The model declares the dependency; Python verifies its factual preconditions.
+                if not history or not state or state['status'] not in {'success', 'degraded'} or not any(task['task_type'] == classified.primary_intent.value
+                        and task['status'] == 'success' for task in state['tasks']):
+                    return _result(reason='缺少已完成的同类历史任务，请明确当前附件需要如何处理。', source='context')
             # IDs/locations are hints, never fabricated identifiers or authority.
-            hints = {name: _entity_hint(name, getattr(classified.entities, name), message)
+            hints = {name: (None if relation == 'continuation' and getattr(classified.entities, name) not in (None, '')
+                                   and getattr(classified.entities, name) not in message
+                                   else _entity_hint(name, getattr(classified.entities, name), message))
                      for name in ('device_id', 'report_id', 'document_id', 'location')}
             if classified.confidence < self.threshold or classified.primary_intent == IntentType.UNKNOWN:
                 if resolution.inherited_time or resolution.inherited_type:
                     return _result(IntentType.ALARM_QUERY, confidence=0.85, entities=entities,
                                    reason='服务端已明确解析本轮告警条件追问。', source='context')
+                if (classified.primary_intent == IntentType.UNKNOWN and classified.confidence >= self.threshold
+                        and relation == 'continuation' and candidate is not None and not resolution.is_query):
+                    return _result(IntentType(candidate), confidence=classified.confidence, entities=entities,
+                                   reason='模型确认任务延续；服务端已验证唯一已完成同类任务和本轮附件。', source='context')
                 return _result(confidence=classified.confidence, reason='模型无法可靠确定意图，请明确具体需求。', source='llm')
             # The model may classify semantics but cannot override server filters.
             combined = {**entities.dict(), **hints}

@@ -40,10 +40,10 @@ const markdownBlocks = (text: string): MarkdownBlock[] => {
           <ol v-if="block.type === 'ordered'" class="markdown-ordered">
             <li v-for="(item, itemIndex) in block.items" :key="itemIndex"><template v-for="(part, partIndex) in item" :key="partIndex"><strong v-if="part.strong">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template></li>
           </ol>
-          <p v-else class="markdown-paragraph"><template v-for="(part, partIndex) in block.items[0]" :key="partIndex"><strong v-if="part.strong">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template></p>
+          <p v-else class="markdown-paragraph" :class="{ 'detection-metrics': block.items[0]?.[0]?.text === '检测指标' }"><template v-for="(part, partIndex) in block.items[0]" :key="partIndex"><strong v-if="part.strong">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template></p>
         </template>
       </div>
-      <AgentAttachmentList :attachments="message.attachments || []" @preview="$emit('preview', $event)" />
+      <AgentAttachmentList :attachments="message.attachments || []" :inline-derived="message.role === 'assistant'" @preview="$emit('preview', $event)" />
       <div v-if="message.evidence?.length" class="evidence-list" aria-label="本次复核依据">
         <div v-for="(item, index) in message.evidence" :key="item.id" class="evidence-source">
           <button type="button" class="evidence-title" @click="$emit('preview', { attachment: item })">附件{{ index + 1 }} · {{ item.name }} · 查看原件</button>
@@ -69,7 +69,7 @@ const markdownBlocks = (text: string): MarkdownBlock[] => {
       <small v-else-if="message.status === 'unknown' || message.status === 'failed'" class="message-state error">
         {{ message.error || (message.status === 'unknown' ? '结果尚未确认' : '执行已失败') }}
         <button v-if="retryEnabled && message.role === 'user'" class="retry-button" @click="$emit('retry', message.id)">
-          {{ message.status === 'unknown' ? '恢复结果' : '重新执行（新请求）' }}
+          {{ message.status === 'unknown' ? '恢复结果' : '重新执行' }}
         </button>
       </small>
       <small v-if="message.warning" class="message-state error">{{ message.warning }}</small>
@@ -85,6 +85,7 @@ const markdownBlocks = (text: string): MarkdownBlock[] => {
 time { font-size: 11px; opacity: .75; }
 .message-bubble { padding: 14px 18px; line-height: 1.85; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(5, 45, 98, .65); border: 1px solid rgba(130, 210, 255, .18); border-radius: 0 12px 12px 12px; }
 .markdown-paragraph { margin: 0; }
+.detection-metrics { padding: 12px 16px; border: 1px solid var(--meta-primary-dim); border-radius: 8px; background: rgba(0, 15, 42, .4); font-variant-numeric: tabular-nums; }
 .markdown-paragraph + .markdown-paragraph, .markdown-paragraph + .markdown-ordered, .markdown-ordered + .markdown-paragraph { margin-top: .7em; }
 .markdown-ordered { margin: 0; padding-left: 1.6em; white-space: normal; }
 .markdown-ordered li + li { margin-top: .25em; }

@@ -440,6 +440,7 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                     db.rollback()  # No SQL connection held during model/tool HTTP work.
                     return context
 
+                task_state = None
                 if routing_enabled():
                     outcome = AgentOrchestrator().run(
                         body.message, body.clientRequestId, current_user, token, context_loader=load_context)
@@ -447,6 +448,7 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                         status = 504 if outcome.error_code == 'orchestration_timeout' else 502
                         raise error(status, outcome.error_code, outcome.content, body.clientRequestId)
                     message, model, sources = outcome.content, outcome.model, outcome.sources
+                    task_state = outcome.task_state
                     # Persist only the server parser's conditions, never model
                     # entities. This also preserves compound-query follow-ups.
                     memory.resolution = outcome.query_resolution
@@ -471,7 +473,10 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
             result = ChatResponse(message=message, conversationId=ident,
                                   requestId=body.clientRequestId, model=model,
                                   sources=sources, **({'attachments': attachment_metadata} if body.attachmentIds else {})).dict(exclude_unset=True)
-            memory.commit_turn(ident, turn_id, result)
+            if task_state is not None:
+                memory.commit_turn(ident, turn_id, result, task_state=task_state)
+            else:
+                memory.commit_turn(ident, turn_id, result)
             if needs_title:
                 try:
                     background_tasks.add_task(name_conversation, sessionmaker(bind=db.get_bind()),

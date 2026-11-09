@@ -195,7 +195,8 @@ class ConversationRepository:
         if row.status == "processing":
             raise error(409, "request_processing", "请求正在处理或结果尚未确认，请勿更换请求 ID 重发。", row.client_request_id)
         if row.status == "completed":
-            return row.response
+            from ..task_context import public_receipt
+            return public_receipt(row.response)
         if row.status == "failed":
             raise HTTPException(status_code=row.http_status, detail=row.response["detail"])
         raise error(503, "turn_state_invalid", "请求状态异常，请联系管理员。", row.client_request_id)
@@ -282,7 +283,25 @@ class ConversationRepository:
                 yield row.content, row.created_at
             after = rows[-1].sequence
 
-    def complete(self, conversation_id, turn_id, response):
+    def latest_task_state(self, conversation_id):
+        from ..task_context import PRIVATE_TASK_STATE, validated_state
+        self.owned(conversation_id)  # Includes owner and deletion checks.
+        row = self.db.query(Turn).filter(Turn.conversation_id == conversation_id,
+            Turn.status.in_(['completed', 'failed'])).order_by(Turn.completed_at.desc(), Turn.created_at.desc(), Turn.id.desc()).first()
+        if row is None: return None
+        if row.status != 'completed': return {'version': 1, 'status': 'failed', 'tasks': []}
+        response = row.response or {}
+        if PRIVATE_TASK_STATE in response:
+            return validated_state(response[PRIVATE_TASK_STATE])
+        # Upgrade existing conversations from durable tool evidence, never from
+        # assistant claims, file names or mere historical upload associations.
+        from app.models.inspection import InspectionPerceptionResult as Result
+        if self.db.query(Result.id).filter(Result.turn_id == row.id, Result.user_id == self.user_id).first():
+            return {'version': 1, 'status': 'success', 'tasks': [{'agent_name': 'perception_agent',
+                'task_type': 'perception_query', 'status': 'success', 'tools': ['segment_crack_image']}]}
+        return None
+
+    def complete(self, conversation_id, turn_id, response, *, task_state=None):
         conversation = self.owned(conversation_id, lock=True)
         turn = self.db.query(Turn).filter(Turn.id == turn_id, Turn.conversation_id == conversation_id).with_for_update().one()
         if turn.status != "processing" or conversation.active_request_id != turn.client_request_id:
@@ -294,7 +313,13 @@ class ConversationRepository:
             Message(conversation_id=conversation_id, turn_id=turn.id, sequence=sequence + 2,
                     role="assistant", content=response["message"], created_at=now),
         ])
-        turn.status, turn.response, turn.http_status, turn.completed_at = "completed", response, 200, now
+        from ..task_context import PRIVATE_TASK_STATE, validated_state
+        stored = dict(response)
+        if task_state is not None:
+            state = validated_state(task_state)
+            if state is None: raise ValueError('invalid server task state')
+            stored[PRIVATE_TASK_STATE] = state
+        turn.status, turn.response, turn.http_status, turn.completed_at = "completed", stored, 200, now
         conversation.message_count, conversation.updated_at = sequence + 2, now
         conversation.active_request_id = None
         # Materialize before commit expires ORM attributes; cache maintenance
