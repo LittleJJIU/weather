@@ -7,7 +7,7 @@ import hashlib
 import json
 import re
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from fastapi import HTTPException
@@ -283,23 +283,41 @@ class ConversationRepository:
                 yield row.content, row.created_at
             after = rows[-1].sequence
 
-    def latest_task_state(self, conversation_id):
+    def latest_task_state(self, conversation_id, *, with_attachment_ids=False):
         from ..task_context import PRIVATE_TASK_STATE, validated_state
-        self.owned(conversation_id)  # Includes owner and deletion checks.
-        row = self.db.query(Turn).filter(Turn.conversation_id == conversation_id,
-            Turn.status.in_(['completed', 'failed'])).order_by(Turn.completed_at.desc(), Turn.created_at.desc(), Turn.id.desc()).first()
-        if row is None: return None
-        if row.status != 'completed': return {'version': 1, 'status': 'failed', 'tasks': []}
-        response = row.response or {}
-        if PRIVATE_TASK_STATE in response:
-            return validated_state(response[PRIVATE_TASK_STATE])
-        # Upgrade existing conversations from durable tool evidence, never from
-        # assistant claims, file names or mere historical upload associations.
         from app.models.inspection import InspectionPerceptionResult as Result
-        if self.db.query(Result.id).filter(Result.turn_id == row.id, Result.user_id == self.user_id).first():
-            return {'version': 1, 'status': 'success', 'tasks': [{'agent_name': 'perception_agent',
-                'task_type': 'perception_query', 'status': 'success', 'tools': ['segment_crack_image']}]}
-        return None
+        self.owned(conversation_id)
+        rows = self.db.query(Turn).filter(Turn.conversation_id == conversation_id,
+            Turn.status.in_(['completed', 'failed']),
+            Turn.created_at >= datetime.utcnow() - timedelta(minutes=30)
+        ).order_by(Turn.completed_at.desc(), Turn.created_at.desc(), Turn.id.desc()).limit(6).all()
+
+        def answer(state, identifiers=()):
+            return (state, tuple(identifiers)) if with_attachment_ids else state
+
+        for row in rows:
+            if row.status != 'completed':
+                # An actual failed business turn is a barrier; never reuse its mask.
+                return answer({'version': 1, 'status': 'failed', 'tasks': []})
+            response = row.response if isinstance(row.response, dict) else {}
+            state = validated_state(response.get(PRIVATE_TASK_STATE))
+            if PRIVATE_TASK_STATE in response:
+                if state is None: return answer(None)
+                if state.get('continuation_blocked'): return answer(state)
+                if not state['tasks'] and state['status'] in {'clarification', 'unsupported'}:
+                    continue  # Pure clarification does not erase the last successful task.
+                if not any(task['task_type'] == 'perception_query' for task in state['tasks']):
+                    return answer(state)  # A knowledge/document/alarm turn is a topic barrier.
+            identifiers = [item[0] for item in self.db.query(Result.attachment_id).filter(
+                Result.turn_id == row.id, Result.user_id == self.user_id).limit(6).all()]
+            if state is not None:
+                return answer(state, identifiers)
+            if identifiers:
+                # Backward compatibility uses real persisted results, never prose.
+                return answer({'version': 1, 'status': 'success', 'tasks': [{'agent_name': 'perception_agent',
+                    'task_type': 'perception_query', 'status': 'success', 'tools': ['segment_crack_image']}]}, identifiers)
+            return answer(None)  # Unknown legacy business turn: do not cross it.
+        return answer(None)
 
     def complete(self, conversation_id, turn_id, response, *, task_state=None):
         conversation = self.owned(conversation_id, lock=True)

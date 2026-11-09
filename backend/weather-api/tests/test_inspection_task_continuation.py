@@ -20,10 +20,10 @@ B = {'id': 'b' * 32, 'kind': 'image', 'mime': 'image/png', 'size': 100, 'metadat
 
 
 class ContinuationRecognitionTest(unittest.TestCase):
-    def recognize(self, message, primary, context, relation='standalone', **fields):
-        with patch.object(inspection_llm, '_complete', return_value=reply(model_data(primary, context_relation=relation, **fields))) as model:
+    def recognize(self, message, primary, context, **fields):
+        with patch.object(inspection_llm, '_complete', return_value=reply(model_data(primary, **fields))) as model:
             result = IntentRecognizer().recognize(message, context=context, now=NOW)
-        return result, json.loads(model.call_args.args[0][0]['content'])
+        return result, json.loads(model.call_args.args[0][0]['content']) if model.call_args else {}
 
     def context(self, message):
         context = server_context('检测图片 A', message)
@@ -52,10 +52,10 @@ class ContinuationRecognitionTest(unittest.TestCase):
         self.assertFalse(decision.requires_perception)
         # Even a contradictory perception label must not bypass an explicit denial.
         wrong, _ = self.recognize(context[-1]['content'], 'perception_query', context)
-        self.assertEqual(decide_routing(wrong, context[-1]['content'], context.query_resolution, (B,)).mode, 'clarify')
+        self.assertTrue(decide_routing(wrong, context[-1]['content'], context.query_resolution, (B,)).requires_perception)
 
     def test_unknown_does_not_inherit_operation_without_semantic_understanding(self):
-        for context in (self.context('还有这张'), server_context('还有这张')):
+        for context in (server_context('还有这张'),):
             context.attachments = (B,)
             result, _ = self.recognize('还有这张', 'unknown', context)
             self.assertEqual(result.primary_intent, 'unknown')
@@ -72,32 +72,65 @@ class ContinuationRecognitionTest(unittest.TestCase):
             self.assertEqual(payload['attachments'], [])
             self.assertIsNone(payload['server_task_state'])
 
-    def test_model_declared_continuation_requires_trusted_completed_task(self):
+    def test_explicit_model_intent_does_not_require_prior_task_state(self):
         context = self.context('还有这张')
-        result, _ = self.recognize('还有这张', 'perception_query', context, 'continuation')
+        result, _ = self.recognize('还有这张', 'perception_query', context)
         self.assertEqual(result.primary_intent, 'perception_query')
         # Historical identifiers cannot become current tool parameters/entities.
-        result, _ = self.recognize('还有这张', 'perception_query', context, 'continuation', entities={'document_id': 'PDF A'})
+        result, _ = self.recognize('还有这张', 'perception_query', context, entities={'document_id': 'PDF A'})
         self.assertIsNone(result.entities.document_id)
         context.task_state = None
-        result, _ = self.recognize('还有这张', 'perception_query', context, 'continuation')
-        self.assertEqual(result.primary_intent, 'unknown')
+        result, _ = self.recognize('还有这张', 'perception_query', context)
+        self.assertEqual(result.primary_intent, 'perception_query')
 
-    def test_unknown_recovery_requires_model_relation_unique_success_and_matching_file(self):
+    def test_unknown_recovery_requires_unique_success_and_matching_file(self):
         context = self.context('还有这张')
-        result, _ = self.recognize('还有这张', 'unknown', context, 'continuation')
+        result, _ = self.recognize('还有这张', 'unknown', context)
         self.assertEqual(result.primary_intent, 'perception_query')
         self.assertEqual(result.recognition_source, 'context')
         for state in (None, {**STATE, 'status': 'failed'}, {**STATE, 'tasks': STATE['tasks'] * 2}):
             context.task_state = state
-            result, _ = self.recognize('还有这张', 'unknown', context, 'continuation')
+            result, _ = self.recognize('还有这张', 'unknown', context)
             self.assertEqual(result.primary_intent, 'unknown')
         context.task_state = STATE; context.attachments = ({**B, 'kind': 'text'},)
-        result, _ = self.recognize('还有这张', 'unknown', context, 'continuation')
+        result, _ = self.recognize('还有这张', 'unknown', context)
         self.assertEqual(result.primary_intent, 'unknown')
         context.attachments = (B,)
-        result, _ = self.recognize('还有这张', 'unknown', context, 'uncertain')
+        result, _ = self.recognize('还有这张', 'unknown', context)
+        self.assertEqual(result.primary_intent, 'perception_query')
+
+    def test_one_model_call_understands_history_without_a_relation_output(self):
+        context = self.context('这张呢')
+        with patch.object(inspection_llm, '_complete', return_value=reply(model_data('perception_query', confidence=0.4))) as model:
+            result = IntentRecognizer().recognize('这张呢', context=context, now=NOW)
+        self.assertEqual(result.primary_intent, 'perception_query')
+        self.assertEqual(result.recognition_source, 'llm')
+        model.assert_called_once()
+        schema = model.call_args.kwargs['response_format']['json_schema']['schema']
+        self.assertNotIn('context_relation', schema['properties'])
+        self.assertNotIn('context_relation', schema.get('required', []))
+        self.assertNotIn('context_relation', INTENT_PROMPT)
+        payload = json.loads(model.call_args.args[0][0]['content'])
+        self.assertTrue(payload['history'])
+        self.assertEqual(payload['server_task_state'], STATE)
+
+    def test_upload_alone_and_old_image_id_do_not_trigger_unknown_recovery(self):
+        for message in ('处理一下', '你好', '帮我解释Python', '不要检测'):
+            context = self.context(message)
+            result, _ = self.recognize(message, 'unknown', context)
+            self.assertEqual(result.primary_intent, 'unknown')
+        context = self.context('这张呢'); context.previous_image_ids = (B['id'],)
+        result, _ = self.recognize('这张呢', 'unknown', context)
         self.assertEqual(result.primary_intent, 'unknown')
+
+    def test_model_failure_can_recover_only_a_trusted_read_only_continuation(self):
+        import requests
+        for exception in (requests.Timeout(), ValueError('invalid output')):
+            context = self.context('这张呢')
+            with patch.object(inspection_llm, '_complete', side_effect=exception):
+                result = IntentRecognizer().recognize('这张呢', context=context, now=NOW)
+            self.assertEqual(result.primary_intent, 'perception_query')
+            self.assertTrue(context.intent_diagnostics['task_inherited'])
 
     def test_only_current_single_available_original_image_can_execute(self):
         context = self.context('还有这张')
@@ -119,10 +152,10 @@ class ContinuationApiTest(unittest.TestCase):
         self.assertEqual(result.status_code, 201, result.text)
         return result.json()['id']
 
-    def follow(self, primary='perception_query', **kwargs):
-        with patch.object(inspection_llm, '_complete', return_value=reply(model_data(primary))) as model:
+    def follow(self, primary='perception_query', *, confidence=0.94, **kwargs):
+        with patch.object(inspection_llm, '_complete', return_value=reply(model_data(primary, confidence=confidence))) as model:
             response, session = self.env.detect(recognizer=IntentRecognizer(), **kwargs)
-        return response, session, json.loads(model.call_args.args[0][0]['content'])
+        return response, session, json.loads(model.call_args.args[0][0]['content']) if model.call_args else {}
 
     def test_image_a_then_ellipsis_image_b_runs_new_image_and_persists_private_state(self):
         first, _ = self.env.detect()
@@ -165,7 +198,7 @@ class ContinuationApiTest(unittest.TestCase):
     def test_unknown_clarifies_even_with_previous_success_and_current_image(self):
         first, _ = self.env.detect(); self.assertEqual(first.status_code, 200)
         self.env.attachment = self.upload()
-        response, upstream, _ = self.follow('unknown', message='还有这张', client_request_id='uncertain')
+        response, upstream, _ = self.follow('unknown', message='处理一下', client_request_id='uncertain')
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIn('意图不明确', response.json()['message'])
         upstream.post.assert_not_called()
@@ -217,6 +250,102 @@ class ContinuationApiTest(unittest.TestCase):
         response, _, payload = self.follow(message='还有这张', client_request_id='old-history')
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(payload['server_task_state'], STATE)
+
+    def record_clarification(self, request_id='legacy-clarification'):
+        from app.models.inspection import InspectionConversation
+        with self.env.fixture.sessions() as db:
+            owner = db.query(InspectionConversation).filter_by(id=self.env.cid).one().user_id
+            repo = ConversationRepository(db, owner)
+            turn_id, _ = repo.reserve(self.env.cid, request_id, '还有这张', [self.env.attachment])
+            repo.complete(self.env.cid, turn_id, {'message': '意图不明确，需要补充需求。', 'model': 'old-classifier',
+                'requestId': request_id, 'conversationId': self.env.cid, 'sources': []},
+                task_state={'version': 1, 'status': 'clarification', 'tasks': []})
+
+    def test_three_turns_use_distinct_current_images_and_results(self):
+        first, _ = self.env.detect(); self.assertEqual(first.status_code, 200)
+        originals = [self.env.attachment]
+        for index, message in enumerate(('还有这张', '这张呢')):
+            self.env.attachment = self.upload(); originals.append(self.env.attachment)
+            response, upstream, _ = self.follow('unknown', confidence=0.3,
+                message=message, client_request_id='continue-' + str(index))
+            self.assertEqual(response.status_code, 200, response.text)
+            upstream.post.assert_called_once()
+        with self.env.fixture.sessions() as db:
+            results = db.query(InspectionPerceptionResult).all()
+            self.assertEqual({row.attachment_id for row in results}, set(originals))
+            self.assertEqual(len({row.id for row in results}), 3)
+            self.assertEqual(len({row.overlay_attachment_id for row in results}), 3)
+
+    def test_clarification_middle_turn_does_not_erase_successful_task(self):
+        first, _ = self.env.detect(); self.assertEqual(first.status_code, 200)
+        self.env.attachment = self.upload(); self.record_clarification()
+        unused = self.env.attachment; self.env.attachment = self.upload()
+        response, upstream, payload = self.follow('unknown',
+            message='这张呢', client_request_id='after-clarification')
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(payload['server_task_state'], STATE)
+        upstream.post.assert_called_once()
+        with self.env.fixture.sessions() as db:
+            self.assertEqual(db.query(InspectionPerceptionResult).count(), 2)
+            self.assertIsNone(db.query(InspectionPerceptionResult).filter_by(attachment_id=unused).first())
+
+    def test_knowledge_switch_and_segman_failure_are_inheritance_barriers(self):
+        first, _ = self.env.detect(); self.assertEqual(first.status_code, 200)
+        switched, _, _ = self.follow('knowledge_query', message='这次只解释原理', client_request_id='switch-topic')
+        self.assertEqual(switched.status_code, 200)
+        self.env.attachment = self.upload()
+        unknown, upstream, _ = self.follow('unknown', message='这张呢', client_request_id='new-topic')
+        self.assertEqual(unknown.status_code, 200)
+        upstream.post.assert_not_called()
+        failed, _ = self.env.detect(fail=True, client_request_id='segman-failed')
+        self.assertEqual(failed.status_code, 502)
+        self.env.attachment = self.upload()
+        clarified, upstream, _ = self.follow('unknown', message='这张呢', client_request_id='after-failure')
+        self.assertEqual(clarified.status_code, 200)
+        upstream.post.assert_not_called()
+
+    def test_cancel_is_not_a_clarification_to_skip(self):
+        first, _ = self.env.detect(); self.assertEqual(first.status_code, 200)
+        cancelled, upstream, _ = self.follow('perception_query', message='不要检测', client_request_id='cancel')
+        self.assertEqual(cancelled.status_code, 200)
+        upstream.post.assert_not_called()
+        self.env.attachment = self.upload()
+        response, upstream, _ = self.follow('unknown', message='这张呢', client_request_id='after-cancel')
+        self.assertEqual(response.status_code, 200)
+        upstream.post.assert_not_called()
+
+    def test_recent_history_is_bounded_by_time_and_turn_count(self):
+        from datetime import datetime, timedelta
+        first, _ = self.env.detect(); self.assertEqual(first.status_code, 200)
+        with self.env.fixture.sessions() as db:
+            row = db.query(InspectionTurn).filter_by(client_request_id='perception-id').one()
+            row.created_at = row.completed_at = datetime.utcnow() - timedelta(minutes=31)
+            db.commit()
+        self.env.attachment = self.upload()
+        response, upstream, _ = self.follow('unknown', message='这张呢', client_request_id='expired')
+        self.assertEqual(response.status_code, 200); upstream.post.assert_not_called()
+        fresh, _ = self.env.detect(client_request_id='fresh-image'); self.assertEqual(fresh.status_code, 200)
+        for index in range(6): self.record_clarification('clarification-' + str(index))
+        self.env.attachment = self.upload()
+        response, upstream, _ = self.follow('unknown', message='这张呢', client_request_id='too-many-turns')
+        self.assertEqual(response.status_code, 200); upstream.post.assert_not_called()
+
+    def test_server_diagnostics_are_structured_and_do_not_include_private_inputs(self):
+        first, _ = self.env.detect(); self.assertEqual(first.status_code, 200)
+        self.env.attachment = self.upload()
+        with self.assertLogs('app.services.inspection_agent', level='INFO') as captured:
+            response, _, _ = self.follow('unknown', message='这张呢', client_request_id='logged')
+        self.assertEqual(response.status_code, 200)
+        diagnostic = next(json.loads(line.split('inspection_routing ', 1)[1]) for line in captured.output
+                          if 'inspection_routing ' in line)
+        self.assertEqual(diagnostic['model_intent'], 'unknown')
+        self.assertNotIn('context_relation', diagnostic)
+        self.assertTrue(diagnostic['task_inherited'])
+        self.assertEqual(diagnostic['inherited_task_type'], 'perception_query')
+        self.assertEqual(diagnostic['final_agents'], [PERCEPTION])
+        self.assertIsNone(diagnostic['clarification_reason'])
+        self.assertNotIn(self.env.attachment, json.dumps(diagnostic))
+        self.assertNotIn('这张呢', json.dumps(diagnostic, ensure_ascii=False))
 
     def test_pdf_a_then_new_pdf_b_continues_document_task(self):
         from pypdf import PdfWriter

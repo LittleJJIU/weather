@@ -91,16 +91,11 @@ class ModelIntent(StrictSchema):
         return values
 
 
-class ContextualModelIntent(ModelIntent):
-    # Internal semantic declaration; never an execution permission or public result field.
-    context_relation: Literal['standalone', 'continuation', 'uncertain']
-
-
 class IntentResult(ModelIntent):
     recognition_source: Literal['llm', 'rule_fallback', 'context', 'input_guard']
 
 
-def parse_model_intent(raw: str, *, schema=ModelIntent) -> ModelIntent:
+def parse_model_intent(raw: str) -> ModelIntent:
     """Reject fences, trailing prose, duplicate keys, NaN and unknown fields."""
     if not isinstance(raw, str) or len(raw) > 8192:
         raise ValueError('invalid intent response')
@@ -119,4 +114,4 @@ def parse_model_intent(raw: str, *, schema=ModelIntent) -> ModelIntent:
     data = json.loads(raw, object_pairs_hook=unique_object, parse_constant=invalid_constant)
     if not isinstance(data, dict):
         raise ValueError('intent response must be an object')
-    return schema.parse_obj(data)
+    return ModelIntent.parse_obj(data)

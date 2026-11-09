@@ -1,5 +1,7 @@
 """Feature-gated orchestration alongside the unchanged legacy entry contract."""
 import os
+import logging
+import json
 import re
 import threading
 from collections import deque
@@ -168,7 +170,8 @@ class AgentOrchestrator:
                 attachments=deepcopy(getattr(loaded, 'attachments', ())),
                 attachment_chunks=deepcopy(getattr(loaded, 'attachment_chunks', ())),
                 attachment_access=getattr(loaded, 'attachment_access', None),
-                task_state=deepcopy(getattr(loaded, 'task_state', None)))
+                task_state=deepcopy(getattr(loaded, 'task_state', None)),
+                previous_image_ids=getattr(loaded, 'previous_image_ids', ()))
             resolution = resolve_routing_query(context, message, now_shanghai())
             context.query_resolution = resolution
             future = self.scheduler.submit(control, lambda: self.recognizer.recognize(
@@ -178,6 +181,12 @@ class AgentOrchestrator:
                            'secondary_intents': [item.value for item in intent.secondary_intents],
                            'confidence': intent.confidence, 'recognition_source': intent.recognition_source})
             decision = decide_routing(intent, message, resolution, context.attachments)
+            diagnostics = dict(getattr(context, 'intent_diagnostics', {}))
+            diagnostics.update(final_intent=intent.primary_intent.value, final_agents=list(decision.agent_names),
+                clarification_reason=(diagnostics.get('clarification_reason') or decision.reason)
+                if decision.mode == 'clarify' else None)
+            logging.getLogger(__name__).info('inspection_routing %s', json.dumps(diagnostics, ensure_ascii=False))
+
             if decision.mode == 'parallel' and self.limits.max_concurrency == 1:
                 decision = replace(decision, mode='sequential', reason='本次并发限制为1，独立任务顺序执行。')
             routing_trace = asdict(decision)
@@ -255,7 +264,7 @@ class AgentOrchestrator:
         with _TRACE_LOCK:
             _RECENT_TRACES.append(safe_trace)
         from .task_context import execution_state
-        return replace(outcome, trace=safe_trace, query_resolution=resolution, task_state=execution_state(outcome, intent))
+        return replace(outcome, trace=safe_trace, query_resolution=resolution, task_state=execution_state(outcome, intent, message))
 
     @staticmethod
     def _compose(decision, results):

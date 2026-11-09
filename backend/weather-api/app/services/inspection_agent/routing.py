@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Literal, Optional
 
 from .intent_schemas import IntentType
+from .task_context import visual_cancelled
 from .query_context import QueryResolution, requires_alarm_query, resolve_query_context
 from .intent_recognizer import _classification_resolution, _NON_REQUEST, _DOCUMENT, _PERCEPTION
 
@@ -111,8 +112,7 @@ def decide_routing(intent, message, resolution, attachments=()):
     base = _base_routing(intent, message, resolution)
     # Semantics belong to the recognizer. No positive action keyword gate here.
     visual = bool(images) and IntentType.PERCEPTION_QUERY in original_intents
-    denied = bool(re.search(r'(?:不要|不需要|不用|别|禁止|不做).{0,8}(?:检测|分割|识别|分析图片)|'
-                            r'只(?:需|要)?(?:解释|讲解|讨论).{0,8}(?:原理|方法)', message))
+    denied = visual_cancelled(message)
     conflict = IntentType.PATROL_COMMAND in original_intents
     if visual and (denied or conflict):
         if base.requires_alarm:

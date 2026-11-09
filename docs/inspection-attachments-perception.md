@@ -193,12 +193,22 @@ node tests/inspection-result-images-browser.cjs
 
 ### 多轮任务延续
 
-IntentRecognizer 接收最近服务端对话与上一轮审计任务摘要（Agent、任务类型、成功工具名称、完成状态），由 Qwen 判断 `context_relation` 为 standalone / continuation / uncertain。该字段只用于模型分类合同，不改变公开 IntentResult 的六个字段。分类输入仅传当前授权附件的类型、MIME 与大小，不传文件名、附件 ID、历史图片或完整工具结果；具体附件 ID 只在业务执行阶段提供。
+IntentRecognizer 接收服务端最近对话和审计任务摘要，由 Qwen 判断业务意图。模型输出仅包含 primary_intent、secondary_intents、confidence、entities、reason；不再定义或要求 `context_relation`。LLM 在单次调用中结合历史直接判断业务意图，后端不再做关系标签分类或二次语义审核。缺少同类历史任务不会否决明确的 perception_query。只读意图的置信度参考下限为 0.25，设备控制等其他意图仍使用原来的阈值。公开 IntentResult 的六个字段保持不变。分类输入只包含当前附件类型、MIME 和大小，不传附件 ID、文件名、历史图片或完整工具结果。
 
-RoutingDecision 接受模型识别的 perception_query，不再要求本轮文字包含检测、分割或裂缝等正向关键词。服务端仍验证当前单张可用原图与操作冲突，ToolRuntime/AttachmentAccess 只允许处理本轮授权集合。当前明确的新意图不会被历史任务覆盖。unknown 仅在模型明确声明 continuation、置信度足够、存在唯一成功同类任务且本轮附件类型匹配时有限恢复；uncertain、缺少任务、多任务歧义、失败任务或附件冲突继续澄清，不新增省略词正则表。
+任务摘要继续与现有 SQL turn 回执原子提交，不新增表或缓存系统，不改变 TTL。服务端在同用户、同会话最近 6 个终态请求且 30 分钟内检索任务：跳过有结构化状态的纯澄清/识别不明确轮次，遇到实际失败、知识/文档/告警等业务主题切换、显式取消或其他明确新任务即停止。旧会话的分割任务可以从真实 InspectionPerceptionResult 恢复。已检测图片 ID 只作为 Python 上下文中的继承校验依据，不传给意图模型，也不进入公开回执。
 
-任务摘要作为私有字段与现有 SQL turn 回执原子提交，不新增记忆系统或表，不改变 Redis TTL。公开返回、SQL 幂等重放和 Redis 回执不携带此私有字段；每次仅在服务端 context_loader 内读取当前用户、当前会话的上一终态任务。Redis 丢失仍能恢复；上一终态失败不继承更早成功任务。更新前的旧会话可从当前会话最近完成轮次的真实 InspectionPerceptionResult 恢复分割任务，不相信历史助手自称成功或仅有上传记录。
+UNKNOWN、低置信度或模型故障时，只对少量简短指代续问（如“还有这张”“这张呢”）做有界恢复：必须存在唯一近期成功任务，当前有一张类型匹配、可用、非派生的新授权附件，且不是原检测图片。无需模型输出关系标签。普通上传、其他新问题、取消、上下文缺失或冲突仍澄清。LLM 已明确识别的视觉意图直接进入附件与执行校验，RoutingDecision 不再增加正向关键词或关系标签审核；显式取消与巡检控制冲突仍受独立保护。
 
-新增 `tests/test_inspection_task_continuation.py` 覆盖图片/PDF 延续、原理咨询切换、模糊澄清、受限 unknown 恢复、当前附件与旧 ID 隔离、跨会话/跨用户、Redis 丢失和旧分割记录恢复。真实既有 Qwen3-8B 分类记录见 `docs/experiments/inspection-task-continuation-qwen.json`；该记录使用合成服务端上下文，证明分类调用成功，不代表 GPU 推理联调。
+服务端结构化日志 `inspection_intent` / `inspection_routing` 记录 model_intent、confidence、task_inherited、inherited_task_type、final_intent、final_agents、clarification_reason。日志不记录用户正文、附件名称/ID/内容、私有文档、Token、密钥或工具原始结果；不提供普通用户诊断接口。
 
-多轮变更验证记录：Inspection 全量 434 项通过（200.905 秒）；补充旧会话 SQL 证据恢复及最终执行校验后，定向 114 项通过（78.079 秒），最终意图/路由/多轮复查 43 项通过（10.430 秒）。真实 Qwen 四个样例全部通过，SegMAN 工具链测试使用 Mock，本次未重新开展 GPU 推理联调。测试注入 Redis、RAG、自动命名等故障时的日志属于回归预期，不改变相应系统实现。
+`tests/test_inspection_task_continuation.py` 覆盖连续三轮、夹杂澄清、UNKNOWN/模型故障恢复、弱置信度、取消和切换、历史范围、身份隔离、旧附件拒绝与诊断日志。手动真实 Qwen 联调命令（在 backend/weather-api 中执行）：
+
+```bash
+PYTHONPATH=.:tests python tests/verify_inspection_flow.py --output /tmp/inspection-flow.json
+```
+
+此命令使用既有 Qwen3-8B HTTP 服务和真实 Weather /chat、授权、工具循环、隔离 SQL/文件持久化；SegMAN 使用 Mock，不是 GPU 推理验证，也不写 Java 告警库。真实三轮记录见 `docs/experiments/inspection-continuous-flow-qwen.json`：图片 A“检测这张图片的裂缝”、B“还有这张”、C“这张呢”均由 Qwen 识别 perception_query，逐轮实际执行工具并保存三个不同结果和叠加图。
+
+本次流畅性优化验证：Inspection 全量 443 项通过（202.219 秒）；最终相关定向回归 123 项通过（78.864 秒，含额外的模型故障续问恢复测试）。真实 Qwen 连续三轮均成功分类并执行 PerceptionAgent，每轮各调用一次 segment_crack_image，共保存三个不同输入对应的结果及叠加图；上述 SegMAN 返回为 Mock，不代表真实 GPU 推理成功。
+
+删除关系输出字段后的验证：94 项相关单元与集成回归通过（38.671 秒）。Schema、Prompt 和解析路径均不再包含 context_relation，测试确认每次识别只调用一次 LLM、历史和任务摘要仍作为输入。真实 Qwen 三轮续问再次通过，三轮均由 LLM 返回 perception_query；SegMAN 仍为 Mock。

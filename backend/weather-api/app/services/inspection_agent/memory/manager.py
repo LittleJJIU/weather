@@ -207,7 +207,7 @@ def get_memory_store():
 class InspectionContext(list):
     """Model-visible messages plus a Python-only authoritative resolution."""
     def __init__(self, messages, query_resolution, summary='', relevant_history=None, user_profile=None,
-                 attachments=None, attachment_chunks=None, attachment_access=None, task_state=None):
+                 attachments=None, attachment_chunks=None, attachment_access=None, task_state=None, previous_image_ids=()):
         super().__init__(messages)
         self.query_resolution = query_resolution
         self.summary = summary
@@ -217,6 +217,7 @@ class InspectionContext(list):
         self.attachment_chunks = tuple(attachment_chunks or ())
         self.attachment_access = attachment_access
         self.task_state = task_state
+        self.previous_image_ids = tuple(previous_image_ids)
 
 
 class InspectionMemoryManager:
@@ -458,9 +459,10 @@ class InspectionMemoryManager:
         for index in range(len(recent) - 2, -1, -2):
             question, answer = recent[index:index + 2]
             pairs[0:0] = [MemoryMessage(item['role'], item['content'], 'recent') for item in (question, answer)]
+        task_state, previous_ids = self.repo.latest_task_state(conversation_id, with_attachment_ids=True)
         return InspectionContext(reference + pairs + [{'role': 'user', 'content': query}],
                                  self.resolution, self.summary, accepted_hits, profile_data,
-                                 task_state=self.repo.latest_task_state(conversation_id))
+                                 task_state=task_state, previous_image_ids=previous_ids)
 
     def commit_turn(self, conversation_id, turn_id, response, *, task_state=None):
         # This is the commit boundary: SQL success is never undone/reported as a

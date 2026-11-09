@@ -25,7 +25,7 @@ def model_data(primary='alarm_query', secondary=None, **changes):
 
 
 def reply(data):
-    return {'role': 'assistant', 'content': json.dumps({'context_relation': 'standalone', **data}, ensure_ascii=False)}, 'inspection-qwen3-8b'
+    return {'role': 'assistant', 'content': json.dumps(data, ensure_ascii=False)}, 'inspection-qwen3-8b'
 
 
 def server_context(*questions):
@@ -68,6 +68,9 @@ class IntentRecognitionTest(unittest.TestCase):
                 kwargs = model.call_args.kwargs
                 self.assertEqual(kwargs['temperature'], 0.1)
                 self.assertEqual(kwargs['response_format']['type'], 'json_schema')
+                schema = kwargs['response_format']['json_schema']['schema']
+                self.assertEqual(set(schema['properties']),
+                    {'primary_intent', 'secondary_intents', 'confidence', 'entities', 'reason'})
                 self.assertNotIn('tools', kwargs)
 
     def test_compound_intent_and_grounded_entities(self):

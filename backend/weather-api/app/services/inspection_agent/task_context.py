@@ -4,6 +4,7 @@ No transcript claims, historical attachment identifiers, tool payloads or model
 reasoning become execution state. A new task must still use current capabilities.
 """
 from copy import deepcopy
+import re
 
 PRIVATE_TASK_STATE = '_inspection_task_state'
 AGENT_TOOLS = {
@@ -20,10 +21,12 @@ def public_receipt(response):
 
 
 def validated_state(value):
-    if not isinstance(value, dict) or set(value) != {'version', 'status', 'tasks'}:
+    if not isinstance(value, dict) or set(value) not in ({'version', 'status', 'tasks'}, {'version', 'status', 'tasks', 'continuation_blocked'}):
         return None
     if (type(value['version']) is not int or value['version'] != 1
             or not isinstance(value['status'], str) or value['status'] not in STATUSES):
+        return None
+    if 'continuation_blocked' in value and type(value['continuation_blocked']) is not bool:
         return None
     if not isinstance(value['tasks'], list) or len(value['tasks']) > 2:
         return None
@@ -38,7 +41,7 @@ def validated_state(value):
     return deepcopy(value)
 
 
-def execution_state(outcome, intent):
+def execution_state(outcome, intent, message=''):
     tasks = []
     for result in outcome.agent_results:
         name = result.agent_name
@@ -53,13 +56,17 @@ def execution_state(outcome, intent):
                         if item.get('name') in AGENT_TOOLS[name] and item.get('result', {}).get('success') is True
                         and (item.get('handler_executed') or item.get('cached'))})
         tasks.append({'agent_name': name, 'task_type': task_type, 'status': result.status, 'tools': tools})
-    return validated_state({'version': 1, 'status': outcome.status, 'tasks': tasks})
+    state = {'version': 1, 'status': outcome.status, 'tasks': tasks}
+    if (visual_cancelled(message) or (not tasks and intent is not None
+            and intent.primary_intent.value in {'patrol_command', 'device_query', 'report_query', 'document_analysis'})):
+        state['continuation_blocked'] = True
+    return validated_state(state)
 
 
 def continuation_intent(state, attachments):
-    """Narrow UNKNOWN recovery only after the LLM explicitly declares continuation."""
+    """Current-file preconditions for bounded, server-backed task continuation."""
     state = validated_state(state)
-    if not state or state['status'] not in {'success', 'degraded'} or len(state['tasks']) != 1:
+    if not state or state.get('continuation_blocked') or state['status'] not in {'success', 'degraded'} or len(state['tasks']) != 1:
         return None
     task = state['tasks'][0]
     if task['status'] != 'success': return None
@@ -70,3 +77,15 @@ def continuation_intent(state, attachments):
         if kind == 'image' and task['tools'] != ['segment_crack_image']: return None
         return task['task_type']
     return None
+
+
+def visual_cancelled(message):
+    # Explicit negative control, not positive intent classification.
+    return bool(re.search(r'(?:不要|不需要|不用|别|禁止|不做).{0,8}(?:检测|分割|识别|分析图片)', message))
+
+
+def brief_continuation(message):
+    # A small fallback for deictic-only turns. Full-match prevents new questions
+    # or instructions from being overwritten by a historical task.
+    compact = re.sub(r'[\s，,。.!！?？]', '', message)
+    return bool(re.fullmatch(r'(?:还有)?(?:这|那)(?:张|个|份)(?:呢|也一样|也来一下|也处理一下)?', compact))

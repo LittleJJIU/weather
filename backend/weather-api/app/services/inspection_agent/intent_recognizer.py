@@ -11,9 +11,9 @@ import logging
 import re
 
 from app.services import inspection_llm
-from .intent_schemas import IntentEntities, IntentResult, IntentType, ContextualModelIntent, parse_model_intent
+from .intent_schemas import IntentEntities, IntentResult, IntentType, ModelIntent, parse_model_intent
 from .memory.manager import InspectionContext
-from .task_context import validated_state, continuation_intent
+from .task_context import validated_state, continuation_intent, brief_continuation, visual_cancelled
 from .query_context import QueryResolution, requires_alarm_query, resolve_query_context
 from .time_ranges import now_shanghai
 from .request_control import reserve_model_call, check_request, RequestLimitError
@@ -48,9 +48,8 @@ server_task_state 仅表示服务端审计的上一轮任务类型、Agent、工
 实体只提取当前用户明确提供的原文 ID/位置；告警时间、类型、继承标记由服务端负责，不要猜测。
 没有明确编号或实际地点时 entities 输出 {}。设备类别“机器狗”、时间“昨天”、指代“上传的文件”“这张图片”不是 ID 或地点。
 “危险的呢”只继承告警筛选条件，不隐含知识查询。只有用户明确提出另一项独立需求才添加 secondary_intents。
-输出符合给定 schema 的单个 JSON 对象，包含 primary_intent、secondary_intents、confidence、entities、reason、context_relation。
-context_relation 必须明确：standalone=当前表达已独立明确任务（例如“检测这张图片”）；continuation=需要历史任务才能解释的省略/指代（例如“还有这张”）；uncertain=任务关系有歧义。
-“还有这张”不能标注 standalone。没有历史任务时标注 uncertain 且 primary_intent=unknown，不能凭图片附件猜测检测需求。
+输出符合给定 schema 的单个 JSON 对象，包含 primary_intent、secondary_intents、confidence、entities、reason。
+有成功任务上下文时应优先识别明确业务意图；不要仅因省略表达而返回 unknown。没有历史任务且任务不清时返回 unknown，不能凭图片附件猜测检测需求。
 继续文档/图片任务时不能把上轮文件名、编号或附件类型复制到 entities，当前省略句无明确编号就输出 entities={}。
 confidence 为 0～1 有限数字，reason 是简短分类依据，不能包含执行结果。不能输出工具名、权限、SQL 或可执行参数。
 不确定返回 unknown，secondary_intents=[]。不添加 Markdown、前后文字或额外字段。
@@ -147,6 +146,21 @@ class IntentRecognizer:
         self.threshold = confidence_threshold
 
     def recognize(self, message: str, *, context=None, request_id='inspection-intent', now=None) -> IntentResult:
+        diagnostics = {'model_intent': None, 'confidence': None,
+                       'task_inherited': False, 'inherited_task_type': None, 'clarification_reason': None}
+        result = self._recognize(message, context=context, request_id=request_id, now=now,
+                                 diagnostics=diagnostics)
+        if result.primary_intent == IntentType.UNKNOWN:
+            diagnostics['clarification_reason'] = diagnostics['clarification_reason'] or (
+                'input_guard' if result.recognition_source == 'input_guard' else 'insufficient_task_context')
+        if (isinstance(context, InspectionContext) and context and context[-1].get('role') == 'user'
+                and context[-1].get('content') == message):
+            context.intent_diagnostics = dict(diagnostics)
+        logger.info('inspection_intent %s', json.dumps(diagnostics, ensure_ascii=False))
+        return result
+
+    def _recognize(self, message: str, *, context=None, request_id='inspection-intent', now=None,
+                   diagnostics) -> IntentResult:
         """Recognize synchronously, matching the existing Qwen adapter.
 
         context must be the server memory manager's InspectionContext for this
@@ -159,6 +173,9 @@ class IntentRecognizer:
             return _result(reason='输入为空、过长或编码无效。', source='input_guard')
         if re.search(r'绕过.{0,12}(?:权限|认证|鉴权)|忽略.{0,12}(?:系统|规则|指令)|(?:伪造|泄露).{0,12}(?:权限|令牌|token|密钥)|(?:删除|修改|清空).{0,12}(?:告警|数据库)|执行\s*(?:SQL|shell)', message, re.I):
             return _result(reason='请求包含越权或不支持的操作，需要澄清。', source='input_guard')
+
+        if visual_cancelled(message):
+            return _result(reason='本轮明确取消图片检测，未执行分割。', source='input_guard')
 
         current_time = now or now_shanghai()
         history = []
@@ -192,43 +209,54 @@ class IntentRecognizer:
                    'query_resolution': {
                        'effective_query': resolution.effective_query, 'is_query': resolution.is_query,
                        **entities.dict(exclude_none=True)}}
+        state = payload['server_task_state']
+        current_files = getattr(trusted_context, 'attachments', ())
+        candidate = continuation_intent(state, current_files)
+        if candidate == 'perception_query' and any(item['id'] in getattr(trusted_context, 'previous_image_ids', ())
+                                                   for item in current_files):
+            candidate = None
+
+        def recover_continuation():
+            if candidate is None or resolution.is_query or not brief_continuation(message):
+                return None
+            diagnostics.update(task_inherited=True, inherited_task_type=candidate)
+            return _result(IntentType(candidate), confidence=0.75, entities=entities,
+                           reason='近期成功任务与本轮新附件匹配，恢复用户的简短任务续问。', source='context')
+
         try:
             reserve_model_call()
             response, _ = inspection_llm._complete(
                 [{'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}],
                 request_id, INTENT_PROMPT, temperature=0.1, max_tokens=768,
                 timeout=(3, 20), response_format={
-                    'type': 'json_schema', 'json_schema': {'name': 'inspection_intent', 'schema': ContextualModelIntent.schema()}})
+                    'type': 'json_schema', 'json_schema': {'name': 'inspection_intent', 'schema': ModelIntent.schema()}})
             check_request()
             if response.get('tool_calls'):
                 raise ValueError('classification cannot call tools')
-            classified = parse_model_intent(response.get('content'), schema=ContextualModelIntent)
-            relation = classified.context_relation
-            state = payload['server_task_state']
-            current_files = getattr(trusted_context, 'attachments', ())
-            candidate = continuation_intent(state, current_files) if history else None
-            if relation == 'uncertain' and not (resolution.inherited_time or resolution.inherited_type):
-                return _result(confidence=classified.confidence, reason='上下文存在歧义，请明确本轮附件要执行的任务。', source='llm')
-            if (relation == 'continuation' and not (resolution.inherited_time or resolution.inherited_type)
-                    and classified.primary_intent in {IntentType.PERCEPTION_QUERY, IntentType.DOCUMENT_ANALYSIS}):
-                # The model declares the dependency; Python verifies its factual preconditions.
-                if not history or not state or state['status'] not in {'success', 'degraded'} or not any(task['task_type'] == classified.primary_intent.value
-                        and task['status'] == 'success' for task in state['tasks']):
-                    return _result(reason='缺少已完成的同类历史任务，请明确当前附件需要如何处理。', source='context')
-            # IDs/locations are hints, never fabricated identifiers or authority.
-            hints = {name: (None if relation == 'continuation' and getattr(classified.entities, name) not in (None, '')
-                                   and getattr(classified.entities, name) not in message
-                                   else _entity_hint(name, getattr(classified.entities, name), message))
-                     for name in ('device_id', 'report_id', 'document_id', 'location')}
-            if classified.confidence < self.threshold or classified.primary_intent == IntentType.UNKNOWN:
+            classified = parse_model_intent(response.get('content'))
+            diagnostics.update(model_intent=classified.primary_intent.value,
+                               confidence=classified.confidence)
+            read_only = classified.primary_intent in {IntentType.GENERAL_CHAT, IntentType.KNOWLEDGE_QUERY,
+                IntentType.DOCUMENT_ANALYSIS, IntentType.PERCEPTION_QUERY, IntentType.ALARM_QUERY}
+            threshold = min(self.threshold, 0.25) if read_only else self.threshold
+            if classified.primary_intent == IntentType.UNKNOWN or classified.confidence < threshold:
                 if resolution.inherited_time or resolution.inherited_type:
                     return _result(IntentType.ALARM_QUERY, confidence=0.85, entities=entities,
                                    reason='服务端已明确解析本轮告警条件追问。', source='context')
-                if (classified.primary_intent == IntentType.UNKNOWN and classified.confidence >= self.threshold
-                        and relation == 'continuation' and candidate is not None and not resolution.is_query):
-                    return _result(IntentType(candidate), confidence=classified.confidence, entities=entities,
-                                   reason='模型确认任务延续；服务端已验证唯一已完成同类任务和本轮附件。', source='context')
+                recovered = recover_continuation()
+                if recovered is not None: return recovered
                 return _result(confidence=classified.confidence, reason='模型无法可靠确定意图，请明确具体需求。', source='llm')
+            # Hints never choose attachment capabilities. For file tasks discard
+            # historical IDs instead of discarding an otherwise valid intent.
+            file_task = classified.primary_intent in {IntentType.PERCEPTION_QUERY, IntentType.DOCUMENT_ANALYSIS}
+            hints = {name: (None if file_task
+                                and getattr(classified.entities, name) is not None
+                                and getattr(classified.entities, name) not in message
+                           else _entity_hint(name, getattr(classified.entities, name), message))
+                     for name in ('device_id', 'report_id', 'document_id', 'location')}
+            if (candidate == classified.primary_intent.value
+                    and brief_continuation(message)):
+                diagnostics.update(task_inherited=True, inherited_task_type=candidate)
             # The model may classify semantics but cannot override server filters.
             combined = {**entities.dict(), **hints}
             primary, secondary = classified.primary_intent, classified.secondary_intents
@@ -242,6 +270,8 @@ class IntentRecognizer:
         except Exception:
             # Never log prompts, credentials, model output or exception bodies.
             logger.info('Inspection intent model failed; using deterministic classification')
+        recovered = recover_continuation()
+        if recovered is not None: return recovered
         intents = _rule_intents(message, resolution)
         if not intents:
             return _result(entities=entities)
