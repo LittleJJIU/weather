@@ -87,44 +87,96 @@ class ProfileContractTest(unittest.TestCase):
 
 class ComposerContractTest(unittest.TestCase):
     def inputs(self):
-        knowledge = AgentResult('knowledge_agent', 'success', '检查标记边界。', evidence={'knowledge_execution': {'state': 'NOT_SEARCHED'}})
-        second = AgentResult('knowledge_agent', 'success', '保留复测记录。', evidence={'knowledge_execution': {'state': 'NOT_SEARCHED'}})
-        # Immutable fact text simulates deterministic rendering AFTER audit. The
-        # model receives references and cannot rewrite even an arbitrary number.
-        base = orchestrator.OrchestrationResult('success', '已验证事实：17 条；4.50 px。\n\n检查标记边界。', agent_results=(knowledge, second))
-        data = ComposerInput('结合结果说明', 'knowledge_agent', ('knowledge_agent',),
-                             (knowledge, second), ({'total': 17, 'max_width_px': 4.5},), (), (('knowledge_agent', 'success'),))
-        return data, base
+        from test_inspection_perception_report import METRICS, commentary
+        perception = AgentResult('perception_agent', 'success', commentary(), evidence={
+            'perception_succeeded': True, 'tool_executions': [{'name': 'segment_crack_image', 'handler_executed': True,
+            'result': {'success': True, 'metrics': METRICS, 'result_id': 'e' * 32, 'overlay_attachment_id': 'f' * 32}}]})
+        knowledge = AgentResult('knowledge_agent', 'success', '复核标记边界，保留复测记录。', evidence={'knowledge_execution': {'state': 'NOT_SEARCHED'}})
+        decision = RoutingDecision('perception_agent', supporting_agents=('knowledge_agent',), requires_perception=True)
+        results = (perception, knowledge)
+        data = ComposerInput.from_audited('结合结果说明', decision, results)
+        return data, orchestrator.AgentOrchestrator._compose(decision, results)
 
-    def test_valid_organization_preserves_all_immutable_facts_and_never_offers_tools(self):
+    def response(self, text='综合指标可优先复核局部较宽区域，并保留复测记录。', **extra):
+        payload = {'summary': '检测与后续复核可结合起来理解。', 'sections': [{'title': '综合解读与复核',
+            'content': text, 'fact_refs': ['segmentation_result'], 'source_refs': []}], 'missing_parts': []}
+        payload.update(extra)
+        return {'content': json.dumps(payload, ensure_ascii=False)}
+
+    def test_free_rewrite_deduplicates_and_preserves_authoritative_metrics(self):
         data, base = self.inputs()
         def complete(messages, *_args, **kwargs):
             self.assertNotIn('tools', kwargs)
             payload = json.loads(messages[0]['content'])
-            self.assertEqual(payload['verified_facts'][0]['total'], 17)
-            return {'content': json.dumps({'sections': [{'title': '结果', 'blocks': list(payload['blocks'])}]})}, 'mock'
+            self.assertNotIn('blocks', payload)
+            perception_text = payload['agent_responses'][0]['content']
+            self.assertIn('最大宽度比平均宽度高', perception_text)
+            self.assertNotIn('{{width_comparison}}', perception_text)
+            self.assertNotIn('{{area_summary}}', perception_text)
+            self.assertIn('segmentation_result', payload['facts'])
+            return self.response(), 'mock'
         control = RequestControl(OrchestrationLimits())
         result = ResponseComposer(complete).compose(data, base, control)
         self.assertEqual(result.composer_mode, 'llm')
-        self.assertIn('17 条；4.50 px', result.content)
+        self.assertIn('综合指标可优先复核', result.content)
+        self.assertNotIn('综合指标可优先复核', base.content)
+        self.assertEqual(result.content.count('保留复测记录'), 1)
+        for fact in ['平均宽度：3.33 px', '最小宽度：2.12 px', '裂缝像素数量：123', '模型：']:
+            self.assertIn(fact, result.content)
         self.assertEqual(control.model_calls, 1)
+        self.assertEqual(result.agent_results, base.agent_results)
 
-    def test_new_numbers_sources_missing_facts_tool_calls_and_wrong_ids_fall_back(self):
+    def test_fact_id_alone_cannot_license_wrong_claim_and_model_tools_rejected(self):
         data, base = self.inputs()
-        invalid = [ {'content': '{"sections":[{"title":"结果","blocks":["B0"]}]}'},
-                    {'content': '{"sections":[{"title":"结果","blocks":["B0","forged"]}]}'},
-                    {'content': '{"sections":[{"title":"结果","blocks":["B0","B0","B1"]}]}'},
-                    {'content': '{"sections":[{"title":"99条","blocks":["B0","B1"]}]}'},
-                    {'content': '{"sections":[{"title":"结果","blocks":["B0","B1"],"text":"999条"}]}'},
-                    {'content': '{"sections":[],"sources":["fake"]}'},
-                    {'tool_calls': [{'name': 'save_alarm'}], 'content': ''}, {'content': 'not JSON'} ]
-        for response in invalid:
-            result = ResponseComposer(lambda *_a, **_k: (response, 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
-            self.assertEqual(result.composer_mode, 'fallback')
-            self.assertEqual(result.content, base.content)
-            self.assertEqual(result.sources, base.sources)
+        bad = ['最大宽度为999 px。', '未找到项目SOP。', '未达到需要立即处理的标准。', '平均宽度为3.33毫米。', '本次检测出九条裂缝。', '检测出5个裂缝。', '裂缝位置：左上角。', '结构安全等级为A级。',
+               '裂缝像素数量为999。', '当前裂缝类型为无裂缝。', '本次裂缝位于桥梁左侧。',
+               '宽度相当于两毫米。', '已保存告警。', '我已经观察原图。',
+               '根据项目SOP必须立即封桥。', 'SOP未要求现场复核。', '根据项目规定必须立即封桥。', '按照项目要求的格式进行报告。', '尚未标定但已保存告警。', '最大宽度为{{segmentation_result.max_width}}，最小宽度为«\ue000»。', '最大宽度为{{segmentation_result.min_width}}。']
+        responses = [self.response(text) for text in bad] + [
+            self.response(sections=[{'title': '结果', 'content': '一般可复核。', 'fact_refs': ['forged'], 'source_refs': []}]),
+            self.response(sections=[{'title': '结果', 'content': '一般可复核。', 'fact_refs': [], 'source_refs': ['fake']}]),
+            {'content': 'not JSON'}, {'content': '{}', 'tool_calls': [{'name': 'save_alarm'}]}]
+        for response in responses:
+            with self.subTest(response=response):
+                result = ResponseComposer(lambda *_a, **_k: (response, 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
+                self.assertEqual(result.composer_mode, 'fallback')
+                self.assertEqual(result.content, base.content)
+                self.assertEqual(result.sources, base.sources)
 
-    def test_budget_exhaustion_timeout_and_partial_results_never_drop_success(self):
+    def test_verified_cross_metrics_allowed_and_typed_fields_rendered(self):
+        data, base = self.inputs()
+        for text in ['平均宽度为3.33 px，可结合最大宽度比较局部差异。',
+                     '最大宽度为{{segmentation_result.max_width}}，一般建议保留复测记录。']:
+            result = ResponseComposer(lambda *_a, **_k: (self.response(text), 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
+            self.assertEqual(result.composer_mode, 'llm')
+            self.assertNotIn('{{', result.content)
+
+    def test_gateway_escaped_whitespace_is_lexical_only_and_json_stays_strict(self):
+        from app.services.inspection_agent.response_composer import _json_whitespace
+        data, base = self.inputs()
+        response = self.response()
+        response['content'] = response['content'].replace('{', '{\\n', 1)
+        result = ResponseComposer(lambda *_a, **_k: (response, 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
+        self.assertEqual(result.composer_mode, 'llm')
+        self.assertEqual(json.loads(_json_whitespace(r'{\n"text":"line\nnext"}'))['text'], 'line\nnext')
+        for content in ['{"summary":"a","summary":"b"}', '{} trailing', '{\\q"summary":"a"}']:
+            result = ResponseComposer(lambda *_a, **_k: ({'content': content}, 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
+            self.assertEqual(result.composer_mode, 'fallback')
+
+    def test_no_crack_report_keeps_widths_not_applicable(self):
+        data, base = self.inputs()
+        metrics = {**data.verified_facts[0]['metrics'], 'detected': False, 'type': '无裂缝', 'crack_pixels': 0,
+                   'min_width_px': 0, 'max_width_px': 0, 'avg_width_px': 0}
+        facts = ({**data.verified_facts[0], 'metrics': metrics},)
+        data = replace(data, verified_facts=facts)
+        result = ResponseComposer(lambda *_a, **_k: (self.response('本次未检出裂缝标记区域，一般可核对采集清晰度。'), 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
+        self.assertEqual(result.composer_mode, 'llm')
+        self.assertIn('宽度统计：不适用', result.content)
+        self.assertNotIn('0.00 px', result.content)
+        result = ResponseComposer(lambda *_a, **_k: (self.response('平均宽度为0.00 px。'), 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
+        self.assertEqual(result.composer_mode, 'fallback')
+
+    def test_budget_timeout_and_single_never_add_model_calls(self):
         data, base = self.inputs()
         control = RequestControl(OrchestrationLimits(max_model_calls=1))
         with request_scope(control): control.reserve_model()
@@ -134,11 +186,20 @@ class ComposerContractTest(unittest.TestCase):
         expired = RequestControl(OrchestrationLimits()); expired.close()
         result = ResponseComposer(model).compose(data, base, expired)
         self.assertEqual(result.content, base.content); model.assert_not_called()
-        result = ResponseComposer(model).compose(data, replace(base, status='degraded'), RequestControl(OrchestrationLimits()))
-        self.assertEqual(result.composer_mode, 'deterministic_partial'); model.assert_not_called()
         one = replace(data, supporting_agents=(), agent_results=data.agent_results[:1])
         result = ResponseComposer(model).compose(one, base, RequestControl(OrchestrationLimits()))
         self.assertEqual(result.composer_mode, 'single'); model.assert_not_called()
+
+    def test_partial_failure_is_integrated_once_without_false_success(self):
+        data, base = self.inputs()
+        failed = replace(data.agent_results[-1], status='failed', content='', error_code='model_failed')
+        data = replace(data, agent_results=(data.agent_results[0], failed), execution_status=(('perception_agent', 'success'), ('knowledge_agent', 'failed')))
+        base = replace(base, status='degraded')
+        result = ResponseComposer(lambda *_a, **_k: (self.response(), 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
+        self.assertEqual(result.composer_mode, 'llm'); self.assertEqual(result.status, 'degraded')
+        self.assertIn('知识任务未完成', result.content); self.assertIn('3.33 px', result.content)
+        result = ResponseComposer(lambda *_a, **_k: (self.response('所有任务全部成功。'), 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
+        self.assertEqual(result.composer_mode, 'fallback')
 
     def test_factory_rejects_unverified_success_and_fake_chunks(self):
         for name in ('inspection_agent', 'perception_agent'):
@@ -154,7 +215,7 @@ class CollaborationFlowTest(unittest.TestCase):
         self.flow = FlowFixture(); self.flow.setUp(); self.addCleanup(self.flow.doCleanups)
 
     def test_declared_dependency_completion_has_own_origin_and_validated_handoff(self):
-        case = dict(message='提供SOP建议', primary_intent='knowledge_query', required_alarm=True)
+        case = dict(message='提供SOP建议', primary_intent='knowledge_query', required_alarm=True, rag='found')
         result, _ = self.flow.run_case(case)
         self.assertEqual(result.status, 'success')
         self.assertEqual(result.routing.supporting_origins, (('inspection_agent', 'contract_prerequisite'),))
@@ -173,11 +234,12 @@ class CollaborationFlowTest(unittest.TestCase):
 
     def test_three_agents_respect_two_worker_limit_and_total_budget(self):
         result, actual = self.flow.run_case(dict(message='查询告警，同时检测图片，然后根据结果给出SOP建议',
-            primary_intent='alarm_query', secondary_intents=['perception_query', 'knowledge_query'], attachments='image'))
+            primary_intent='alarm_query', secondary_intents=['perception_query', 'knowledge_query'], attachments='image', rag='found'))
         self.assertEqual(result.status, 'success')
         self.assertEqual(len(result.agent_results), 3)
         self.assertEqual(result.trace[-1]['model_calls'], 7)
-        self.assertEqual(result.composer_mode, 'llm')
+        self.assertEqual(result.composer_mode, 'fallback')
+        self.assertEqual(result.composer_fallback_reason, 'orchestration_model_limit')
         summary = next(item for item in result.trace if item['event'] == 'collaboration')
         self.assertEqual(summary['final_status'], 'success')
         self.assertEqual(len(summary['agents_status']), 3)

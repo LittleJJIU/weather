@@ -22,3 +22,4 @@ class AgentTask:
     dependency_evidence: dict = field(default_factory=dict)
     task_type: str = ''
     required_evidence: tuple = ()
+    request_context: object = None

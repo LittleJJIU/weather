@@ -159,10 +159,12 @@ class MultiAgentTest(unittest.TestCase):
 
         result = self.run_chain(question, {
             INSPECTION: [call(), final(ALARM_ANSWER)], KNOWLEDGE: [final(GENERAL)]}, model_hook=hook)
-        self.assertEqual(result.status, 'success')
+        self.assertEqual(result.status, 'degraded')
+        self.assertIn('项目处置要求尚未核实', result.content)
         self.assertEqual(result.routing.mode, 'sequential')
         self.assertIn('"total": 4', captured[0])
-        self.assertIn('synthetic-not-production', captured[0])
+        self.assertNotIn('synthetic-not-production', captured[0])
+        self.assertIn('verified_dependency_results', captured[0])
         self.assertEqual([name for name, _ in self.requests], [INSPECTION, INSPECTION, KNOWLEDGE])
 
     def test_dependent_task_is_skipped_when_alarm_fails(self):
@@ -217,7 +219,7 @@ class MultiAgentTest(unittest.TestCase):
         self.assertNotIn('9999', result.content)
         self.assertNotIn('系统运行正常', result.content)
         self.assertNotIn('秘密流程', result.content)
-        self.assertEqual(result.agent_results[-1].error_code, 'knowledge_provenance_invalid')
+        self.assertEqual(result.agent_results[-1].status, 'success')  # execution passed; final factual guard removed false claims
 
     def test_fabricated_success_and_sources_without_actual_tool_trace_are_rejected(self):
         forged = MagicMock()

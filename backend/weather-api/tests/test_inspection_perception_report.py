@@ -144,7 +144,7 @@ class PerceptionReportTest(unittest.TestCase):
 
     def test_single_and_compound_keep_knowledge_and_pass_detail_request(self):
         perception = AgentResult(PERCEPTION, 'success', commentary(ANALYSIS + EXPANDED), evidence={
-            'perception_succeeded': True, 'tool_executions': [{'name': 'segment_crack_image',
+            'perception_succeeded': True, 'tool_executions': [{'name': 'segment_crack_image', 'handler_executed': True, 'handler_executed': True,
             'result': {'success': True, 'metrics': METRICS}}]}, model='mock')
         decision = RoutingDecision(primary_agent=PERCEPTION, requires_perception=True)
         single = AgentOrchestrator._compose(decision, [perception], message='详细分析')

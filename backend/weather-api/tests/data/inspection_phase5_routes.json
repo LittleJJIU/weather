@@ -329,7 +329,8 @@
         "knowledge_agent"
       ]
     ],
-    "expected_status": "success"
+    "expected_status": "degraded",
+    "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed."
   },
   {
     "case_id": "route-028",
@@ -349,7 +350,8 @@
         "knowledge_agent"
       ]
     ],
-    "expected_status": "success"
+    "expected_status": "degraded",
+    "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed."
   },
   {
     "case_id": "route-029",
@@ -389,7 +391,8 @@
         "knowledge_agent"
       ]
     ],
-    "expected_status": "success"
+    "expected_status": "degraded",
+    "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed."
   },
   {
     "case_id": "route-031",
@@ -409,8 +412,9 @@
         "knowledge_agent"
       ]
     ],
-    "expected_status": "success",
-    "attachments": "image"
+    "expected_status": "degraded",
+    "attachments": "image",
+    "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed."
   },
   {
     "case_id": "route-032",
@@ -451,8 +455,9 @@
         "knowledge_agent"
       ]
     ],
-    "expected_status": "success",
-    "attachments": "image"
+    "expected_status": "degraded",
+    "attachments": "image",
+    "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed."
   },
   {
     "case_id": "route-034",
@@ -563,8 +568,9 @@
         "knowledge_agent"
       ]
     ],
-    "expected_status": "success",
-    "attachments": "image"
+    "expected_status": "degraded",
+    "attachments": "image",
+    "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed."
   },
   {
     "case_id": "route-040",
@@ -1080,8 +1086,9 @@
         "knowledge_agent"
       ]
     ],
-    "expected_status": "success",
-    "required_alarm": true
+    "expected_status": "degraded",
+    "required_alarm": true,
+    "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed."
   },
   {
     "case_id": "route-075",
@@ -1114,9 +1121,10 @@
         "knowledge_agent"
       ]
     ],
-    "expected_status": "success",
+    "expected_status": "degraded",
     "attachments": "image",
-    "known_limitation": "LLM omitted an independent secondary intent; no fabricated completion"
+    "known_limitation": "LLM omitted an independent secondary intent; no fabricated completion",
+    "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed."
   },
   {
     "case_id": "route-077",

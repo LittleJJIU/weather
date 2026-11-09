@@ -53,7 +53,7 @@ def knowledge_result(found=True):
         "source": "synthetic-test-fixture.md",
         "document_version": "fixture-1",
         "knowledge_status": "verified",
-        "approval_status": "已批准测试资料",
+        "approval_status": "已批准",
         "vector_score": 0.9,
         "rank": 1,
         "content": "仅用于自动化测试的知识内容。",

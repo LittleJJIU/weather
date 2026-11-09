@@ -1,0 +1,4315 @@
+{
+  "scope": "Sequential debugging attempts before the final code. Real Qwen, Mock business backends; these are not alternate deployment paths or A/B tests. All initial failures retained.",
+  "attempts": [
+    {
+      "attempt": "inspection-autonomous-live-qwen-initial.json",
+      "result": {
+        "scope": "Real existing Qwen3-8B HTTP classification, business Agent calls and Composer. Isolated SQL/files and Mock alarm/RAG/SegMAN tools; NOT production project knowledge, live alarms, or real GPU inference. No Java writes.",
+        "message_count": 8,
+        "cases": [
+          {
+            "case": "single",
+            "message": "查询最近三天危险告警有多少",
+            "http_status": 200,
+            "latency_ms": 10581.872,
+            "status": "success",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [],
+            "mode": "single",
+            "dependencies": [],
+            "composer_mode": "single",
+            "composer_fallback_reason": "",
+            "model_calls": 3,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [],
+                "mode": "single",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "单一业务任务。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ]
+                ],
+                "supporting_origins": [],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ]
+                ],
+                "collaboration_reason": "single_task"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 7157.892,
+                "finished_ms": 10476.928,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "single",
+                "fallback_reason": "",
+                "completion": {
+                  "evidence_gaps": [],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [],
+                "collaboration_reason": "single_task",
+                "execution_mode": "single",
+                "agents_status": {
+                  "inspection_agent": "success"
+                },
+                "composer_mode": "single",
+                "final_status": "success"
+              },
+              {
+                "event": "final_result",
+                "status": "success",
+                "error_code": "",
+                "model_calls": 3,
+                "sources_count": 0,
+                "duration_ms": 10478.494
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:28:54 至 2026-11-09 18:28:54（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:28:54\n本页返回1条明细，总数以上述查询结果为准。",
+            "composer_diagnostics": [],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "parallel",
+            "message": "查询最近三天危险告警，同时解释裂缝分割的一般原理",
+            "http_status": 200,
+            "latency_ms": 24201.784,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "parallel",
+            "dependencies": [],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 5,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "parallel",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "独立只读任务允许受限并行。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "independent_read_tasks"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 2278.265,
+                "finished_ms": 12854.773,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 2281.795,
+                "finished_ms": 11406.645,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "independent_read_tasks",
+                "execution_mode": "parallel",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 5,
+                "sources_count": 0,
+                "duration_ms": 24113.446
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:28:59 至 2026-11-09 18:28:59（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:28:59\n本页返回1条明细，总数以上述查询结果为准。\n\n裂缝分割是图像处理和计算机视觉中的一个重要技术，主要用于从图像中识别和提取特定对象（如裂缝）的边界和形状。其一般原理如下：\n\n1. **图像预处理**：对原始图像进行去噪、增强和归一化处理，以提高后续分割的准确性。\n2. **特征提取**：利用图像处理技术（如边缘检测、纹理分析等）提取裂缝的特征，如边缘、形状和纹理。\n3. **分割算法**：采用分割算法（如阈值分割、区域生长、聚类分析、深度学习模型等）将裂缝从背景中分离出来。\n4. **后处理**：对分割结果进行优化，如去除噪声、填补空洞、平滑边界等，以提高分割结果的精度和完整性。\n\n裂缝分割技术广泛应用于建筑、道路、桥梁等领域的检测和维护，能够有效识别潜在的安全隐患，为工程决策提供支持。",
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"最近三天内共记录到4起危险裂缝告警事件，具体信息及裂缝分割原理如下：\",\n    \"sections\": [\n        {\n            \"title\": \"危险裂缝告警情况\",\n            \"content\": \"根据系统记录，2026年11月6日至11月9日期间共发生4起危险裂缝告警。当前查询结果显示1条告警记录（ID=1），发生时间为2026-11-09 18:28:59。系统提示总记录数以查询结果为准，建议进一步查看完整记录以获取详细信息。\",\n            \"fact_refs\": [\"alarm_result.total\", \"alarm_result.start_time\", \"alarm_result.end_time\", \"alarm_result.type\"],\n            \"source_refs\": []\n        },\n        {\n            \"title\": \"裂缝分割技术原理\",\n            \"content\": \"裂缝分割是通过图像处理技术识别并划分裂缝的过程，其核心步骤包括：\\n\\n1. **图像预处理**：对原始图像进行去噪、增强和灰度化处理，以提高后续处理的准确性。\\n2. **边缘检测**：使用Canny、Sobel等算法识别裂缝边缘。\\n3. **分割算法**：采用阈值分割、区域生长、分水岭算法等技术将裂缝从背景中分离。\\n4. **特征提取**：提取裂缝的宽度、长度、形状等特征。\\n5. **分类与标记**：根据特征对裂缝进行分类并标记其位置和属性。\\n\\n该技术广泛应用于建筑安全评估等领域，有助于及时发现潜在安全隐患。\",\n            \"fact_refs\": [],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 11244.668
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "sequential",
+            "message": "检测这张图片的裂缝，然后根据本次检测结果结合SOP提出建议",
+            "http_status": 200,
+            "latency_ms": 26782.251,
+            "status": "degraded",
+            "primary_agent": "perception_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 5,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": false,
+                "dependencies": [
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 1943.929,
+                "finished_ms": 6939.263,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 6940.385,
+                "finished_ms": 14656.947,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "perception_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 5,
+                "sources_count": 0,
+                "duration_ms": 26685.102
+              }
+            ],
+            "response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n结合 SOP，建议如下：\n\n\n2. **定期监测**：建议对裂缝区域进行定期监测，特别是在潮湿或温度变化较大的环境中，以防止裂缝扩大。\n\n3. **记录与报告**：记录裂缝的位置、尺寸和变化情况，并在必要时向相关负责人报告，以便进行进一步的评估和处理。\n\n4. **维护措施**：如果裂缝持续扩大或出现其他异常情况，应采取适当的维护措施，如修补或加固，以确保结构安全。\n\n请根据实际环境和需求调整建议，并结合专业人员的意见进行决策。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "composer_diagnostics": [
+              {
+                "error_class": "HTTPException",
+                "error_code": "model_timeout"
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "triple",
+            "message": "检测这张裂缝图片，查询最近告警，并结合本次检测和告警结果根据SOP给出建议",
+            "http_status": 200,
+            "latency_ms": 91.862,
+            "status": "clarification",
+            "primary_agent": null,
+            "supporting_agents": [],
+            "mode": "clarify",
+            "dependencies": [],
+            "composer_mode": "single",
+            "composer_fallback_reason": "",
+            "model_calls": 0,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "unknown",
+                "secondary_intents": [],
+                "confidence": 0.0,
+                "recognition_source": "context"
+              },
+              {
+                "event": "routing",
+                "primary_agent": null,
+                "supporting_agents": [],
+                "mode": "clarify",
+                "requires_alarm": false,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "服务端查询条件需要澄清。",
+                "confidence": 0,
+                "requires_perception": false,
+                "task_intents": [],
+                "supporting_origins": [],
+                "task_origins": [],
+                "collaboration_reason": ""
+              },
+              {
+                "event": "composer",
+                "mode": "single",
+                "fallback_reason": "",
+                "completion": {}
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "unknown",
+                "secondary_intents": [],
+                "primary_agent": null,
+                "supporting_agents": [],
+                "collaboration_reason": "",
+                "execution_mode": "clarify",
+                "agents_status": {},
+                "composer_mode": "single",
+                "final_status": "clarification"
+              },
+              {
+                "event": "final_result",
+                "status": "clarification",
+                "error_code": "",
+                "model_calls": 0,
+                "sources_count": 0,
+                "duration_ms": 13.884
+              }
+            ],
+            "response": "请确认查询时间范围：请将时间范围写为最近 N 天或明确的起止日期。",
+            "composer_diagnostics": [],
+            "route_pass": false,
+            "completion": {}
+          }
+        ],
+        "metrics": {
+          "complete_composite_ratio": 0.0,
+          "composer_normal_ratio": 0.0,
+          "composer_fallback_ratio": 0.6666666666666666
+        }
+      }
+    },
+    {
+      "attempt": "inspection-autonomous-live-qwen-before-normalization.json",
+      "result": {
+        "scope": "Real existing Qwen3-8B HTTP classification, business Agent calls and Composer. Isolated SQL/files and Mock alarm/RAG/SegMAN tools; NOT production project knowledge, live alarms, or real GPU inference. No Java writes.",
+        "message_count": 8,
+        "cases": [
+          {
+            "case": "single",
+            "message": "查询最近三天危险告警有多少",
+            "http_status": 200,
+            "latency_ms": 11551.001,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [],
+            "mode": "single",
+            "dependencies": [],
+            "composer_mode": "single",
+            "composer_fallback_reason": "",
+            "model_calls": 3,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [],
+                "mode": "single",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "单一业务任务。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ]
+                ],
+                "supporting_origins": [],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ]
+                ],
+                "collaboration_reason": "single_task"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 7995.091,
+                "finished_ms": 11424.934,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "single",
+                "fallback_reason": "",
+                "completion": {
+                  "evidence_gaps": [],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [],
+                "collaboration_reason": "single_task",
+                "execution_mode": "single",
+                "agents_status": {
+                  "inspection_agent": "success"
+                },
+                "composer_mode": "single",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 3,
+                "sources_count": 0,
+                "duration_ms": 11438.187
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:30:54 至 2026-11-09 18:30:54（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:30:54\n本页返回1条明细，总数以上述查询结果为准。\n1. 告警 ID: 1，类型: 危险裂缝，创建时间: 2026-11-09 18:30:54。",
+            "composer_diagnostics": [],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "parallel",
+            "message": "查询最近三天危险告警，同时解释裂缝分割的一般原理",
+            "http_status": 200,
+            "latency_ms": 20856.811,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "parallel",
+            "dependencies": [],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 5,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "parallel",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "独立只读任务允许受限并行。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "independent_read_tasks"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 2308.373,
+                "finished_ms": 14036.817,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 2311.595,
+                "finished_ms": 9459.779,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "independent_read_tasks",
+                "execution_mode": "parallel",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 5,
+                "sources_count": 0,
+                "duration_ms": 20772.531
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:31:00 至 2026-11-09 18:31:00（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:31:00\n本页返回1条明细，总数以上述查询结果为准。\n查询范围：2026-11-06 18:31:00 至 2026-11-09 18:31:00（Asia/Shanghai）。\n\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:31:00\n1. 告警 ID: 1，类型: 危险裂缝，创建时间: 2026-11-09 18:31:00。\n\n裂缝分割的一般原理是通过图像处理技术对裂缝进行识别和划分，通常包括以下步骤：\n1. **图像采集**：使用高分辨率摄像头或传感器获取裂缝区域的图像。\n2. **图像预处理**：对图像进行去噪、增强和灰度化处理，以提高后续处理的准确性。\n3. **边缘检测**：利用边缘检测算法（如Canny、Sobel等）识别裂缝的边界。\n4. **裂缝分割**：通过图像分割算法（如阈值分割、区域生长、分水岭算法等）将裂缝从背景中分离出来。\n5. **特征提取**：提取裂缝的宽度、长度、形状等特征，用于进一步分析。\n6. **分类与识别**：根据特征对裂缝进行分类（如普通裂缝、危险裂缝），并识别其潜在风险。\n\n这些技术帮助实现对裂缝的精确识别和分类，为后续的维护和处理提供依据。\n\n最近三天（2026-11-06 至 2026-11-09）内未查询到任何危险告警记录。\n\n关于裂缝分割的一般原理，裂缝分割是图像处理中用于识别和提取图像中裂缝区域的技术。其基本原理包括以下几个步骤：\n\n1. **图像预处理**：对原始图像进行去噪、增强和归一化处理，以提高后续分割的准确性。\n2. **边缘检测**：使用算法（如Canny、Sobel等）检测图像中的边缘，识别裂缝的潜在边界。\n3. **分割算法**：采用分割技术（如阈值分割、区域生长、分水岭算法等）将裂缝区域从背景中分离出来。\n4. **后处理**：对分割结果进行优化，如去除噪声、填补裂缝空洞、平滑边界等，以提高分割结果的精度。\n\n裂缝分割技术广泛应用于建筑、道路、桥梁等领域的检测与维护中，能够帮助工程师快速识别潜在的结构问题。",
+            "composer_diagnostics": [
+              {
+                "content": "{\"summary\":\"最近三天（2026-11-06至2026-11-09）共记录4起危险裂缝告警，但仅返回1条明细。裂缝分割通过图像处理技术识别裂缝，包括图像采集、预处理、边缘检测、分割算法及特征分析等步骤，广泛应用于结构检测。\", \"sections\":[{\"title\":\"告警与分割原理\",\"content\":\"inspection_agent显示查询到4条危险裂缝告警，但仅返回1条记录。knowledge_agent补充裂缝分割流程，涵盖预处理、边缘检测及分割算法，用于建筑检测。\",\"fact_refs\":[\"alarm_result.total\",\"alarm_result.start_time\",\"alarm_result.end_time\",\"alarm_result.type\"],\"source_refs\":[]},{\"title\":\"数据一致性\",\"content\":\"inspection_agent与knowledge_agent对告警数量存在差异，需核实总记录数是否完整。\",\"fact_refs\":[\"alarm_result.returned_count\"],\"source_refs\":[]},{\"title\":\"应用领域\",\"content\":\"裂缝分割技术应用于建筑、道路等结构检测，帮助识别潜在风险。\",\"fact_refs\":[],\"source_refs\":[]}], \"missing_parts\":[]}",
+                "tool_calls": false,
+                "latency_ms": 6729.894
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "sequential",
+            "message": "检测这张图片的裂缝，然后根据本次检测结果结合SOP提出建议",
+            "http_status": 200,
+            "latency_ms": 21408.66,
+            "status": "degraded",
+            "primary_agent": "perception_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 5,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": false,
+                "dependencies": [
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 2057.502,
+                "finished_ms": 6798.151,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 6799.025,
+                "finished_ms": 13614.457,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "perception_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 5,
+                "sources_count": 0,
+                "duration_ms": 21302.944
+              }
+            ],
+            "response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n结合 SOP（标准操作程序）建议如下：\n\n1. **初步评估**：由于裂缝为普通裂缝，且宽度较小，建议先进行进一步的现场检查，以确认裂缝的实际情况和潜在风险。\n\n2. **记录与监控**：建议对裂缝进行定期监测，记录其变化情况，以便及时发现裂缝的发展趋势。\n\n3. **维护建议**：如果裂缝在后续检查中显示出扩大或恶化趋势，应采取相应的维护措施，如修补或加固，以防止裂缝进一步扩大。\n\n4. **专业评估**：建议在必要时请专业工程师进行评估，以确保结构安全。\n\n以上建议基于当前检测结果和一般 SOP，具体操作应根据实际情况和项目要求进行调整。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测结果显示图片中存在一条普通裂缝，宽度在2.00至4.00像素之间，平均3.00像素，总像素数10。建议优先复核较宽区域的分割边界，检查局部误标记影响。结合SOP，需进行现场检查确认实际情况，定期监测变化趋势，若裂缝扩大应采取修补加固措施，并在必要时请专业工程师评估结构安全。\",\n    \"sections\": [\n        {\n            \"title\": \"综合分析与建议\",\n            \"content\": \"检测发现普通裂缝宽度范围2.00-4.00像素，平均3.00像素，总像素10。建议先对照原图与叠加图复核较宽区域边界，检查分割准确性。根据SOP，需现场检查确认裂缝实际情况，定期监测变化趋势。若裂缝扩大，应修补加固；必要时请专业工程师评估结构安全。\",\n            \"fact_refs\": [\"segmentation_result.min_width\", \"segmentation_result.max_width\", \"segmentation_result.avg_width\", \"segmentation_result.category\", \"segmentation_result.pixels\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 7669.093
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "triple",
+            "message": "检测这张裂缝图片，查询最近三天危险告警，并结合本次检测和告警结果根据SOP给出建议",
+            "http_status": 200,
+            "latency_ms": 40416.224,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "perception_agent",
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "inspection_agent",
+                "knowledge_agent"
+              ],
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": true,
+                "dependencies": [
+                  [
+                    "inspection_agent",
+                    "knowledge_agent"
+                  ],
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_secondary"
+                  ],
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 2433.332,
+                "finished_ms": 18707.845,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 2437.358,
+                "finished_ms": 7499.055,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 18709.219,
+                "finished_ms": 33354.933,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "perception_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 40306.383
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:31:43 至 2026-11-09 18:31:43（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:31:43\n本页返回1条明细，总数以上述查询结果为准。\n查询范围：2026-11-06 18:31:43 至 2026-11-09 18:31:43（Asia/Shanghai）。\n\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:31:43\n1. 告警 ID: 1，类型: 危险裂缝，创建时间: 2026-11-09 18:31:43。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度为2.00 px\n最大宽度为4.00 px\n平均宽度为3.00 px\n裂缝像素数量为10\n模型：SegMAN-S\n\n**结果分析**\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n结合 SOP（标准操作程序）建议如下：\n\n1. **初步评估**：由于裂缝为普通裂缝，且宽度较小，建议先进行进一步的现场检查，以确认裂缝的实际情况和潜在风险。\n\n2. **记录与监控**：建议对裂缝进行定期监测，记录其变化情况，以便及时发现裂缝的发展趋势。\n\n3. **维护建议**：如果裂缝在后续检查中显示出扩大或恶化趋势，应采取相应的维护措施，如修补或加固，以防止裂缝进一步扩大。\n\n4. **专业评估**：建议在必要时请专业工程师进行评估，以确保结构安全。\n\n以上建议基于当前检测结果和一般 SOP，具体操作应根据实际情况和项目要求进行调整。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n- 最小宽度为2.00 px\n- 最大宽度为4.00 px\n- 平均宽度为3.00 px\n- 裂缝像素数量为10\n- 模型：SegMAN-S\n\n**结果分析**\n\n**最近三天危险告警查询结果**\n查询范围：2026-11-06 18:31:43 至 2026-11-09 18:31:43（Asia/Shanghai）。\n共查询到 4 条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:31:43\n\n**结合检测与告警结果的建议**\n\n2. **记录与监控**：建议对检测到的裂缝进行定期监测，记录其变化情况。若裂缝宽度或数量有增加趋势，需及时采取措施。\n\n3. **维护建议**：若裂缝在后续检查中显示出扩大或恶化趋势，应采取相应的维护措施，如修补或加固，以防止裂缝进一步扩大。\n\n4. **专业评估**：建议在必要时请专业工程师进行评估，以确保结构安全。\n\n**注意事项**\n- 宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n- 本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测结果显示普通裂缝，最大宽度4.00 px，占图像5.21%。最近三天共4条危险告警，其中1条与当前检测时间吻合。建议复核较宽区域边界，结合原图确认分割准确性。若裂缝扩大需及时维护，并考虑专业评估。检测结果仅供参考，未找到项目SOP，建议根据实际情况调整。\",\n    \"sections\": [\n        {\n            \"title\": \"综合分析与建议\",\n            \"content\": \"检测发现普通裂缝，最大宽度4.00 px，占图像5.21%。最近三天共4条危险告警，其中1条与当前检测时间一致。建议优先复核较宽区域边界，结合原图确认分割准确性。若裂缝扩大需及时维护，并考虑专业评估。检测结果仅供参考，未找到项目SOP，建议根据实际情况调整。\",\n            \"fact_refs\": [\"alarm_result.total\", \"segmentation_result.max_width\", \"segmentation_result.category\", \"segmentation_result.pixels\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 6944.934
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          }
+        ],
+        "metrics": {
+          "complete_composite_ratio": 0.0,
+          "composer_normal_ratio": 0.0,
+          "composer_fallback_ratio": 1.0
+        }
+      }
+    },
+    {
+      "attempt": "inspection-autonomous-live-qwen-before-collaboration-hint.json",
+      "result": {
+        "scope": "Real existing Qwen3-8B HTTP classification, business Agent calls and Composer. Isolated SQL/files and Mock alarm/RAG/SegMAN tools; NOT production project knowledge, live alarms, or real GPU inference. No Java writes.",
+        "message_count": 8,
+        "cases": [
+          {
+            "case": "single",
+            "message": "查询最近三天危险告警有多少",
+            "http_status": 200,
+            "latency_ms": 11173.143,
+            "status": "success",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [],
+            "mode": "single",
+            "dependencies": [],
+            "composer_mode": "single",
+            "composer_fallback_reason": "",
+            "model_calls": 3,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [],
+                "mode": "single",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "单一业务任务。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ]
+                ],
+                "supporting_origins": [],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ]
+                ],
+                "collaboration_reason": "single_task"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 7711.747,
+                "finished_ms": 11047.775,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "single",
+                "fallback_reason": "",
+                "completion": {
+                  "evidence_gaps": [],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [],
+                "collaboration_reason": "single_task",
+                "execution_mode": "single",
+                "agents_status": {
+                  "inspection_agent": "success"
+                },
+                "composer_mode": "single",
+                "final_status": "success"
+              },
+              {
+                "event": "final_result",
+                "status": "success",
+                "error_code": "",
+                "model_calls": 3,
+                "sources_count": 0,
+                "duration_ms": 11060.325
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:33:47 至 2026-11-09 18:33:47（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:33:47\n本页返回1条明细，总数以上述查询结果为准。\n1. 告警 ID: 1，类型: 危险裂缝，创建时间: 2026-11-09 18:33:47。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "最近三天共有 4 条危险裂缝告警。当前页显示 1 条记录，具体详情如下：\n\n1. 告警 ID: 1，类型: 危险裂缝，创建时间: 2026-11-09 18:33:47。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "parallel",
+            "message": "查询最近三天危险告警，同时解释裂缝分割的一般原理",
+            "http_status": 200,
+            "latency_ms": 28027.326,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "parallel",
+            "dependencies": [],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "parallel",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "独立只读任务允许受限并行。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "independent_read_tasks"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 2826.193,
+                "finished_ms": 19134.01,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "failed",
+                "started_ms": 2828.921,
+                "finished_ms": 21569.256,
+                "error_code": "knowledge_provenance_invalid"
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "knowledge_agent"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "independent_read_tasks",
+                "execution_mode": "parallel",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "knowledge_agent": "failed"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 27952.299
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:33:53 至 2026-11-09 18:33:53（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:33:53\n本页返回1条明细，总数以上述查询结果为准。\n- **告警 ID**: 1\n- **告警类型**: 危险裂缝（DANGER）\n- **创建时间**: 2026年11月9日 18:33:53（上海时区）\n\n---\n\n### 裂缝分割的一般原理\n\n裂缝分割是用于识别和分类裂缝的一种图像处理技术，主要目的是将复杂的裂缝图像分割成独立的裂缝区域，以便进一步分析其特征（如宽度、长度、形状等）。裂缝分割的基本原理包括以下几个步骤：\n\n1. **图像预处理**：\n- **去噪**：去除图像中的噪声，提高图像质量。\n- **灰度化**：将彩色图像转换为灰度图像，简化后续处理。\n- **增强对比度**：通过直方图均衡化等方法增强裂缝与背景的对比度。\n\n2. **边缘检测**：\n- 使用边缘检测算法（如Canny、Sobel、Laplacian等）识别裂缝的边缘，从而定位裂缝区域。\n\n3. **区域分割**：\n- **阈值分割**：根据灰度值将图像分为裂缝和非裂缝区域。\n- **区域生长**：从已知的裂缝点出发，根据相似性将相邻像素合并为一个区域。\n- **分水岭算法**：通过寻找图像中的“分水岭”来分割不同区域，常用于处理重叠的裂缝。\n\n4. **裂缝特征提取**：\n- **宽度测量**：通过图像处理技术（如最小外接矩形、轮廓分析等）测量裂缝的宽度。\n- **长度测量**：通过轮廓分析或距离变换测量裂缝的长度。\n- **形状分析**：分析裂缝的形状（如直线、弯曲、分支等）以判断其类型和严重程度。\n\n5. **分类与标记**：\n- 对裂缝进行标记和标注，以便后续分析和报告。\n\n裂缝分割技术在实际应用中常用于桥梁、建筑、道路等结构的健康监测，帮助工程师及时发现潜在的安全隐患。\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "最近三天（2026年11月6日至2026年11月9日）共有 **4 条危险裂缝告警**，当前页面返回了 **1 条记录**。具体告警详情如下：\n\n- **告警 ID**: 1\n- **告警类型**: 危险裂缝（DANGER）\n- **创建时间**: 2026年11月9日 18:33:53（上海时区）\n\n---\n\n### 裂缝分割的一般原理\n\n裂缝分割是用于识别和分类裂缝的一种图像处理技术，主要目的是将复杂的裂缝图像分割成独立的裂缝区域，以便进一步分析其特征（如宽度、长度、形状等）。裂缝分割的基本原理包括以下几个步骤：\n\n1. **图像预处理**：\n   - **去噪**：去除图像中的噪声，提高图像质量。\n   - **灰度化**：将彩色图像转换为灰度图像，简化后续处理。\n   - **增强对比度**：通过直方图均衡化等方法增强裂缝与背景的对比度。\n\n2. **边缘检测**：\n   - 使用边缘检测算法（如Canny、Sobel、Laplacian等）识别裂缝的边缘，从而定位裂缝区域。\n\n3. **区域分割**：\n   - **阈值分割**：根据灰度值将图像分为裂缝和非裂缝区域。\n   - **区域生长**：从已知的裂缝点出发，根据相似性将相邻像素合并为一个区域。\n   - **分水岭算法**：通过寻找图像中的“分水岭”来分割不同区域，常用于处理重叠的裂缝。\n\n4. **裂缝特征提取**：\n   - **宽度测量**：通过图像处理技术（如最小外接矩形、轮廓分析等）测量裂缝的宽度。\n   - **长度测量**：通过轮廓分析或距离变换测量裂缝的长度。\n   - **形状分析**：分析裂缝的形状（如直线、弯曲、分支等）以判断其类型和严重程度。\n\n5. **分类与标记**：\n   - 根据裂缝的宽度、长度和形状等特征，将裂缝分类为普通裂缝或危险裂缝。\n   - 对裂缝进行标记和标注，以便后续分析和报告。\n\n裂缝分割技术在实际应用中常用于桥梁、建筑、道路等结构的健康监测，帮助工程师及时发现潜在的安全隐患。",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "failed",
+                "content": "",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"最近三天（2026年11月6日至2026年11月9日）共记录4起危险裂缝告警，当前页面显示1条记录。裂缝分割通过预处理、边缘检测、区域分割及特征提取等步骤，识别并分类裂缝，用于结构健康监测。\",\n    \"sections\": [\n        {\n            \"title\": \"危险告警与裂缝分割原理\",\n            \"content\": \"系统检测到最近三天共有4起危险裂缝告警，但当前仅显示1条记录。裂缝分割技术通过图像预处理（去噪、灰度化、对比度增强）、边缘检测（Canny/Sobel算法）、区域分割（阈值分割、分水岭算法）及特征提取（宽度、长度、形状分析）实现裂缝识别与分类，辅助结构安全评估。\",\n            \"fact_refs\": [\"alarm_result.total\", \"alarm_result.returned_count\", \"alarm_result.type\"],\n            \"source_refs\": [\"inspection_agent\"]\n        }\n    ],\n    \"missing_parts\": [\"knowledge_agent\"]\n}",
+                "tool_calls": false,
+                "latency_ms": 6376.494
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "knowledge_agent"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "sequential",
+            "message": "检测这张图片的裂缝，然后根据本次检测结果结合SOP提出建议",
+            "http_status": 200,
+            "latency_ms": 19590.023,
+            "status": "degraded",
+            "primary_agent": "perception_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 5,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": false,
+                "dependencies": [
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 1836.884,
+                "finished_ms": 6134.518,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 6135.21,
+                "finished_ms": 12910.141,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "perception_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 5,
+                "sources_count": 0,
+                "duration_ms": 19479.114
+              }
+            ],
+            "response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n1. **记录与标记**：在巡检记录中详细记录裂缝的位置、尺寸和检测时间，并在相关区域进行标记，以便后续跟踪。\n\n2. **定期复查**：建议在接下来的巡检周期中对裂缝进行复查，以监测其发展情况。如果裂缝宽度增加或出现其他异常情况，需及时采取进一步措施。\n\n3. **环境因素评估**：考虑裂缝出现的环境因素，如温度变化、湿度、外部压力等，以评估其潜在影响。\n\n4. **专业评估**：如果裂缝持续扩大或出现其他异常迹象，建议联系专业人员进行进一步评估和处理。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "agent_responses": [
+              {
+                "agent": "perception_agent",
+                "status": "success",
+                "content": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "success",
+                "content": "根据本次检测结果，图片中检测到了一条普通裂缝，其宽度在 2.0 到 4.0 像素之间，平均宽度为 3.0 像素，裂缝像素数量为 10 个。由于裂缝宽度较窄，且未达到需要立即处理的标准，建议进行以下操作：\n\n1. **记录与标记**：在巡检记录中详细记录裂缝的位置、尺寸和检测时间，并在相关区域进行标记，以便后续跟踪。\n\n2. **定期复查**：建议在接下来的巡检周期中对裂缝进行复查，以监测其发展情况。如果裂缝宽度增加或出现其他异常情况，需及时采取进一步措施。\n\n3. **环境因素评估**：考虑裂缝出现的环境因素，如温度变化、湿度、外部压力等，以评估其潜在影响。\n\n4. **专业评估**：如果裂缝持续扩大或出现其他异常迹象，建议联系专业人员进行进一步评估和处理。\n\n以上建议基于一般性的巡检标准和常规处理流程，具体操作应结合项目实际的 SOP 和相关规范。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测结果显示图片中存在一条普通裂缝，宽度在2.00至4.00像素之间，平均3.00像素，像素数量为10。由于裂缝较窄且未达处理标准，建议记录位置尺寸、定期复查、评估环境因素，并在异常时联系专业人员。需复核较宽区域边界是否受误标记影响，结合图像清晰度决定是否补拍复测。\",\n    \"sections\": [\n        {\n            \"title\": \"综合建议\",\n            \"content\": \"根据检测结果，裂缝宽度较窄且未达处理标准，建议记录位置尺寸、定期复查、评估环境因素，并在异常时联系专业人员。需复核较宽区域边界是否受误标记影响，结合图像清晰度决定是否补拍复测。\",\n            \"fact_refs\": [\"segmentation_result.min_width\", \"segmentation_result.max_width\", \"segmentation_result.avg_width\", \"segmentation_result.category\", \"segmentation_result.pixels\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 6551.66
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "triple",
+            "message": "检测这张裂缝图片，查询最近三天危险告警，并结合本次检测和告警结果根据SOP给出建议",
+            "http_status": 200,
+            "latency_ms": 22376.502,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "perception_agent",
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "inspection_agent",
+                "knowledge_agent"
+              ],
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": true,
+                "dependencies": [
+                  [
+                    "inspection_agent",
+                    "knowledge_agent"
+                  ],
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_secondary"
+                  ],
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 2858.326,
+                "finished_ms": 7907.695,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 2860.827,
+                "finished_ms": 7251.253,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 7908.683,
+                "finished_ms": 14226.199,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "perception_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 22270.028
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:34:41 至 2026-11-09 18:34:41（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:34:41\n本页返回1条明细，总数以上述查询结果为准。\n1. **确认裂缝位置和严重程度**：查看具体位置描述和裂缝宽度，评估是否符合危险标准。\n2. **记录和报告**：将本次检测结果与告警记录一并提交给相关负责人，确保信息完整。\n\n如需进一步分析或处理建议，请联系相关维护人员或专业团队。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n由于您提到需要结合检测结果和告警信息，根据一般建议，如果检测到裂缝且存在危险告警，建议采取以下措施：\n\n1. **进一步检查**：对裂缝区域进行详细检查，确认裂缝是否扩大或有其他潜在风险。\n2. **评估风险**：根据裂缝的宽度和位置，评估其对结构安全的影响。\n3. **记录与报告**：记录检测结果和告警信息，并向相关负责人报告，以便进行后续处理。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "检测到最近三天内有 1 条危险裂缝告警。建议您结合本次检测结果与告警记录，按照以下步骤处理：\n\n1. **确认裂缝位置和严重程度**：查看具体位置描述和裂缝宽度，评估是否符合危险标准。\n2. **记录和报告**：将本次检测结果与告警记录一并提交给相关负责人，确保信息完整。\n3. **采取措施**：根据SOP（标准操作程序）要求，对危险裂缝进行修复或进一步评估，防止潜在风险。\n\n如需进一步分析或处理建议，请联系相关维护人员或专业团队。",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "perception_agent",
+                "status": "success",
+                "content": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "success",
+                "content": "根据您提供的信息，检测结果显示这张图片中存在“普通裂缝”，裂缝宽度在 2.0 到 4.0 像素之间，平均宽度为 3.0 像素。此外，最近三天内系统记录了 1 条危险告警（类型为 DANGER）。\n\n由于您提到需要结合检测结果和告警信息，根据一般建议，如果检测到裂缝且存在危险告警，建议采取以下措施：\n\n1. **进一步检查**：对裂缝区域进行详细检查，确认裂缝是否扩大或有其他潜在风险。\n2. **评估风险**：根据裂缝的宽度和位置，评估其对结构安全的影响。\n3. **记录与报告**：记录检测结果和告警信息，并向相关负责人报告，以便进行后续处理。\n\n请注意，以上建议为一般性建议，具体操作应参考项目相关的 SOP 和正式批准的流程。如果需要更详细的指导，请查阅项目手册或联系相关负责人。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测结果显示图片中存在普通裂缝，宽度在2.00至4.00像素之间，平均3.00像素。最近三天内系统记录1条危险裂缝告警（类型DANGER）。根据SOP建议，需确认裂缝位置及严重程度，结合历史告警记录进行详细检查，评估风险并记录报告。若裂缝宽度或扩展趋势异常，应立即采取修复措施或进一步评估。\",\n    \"sections\": [\n        {\n            \"title\": \"综合分析与建议\",\n            \"content\": \"检测发现普通裂缝宽度在2.00至4.00像素之间，平均3.00像素。最近三天内系统记录1条危险裂缝告警（类型DANGER）。建议优先复核较宽区域的分割边界，检查是否受局部误标记影响，并结合图像清晰度决定是否补拍复测。若裂缝宽度或扩展趋势异常，应立即采取修复措施或进一步评估，确保结构安全。\",\n            \"fact_refs\": [\"alarm_result.returned_count\", \"segmentation_result.max_width\", \"segmentation_result.min_width\", \"segmentation_result.avg_width\", \"segmentation_result.category\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 8040.521
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          }
+        ],
+        "metrics": {
+          "complete_composite_ratio": 0.0,
+          "composer_normal_ratio": 0.0,
+          "composer_fallback_ratio": 1.0
+        }
+      }
+    },
+    {
+      "attempt": "inspection-autonomous-live-qwen.json",
+      "result": {
+        "scope": "Real existing Qwen3-8B HTTP classification, business Agent calls and Composer. Isolated SQL/files and Mock alarm/RAG/SegMAN tools; NOT production project knowledge, live alarms, or real GPU inference. No Java writes.",
+        "message_count": 8,
+        "cases": [
+          {
+            "case": "single",
+            "message": "查询最近三天危险告警有多少",
+            "http_status": 200,
+            "latency_ms": 9714.73,
+            "status": "success",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [],
+            "mode": "single",
+            "dependencies": [],
+            "composer_mode": "single",
+            "composer_fallback_reason": "",
+            "model_calls": 3,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [],
+                "mode": "single",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "单一业务任务。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ]
+                ],
+                "supporting_origins": [],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ]
+                ],
+                "collaboration_reason": "single_task"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 7311.942,
+                "finished_ms": 9607.8,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "single",
+                "fallback_reason": "",
+                "completion": {
+                  "evidence_gaps": [],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [],
+                "collaboration_reason": "single_task",
+                "execution_mode": "single",
+                "agents_status": {
+                  "inspection_agent": "success"
+                },
+                "composer_mode": "single",
+                "final_status": "success"
+              },
+              {
+                "event": "final_result",
+                "status": "success",
+                "error_code": "",
+                "model_calls": 3,
+                "sources_count": 0,
+                "duration_ms": 9619.266
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:36:31 至 2026-11-09 18:36:31（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:36:31\n本页返回1条明细，总数以上述查询结果为准。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "最近三天危险裂缝告警共有 4 条。当前页面返回了 1 条记录，如需查看更多详细信息，可以进一步查询。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "parallel",
+            "message": "查询最近三天危险告警，同时解释裂缝分割的一般原理",
+            "http_status": 200,
+            "latency_ms": 18769.066,
+            "status": "success",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "parallel",
+            "dependencies": [],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 5,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "parallel",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "独立只读任务允许受限并行。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "independent_read_tasks"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 3027.963,
+                "finished_ms": 11842.122,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 3029.356,
+                "finished_ms": 9566.108,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "independent_read_tasks",
+                "execution_mode": "parallel",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "success"
+              },
+              {
+                "event": "final_result",
+                "status": "success",
+                "error_code": "",
+                "model_calls": 5,
+                "sources_count": 0,
+                "duration_ms": 18674.21
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:36:37 至 2026-11-09 18:36:37（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:36:37\n本页返回1条明细，总数以上述查询结果为准。\n关于裂缝分割的一般原理，裂缝分割通常是指在图像处理或结构分析中，将裂缝从背景或其他结构中分离出来，以便更准确地评估其位置、大小和严重程度。这通常涉及以下步骤：\n\n1. **图像预处理**：对图像进行去噪、增强对比度等操作，以提高裂缝的可见性。\n2. **边缘检测**：使用算法（如Canny、Sobel等）检测图像中的边缘，识别裂缝的边界。\n3. **分割算法**：应用分割技术（如阈值分割、区域生长、分水岭算法等）将裂缝从背景中分离出来。\n4. **后处理**：对分割结果进行优化，去除噪声或不完整的裂缝区域，确保分割结果的准确性。\n\n这些步骤有助于更精确地分析裂缝的特征，从而为结构安全评估提供支持。如需更详细的解释或具体技术细节，建议咨询相关领域的专家或查阅专业资料。\n\n最近三天的危险告警信息目前无法提供，因为没有检索到相关的告警记录。如果您需要进一步的信息，建议联系相关系统管理员或技术支持团队。\n\n关于裂缝分割的一般原理，裂缝分割是图像处理和计算机视觉中的一个常见任务，主要用于识别和提取图像中的裂缝区域。其一般原理包括以下几个步骤：\n\n1. **图像预处理**：对原始图像进行去噪、增强对比度等处理，以提高后续分割的准确性。\n2. **特征提取**：通过边缘检测、纹理分析等方法，提取图像中的裂缝特征。\n3. **分割算法**：使用如阈值分割、区域生长、分水岭算法、卷积神经网络（CNN）等方法，将裂缝区域从背景中分离出来。\n4. **后处理**：对分割结果进行细化、去噪等处理，以提高分割结果的精度和清晰度。\n\n这些步骤可以根据具体应用场景和需求进行调整和优化。希望以上信息对您有所帮助。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "最近三天（2026年11月6日至2026年11月9日）共有 **4 条危险裂缝告警**，当前页返回了 **1 条记录**。\n\n关于裂缝分割的一般原理，裂缝分割通常是指在图像处理或结构分析中，将裂缝从背景或其他结构中分离出来，以便更准确地评估其位置、大小和严重程度。这通常涉及以下步骤：\n\n1. **图像预处理**：对图像进行去噪、增强对比度等操作，以提高裂缝的可见性。\n2. **边缘检测**：使用算法（如Canny、Sobel等）检测图像中的边缘，识别裂缝的边界。\n3. **分割算法**：应用分割技术（如阈值分割、区域生长、分水岭算法等）将裂缝从背景中分离出来。\n4. **后处理**：对分割结果进行优化，去除噪声或不完整的裂缝区域，确保分割结果的准确性。\n\n这些步骤有助于更精确地分析裂缝的特征，从而为结构安全评估提供支持。如需更详细的解释或具体技术细节，建议咨询相关领域的专家或查阅专业资料。",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "success",
+                "content": "最近三天的危险告警信息目前无法提供，因为没有检索到相关的告警记录。如果您需要进一步的信息，建议联系相关系统管理员或技术支持团队。\n\n关于裂缝分割的一般原理，裂缝分割是图像处理和计算机视觉中的一个常见任务，主要用于识别和提取图像中的裂缝区域。其一般原理包括以下几个步骤：\n\n1. **图像预处理**：对原始图像进行去噪、增强对比度等处理，以提高后续分割的准确性。\n2. **特征提取**：通过边缘检测、纹理分析等方法，提取图像中的裂缝特征。\n3. **分割算法**：使用如阈值分割、区域生长、分水岭算法、卷积神经网络（CNN）等方法，将裂缝区域从背景中分离出来。\n4. **后处理**：对分割结果进行细化、去噪等处理，以提高分割结果的精度和清晰度。\n\n这些步骤可以根据具体应用场景和需求进行调整和优化。希望以上信息对您有所帮助。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"最近三天（2026年11月6日至2026年11月9日）共记录4起危险裂缝告警，当前页显示1条记录。裂缝分割通常通过图像预处理、边缘检测、分割算法及后处理步骤实现，旨在准确提取裂缝特征以评估结构安全。具体技术细节建议参考专业资料或咨询专家。\",\n    \"sections\": [\n        {\n            \"title\": \"危险告警与裂缝分割原理\",\n            \"content\": \"系统显示最近三天共有4起危险裂缝告警，但当前仅返回1条记录。裂缝分割一般包括图像预处理（去噪、对比度增强）、边缘检测（如Canny算法）、分割技术（阈值分割、区域生长、CNN等）及后处理优化，以提高裂缝识别的准确性。\",\n            \"fact_refs\": [\"alarm_result.total\", \"alarm_result.start_time\", \"alarm_result.end_time\", \"alarm_result.returned_count\", \"alarm_result.type\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 6826.715
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "sequential",
+            "message": "检测这张图片的裂缝，然后根据本次检测结果结合SOP提出建议",
+            "http_status": 200,
+            "latency_ms": 24955.38,
+            "status": "degraded",
+            "primary_agent": "perception_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": false,
+                "dependencies": [
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 2138.56,
+                "finished_ms": 6586.126,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "failed",
+                "started_ms": 6586.707,
+                "finished_ms": 17133.757,
+                "error_code": "knowledge_provenance_invalid"
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "knowledge_agent",
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "perception_agent": "success",
+                  "knowledge_agent": "failed"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 24861.683
+              }
+            ],
+            "response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "agent_responses": [
+              {
+                "agent": "perception_agent",
+                "status": "success",
+                "content": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "failed",
+                "content": "",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测结果显示图像中存在普通裂缝，最大宽度为4.00 px，平均宽度3.00 px，总像素数10。建议优先复核较宽裂缝的分割边界，检查局部误标记影响。需对照原图与叠加图确认边界贴合度，根据图像清晰度决定是否补拍复测。由于未标定无法换算毫米，建议结合输入分辨率理解标记规模。\",\n    \"sections\": [\n        {\n            \"title\": \"裂缝检测与复核建议\",\n            \"content\": \"检测发现普通裂缝最大宽度4.00 px，平均3.00 px，总像素10。建议优先复核较宽裂缝的分割边界，检查局部误标记影响。需对照原图与叠加图确认边界贴合度，根据图像清晰度决定是否补拍复测。由于未标定无法换算毫米，建议结合输入分辨率理解标记规模。\",\n            \"fact_refs\": [\"segmentation_result.max_width\", \"segmentation_result.avg_width\", \"segmentation_result.pixels\", \"segmentation_result.category\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": [\"knowledge_agent未能提供相关规范支持\"]\n}",
+                "tool_calls": false,
+                "latency_ms": 7711.104
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "knowledge_agent",
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "triple",
+            "message": "检测这张裂缝图片，查询最近三天危险告警，并结合本次检测和告警结果根据SOP给出建议",
+            "http_status": 200,
+            "latency_ms": 24982.161,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "perception_agent",
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "inspection_agent",
+                "knowledge_agent"
+              ],
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": true,
+                "dependencies": [
+                  [
+                    "inspection_agent",
+                    "knowledge_agent"
+                  ],
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_secondary"
+                  ],
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 2811.288,
+                "finished_ms": 5671.444,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 2813.62,
+                "finished_ms": 7380.59,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 7381.903,
+                "finished_ms": 16618.413,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "perception_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 24901.1
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:37:20 至 2026-11-09 18:37:20（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:37:20\n本页返回1条明细，总数以上述查询结果为准。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n根据已验证的检测结果和最近三天的危险告警信息，以下是综合建议：\n\n1. **检测结果**：\n\n2. **危险告警**：\n\n3. **建议**：\n- **持续监测**：由于检测到裂缝且存在危险告警，建议对相关区域进行持续监测，特别是裂缝扩展情况。\n- **人工复核**：建议安排专业人员对裂缝进行人工复核，以确认其严重性及是否需要进一步处理。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "检测到最近三天有 1 条危险裂缝告警。建议您立即对相关区域进行详细检查，并按照SOP流程进行处理，确保安全。如需进一步分析或处理建议，请联系专业人员。",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "perception_agent",
+                "status": "success",
+                "content": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "success",
+                "content": "根据已验证的检测结果和最近三天的危险告警信息，以下是综合建议：\n\n1. **检测结果**：\n   - 图像中检测到一条普通裂缝，宽度范围在 2.0 到 4.0 像素之间，平均宽度为 3.0 像素。\n   - 裂缝像素数为 10，图像尺寸为 16 像素宽 × 12 像素高。\n\n2. **危险告警**：\n   - 最近三天（2026-11-06 至 2026-11-09）内，系统记录了 4 条危险告警，其中 1 条为当前告警（创建时间为 2026-11-09 18:37:20）。\n\n3. **建议**：\n   - **持续监测**：由于检测到裂缝且存在危险告警，建议对相关区域进行持续监测，特别是裂缝扩展情况。\n   - **人工复核**：建议安排专业人员对裂缝进行人工复核，以确认其严重性及是否需要进一步处理。\n   - **记录与报告**：将本次检测结果和告警信息记录在案，并按照项目 SOP 的要求进行报告，以便后续跟踪和处理。\n\n请注意，以上建议基于当前检测结果和告警信息，具体处理措施应结合项目 SOP 和实际情况进行调整。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测结果显示图像中存在一条普通裂缝，宽度在2.00至4.00像素间，平均3.00像素，裂缝像素数为10。最近三天共记录4条危险告警，其中1条为当前告警。建议立即对裂缝区域进行详细检查，持续监测裂缝扩展情况，并安排专业人员人工复核以确认严重性。同时，根据SOP要求记录并报告检测结果和告警信息。\",\n    \"sections\": [\n        {\n            \"title\": \"综合检测与告警分析\",\n            \"content\": \"检测到一条普通裂缝，宽度范围2.00至4.00像素，平均3.00像素，裂缝像素数为10。最近三天共4条危险告警，当前1条为活跃告警。建议立即检查裂缝区域，持续监测扩展情况，并安排专业人员复核以确认严重性。根据SOP要求记录并报告检测结果和告警信息。\",\n            \"fact_refs\": [\"alarm_result.total\", \"alarm_result.returned_count\", \"segmentation_result.min_width\", \"segmentation_result.max_width\", \"segmentation_result.avg_width\", \"segmentation_result.pixels\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 8276.481
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          }
+        ],
+        "metrics": {
+          "complete_composite_ratio": 0.3333333333333333,
+          "composer_normal_ratio": 0.0,
+          "composer_fallback_ratio": 1.0
+        }
+      }
+    },
+    {
+      "attempt": "before business-query/RAG distinction and pagination field binding",
+      "result": {
+        "scope": "Real existing Qwen3-8B HTTP classification, business Agent calls and Composer. Isolated SQL/files and Mock alarm/RAG/SegMAN tools; NOT production project knowledge, live alarms, or real GPU inference. No Java writes.",
+        "message_count": 8,
+        "cases": [
+          {
+            "case": "single",
+            "message": "查询最近三天危险告警有多少",
+            "http_status": 200,
+            "latency_ms": 11746.393,
+            "status": "success",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [],
+            "mode": "single",
+            "dependencies": [],
+            "composer_mode": "single",
+            "composer_fallback_reason": "",
+            "model_calls": 3,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [],
+                "mode": "single",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "单一业务任务。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ]
+                ],
+                "supporting_origins": [],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ]
+                ],
+                "collaboration_reason": "single_task"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 7450.833,
+                "finished_ms": 11624.039,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "single",
+                "fallback_reason": "",
+                "completion": {
+                  "evidence_gaps": [],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [],
+                "collaboration_reason": "single_task",
+                "execution_mode": "single",
+                "agents_status": {
+                  "inspection_agent": "success"
+                },
+                "composer_mode": "single",
+                "final_status": "success"
+              },
+              {
+                "event": "final_result",
+                "status": "success",
+                "error_code": "",
+                "model_calls": 3,
+                "sources_count": 0,
+                "duration_ms": 11638.767
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:40:26 至 2026-11-09 18:40:26（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:40:26\n本页返回1条明细，总数以上述查询结果为准。\n- 告警 ID: 1\n- 类型: 危险裂缝 (DANGER)\n- 创建时间: 2026-11-09 18:40:26 (上海时区)\n\n如需查看更多详细信息，可以指定更多页数或调整查询条件。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "最近三天危险裂缝告警共有 4 条。当前页返回了 1 条记录，具体明细如下：\n\n- 告警 ID: 1\n- 类型: 危险裂缝 (DANGER)\n- 创建时间: 2026-11-09 18:40:26 (上海时区)\n\n如需查看更多详细信息，可以指定更多页数或调整查询条件。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "parallel",
+            "message": "查询最近三天危险告警，同时解释裂缝分割的一般原理",
+            "http_status": 200,
+            "latency_ms": 26816.486,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "parallel",
+            "dependencies": [],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "parallel",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "独立只读任务允许受限并行。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "independent_read_tasks"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 3009.966,
+                "finished_ms": 16687.382,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "failed",
+                "started_ms": 3011.939,
+                "finished_ms": 20058.225,
+                "error_code": "knowledge_provenance_invalid"
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "knowledge_agent"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "independent_read_tasks",
+                "execution_mode": "parallel",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "knowledge_agent": "failed"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 26730.099
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:40:33 至 2026-11-09 18:40:33（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:40:33\n本页返回1条明细，总数以上述查询结果为准。\n### 危险裂缝告警详情（当前页）：\n- **告警ID**: 1\n- **类型**: 危险裂缝（DANGER）\n- **创建时间**: 2026年11月9日 18:40:33\n\n---\n\n### 裂缝分割的一般原理：\n裂缝分割是通过图像处理技术对裂缝进行识别和分割的过程，主要目的是将裂缝从背景中分离出来，以便进一步分析其形状、大小和分布。其一般原理包括以下几个步骤：\n\n1. **图像预处理**：\n- **去噪**：去除图像中的噪声，提高图像质量。\n- **灰度化**：将彩色图像转换为灰度图像，简化后续处理。\n- **增强对比度**：增强裂缝与背景之间的对比度，便于后续分割。\n\n2. **边缘检测**：\n- 使用边缘检测算法（如Canny、Sobel等）识别图像中的边缘，初步定位裂缝的位置。\n\n3. **裂缝分割**：\n- **阈值分割**：根据灰度值将裂缝与背景分开。\n- **区域生长**：从已知的裂缝点出发，根据相似性扩展区域，形成裂缝区域。\n- **形态学操作**：使用膨胀、腐蚀等操作优化裂缝区域的形状。\n\n4. **裂缝特征提取**：\n- 提取裂缝的长度、宽度、方向等特征，用于进一步分析裂缝的严重程度和潜在风险。\n\n5. **结果输出**：\n- 将分割后的裂缝区域标记出来，便于后续的分析和处理。\n\n裂缝分割技术在结构健康监测、桥梁检测、建筑安全评估等领域具有重要应用，能够帮助工程师及时发现和处理潜在的安全隐患。\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "最近三天（2026年11月6日至2026年11月9日）共有 **4 条危险裂缝告警**，当前页返回了 **1 条** 告警记录。\n\n### 危险裂缝告警详情（当前页）：\n- **告警ID**: 1\n- **类型**: 危险裂缝（DANGER）\n- **创建时间**: 2026年11月9日 18:40:33\n\n---\n\n### 裂缝分割的一般原理：\n裂缝分割是通过图像处理技术对裂缝进行识别和分割的过程，主要目的是将裂缝从背景中分离出来，以便进一步分析其形状、大小和分布。其一般原理包括以下几个步骤：\n\n1. **图像预处理**：\n   - **去噪**：去除图像中的噪声，提高图像质量。\n   - **灰度化**：将彩色图像转换为灰度图像，简化后续处理。\n   - **增强对比度**：增强裂缝与背景之间的对比度，便于后续分割。\n\n2. **边缘检测**：\n   - 使用边缘检测算法（如Canny、Sobel等）识别图像中的边缘，初步定位裂缝的位置。\n\n3. **裂缝分割**：\n   - **阈值分割**：根据灰度值将裂缝与背景分开。\n   - **区域生长**：从已知的裂缝点出发，根据相似性扩展区域，形成裂缝区域。\n   - **形态学操作**：使用膨胀、腐蚀等操作优化裂缝区域的形状。\n\n4. **裂缝特征提取**：\n   - 提取裂缝的长度、宽度、方向等特征，用于进一步分析裂缝的严重程度和潜在风险。\n\n5. **结果输出**：\n   - 将分割后的裂缝区域标记出来，便于后续的分析和处理。\n\n裂缝分割技术在结构健康监测、桥梁检测、建筑安全评估等领域具有重要应用，能够帮助工程师及时发现和处理潜在的安全隐患。",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "failed",
+                "content": "",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"最近三天共记录4起危险裂缝告警，当前页显示1条记录。裂缝分割通过图像预处理、边缘检测、阈值分割及特征提取等步骤实现，用于结构健康监测。建议检查未返回的3条记录并关注裂缝特征分析。\",\n    \"sections\": [\n        {\n            \"title\": \"危险告警与裂缝分割概述\",\n            \"content\": \"系统显示2026年11月6日至9日共4起危险裂缝告警，当前页返回1条记录（ID 1，创建时间2026-11-09 18:40:33）。裂缝分割流程包括图像预处理（去噪、灰度化、对比度增强）、边缘检测、阈值分割、区域生长及形态学优化，最终提取裂缝特征以评估风险。\",\n            \"fact_refs\": [\"alarm_result.total\", \"alarm_result.returned_count\", \"alarm_result.type\", \"alarm_result.start_time\", \"alarm_result.end_time\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": [\"knowledge_agent未能提供裂缝分割原理的补充信息\"]\n}",
+                "tool_calls": false,
+                "latency_ms": 6665.143
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "knowledge_agent"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "sequential",
+            "message": "检测这张图片的裂缝，然后根据本次检测结果结合SOP提出建议",
+            "http_status": 200,
+            "latency_ms": 25625.621,
+            "status": "degraded",
+            "primary_agent": "perception_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": false,
+                "dependencies": [
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 2085.332,
+                "finished_ms": 6524.22,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "failed",
+                "started_ms": 6524.756,
+                "finished_ms": 17906.512,
+                "error_code": "knowledge_provenance_invalid"
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "knowledge_agent",
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "perception_agent": "success",
+                  "knowledge_agent": "failed"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 25514.708
+              }
+            ],
+            "response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "agent_responses": [
+              {
+                "agent": "perception_agent",
+                "status": "success",
+                "content": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "failed",
+                "content": "",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测结果显示图像中存在普通裂缝，最大宽度为4.00 px，平均宽度3.00 px，总像素数10。建议优先复核较宽裂缝的分割边界，检查局部误标记影响。需对照原图与叠加图确认边界贴合度，根据图像清晰度决定是否补拍复测。由于未标定无法换算毫米，建议结合输入分辨率理解标记规模。\",\n    \"sections\": [\n        {\n            \"title\": \"裂缝检测与复核建议\",\n            \"content\": \"检测发现普通裂缝最大宽度4.00 px，平均3.00 px，总像素10。建议优先复核较宽裂缝的分割边界，检查局部误标记影响。需对照原图与叠加图确认边界贴合度，根据图像清晰度决定是否补拍复测。由于未标定无法换算毫米，建议结合输入分辨率理解标记规模。\",\n            \"fact_refs\": [\"segmentation_result.max_width\", \"segmentation_result.avg_width\", \"segmentation_result.pixels\", \"segmentation_result.category\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": [\"knowledge_agent未能提供相关SOP支持\"]\n}",
+                "tool_calls": false,
+                "latency_ms": 7592.223
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "knowledge_agent",
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "triple",
+            "message": "检测这张裂缝图片，查询最近三天危险告警，并结合本次检测和告警结果根据SOP给出建议",
+            "http_status": 200,
+            "latency_ms": 23742.244,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "perception_agent",
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "inspection_agent",
+                "knowledge_agent"
+              ],
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": true,
+                "dependencies": [
+                  [
+                    "inspection_agent",
+                    "knowledge_agent"
+                  ],
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_secondary"
+                  ],
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 2826.614,
+                "finished_ms": 6021.142,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 2829.403,
+                "finished_ms": 7551.694,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 7552.56,
+                "finished_ms": 15355.199,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "perception_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 23650.129
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:41:26 至 2026-11-09 18:41:26（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:41:26\n本页返回1条明细，总数以上述查询结果为准。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n1. **裂缝检测结果**：\n- 检测到的裂缝类型为“普通裂缝”。\n\n2. **危险告警记录**：\n\n3. **建议**：\n- 由于检测到裂缝且存在危险告警记录，建议对相关区域进行进一步检查，以确认裂缝是否扩大或存在其他潜在风险。\n- 如果裂缝宽度持续扩大或出现其他异常情况，应立即通知相关维护人员进行处理。\n\n请注意，以上建议基于当前检测结果和告警信息，具体操作应结合项目实际规程和现场情况。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "检测到最近三天有 1 条危险裂缝告警。建议您立即对相关区域进行详细检查，并按照安全操作规程（SOP）采取必要的处理措施，以确保结构安全。如需进一步分析或处理建议，可联系专业人员进行评估。",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "perception_agent",
+                "status": "success",
+                "content": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "success",
+                "content": "根据当前信息，系统已检测到一张裂缝图片，并且最近三天内有1条危险告警记录。以下是结合检测结果和告警信息的建议：\n\n1. **裂缝检测结果**：\n   - 检测到的裂缝类型为“普通裂缝”。\n   - 裂缝宽度范围在2.0像素至4.0像素之间，平均宽度为3.0像素。\n   - 裂缝像素数量为10，图片尺寸为16像素宽、12像素高。\n\n2. **危险告警记录**：\n   - 最近三天内有1条危险告警记录，时间为2026年11月9日18:41:26。\n\n3. **建议**：\n   - 由于检测到裂缝且存在危险告警记录，建议对相关区域进行进一步检查，以确认裂缝是否扩大或存在其他潜在风险。\n   - 根据SOP，对于存在裂缝的区域，应定期进行监测，并在必要时采取修复措施。\n   - 如果裂缝宽度持续扩大或出现其他异常情况，应立即通知相关维护人员进行处理。\n\n请注意，以上建议基于当前检测结果和告警信息，具体操作应结合项目实际规程和现场情况。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测结果显示最近三天有1条危险裂缝告警，裂缝宽度在2.00px至4.00px之间，平均3.00px。建议立即检查裂缝区域，确认是否扩大或存在其他风险，并按SOP定期监测。若裂缝持续扩大，需通知维护人员处理。\",\n    \"sections\": [\n        {\n            \"title\": \"综合检测与告警分析\",\n            \"content\": \"系统检测到最近三天有1条危险裂缝告警（2026-11-09 18:41:26），裂缝类型为普通裂缝，宽度范围2.00px至4.00px，平均3.00px。建议优先复核较宽部分的分割边界，检查是否受局部误标记影响，并结合图像清晰度决定是否补拍复测。根据SOP，需对相关区域进行详细检查，确认裂缝是否扩大或存在其他潜在风险，定期监测并采取必要修复措施。\",\n            \"fact_refs\": [\"alarm_result.returned_count\", \"segmentation_result.min_width\", \"segmentation_result.max_width\", \"segmentation_result.avg_width\", \"segmentation_result.category\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 8289.636
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          }
+        ],
+        "metrics": {
+          "complete_composite_ratio": 0.0,
+          "composer_normal_ratio": 0.0,
+          "composer_fallback_ratio": 1.0
+        }
+      }
+    },
+    {
+      "attempt": "before lowering only the Composer output length to fit the unchanged 12-second transport timeout",
+      "result": {
+        "scope": "Real existing Qwen3-8B HTTP classification, business Agent calls and Composer. Isolated SQL/files and Mock alarm/RAG/SegMAN tools; NOT production project knowledge, live alarms, or real GPU inference. No Java writes.",
+        "message_count": 6,
+        "cases": [
+          {
+            "case": "parallel",
+            "message": "查询最近三天危险告警，同时解释裂缝分割的一般原理",
+            "http_status": 200,
+            "latency_ms": 32168.203,
+            "status": "success",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "parallel",
+            "dependencies": [],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 5,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "parallel",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "独立只读任务允许受限并行。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "independent_read_tasks"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 8858.455,
+                "finished_ms": 20028.175,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 8862.42,
+                "finished_ms": 14423.455,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "independent_read_tasks",
+                "execution_mode": "parallel",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "success"
+              },
+              {
+                "event": "final_result",
+                "status": "success",
+                "error_code": "",
+                "model_calls": 5,
+                "sources_count": 0,
+                "duration_ms": 32072.003
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:44:08 至 2026-11-09 18:44:08（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:44:08\n本页返回1条明细，总数以上述查询结果为准。\n- **告警ID**: 1\n- **类型**: 危险裂缝（DANGER）\n- **创建时间**: 2026年11月9日 18:44:08\n\n如需查看更多告警详情，可进一步查询或调整分页参数。\n\n---\n\n### 裂缝分割的一般原理\n\n裂缝分割是通过图像处理技术对裂缝进行识别和分类的过程，通常包括以下几个步骤：\n\n1. **图像采集**：使用高分辨率摄像头或传感器采集结构表面的图像。\n2. **预处理**：对图像进行去噪、增强、灰度化等处理，以提高后续处理的准确性。\n3. **边缘检测**：利用算法（如Canny、Sobel等）检测图像中的边缘，识别裂缝的边界。\n4. **裂缝分割**：通过图像分割技术（如阈值分割、区域生长、聚类分析等）将裂缝从背景中分离出来。\n5. **特征提取**：提取裂缝的宽度、长度、形状等特征，用于分类和评估。\n6. **分类与评估**：根据裂缝的特征判断其类型（如普通裂缝或危险裂缝）以及严重程度。\n\n裂缝分割技术在结构健康监测中起着关键作用，能够帮助及时发现潜在的安全隐患，为维护和修复提供依据。\n\n关于最近三天的危险告警，目前没有相关数据可供查询。\n\n裂缝分割的一般原理主要基于图像处理和计算机视觉技术。其基本步骤包括：\n\n1. **图像预处理**：对原始图像进行去噪、增强和归一化处理，以提高后续分割的准确性。\n2. **特征提取**：利用边缘检测、纹理分析等方法提取裂缝的特征，如边缘、形状和纹理。\n3. **分割算法**：使用如阈值分割、区域生长、分水岭算法或深度学习模型（如U-Net）对裂缝区域进行分割。\n4. **后处理**：对分割结果进行优化，如去除噪声、填充空洞、平滑边界等，以提高分割结果的精度和质量。\n\n这些步骤结合具体应用场景和技术手段，可以实现对裂缝的有效识别和分割。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "最近三天（2026年11月6日至2026年11月9日）共有 **4 条危险裂缝告警**，当前页返回了 **1 条**。以下是其中一条告警的明细：\n\n- **告警ID**: 1\n- **类型**: 危险裂缝（DANGER）\n- **创建时间**: 2026年11月9日 18:44:08\n\n如需查看更多告警详情，可进一步查询或调整分页参数。\n\n---\n\n### 裂缝分割的一般原理\n\n裂缝分割是通过图像处理技术对裂缝进行识别和分类的过程，通常包括以下几个步骤：\n\n1. **图像采集**：使用高分辨率摄像头或传感器采集结构表面的图像。\n2. **预处理**：对图像进行去噪、增强、灰度化等处理，以提高后续处理的准确性。\n3. **边缘检测**：利用算法（如Canny、Sobel等）检测图像中的边缘，识别裂缝的边界。\n4. **裂缝分割**：通过图像分割技术（如阈值分割、区域生长、聚类分析等）将裂缝从背景中分离出来。\n5. **特征提取**：提取裂缝的宽度、长度、形状等特征，用于分类和评估。\n6. **分类与评估**：根据裂缝的特征判断其类型（如普通裂缝或危险裂缝）以及严重程度。\n\n裂缝分割技术在结构健康监测中起着关键作用，能够帮助及时发现潜在的安全隐患，为维护和修复提供依据。",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "success",
+                "content": "关于最近三天的危险告警，目前没有相关数据可供查询。\n\n裂缝分割的一般原理主要基于图像处理和计算机视觉技术。其基本步骤包括：\n\n1. **图像预处理**：对原始图像进行去噪、增强和归一化处理，以提高后续分割的准确性。\n2. **特征提取**：利用边缘检测、纹理分析等方法提取裂缝的特征，如边缘、形状和纹理。\n3. **分割算法**：使用如阈值分割、区域生长、分水岭算法或深度学习模型（如U-Net）对裂缝区域进行分割。\n4. **后处理**：对分割结果进行优化，如去除噪声、填充空洞、平滑边界等，以提高分割结果的精度和质量。\n\n这些步骤结合具体应用场景和技术手段，可以实现对裂缝的有效识别和分割。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "error_class": "HTTPException",
+                "error_code": "model_timeout"
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "sequential",
+            "message": "检测这张图片的裂缝，然后根据本次检测结果结合SOP提出建议",
+            "http_status": 200,
+            "latency_ms": 17933.489,
+            "status": "degraded",
+            "primary_agent": "perception_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 5,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": false,
+                "dependencies": [
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 1896.466,
+                "finished_ms": 6448.087,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 6448.791,
+                "finished_ms": 10315.326,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "perception_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 5,
+                "sources_count": 0,
+                "duration_ms": 17837.405
+              }
+            ],
+            "response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n关于建议，目前没有检索到具体的 SOP 内容，因此无法提供基于项目规程的明确建议。建议结合实际项目要求或进一步咨询相关领域专家以获取更详细的指导。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "agent_responses": [
+              {
+                "agent": "perception_agent",
+                "status": "success",
+                "content": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "success",
+                "content": "根据本次检测结果，图片中检测到了一条普通裂缝，其宽度范围在 2.0 到 4.0 像素之间，平均宽度为 3.0 像素，裂缝像素数为 10。由于图片尺寸为 16 像素宽、12 像素高，裂缝占据了一定比例的图像区域。\n\n关于建议，目前没有检索到具体的 SOP 内容，因此无法提供基于项目规程的明确建议。建议结合实际项目要求或进一步咨询相关领域专家以获取更详细的指导。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测结果显示图片中存在一条普通裂缝，宽度在2.0至4.0像素间，平均3.0像素，占据约62.5%图像宽度。建议优先复核较宽部分的分割边界，检查局部误标记影响，并对照原图与叠加图确认边界贴合度。由于未检索到具体SOP内容，建议结合项目实际要求或咨询专家获取更详细指导。\",\n    \"sections\": [\n        {\n            \"title\": \"检测结果与建议\",\n            \"content\": \"检测发现普通裂缝宽度范围2.0-4.0像素（占图像宽度62.5%），建议复核分割边界并检查局部误标记。建议对照原图与叠加图确认边界贴合度，根据图像清晰度决定是否补拍复测。由于未找到具体SOP内容，建议结合项目实际要求或咨询专家获取更详细指导。\",\n            \"fact_refs\": [\"segmentation_result.min_width\", \"segmentation_result.max_width\", \"segmentation_result.avg_width\", \"segmentation_result.category\", \"segmentation_result.pixels\", \"segmentation_result.pixels\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 7504.369
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "triple",
+            "message": "检测这张裂缝图片，查询最近三天危险告警，并结合本次检测和告警结果根据SOP给出建议",
+            "http_status": 200,
+            "latency_ms": 28673.949,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "perception_agent",
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "inspection_agent",
+                "knowledge_agent"
+              ],
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": true,
+                "dependencies": [
+                  [
+                    "inspection_agent",
+                    "knowledge_agent"
+                  ],
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_secondary"
+                  ],
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 2640.566,
+                "finished_ms": 5485.849,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 2641.842,
+                "finished_ms": 7159.657,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 7160.453,
+                "finished_ms": 20135.012,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_output_invalid_or_unavailable",
+                "completion": {
+                  "evidence_gaps": [
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "perception_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 28582.729
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:44:52 至 2026-11-09 18:44:52（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:44:52\n本页返回1条明细，总数以上述查询结果为准。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n根据已验证的检测结果和最近三天的危险告警信息，以下是综合分析和建议：\n\n### 检测结果\n- **图片分析**：检测到一张裂缝图片，裂缝类型为“普通裂缝”。\n- **裂缝尺寸**：\n- 最小宽度为2.00 px\n- 最大宽度为4.00 px\n- 平均宽度为3.00 px\n- 裂缝像素数量为10\n\n### 危险告警\n- **危险告警详情**：\n- 告警 ID：1\n- 告警类型：DANGER\n- 创建时间：2026-11-09 18:44:52\n\n### 建议\n1. **裂缝检测**：\n- 裂缝尺寸较小（平均宽度为3.00 px），但需结合实际工程背景判断是否需要进一步处理。\n- 建议对裂缝区域进行更详细的检查，以确认其是否影响结构安全。\n\n2. **危险告警**：\n- 建议检查相关区域是否存在其他潜在风险，并采取必要的预防措施。\n\n3. **综合建议**：\n- 对裂缝区域进行定期监测，确保其不会扩大或影响结构稳定性。\n- 若裂缝出现在关键结构部位，建议立即进行修复或加固处理。\n- 对危险告警的原因进行深入分析，防止类似问题再次发生。\n\n如需进一步分析或处理建议，请提供更详细的项目背景和具体要求。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "检测到最近三天有 1 条危险裂缝告警。建议您立即对相关区域进行详细检查，并按照SOP流程进行处理，确保安全。如果需要进一步分析或处理建议，请联系专业人员。",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "perception_agent",
+                "status": "success",
+                "content": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "success",
+                "content": "根据已验证的检测结果和最近三天的危险告警信息，以下是综合分析和建议：\n\n### 检测结果\n- **图片分析**：检测到一张裂缝图片，裂缝类型为“普通裂缝”。\n- **裂缝尺寸**：\n  - 最小宽度：2.0 像素\n  - 最大宽度：4.0 像素\n  - 平均宽度：3.0 像素\n  - 裂缝像素数：10 像素\n  - 图片尺寸：16 像素宽 × 12 像素高\n\n### 危险告警\n- **最近三天（2026-11-06 至 2026-11-09）**：共记录到 4 条告警，其中 1 条为“危险告警”。\n- **危险告警详情**：\n  - 告警 ID：1\n  - 告警类型：DANGER\n  - 创建时间：2026-11-09 18:44:52\n\n### 建议\n1. **裂缝检测**：\n   - 裂缝尺寸较小（平均宽度为 3.0 像素），但需结合实际工程背景判断是否需要进一步处理。\n   - 建议对裂缝区域进行更详细的检查，以确认其是否影响结构安全。\n\n2. **危险告警**：\n   - 最近一天（2026-11-09）记录到一条危险告警，需重点关注该告警的具体原因和位置。\n   - 建议检查相关区域是否存在其他潜在风险，并采取必要的预防措施。\n\n3. **综合建议**：\n   - 对裂缝区域进行定期监测，确保其不会扩大或影响结构稳定性。\n   - 若裂缝出现在关键结构部位，建议立即进行修复或加固处理。\n   - 对危险告警的原因进行深入分析，防止类似问题再次发生。\n\n如需进一步分析或处理建议，请提供更详细的项目背景和具体要求。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测结果显示裂缝类型为普通裂缝，最大宽度4.00 px，平均宽度3.00 px。最近三天共4条告警，其中1条为危险告警（2026-11-09 18:44:52）。建议优先复核较宽裂缝边界，结合图像分辨率确认标记稳定性。对危险告警区域进行详细检查，评估裂缝是否影响结构安全。若裂缝位于关键部位，需立即修复或加固。定期监测裂缝变化，防止扩大。\",\n    \"sections\": [\n        {\n            \"title\": \"综合分析与建议\",\n            \"content\": \"检测到普通裂缝，最大宽度4.00 px，平均3.00 px。最近三天4条告警，1条危险告警（2026-11-09 18:44:52）。建议复核较宽裂缝边界，结合图像分辨率确认标记稳定性。对危险告警区域进行详细检查，评估裂缝是否影响结构安全。若裂缝位于关键部位，需立即修复或加固。定期监测裂缝变化，防止扩大。\",\n            \"fact_refs\": [\"alarm_result.returned_count\", \"segmentation_result.max_width\", \"segmentation_result.avg_width\", \"alarm_result.type\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 8441.3
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          }
+        ],
+        "metrics": {
+          "complete_composite_ratio": 0.3333333333333333,
+          "composer_normal_ratio": 0.0,
+          "composer_fallback_ratio": 1.0
+        }
+      }
+    },
+    {
+      "attempt": "before passing rendered Perception analysis rather than its internal placeholders to the Composer",
+      "result": {
+        "scope": "Real existing Qwen3-8B HTTP classification, business Agent calls and Composer. Isolated SQL/files and Mock alarm/RAG/SegMAN tools; NOT production project knowledge, live alarms, or real GPU inference. No Java writes.",
+        "message_count": 6,
+        "cases": [
+          {
+            "case": "parallel",
+            "message": "查询最近三天危险告警，同时解释裂缝分割的一般原理",
+            "http_status": 200,
+            "latency_ms": 23422.256,
+            "status": "success",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "parallel",
+            "dependencies": [],
+            "composer_mode": "llm",
+            "composer_fallback_reason": "",
+            "model_calls": 5,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "parallel",
+                "requires_alarm": true,
+                "dependencies": [],
+                "unsupported_intents": [],
+                "reason": "独立只读任务允许受限并行。",
+                "confidence": 0.95,
+                "requires_perception": false,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "independent_read_tasks"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 8102.183,
+                "finished_ms": 17706.209,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 8104.178,
+                "finished_ms": 14290.826,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "llm",
+                "fallback_reason": "",
+                "completion": {
+                  "evidence_gaps": [],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "alarm_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "independent_read_tasks",
+                "execution_mode": "parallel",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "llm",
+                "final_status": "success"
+              },
+              {
+                "event": "final_result",
+                "status": "success",
+                "error_code": "",
+                "model_calls": 5,
+                "sources_count": 0,
+                "duration_ms": 23318.055
+              }
+            ],
+            "response": "最近三天4条危险裂缝告警，裂缝分割原理涵盖预处理、边缘检测与分割算法。\n\n**危险告警与裂缝分割原理**\n最近三天（2026年11月6日至9日）共记录4条危险裂缝告警，当前页返回1条明细。裂缝分割通常包括图像预处理、边缘检测、分割算法及后处理步骤，具体方法如Canny算法、区域生长或深度学习模型（如U-Net）用于分离裂缝区域。\n\n查询范围：2026-11-06 18:48:14 至 2026-11-09 18:48:14（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:48:14\n本页返回1条明细，总数以上述查询结果为准。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "最近三天（2026年11月6日至2026年11月9日）共有 **4 条危险裂缝告警**，当前页返回了 **1 条记录**。以下是其中一条告警的明细：\n\n- **告警ID**: 1\n- **类型**: 危险裂缝 (DANGER)\n- **创建时间**: 2026年11月9日 18:48:14\n\n如需更多详细信息或进一步分析，请告知。  \n\n关于裂缝分割的一般原理，裂缝分割通常是指在图像处理或结构分析中，将裂缝区域从背景中分离出来，以便进行更精确的分析和评估。其核心原理包括：\n\n1. **图像预处理**：对原始图像进行去噪、增强对比度等处理，以提高裂缝的可见性。\n2. **边缘检测**：利用算法（如Canny、Sobel等）识别裂缝的边缘，从而定位裂缝区域。\n3. **分割算法**：采用区域生长、阈值分割、分水岭算法等方法，将裂缝区域从图像中分割出来。\n4. **后处理**：对分割结果进行优化，去除噪声或不完整的裂缝区域，确保分割结果的准确性。\n\n如需更深入的解释或具体应用场景的分析，建议联系相关领域的专家或查阅专业资料。",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "success",
+                "content": "关于最近三天的危险告警，目前没有相关数据可供查询。建议您联系负责告警系统的团队或查看相关监控平台以获取最新信息。\n\n裂缝分割的一般原理通常涉及图像处理和计算机视觉技术。其基本步骤包括：\n\n1. **图像预处理**：对原始图像进行去噪、增强对比度等操作，以提高后续处理的准确性。\n2. **边缘检测**：使用算法（如Canny、Sobel等）识别图像中的边缘，这些边缘可能对应裂缝的边界。\n3. **分割算法**：通过区域生长、阈值分割或深度学习模型（如U-Net）等方法，将裂缝区域从背景中分离出来。\n4. **后处理**：对分割结果进行优化，如去除小区域、填充裂缝边界等，以提高分割的精确度。\n\n这些步骤的具体实现可能因应用场景和需求而有所不同。如需更详细的解释或具体技术细节，建议查阅相关领域的专业资料或咨询相关领域的专家。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"最近三天4条危险裂缝告警，裂缝分割原理涵盖预处理、边缘检测与分割算法。\",\n    \"sections\": [\n        {\n            \"title\": \"危险告警与裂缝分割原理\",\n            \"content\": \"最近三天（2026年11月6日至9日）共记录4条危险裂缝告警，当前页返回1条记录。裂缝分割通常包括图像预处理、边缘检测、分割算法及后处理步骤，具体方法如Canny算法、区域生长或深度学习模型（如U-Net）用于分离裂缝区域。\"\n        ,\n            \"fact_refs\": [\"alarm_result.total\", \"alarm_result.start_time\", \"alarm_result.end_time\", \"alarm_result.returned_count\", \"alarm_result.type\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 5587.902
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "sequential",
+            "message": "检测这张图片的裂缝，然后根据本次检测结果结合SOP提出建议",
+            "http_status": 200,
+            "latency_ms": 22707.356,
+            "status": "degraded",
+            "primary_agent": "perception_agent",
+            "supporting_agents": [
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_inconsistent_unbound_business_quantity",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": false,
+                "dependencies": [
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 2176.525,
+                "finished_ms": 6772.602,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "failed",
+                "started_ms": 6773.519,
+                "finished_ms": 18185.11,
+                "error_code": "knowledge_provenance_invalid"
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_inconsistent_unbound_business_quantity",
+                "completion": {
+                  "evidence_gaps": [
+                    "knowledge_agent",
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "knowledge_query"
+                ],
+                "primary_agent": "perception_agent",
+                "supporting_agents": [
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "perception_agent": "success",
+                  "knowledge_agent": "failed"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 22618.59
+              }
+            ],
+            "response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "agent_responses": [
+              {
+                "agent": "perception_agent",
+                "status": "success",
+                "content": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "failed",
+                "content": "",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"裂缝检测完成，建议复核宽区域边界\",\n    \"sections\": [\n        {\n            \"title\": \"检测结果与建议\",\n            \"content\": \"检测到普通裂缝，最大宽度4.00 px，平均3.00 px。建议对照原图与叠加图复核较宽区域及其边界，检查是否受到局部误标记影响。根据图像清晰度决定是否补拍复测。\"\n        ,\n            \"fact_refs\": [\"segmentation_result.max_width\", \"segmentation_result.avg_width\", \"segmentation_result.category\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": [\"knowledge_agent未能提供SOP相关建议\"]\n}",
+                "tool_calls": false,
+                "latency_ms": 4415.553
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "knowledge_agent",
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          },
+          {
+            "case": "triple",
+            "message": "检测这张裂缝图片，查询最近三天危险告警，并结合本次检测和告警结果根据SOP给出建议",
+            "http_status": 200,
+            "latency_ms": 29372.133,
+            "status": "degraded",
+            "primary_agent": "inspection_agent",
+            "supporting_agents": [
+              "perception_agent",
+              "knowledge_agent"
+            ],
+            "mode": "sequential",
+            "dependencies": [
+              [
+                "inspection_agent",
+                "knowledge_agent"
+              ],
+              [
+                "perception_agent",
+                "knowledge_agent"
+              ]
+            ],
+            "composer_mode": "fallback",
+            "composer_fallback_reason": "composer_inconsistent_wrong_alarm_total",
+            "model_calls": 7,
+            "trace": [
+              {
+                "event": "intent",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "confidence": 0.95,
+                "recognition_source": "llm"
+              },
+              {
+                "event": "routing",
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "mode": "sequential",
+                "requires_alarm": true,
+                "dependencies": [
+                  [
+                    "inspection_agent",
+                    "knowledge_agent"
+                  ],
+                  [
+                    "perception_agent",
+                    "knowledge_agent"
+                  ]
+                ],
+                "unsupported_intents": [],
+                "reason": "知识任务依赖本轮真实业务结果。",
+                "confidence": 0.95,
+                "requires_perception": true,
+                "task_intents": [
+                  [
+                    "inspection_agent",
+                    "alarm_query"
+                  ],
+                  [
+                    "perception_agent",
+                    "perception_query"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "knowledge_query"
+                  ]
+                ],
+                "supporting_origins": [
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "task_origins": [
+                  [
+                    "inspection_agent",
+                    "llm_secondary"
+                  ],
+                  [
+                    "perception_agent",
+                    "llm_primary"
+                  ],
+                  [
+                    "knowledge_agent",
+                    "llm_secondary"
+                  ]
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result"
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "inspection_agent",
+                "status": "success",
+                "started_ms": 2801.565,
+                "finished_ms": 10328.742,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "inspection_agent",
+                "tool_name": "get_recent_alarms",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "perception_agent",
+                "status": "success",
+                "started_ms": 2804.916,
+                "finished_ms": 7382.806,
+                "error_code": ""
+              },
+              {
+                "event": "tool_execution",
+                "agent_name": "perception_agent",
+                "tool_name": "segment_crack_image",
+                "success": true,
+                "handler_executed": true,
+                "cached": false,
+                "error_code": ""
+              },
+              {
+                "event": "agent_execution",
+                "agent_name": "knowledge_agent",
+                "status": "success",
+                "started_ms": 10330.41,
+                "finished_ms": 24061.66,
+                "error_code": ""
+              },
+              {
+                "event": "composer",
+                "mode": "fallback",
+                "fallback_reason": "composer_inconsistent_wrong_alarm_total",
+                "completion": {
+                  "evidence_gaps": [
+                    "approved_project_source"
+                  ],
+                  "semantic_completeness": "unverified",
+                  "model_missing_parts_count": 0
+                }
+              },
+              {
+                "event": "collaboration",
+                "primary_intent": "perception_query",
+                "secondary_intents": [
+                  "alarm_query",
+                  "knowledge_query"
+                ],
+                "primary_agent": "inspection_agent",
+                "supporting_agents": [
+                  "perception_agent",
+                  "knowledge_agent"
+                ],
+                "collaboration_reason": "knowledge_requires_verified_result",
+                "execution_mode": "sequential",
+                "agents_status": {
+                  "inspection_agent": "success",
+                  "perception_agent": "success",
+                  "knowledge_agent": "success"
+                },
+                "composer_mode": "fallback",
+                "final_status": "degraded"
+              },
+              {
+                "event": "final_result",
+                "status": "degraded",
+                "error_code": "partial_failure",
+                "model_calls": 7,
+                "sources_count": 0,
+                "duration_ms": 29278.818
+              }
+            ],
+            "response": "查询范围：2026-11-06 18:48:55 至 2026-11-09 18:48:55（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-09 18:48:55\n本页返回1条明细，总数以上述查询结果为准。\n- **告警 ID**: 1\n- **类型**: 危险裂缝 (DANGER)\n- **创建时间**: 2026-11-09 18:48:55 (上海时区)\n\n\n1. **现场核查**：尽快安排人员到现场进行实地检查，确认裂缝的具体情况和影响范围。\n2. **记录与报告**：详细记录裂缝的位置、宽度、延伸方向等信息，并形成书面报告。\n3. **专业评估**：如有必要，联系专业工程师或结构安全专家进行进一步评估，以确定是否需要采取加固或修复措施。\n4. **预防措施**：根据评估结果，制定相应的预防和修复方案，防止裂缝扩大或引发更严重的安全问题。\n\n请确保按照相关安全规程和标准操作流程进行处理，以保障人员和设备的安全。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n根据您提供的信息，系统已经完成了对这张裂缝图片的检测，并查询了最近三天的危险告警记录。以下是相关结果和建议：\n\n### 检测结果\n- **检测状态**: 已检测\n- **裂缝类型**: 普通裂缝\n- **裂缝宽度**:\n- 最小宽度为2.00 px\n- 最大宽度为4.00 px\n- 平均宽度为3.00 px\n\n### 危险告警记录\n- **告警类型**: 危险 (DANGER)\n- **最新告警时间**: 2026-11-09 18:48:55\n\n### 建议\n1. **裂缝检测**:\n- 建议对裂缝区域进行进一步的详细检查，以确认裂缝是否具有扩展趋势或潜在风险。\n\n2. **危险告警**:\n- 建议结合裂缝检测结果，评估该告警是否与当前检测到的裂缝相关，并采取相应的处理措施。\n\n3. **SOP 建议**:\n- 如果裂缝扩展或出现新的危险告警，应立即采取措施，并通知相关负责人。\n\n请根据实际情况和项目要求，进一步评估和处理。\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。",
+            "agent_responses": [
+              {
+                "agent": "inspection_agent",
+                "status": "success",
+                "content": "检测到最近三天有 1 条危险裂缝告警，具体信息如下：\n\n- **告警 ID**: 1\n- **类型**: 危险裂缝 (DANGER)\n- **创建时间**: 2026-11-09 18:48:55 (上海时区)\n\n根据 SOP，危险裂缝需要立即进行详细检查和评估。建议您：\n\n1. **现场核查**：尽快安排人员到现场进行实地检查，确认裂缝的具体情况和影响范围。\n2. **记录与报告**：详细记录裂缝的位置、宽度、延伸方向等信息，并形成书面报告。\n3. **专业评估**：如有必要，联系专业工程师或结构安全专家进行进一步评估，以确定是否需要采取加固或修复措施。\n4. **预防措施**：根据评估结果，制定相应的预防和修复方案，防止裂缝扩大或引发更严重的安全问题。\n\n请确保按照相关安全规程和标准操作流程进行处理，以保障人员和设备的安全。",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "perception_agent",
+                "status": "success",
+                "content": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+                "knowledge_state": "NOT_SEARCHED"
+              },
+              {
+                "agent": "knowledge_agent",
+                "status": "success",
+                "content": "根据您提供的信息，系统已经完成了对这张裂缝图片的检测，并查询了最近三天的危险告警记录。以下是相关结果和建议：\n\n### 检测结果\n- **检测状态**: 已检测\n- **裂缝类型**: 普通裂缝\n- **裂缝宽度**:\n  - 最小宽度: 2.0 像素\n  - 最大宽度: 4.0 像素\n  - 平均宽度: 3.0 像素\n- **裂缝像素数**: 10 像素\n- **图像尺寸**: 16 像素宽 × 12 像素高\n\n### 危险告警记录\n- **告警类型**: 危险 (DANGER)\n- **最近三天告警数量**: 1 条\n- **最新告警时间**: 2026-11-09 18:48:55\n- **告警记录**: 一条危险告警记录，ID 为 1。\n\n### 建议\n1. **裂缝检测**:\n   - 检测结果显示该裂缝为普通裂缝，宽度在 2.0 至 4.0 像素之间，平均宽度为 3.0 像素。裂缝像素数为 10 像素，图像尺寸为 16 像素宽 × 12 像素高。\n   - 建议对裂缝区域进行进一步的详细检查，以确认裂缝是否具有扩展趋势或潜在风险。\n\n2. **危险告警**:\n   - 最近三天内有一条危险告警记录，时间为 2026-11-09 18:48:55。\n   - 建议结合裂缝检测结果，评估该告警是否与当前检测到的裂缝相关，并采取相应的处理措施。\n\n3. **SOP 建议**:\n   - 根据项目 SOP，建议对检测到的裂缝进行记录，并在必要时进行修复。\n   - 如果裂缝扩展或出现新的危险告警，应立即采取措施，并通知相关负责人。\n\n请根据实际情况和项目要求，进一步评估和处理。",
+                "knowledge_state": "NOT_SEARCHED"
+              }
+            ],
+            "composer_diagnostics": [
+              {
+                "content": "{\n\n\n    \"summary\": \"检测发现1条危险裂缝告警，建议现场核查与专业评估。\",\n    \"sections\": [\n        {\n            \"title\": \"综合分析与建议\",\n            \"content\": \"检测结果显示存在1条危险裂缝告警（ID:1），裂缝宽度在2.00px至4.00px之间，图像尺寸为16×12像素。根据SOP，需立即进行现场核查，确认裂缝具体情况及影响范围，并记录位置、宽度、延伸方向等信息。建议联系专业工程师评估是否需加固或修复措施，同时监控裂缝变化趋势。\"\n        ,\n            \"fact_refs\": [\"alarm_result.returned_count\", \"segmentation_result.min_width\", \"segmentation_result.max_width\", \"segmentation_result.category\"],\n            \"source_refs\": []\n        }\n    ],\n    \"missing_parts\": []\n}",
+                "tool_calls": false,
+                "latency_ms": 5204.957
+              }
+            ],
+            "route_pass": true,
+            "completion": {
+              "evidence_gaps": [
+                "approved_project_source"
+              ],
+              "semantic_completeness": "unverified",
+              "model_missing_parts_count": 0
+            }
+          }
+        ],
+        "metrics": {
+          "complete_composite_ratio": 0.3333333333333333,
+          "composer_normal_ratio": 0.3333333333333333,
+          "composer_fallback_ratio": 0.6666666666666666
+        },
+        "quality_review": {
+          "scope": "Manual review of these three synthetic-business/live-Qwen cases, not a general semantic evaluator.",
+          "routes_match": 3,
+          "cases": 3,
+          "fully_answered_cases": [
+            "parallel"
+          ],
+          "incomplete_sop_cases": [
+            "sequential",
+            "triple"
+          ],
+          "final_authoritative_facts_match_mock_tools": true,
+          "fabricated_source_references_in_final": 0,
+          "sop_requests_with_verified_project_source": 0,
+          "deduplication": "A merged two principle explanations into one section; counts still repeat in summary/prose/server facts. Fallbacks can retain duplicate lists.",
+          "limitations": "Qwen can skip optional retrieval, misstate RAG state, confuse returned_count with total, or emit unsupported measurements. Guards preserve audited results and downgrade; source/semantic sufficiency is not proved by model assertions."
+        }
+      }
+    }
+  ]
+}

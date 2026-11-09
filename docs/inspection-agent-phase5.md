@@ -2,9 +2,9 @@
 
 ## 实施基点与启用
 
-分支：`feat/inspection-agent-intent`，实施基点 `f8f7134bb324f2c655b33e5ba7675355cd9b824b`。先执行了 `git pull --ff-only`，Git HTTPS 因没有终端凭据失败；随后用已连接 GitHub 的 Compare API 核对该分支与本地基点为 `identical`（ahead/behind 都为零），并读取远端 `business_agents.py` 核对内容。不是基于旧实现重构。
+分支：`feat/inspection-agent-intent`，本轮补充优化的实施基点 `bc1d3d888e765b5165129a8fa0d67d329ad651dc`。通过已连接 GitHub Compare API 核对远端同分支为 identical，ahead/behind 为零。
 
-参考了本地 EchoMind `agents/agent_orchestrator.py` 的 AgentProfile 和 ResponseComposer，但没有复制它的自由全文重写、客服业务或执行框架。
+参考本地 EchoMind 的角色上下文包及 ResponseComposer：保留完整用户问题，让领域 Agent 自主回答、整合模型自由改写；业务事实和权限仍由 Weather 服务端验证。
 
 新注册表、Resolver、Composer 是唯一的新编排实现，默认启用；不新增 A/B 分流或对照路由。`.env.example` 中 `INSPECTION_MULTI_AGENT_ENABLED=true`，环境变量缺省也为 true。已有的显式 false 只保留为应急兼容入口，仍调用共享执行器；若部署环境历史上显式设为 false，需要移除或改为 true。没有重启服务、合并 main 或部署新模型。
 
@@ -20,9 +20,9 @@ flowchart TD
     F --> G[输出契约 + 原有 audited_result]
     G --> H{实际执行多个 Agent?}
     H -->|否| I[原单 Agent 输出路径]
-    H -->|是| J[事实固定渲染 + 去重]
-    J --> K[一次受预算控制的 Composer]
-    K -->|合法引用| L[受控分段整合]
+    H -->|是| J[审计事实、有效 Chunk、领域自主回答]
+    J --> K[一次自由总结、融合与去重]
+    K -->|事实与来源校验通过| L[自由解释 + 服务端权威数据区]
     K -->|失败/无预算/超时| M[确定性合并]
     I --> N[一次最终回复提交、两条 MySQL 消息]
     L --> N
@@ -50,7 +50,7 @@ flowchart TD
 - `AgentPolicy.profile` 绑定冻结 Profile，`allowed_tools` 直接来自 `tool_scope`。共享执行器在模型调用前验证二者完全一致及工具是否注册。
 - 输入契约检查 task_type、身份、附件类型/数量以及 required_evidence；不是单纯 Prompt 文本。HTTP 入口仍先执行 JWT、用户/会话/附件所有权校验，Profile 不能代替鉴权。
 - 输出契约检查 AgentResult、状态、有效正文、实时工具证据与知识状态/来源。原 `_audited_result()` 继续从本轮实际工具循环重建证据、验证数据和 Chunk；不相信模型或业务 Agent 自称的成功。
-- 类型化任务指派还作为只在本次执行内使用的任务边界传入模型。原始复合请求仅作当前子任务的参考。每个执行器只替换自己的本地消息副本，不改共享上下文、Redis 或 SQL 历史；ToolContext 仍使用原始有效查询做时间/类型与参数校验。
+- 领域上下文传递完整原始问题和本轮意图、实体、Profile、已审计依赖摘要；不再改写最后一条用户消息，也不插入“不得讨论其他领域”的隔离指令。每个执行器只读同一份可信会话，复制本地工作消息；ToolContext 仍使用原始有效查询验证时间、类型和参数。
 - `AgentRegistry` 与内部映射被冻结。不存在浏览器、消息或 LLM 修改 Profile 的接口。详细版 Perception Prompt 继续由可信代码选择，工具权限与循环次数不变。
 
 为兼容之前独立调用业务 Agent 的服务端代码，未带 task_type 的旧 Python 调用保留一般问答能力；生产 Orchestrator 分配的任务始终有类型与契约。HTTP 客户端不能选择此兼容方式。
@@ -83,69 +83,103 @@ Resolver 读取注册表的能力所有者、工具范围、附件要求和声�
 
 既有“还有这张/这张呢”恢复使用可信近期任务状态及当前新图，近六轮/三十分钟、主题/取消/失败屏障与附件权限保持不变。明确视觉意图不再增加正向关键词门槛。上传其他会话或用户的附件在 HTTP/AttachmentManager 阶段即被拒绝。
 
-## ResponseComposer：事实层和表达层
+## 统一输入与领域自主回答
 
-`ComposerInput` 只在本轮 `_audited_result()` 完成后由 Orchestrator 构造，包含用户请求、主次 Agent、AgentResult、验证后的事实/来源/实际状态；不是可从浏览器提交的请求类型。工厂另外拒绝缺少实时证据和伪造引用的结果。
+`AgentRequestContext` 是服务端 Python 结构，包含 original_message、primary_intent、secondary_intents、entities、conversation_context、agent_profile、verified_dependency_results，以及轻量 scheduled_agents。共享会话只加载一次；角色包不重复序列化整段历史。实体来自已有 IntentRecognizer，并补入已授权附件 ID、服务端解析的时间/类型；不是新的子意图分类器。
 
-事实仍由已有服务器渲染：实时数量/时间/类型、分割类别/宽度/像素/模型、结果图引用与有效 Chunk。单图 `perception_report.py` **没有修改**；它的自然指标解读、四段报告、单次底部说明都保留。
+`dependency_summary()` 只保留真实成功结果的告警筛选条件/总数/明细、分割指标/受控引用及实际知识 Chunk；不传原始 ToolRuntime 审计、Token、图片或整段 Trace。领域执行器仍共用 execute_agent、complete_turn、TokenBudgetManager 和单例 ToolRuntime。
 
-本次采用引用式自然语言整合：业务 Agent 的自然表述先经过原有校验，整合模型只决定这些动态回答片段的排列、分段与标题，不自由创造事实性新句子。它不是固定解释句库，也不靠纯数字正则猜测事实真假。完整分割报告作为不可拆分块，不能被拆乱或改写；知识部分与已有结果完全重复的句子/免责声明先做确定性去重。同义而非完全一致的重复仍可能保留，这是当前选择严格事实保护的表达边界。
+| 原行为 | 本轮行为 |
+|---|---|
+| 以任务类型短句替换当前用户问题 | 最后一条 user 消息保留原文；附加服务端角色上下文 |
+| 仅完成子任务、不得代答/复述其他领域数据 | 可解释相关背景、引用已验证跨领域事实，允许内容重叠 |
+| 知识回答出现告警数量便整段拒绝 | 按实际告警结果校验数量和类型，正确复述允许保留 |
+| 把“根据查询结果”一律视作 RAG 检索声明 | 在可信业务协作上下文中区分业务查询与知识检索；不因此赋予工具成功状态 |
+| 工具范围同时限制讨论范围 | 讨论自由度与执行权限分开；Profile.tool_scope/allowed_tools/鉴权继续强制 |
 
-模型只返回 sections/title/block 引用：所有已验证块必须恰好出现一次，缺块、重复块、未知引用、自由数值/来源/文本字段、工具调用、无效 JSON 均拒绝。标题来自小型非事实性标题集合。数值、Chunk、来源、执行状态不可通过该输出修改。Composer 从不获得业务工具，使用既有 Qwen 接口、TokenBudgetManager、RequestControl 和截止时间，只允许一次调用。
+RAG 保持可选：一般原理无需检索；正式项目 SOP 必须依据实际有效来源。NOT_SEARCHED、EMPTY、FAILED、FOUND 的状态及原有来源校验保留。仅有真实告警或分割指标，不代表取得 SOP。模型若选择不检索，只能给一般建议并说明项目依据尚未核实。
 
-失败策略：
+## ResponseComposer：自由表达与权威事实分离
 
-- 单 Agent：原输出路径，不调用整合模型。
-- 多 Agent 全部成功：尝试一次受控整合；超时、格式错误、上下文过大、模型不可用或额度不足 → 确定性合并，保存原事实及来源。
-- 某个 Agent 失败：直接确定性整合其他有效结果，明确指出失败部分；不让失败任务变成“成功”。例如告警失败时绝不写数量，但仍保留独立知识任务取得的有效结果和真实 Chunk。
-- 依赖任务失败：不运行其消费者；没有任何成功结果时仍返回 failed。单 Agent 查询失败的既有 HTTP/幂等回执语义不变。
-- 总请求超时：收集已完成且可审计的独立任务结果，拒绝后续工具；迟到结果不改变已提交最终答案。
+`ComposerInput.from_audited()` 只接收本轮审计后的 AgentResult，核对实际执行及来源；从成功工具结果取出事实和完整有效 Chunk 元数据/正文。不能通过 HTTP 提交该结构。
 
-后台存在 cooperative cancel_event 钩子，沿用同一 RequestControl 并在模型/工具/保存边界检查。它不是新的浏览器授权参数；同步 HTTP 请求已经在执行的传输不能被承诺瞬时中断，浏览器断连后的未知状态仍通过原 clientRequestId 回执查询，不重发写操作。
+执行流程：
 
-## 固定评估与实际结果
+1. 先建立确定性备用回答，保留已成功结果、真实来源及实际失败部分。单 Agent 到此结束，不增加模型调用。
+2. 多 Agent 有有效结果时，以完整问题、领域回答（P 的内部占位符先通过原报告渲染器展开）、verified_facts、verified_sources、execution_status 构造输入；总字符数有界，模型输入继续经过 TokenBudgetManager。
+3. 在原 RequestControl 内尝试一次既有 Qwen3-8B 调用，无 tools、无写入能力，低温度，最多 800 输出 Token，沿用 Composer 12 秒传输超时及请求总截止时间。
+4. 模型自由生成 summary、sections(title/content/fact_refs/source_refs)、missing_parts。标题自由、最多八段；不使用 B0/B1，不要求保留原文或所有段落，可以总结、融合、改写和删除重复建议。
+5. 严格解析 JSON，拒绝重复字段、额外字段、伪造引用和工具请求。现有模型网关偶尔在字符串外输出字面 `\n`，仅将这种字符串外空白规范化；不修补字段、数值、字符串值、尾部垃圾或截断 JSON。
+6. `EvidenceLedger` 检查自由文本的关键业务主张：带字段的数值/单位、当前分类、总数与当前页数量、日期、记录身份、执行状态、未执行写入、未标定物理换算。合法字段占位符和真实字面值由代码重建；仅有 fact_refs 不足以通过。
+7. 项目规范性要求须引用实际已批准来源，且具体要求必须在该 Chunk 正文中有直接支持。真实但无关的来源 ID、草案或实验资料不能授权虚构正式 SOP；来源正文作为原文单独引用。
+8. 最终由代码统一附上权威数据区：告警总数/范围/记录，分割类别/两位小数宽度/整数像素/模型，以及真实来源和必要失败说明。结果图引用继续通过 AgentResult.evidence 与原附件链保存，不进入自由文本，也不公开私有路径。
+9. 格式错误、事实矛盾、超时、预算不足或上下文过大，回退确定性回答；保留有效结果，不把失败 Agent 改为成功。部分失败也可尝试一次整合，但成功整合不能抹掉原失败状态。
+
+单图 `perception_report.py` 未修改，四段报告和单次说明保留；多 Agent 使用同一渲染器提取权威指标，解释部分由 Composer 合并。普通一般知识的单位换算、分类原理不受“当前图片测量”校验误拦。
+
+`completion_diagnostics` 仅记录实际证据缺口、model_missing_parts_count 和 semantic_completeness。缺少用户要求的已批准项目来源时明确降级；模型报告遗漏可以降低完整度，模型返回空 missing_parts **不能证明完整**，状态仍记 unverified。现有执行成功状态也不等于语义完整性证明。Trace 只有状态/原因/计数，不记录用户原文、文档正文、图片、Token 或密钥。
+
+这些是有限的类型化事实核对，不是通用自然语言逻辑证明器；任意复杂改写、规范适用性和建议充分性仍需要持续评估。严格校验宁可回退，也不会用合法引用 ID 掩盖无依据的关键主张。
+
+## 本轮固定评估与实际结果
 
 固定集 [inspection_phase5_routes.json](../backend/weather-api/tests/data/inspection_phase5_routes.json)：79 条，覆盖单意图、复合、并行/依赖、多轮、否定、附件、工具故障、缺次意图、模糊分类、预算、取消/超时及隔离。
 
-完整输出：[inspection-phase5-routing-evaluation.json](experiments/inspection-phase5-routing-evaluation.json)。这里使用**受控分类响应、模拟工具和隔离状态**，实际执行 Resolver、业务循环、契约、ToolRuntime、证据审计、调度、预算和 Composer 格式校验；不是线上意图识别准确率或 GPU 性能。
+完整输出：[inspection-autonomous-routing-evaluation.json](experiments/inspection-autonomous-routing-evaluation.json)。这是受控分类/工具响应、真实 Resolver/共享循环/ToolRuntime/审计/预算/Composer 解析的固定集，不是线上准确率或 GPU 性能。
 
-| 指标 | 实测 |
-|---|---:|
-| 主 Agent 准确率 | 100% |
-| 辅助 Agent Precision | 100%（TP=28，FP=0） |
-| 辅助 Agent Recall | 93.3333%（FN=2） |
-| 完整路由匹配率 | 97.4684%（77/79） |
-| 并行/顺序依赖判断正确率 | 97.4684% |
-| 错误工具调用尝试率 | 1.8868%（1/53，刻意注入的错误工具请求） |
-| 越权工具实际执行率 | 0%（该错误请求被白名单拦截） |
-| 端到端完整业务任务成功率 | 86.6667%（52/60；含刻意故障注入） |
-| 预期行为符合率 | 100%（取消、拒绝和降级本身有对应预期） |
-| 平均 / P95 延迟 | 9.734 / 22.646 ms（Mock 环境，不代表 Qwen 推理性能） |
-| 模型调用尝试总数 / 每请求均值 | 236 / 2.987342 |
-| Composer 成功率 / fallback 比例 | 86.9565% / 13.0435%（可尝试整合的 23 次中 20/3） |
+| 指标 | 本轮结果 |
+|---|---|
+| 主 Agent 准确率 | 79/79，100% |
+| 辅助 Agent precision / recall | 100% / 93.3333% |
+| 完整路由及依赖模式一致 | 77/79，97.4684% |
+| 越权工具实际执行 | 0；53 次尝试中 1 次错误调用被阻止 |
+| 行为符合预期 | 79/79，100% |
+| 完整业务成功 | 45/60，75%（其余含故障、限额、缺失 SOP 等预设降级） |
+| Composer 正常整合 / fallback | 23/26、3/26，88.4615% / 11.5385% |
+| 模型调用尝试 | 239/79，平均 3.025316 次 |
 
-分母、每例状态、延迟、调用次数及 fallback 原因均随 JSON 提供。模型调用尝试统计 Intent、业务 Agent 和 Composer 的 RequestControl 预留，不统计既有后台命名/摘要。
+八个明确询问 SOP、却没有实际项目来源的测试向量，预期从 success 改为 degraded，增加了原因说明。这是修正“工具成功即完整回答”的旧判定，没有删减失败案例。路由 075/076 仍是一次 LLM 漏报独立次意图的已知缺口；本轮未改 IntentRecognizer 或新增关键词补路由。
 
-未匹配的两条案例：
+新增测试验证自由新句、语义建议合并、跨 Agent 指标、真实字面值和占位符、错误单位/数值/类型/数量/记录、伪造来源、有效 ID 下虚构 SOP、草案提升为正式规范、未执行写入、部分失败、单 Agent 零附加调用、超时/额度耗尽，以及当前无裂缝时宽度不适用。
 
-- route-075：“查询告警，同时解释分割原理”，模拟分类器只报 alarm_query。实际执行 Inspection，未擅自执行 Knowledge。
-- route-076：“检测图片并结合SOP建议”，模拟分类器只报 perception_query。实际执行 Perception，未伪称已经提供有依据的 SOP。
+## 真实 Qwen 联调与协作结果
 
-它们是有意注入的独立次意图漏报，作为未完成预期全任务统计，没有把预期改成单 Agent 来美化 Recall。其余故障案例按对应失败/部分成功/拒绝预期通过。当前证据支持继续改进一次分类的复合意图召回和真实标注集，不支持直接部署 Embedding/Domain Scores：候选召回本身不能证明用户授权第二项任务；应先在更多真实领域问题上检验收益。本阶段没有做 A/B、Embedding 或三路投票。
+本轮记录：[inspection-autonomous-live-qwen.json](experiments/inspection-autonomous-live-qwen.json)。分类、业务模型和 Composer 使用既有真实 Qwen3-8B HTTP 服务；JWT、服务端上下文、真实执行循环、隔离 SQL/私有文件保存均实际运行。告警、RAG、SegMAN 使用 Mock，**不是生产告警、真实项目 SOP 或真实 GPU 推理成功**；没有 Java 写入。
 
-## 真实 Qwen 联调与完整协作例
+每个验收场景使用新会话，避免把前一验收场景当作业务背景。所有早期调试的模型故障/超时/格式错误及不完整回答保存在 [inspection-autonomous-live-diagnostics.json](experiments/inspection-autonomous-live-diagnostics.json)，不是不同线上路径的 A/B 实验，也不把失败尝试隐藏为通过。
 
-[inspection-phase5-live-qwen.json](experiments/inspection-phase5-live-qwen.json) 使用既有真实 Qwen3-8B HTTP 服务，以及真实 Weather 鉴权、上下文、业务循环、Composer、隔离 SQL/私有文件保存；告警、RAG、SegMAN 为 Mock，**不是生产告警、项目知识或真实 GPU 推理验证**。未写 Java 告警库。
+| 请求 | 最终状态 | 模型调用 | 耗时 | Composer |
+|---|---|---:|---:|---|
+| A：I + K 独立并行 | degraded | 5 | 31.565秒 | fallback |
+| B：P → K，SOP依赖 | degraded | 5 | 19.993秒 | fallback |
+| C：I/P → K，三 Agent | degraded | 7 | 29.900秒 | fallback |
 
-| 请求 | 关系 | 状态 | 模型调用 | 延迟 | Composer |
-|---|---|---|---:|---:|---|
-| 查询最近三天危险告警 | Inspection | success | 3 | 10853.901 ms | single，零额外整合调用 |
-| 查询危险告警，同时解释一般分割原理 | Inspection ∥ Knowledge | success | 5 | 9849.755 ms | llm |
-| 检测图片，然后根据本次结果结合 SOP 提建议 | Perception → Knowledge | success | 6 | 15240.557 ms | llm |
+**真实模型质量验收未通过，不能把安全回退当作正常整合成功。** 最后一轮三例均 fallback。A 的 Composer 超时，最终仍有真实告警及一般原理；B 未取得 SOP，正确的宽度范围等非标准数值措辞也触发了保守的事实回退；C 编造 SOP 处置要求，被拒绝。
 
-第三例的真实链路：JWT 与当前图片授权 → 一次可信上下文读取 → Qwen 一次识别 perception_query + knowledge_query → Profile 能力/附件校验 → P 调用 Mock SegMAN 并保存受保护叠加图 → `_audited_result` 校验本轮指标 → 结构化指标交接 K → K 的可选知识检索与真实 Chunk 合同审计（本次数据是测试 Chunk） → 一次 Composer 引用式整合 → 最终一次 SQL 提交。三条请求共六条消息，没有多 Agent 重复写入对话。
+人工核对原始问题：A 的最终内容覆盖告警与原理，B/C 未完成项目 SOP 部分，所以问题覆盖完整率为 1/3。成功状态比例为 0/3，Composer 正常整合率 0/3，fallback 3/3；路由及依赖 3/3 符合预期。这些口径不同，不能用成功状态或模型自称完整代替语义验收。
 
-实时故障和模型错误由固定集另外覆盖。连续图片 A → B“还有这张” → C“这张呢”的真实 Qwen + Mock SegMAN 三轮也通过，每轮新图、独立结果及叠加图；没有使用旧 Mask 冒充新推理。真实 GPU 命令仍为原 `scripts/maintenance/verify_inspection_segman.py`，需要实际服务、真实图片与私有认证；本阶段未声称完成 GPU 联调。
+权威数据区保留真实合成工具的 4 条告警、普通裂缝及 2.00/4.00/3.00 px、10 个裂缝像素，没有把当前页 1 条变成总数。真实 SOP 检索为 0/2，不具备正式 SOP 来源一致性验收条件；不能称为“正式 SOP 回答成功”。
+
+前一轮确实出现过正常自由整合（不是文本块排序），已完整保存在 diagnostics 的“before passing rendered Perception analysis”记录中：
+
+> 最近三天4条危险裂缝告警，裂缝分割原理涵盖预处理、边缘检测与分割算法。
+> 裂缝分割通常包括图像预处理、边缘检测、分割算法及后处理步骤……
+
+该次两份较长的领域原理回答合成了一段，但不能用这次成功替代最后一轮的失败比例。总数在摘要、正文和权威区仍可能重复；失败回退也可能保留重复列表和孤立标题。
+
+B/C 的安全保留结果示例：
+
+> 最小宽度：2.00 px；最大宽度：4.00 px；平均宽度：3.00 px；裂缝像素数量：10。
+> 本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。
+
+捕获的失败回退中还观察到“根据项目规定”“按照项目要求”的无依据措辞；最终源码扩展同一来源校验以拒绝这类正式依据主张，新增回归后相关 28 项通过。JSON 保留捕获当时的真实原文，不把源码修正伪装为重新联调后的输出。
+
+剩余限制：SOP 检索选择与检索状态说明仍不稳定；事实校验对部分正确自然数值表述偏保守；Composer 在既有 12 秒传输时限下可能超时；规范适用性、去重质量和任意自由文本的事实蕴含不能由当前有限校验全面证明。本轮不通过强制 RAG、扩大预算或新模型掩盖这些问题。
+
+验收脚本默认在出现 degraded 时以非零退出；`--allow-degraded` 仅用于诊断采样，不表示完整验收通过。
+真实 Qwen 图片 A“检测这张图片的裂缝”→B“还有这张”→C“这张呢”：三轮均识别 perception_query，置信度均 0.95；累计真实工具调用分别为 1/2/3。
+
+三轮图片续问记录：[inspection-autonomous-continuity-qwen.json](experiments/inspection-autonomous-continuity-qwen.json)。每轮有独立的新图片、分割结果和受控叠加图；不是复用上一张 Mask。GPU 联调仍使用原 `scripts/maintenance/verify_inspection_segman.py`，本轮不声称执行了真实 GPU 模型。
 
 ## 回归与复现
 
@@ -160,36 +194,28 @@ PYTHONPATH=.:tests python tests/verify_inspection_phase5.py --output /tmp/phase5
 PYTHONPATH=.:tests python tests/verify_inspection_flow.py --output /tmp/phase5-continuity.json
 ```
 
-已验证：Inspection 全量 467 项通过（207.851 秒）；Traffic 后端 45 项通过（3.557 秒）；前端相关 54 项通过；两项实际 Chromium 附件/图片对照浏览器流程通过。测试故意注入 Redis、RAG、模型、命名等故障时有预期降级日志；没有因这些故障篡改状态。没有修改 Traffic、前端、SegMAN 推理或 Java 图片/视频巡检工作流。
+最终全量 Inspection 回归 481 项通过（219.108 秒）；随后 Perception 输入渲染及事实保护相关 66 项通过（22.841 秒），最后项目依据措辞回归相关 28 项通过（3.580 秒）。Traffic 后端 45 项通过（2.986 秒）。测试有预期的 Redis/RAG/维护故障日志和测试客户端资源警告，未有失败断言。
 
-## 修改文件职责清单
+本轮未改前端、Traffic、SegMAN 或 Java。原阶段五曾通过的前端 54 项和两项 Chromium 流程属于历史验证，不能当作本轮重新执行。Inspection 附件/历史恢复/权限/告警确认/幂等/缓存/熔断均在本轮后端全量回归中覆盖。
 
-| 文件（相对仓库根） | 职责 |
+## 本轮修改文件清单
+
+| 文件（相对 backend/weather-api） | 变化 |
 |---|---|
-| backend/weather-api/app/services/inspection_agent/agent_profile.py | 冻结 Profile、输入/输出/交接合同、密封注册表及扩展方法 |
-| .../business_agents.py | 三个完整 Profile 注册；仍复用共同执行器和 Perception 原有 Prompt/详细模式 |
-| .../agent_schemas.py | AgentTask 加 task_type / required_evidence，仅服务端构造 |
-| .../execution.py | 输入/输出合同、工具范围一致性、类型化任务边界；不复制工具循环 |
-| .../collaboration_resolver.py | 能力匹配、缺前置/循环检查、声明式补全、DAG 和来源诊断 |
-| .../routing.py | RoutingDecision 完善；decide_routing 只委托唯一 Resolver，保留原实时条件解析 |
-| .../intent_recognizer.py | 在现有一次分类 Prompt 中加强复合任务完整性，不添加输出字段 |
-| .../response_composer.py | 固定事实渲染、去重、只接收审计结果、受控整合与确定性 fallback |
-| .../orchestrator.py | 注册表接入、DAG 执行、审计交接、保留部分成功、Composer、私有 Trace |
-| .../request_control.py | 相同调用/时限预算内提供服务端 cooperative cancellation 检查 |
-| backend/weather-api/.env.example | 默认启用阶段五；显式 false 为应急兼容 |
-| backend/weather-api/scripts/evaluation/evaluate_inspection_routes.py | 执行固定集、统计真实分母/指标/未匹配案例 |
-| backend/weather-api/tests/data/inspection_phase5_routes.json | 79 条固定测试向量及明确预期 |
-| backend/weather-api/tests/inspection_phase5_fixtures.py | 可控分类/工具/历史，真实执行器和 ToolRuntime 的评估驱动 |
-| backend/weather-api/tests/test_inspection_phase5.py | Profile/注册/白名单、前置、Composer 事实/预算/故障与语料验收 |
-| backend/weather-api/tests/test_inspection_multi_agent.py | 更新阶段五的独立原理/依赖建议、部分成功、来源和新增 Trace 预期 |
-| backend/weather-api/tests/test_inspection_routing.py | 默认开启与独立任务的路由回归 |
-| backend/weather-api/tests/test_inspection_perception.py | 隔离 Composer 网络；保留原分割/权限/告警确认合同测试 |
-| backend/weather-api/tests/test_inspection_perception_report.py | 更新复合任务中“P 失败仍保留独立 K 成果”的预期；不改报告实现 |
-| backend/weather-api/tests/verify_inspection_phase5.py | 真实 Qwen 的单/并行/依赖链路、实际调用数与延迟记录 |
-| docs/experiments/inspection-agent-profiles.json | 三个实际 Profile 的完整定义 |
-| docs/experiments/inspection-phase5-routing-evaluation.json | 固定集一次完整运行的所有指标、分母和逐例结果 |
-| docs/experiments/inspection-phase5-live-qwen.json | 真实 Qwen 链路、受控 Composer 引用、输出与时序 |
-| docs/inspection-agent-phase5.md | 本验收、设计、实验结果和扩展说明 |
+| app/services/inspection_agent/agent_request_context.py | 新增统一上下文和有界业务依赖摘要 |
+| app/services/inspection_agent/agent_schemas.py | AgentTask 附加 request_context，保留兼容结构 |
+| app/services/inspection_agent/execution.py | 保留原始问题、领域上下文包、解除内容隔离、区分业务查询和 RAG 声明 |
+| app/services/inspection_agent/business_agents.py、prompts.py | 跨领域解释与协作提示，保留领域工具权限、P 原报告合同和可选 RAG |
+| app/services/inspection_agent/answer_evidence.py | 类型化事实/来源账本、自由文本关键事实一致性校验 |
+| app/services/inspection_agent/response_composer.py | 自由 JSON 整合、权威事实区、来源实质支持校验、诊断及安全回退 |
+| app/services/inspection_agent/orchestrator.py | 传递一次加载的可信上下文、意图/实体/依赖/协作信息；私有完成度诊断 |
+| tests/test_inspection_autonomous_answers.py | 自主回答、跨领域引用、原始问题、检索状态、SOP 实质支持与批准状态测试 |
+| tests/test_inspection_phase5.py | 自由整合、融合去重、事实保护、部分失败、额度/超时、无裂缝与严格 JSON 测试 |
+| tests/test_inspection_multi_agent.py、test_inspection_perception_report.py | 更新内容隔离和无来源 SOP 的旧预期、补齐真实执行标记 |
+| tests/inspection_phase5_fixtures.py、data/inspection_phase5_routes.json、test_inspection_agent_rag_tool.py | 更新 Composer 协议、规范批准状态及八项缺来源的合理降级预期 |
+| tests/verify_inspection_phase5.py | 新增三 Agent、隔离场景、实际回复/调用/来源/完成度及汇总指标记录 |
+| docs/inspection-agent-phase5.md、docs/experiments/inspection-agent-profiles.json | 本轮设计、当前实际 Profile、完整交付与复现记录 |
+| docs/experiments/inspection-autonomous-*.json | 固定集、实际 Qwen、调试失败记录和连续图片联调结果 |
 
 ## 增加 DeviceAgent / PatrolAgent / ReportAgent
 
@@ -199,5 +225,3 @@ PYTHONPATH=.:tests python tests/verify_inspection_flow.py --output /tmp/phase5-c
 4. 服务端启动配置用 `registry.with_agent(profile, factory)` 生成新注册表，再注入 Orchestrator。当前注册表不允许原地修改，能力重复注册会拒绝。例如 ReportAgent 可声明 prerequisites=('alarm_query',)，由 Orchestrator 先执行 Inspection，再交接审计后的结构化结果。
 5. 新增结果归一化/校验和固定事实渲染，以及权限、依赖失败、时限、工具白名单、隔离和固定评估用例。需要多轮继承新业务时再显式扩展既有 task_context 的受信任状态类型，而不是把任意历史助手文字当成状态。
 6. 确认契约/工具齐备后注册；当前没有虚称 Device/Patrol/Report 已实现，也不会让 unknown 自动进入这些未来能力。
-
-最后的来源标记/取消说明及发布复查：新增 task_origins 区分真实 LLM、上下文恢复与服务端守卫；取消不再显示“请重试”的误导提示。相关 Profile、Resolver、Composer、多 Agent 与路由测试最后 51 项通过（17.179 秒），`git diff --check` 通过。与实施基点比较，`perception_report.py`、前端源码、SegMAN 和 Java 分割控制器无代码变更。

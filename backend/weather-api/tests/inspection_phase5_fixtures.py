@@ -98,13 +98,15 @@ class FlowFixture(unittest.TestCase):
                       '本次知识库检索未找到相关资料。一般可先复核并记录。' if case.get('rag') == 'empty' else
                       '知识库暂不可用，未能核实项目资料。一般可先复核。' if case.get('rag') == 'failed' else
                       '以下为一般知识建议，可按需核对项目资料。')
-            return final(answer), 'mock-qwen'
+            return final(case.get('knowledge_answer', answer)), 'mock-qwen'
         def compose(messages, *_args, **_kwargs):
             composer_calls.append(1)
             if case.get('composer') == 'failed': raise ValueError('private-composer-error')
             if case.get('composer') == 'invalid': return {'content': '{"sections":[{"title":"结果","blocks":["forged"]}]}'}, 'mock-qwen'
             payload = json.loads(messages[0]['content'])
-            return {'content': json.dumps({'sections': [{'title': '结果', 'blocks': list(payload['blocks'])}]})}, 'mock-qwen'
+            return {'content': json.dumps({'summary': '以下综合已取得的业务结果。', 'sections': [{'title': '综合建议',
+                'content': '一般可先复核并记录，相关知识可结合检测结果理解。',
+                'fact_refs': list(payload['facts']), 'source_refs': list(payload['sources'])}], 'missing_parts': []})}, 'mock-qwen'
         def classify(*_args, **_kwargs):
             if case.get('classifier') == 'failed': raise ValueError('private-intent-error')
             return reply(model_data(case.get('primary_intent', 'knowledge_query'), case.get('secondary_intents', []),

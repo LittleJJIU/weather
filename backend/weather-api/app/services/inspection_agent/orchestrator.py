@@ -52,6 +52,7 @@ class OrchestrationResult:
     task_state: object = None
     composer_mode: str = 'single'
     composer_fallback_reason: str = ''
+    completion_diagnostics: dict = field(default_factory=dict)
 
 
 # Private bounded diagnostics only. There is deliberately no user-facing API.
@@ -117,9 +118,6 @@ def _audited_result(name, result, events):
                 audit['alarm_query_succeeded'] = True
     except (ValueError, TypeError, KeyError, AttributeError):
         return AgentResult(name, 'failed', '', error_code='agent_evidence_invalid')
-    if (name == KNOWLEDGE and not sources and re.search(
-            r'(?:根据|依据).{0,8}(?:SOP|项目规范)|(?:已核实|已生效|正式).{0,6}SOP', result.content, re.I)):
-        return AgentResult(name, 'failed', '', error_code='knowledge_provenance_invalid', evidence=audit)
     return replace(result, sources=deepcopy(result.sources), evidence=audit)
 
 
@@ -188,9 +186,17 @@ class AgentOrchestrator:
             else:
                 def submit(name, dependency=None):
                     local_events = worker_events.setdefault(name, [])
+                    from .agent_request_context import AgentRequestContext, dependency_summary
+                    entities = intent.entities.dict(exclude_none=True)
+                    entities['attachment_ids'] = [item['id'] for item in context.attachments]
+                    if resolution.is_query:
+                        entities.update(time_range=resolution.time_range, alarm_type=resolution.alarm_type)
+                    request_context = AgentRequestContext(message, intent.primary_intent.value,
+                        tuple(item.value for item in intent.secondary_intents), entities, context,
+                        self.registry.profiles[name], dependency_summary(dependency or {}), decision.agent_names)
                     task = AgentTask(knowledge_only=name == KNOWLEDGE and (decision.requires_alarm or decision.requires_perception),
                                      inspection_only=name == INSPECTION and len(decision.agent_names) > 1,
-                                     dependency_evidence=dependency or {},
+                                     dependency_evidence=dependency or {}, request_context=request_context,
                                      task_type=dict(decision.task_intents).get(name, ''),
                                      required_evidence=tuple(dict(decision.task_intents).get(before, '')
                                          for before, after in decision.dependencies if after == name))
@@ -303,7 +309,8 @@ class AgentOrchestrator:
                         'success': item['result'].get('success') is True,
                         'handler_executed': item['handler_executed'], 'cached': item.get('cached', False),
                         'error_code': _code(item['result'].get('code')) if item['result'].get('success') is not True else ''})
-        events.append({'event': 'composer', 'mode': outcome.composer_mode, 'fallback_reason': outcome.composer_fallback_reason})
+        events.append({'event': 'composer', 'mode': outcome.composer_mode, 'fallback_reason': outcome.composer_fallback_reason,
+                       'completion': deepcopy(outcome.completion_diagnostics)})
         events.append({'event': 'collaboration', 'primary_intent': intent.primary_intent.value if intent else None,
             'secondary_intents': [item.value for item in intent.secondary_intents] if intent else [],
             'primary_agent': decision.primary_agent if decision else None,
