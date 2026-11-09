@@ -226,14 +226,14 @@ class AgentOrchestrator:
                                 if item['name'] == 'get_recent_alarms' and item.get('alarm_query_succeeded')]}
                             dependency['perception_results'] = [item['result'] for item in audited.evidence.get('tool_executions', [])
                                 if item['name'] == 'segment_crack_image' and item['result'].get('success') is True]
-                outcome = self._compose(decision, results)
+                outcome = self._compose(decision, results, message=message)
         except RequestLimitError as error:
             if decision and any(item.agent_name == INSPECTION and item.status in {'success', 'degraded'}
                                 and item.evidence.get('alarm_query_succeeded') for item in results):
                 completed = {item.agent_name for item in results}
                 results.extend(AgentResult(name, 'failed', '', error_code=error.code)
                                for name in decision.agent_names if name not in completed)
-                outcome = self._compose(decision, results)
+                outcome = self._compose(decision, results, message=message)
             else:
                 outcome = OrchestrationResult('failed', '本次任务未能在执行限额内完成，请重试。', error_code=error.code,
                                               routing=decision, agent_results=tuple(results))
@@ -267,7 +267,7 @@ class AgentOrchestrator:
         return replace(outcome, trace=safe_trace, query_resolution=resolution, task_state=execution_state(outcome, intent, message))
 
     @staticmethod
-    def _compose(decision, results):
+    def _compose(decision, results, *, message=''):
         by_name = {item.agent_name: item for item in results}
         inspection = by_name.get(INSPECTION)
         perception = by_name.get(PERCEPTION)
@@ -295,7 +295,7 @@ class AgentOrchestrator:
                             if item['name'] == 'segment_crack_image' and item['result'].get('success') is True)
                 metrics = item['metrics']
                 from .perception_report import render_report
-                content = render_report(metrics, result.content)
+                content = render_report(metrics, result.content, message)
             if result.agent_name == KNOWLEDGE and decision.requires_alarm and re.search(
                     r'(?:告警|裂缝).{0,12}\d+\s*条|\d+\s*条.{0,8}(?:告警|裂缝)', content):
                 sections.append('知识部分包含未经独立核实的告警统计，已略去；项目处置建议未能核实。')

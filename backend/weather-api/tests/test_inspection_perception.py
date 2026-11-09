@@ -179,16 +179,24 @@ class PerceptionApiTest(unittest.TestCase):
         self.assertEqual(good.status_code, 200); self.assertEqual(bad.status_code, 404)
 
     def test_valid_qwen_commentary_survives_full_audited_api_chain(self):
-        from app.services.inspection_agent.perception_report import COMMENTARY
-        selected = {key: list(lines) for key, lines in COMMENTARY.items()}
+        from test_inspection_perception_report import ANALYSIS, ADVICE
+        selected = {'analysis': ANALYSIS, 'recommendations': ADVICE}
         response, _ = self.detect(explanation_content=json.dumps(selected, ensure_ascii=False))
         self.assertEqual(response.status_code, 200, response.text)
         text = response.json()['message']
-        self.assertIn(COMMENTARY['analysis'][-1], text)
-        self.assertIn(COMMENTARY['recommendations'][-1], text)
+        self.assertIn('以排除局部误分割对宽度统计的影响', text)
+        self.assertIn(ADVICE, text)
         self.assertIn('最大宽度：4.00 px', text)
         self.assertIn('裂缝像素数量：10', text)
         self.assertNotIn('"analysis"', text)
+
+    def test_detailed_natural_report_is_preserved_through_api(self):
+        from test_inspection_perception_report import ANALYSIS, ADVICE, EXPANDED
+        response, _ = self.detect(message='检测图片裂缝，请提供详细分析报告',
+            explanation_content=json.dumps({'analysis': ANALYSIS + EXPANDED, 'recommendations': ADVICE}, ensure_ascii=False))
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn(EXPANDED, response.json()['message'])
+        self.assertIn('最大宽度：4.00 px', response.json()['message'])
 
     def test_inline_source_reference_tracks_deleted_original_on_history_reload(self):
         response, _ = self.detect()

@@ -14,6 +14,7 @@ from app.models.inspection import InspectionPerceptionResult
 from app.services.inspection_agent import execution, orchestrator
 from app.services.inspection_agent.intent_recognizer import IntentRecognizer
 from app.services.inspection_agent.segmentation_client import SegmentationClient
+from app.services.inspection_agent.perception_report import explanation, fallback, wants_detail
 from test_inspection_attachments import image_bytes
 import test_inspection_perception as fixtures
 
@@ -21,6 +22,8 @@ import test_inspection_perception as fixtures
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True)
+    parser.add_argument('--detailed', action='store_true', help='Ask for a detailed report on the first turn')
+    parser.add_argument('--turn-count', type=int, choices=(1, 3), default=3)
     args = parser.parse_args()
     fixture = fixtures.PerceptionApiTest(); fixture.setUp()
     records, inputs, outcomes = [], [], []
@@ -43,7 +46,7 @@ def main():
                 patch.object(api, 'AgentOrchestrator', side_effect=lambda: ObservedCoordinator(recognizer=IntentRecognizer())), \
                 patch.object(execution, 'get_tool_runtime', return_value=fixture.fixture.tool_runtime), \
                 patch.object(SegmentationClient, 'segment', side_effect=segmentation) as segman:
-            for index, message in enumerate(('检测这张图片的裂缝', '还有这张', '这张呢')):
+            for index, message in enumerate(('检测这张图片的裂缝，请提供详细分析报告' if args.detailed else '检测这张图片的裂缝', '还有这张', '这张呢')[:args.turn_count]):
                 if index:
                     uploaded = fixture.fixture.client.post(fixtures.fixtures.ROOT + '/attachments',
                         headers={**fixture.fixture.headers['admin'], 'X-File-Name': 'image-' + str(index) + '.png',
@@ -68,19 +71,21 @@ def main():
                        'intent': next(item for item in outcome.trace if item['event'] == 'intent'),
                        'agents': list(outcome.routing.agent_names), 'metrics': metrics,
                        'tool_calls_so_far': segman.call_count, 'model': response.json()['model'],
-                       'assistant_response': response.json()['message']}
+                       'assistant_response': response.json()['message'],
+                       'model_commentary': outcome.agent_results[0].content,
+                       'natural_commentary_retained': explanation(outcome.agent_results[0].content, metrics, detailed=wants_detail(message)) != fallback(metrics)}
                 records.append(row)
                 print(json.dumps({key: row[key] for key in ('turn', 'image', 'intent', 'agents', 'tool_calls_so_far')}, ensure_ascii=False), flush=True)
             with fixture.fixture.sessions() as db:
                 results = db.query(InspectionPerceptionResult).all()
-                assert len(results) == 3
+                assert len(results) == args.turn_count
                 assert {row.attachment_id for row in results} == set(inputs)
-                assert len({row.overlay_attachment_id for row in results}) == 3
-            assert segman.call_count == 3
+                assert len({row.overlay_attachment_id for row in results}) == args.turn_count
+            assert segman.call_count == args.turn_count
         with open(args.output, 'w') as stream:
             json.dump({'validation': 'Real Qwen3-8B HTTP calls, real Weather chat/authorization/tool loop and isolated SQL/file persistence; SegMAN mocked, NOT GPU inference; no Java alarm writes.',
-                       'distinct_current_images': 3, 'distinct_results': 3, 'turns': records}, stream, ensure_ascii=False, indent=2)
-        print('REAL_QWEN_THREE_TURNS_SUCCESS (SegMAN Mock; not GPU inference)', flush=True)
+                       'distinct_current_images': args.turn_count, 'distinct_results': args.turn_count, 'turns': records}, stream, ensure_ascii=False, indent=2)
+        print(('REAL_QWEN_THREE_TURNS_SUCCESS' if args.turn_count == 3 else 'REAL_QWEN_REPORT_SUCCESS') + ' (SegMAN Mock; not GPU inference)', flush=True)
     finally:
         fixture.doCleanups()
 
