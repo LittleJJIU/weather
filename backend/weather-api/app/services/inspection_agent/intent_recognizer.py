@@ -28,7 +28,10 @@ device_query 查询设备状态/电量/在线信息；report_query 查询既有�
 perception_query 分析图片/视频/摄像头的视觉内容；patrol_command 请求开始/停止/暂停/恢复巡检或控制机器狗；
 unknown 模糊、无法确定、越权请求或不支持的操作。
 区分“危险裂缝如何处理”（知识）与“最近三天危险告警有多少”（告警）。
-复合问题必须识别全部独立意图，主意图以核心需求为先：
+复合问题必须识别全部独立意图，主意图以核心需求为先。图像检测加 SOP、告警加原理解释、文档分析加告警查询都要保留次意图，不因首个任务明确就遗漏另一项需求；否定的任务不列入意图。
+例如“检测图片后结合SOP给出处理建议” => perception_query + knowledge_query；“查询告警，同时解释裂缝分割原理” => alarm_query + knowledge_query。
+不要仅因附件存在或出现业务词就添加次意图。
+示例：
 “最近三天危险告警有多少，按照 SOP 怎么处理” => alarm_query + knowledge_query。
 “总结上传的巡检报告文件” => document_analysis；“查询昨天的巡检报告” => report_query。
 “告诉我如何开始巡检” => knowledge_query；“开始巡检” => patrol_command。

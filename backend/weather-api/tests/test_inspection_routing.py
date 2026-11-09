@@ -47,7 +47,7 @@ class RoutingTest(unittest.TestCase):
             self.assertTrue(decision.requires_alarm)
 
     def test_compound_independent_queries_are_parallel_and_conditions_are_canonical(self):
-        question = '最近三天危险告警有多少，按照 SOP 怎么处理'
+        question = '最近三天危险告警有多少，同时解释裂缝分割原理'
         decision, resolution = self.route(question, intent('alarm_query', ['knowledge_query']))
         self.assertEqual(decision.agent_names, (INSPECTION, KNOWLEDGE))
         self.assertEqual(decision.mode, 'parallel')
@@ -90,9 +90,9 @@ class RoutingTest(unittest.TestCase):
                 decision, _ = self.route(question, intent('knowledge_query'))
                 self.assertFalse(decision.requires_alarm)
 
-    def test_rollout_flag_is_default_off_and_only_explicit_true_enables(self):
+    def test_new_path_is_default_on_with_explicit_emergency_disable(self):
         with patch.dict(os.environ, {}, clear=True):
-            self.assertFalse(routing_enabled())
+            self.assertTrue(routing_enabled())
         for value in ('false', '0', '', 'garbage', '1'):
             with patch.dict(os.environ, {'INSPECTION_MULTI_AGENT_ENABLED': value}):
                 self.assertFalse(routing_enabled())

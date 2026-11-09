@@ -114,7 +114,9 @@ class PerceptionApiTest(unittest.TestCase):
         scripts = deque([reply, final(explanation_content or '真实工具返回普通裂缝，像素宽度为2到4px。'), final('不应编造9999毫米')])
         recognition = recognizer or MagicMock()
         if recognizer is None: recognition.recognize.return_value = recognized or intent('perception_query')
-        coordinator = orchestrator.AgentOrchestrator(recognizer=recognition)
+        from app.services.inspection_agent.response_composer import ResponseComposer
+        def no_live_composer(*_args, **_kwargs): raise ValueError('fixture composer unavailable')
+        coordinator = orchestrator.AgentOrchestrator(recognizer=recognition, composer=ResponseComposer(no_live_composer))
         self.model_messages = []
         def model(messages, *args, **kwargs):
             self.model_messages.append(copy.deepcopy(list(messages)))

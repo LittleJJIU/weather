@@ -41,3 +41,34 @@ class PerceptionAgent(_BusinessAgent):
         if not wants_detail(message):
             return self.policy
         return replace(self.policy, system_prompt=self.system_base + explanation_prompt(detailed=True) + '\n/no_think')
+
+
+# Full executable contracts: tool scope is the actual dispatch whitelist; input
+# and output checks run in execute_agent, handoffs are resolved by the coordinator.
+from .agent_profile import AgentRegistry, HandoffCondition, attach_profile
+
+KNOWLEDGE_PROFILE = attach_profile(KnowledgeAgent,
+    role='知识、SOP 与私有文档顾问', mission='回答一般咨询，按需检索并区分项目证据与一般知识。',
+    workflow=('校验任务与私有文档作用域', '读取本轮已审计依赖', '可选检索 RAG 或使用本轮文档片段', '审计来源和检索状态后回答'),
+    tasks=('general_chat', 'knowledge_query', 'document_analysis'),
+    attachments=(('document_analysis', 'text', 3),),
+    handoffs=(HandoffCondition('alarm_query', 'inspection_agent', '实时告警必须查询本轮业务数据', True),
+              HandoffCondition('perception_query', 'perception_agent', '图像事实必须经过本轮分割', True)))
+INSPECTION_PROFILE = attach_profile(InspectionAgent,
+    role='实时告警与巡检业务查询', mission='按当前用户权限和服务端筛选条件查询真实告警。',
+    workflow=('校验任务及继承的查询条件', '验证时间类型和业务权限', '通过共享运行时查询实时告警', '审计实时证据并报告'),
+    tasks=('alarm_query',), live_tool='get_recent_alarms',
+    handoffs=(HandoffCondition('knowledge_query', 'knowledge_agent', '知识解读由知识 Agent 处理'),))
+PERCEPTION_PROFILE = attach_profile(PerceptionAgent,
+    role='裂缝图像分割与指标解读', mission='对本轮授权单图调用既有 SegMAN-S，解释真实像素指标。',
+    workflow=('校验当前授权原图', '通过共享运行时调用 SegMAN', '验证并保存指标与受保护叠加图', '自然解读指标，由服务端固定渲染事实'),
+    tasks=('perception_query',), attachments=(('perception_query', 'image', 1),), live_tool='segment_crack_image',
+    handoffs=(HandoffCondition('knowledge_query', 'knowledge_agent', '基于检测结果的 SOP 建议必须后置', True),
+              HandoffCondition('alarm_query', 'inspection_agent', '实时告警另行获取真实数据')))
+
+REGISTRY = AgentRegistry(((KNOWLEDGE_PROFILE, KnowledgeAgent), (INSPECTION_PROFILE, InspectionAgent),
+                          (PERCEPTION_PROFILE, PerceptionAgent)))
+
+
+def get_agent_registry():
+    return REGISTRY

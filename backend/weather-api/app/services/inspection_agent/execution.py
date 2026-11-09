@@ -27,6 +27,7 @@ class AgentPolicy:
     agent_name: str
     allowed_tools: tuple
     system_prompt: str = ''
+    profile: object = None
 
 
 @dataclass(frozen=True)
@@ -70,15 +71,20 @@ def execute_agent(messages, request_id, user, token, policy, *, dependencies=Non
     trace = trace if trace is not None else []
     start = len(trace)
     sources = []
+    selected_dependencies = dependencies or default_dependencies()
     try:
+        if policy.profile is not None:
+            policy.profile.enforce_policy(policy, selected_dependencies.tools)
+            policy.profile.input_contract.validate(messages, user, task)
         content, model = _run_loop(messages, request_id, user, token, policy,
-                                   dependencies or default_dependencies(), trace, sources, task)
+                                   selected_dependencies, trace, sources, task)
     except Exception as error:
         if raise_errors:
             raise
         current = trace[start:]
         detail = error.detail if isinstance(error, HTTPException) and isinstance(error.detail, dict) else {}
-        code = error.code if isinstance(error, RequestLimitError) else detail.get('code', 'agent_execution_error')
+        from .agent_profile import ContractViolation
+        code = error.code if isinstance(error, (RequestLimitError, ContractViolation)) else detail.get('code', 'agent_execution_error')
         return AgentResult(
             policy.agent_name, 'unsupported' if code == 'agent_scope_mismatch' else 'failed',
             detail.get('message', '业务 Agent 执行失败，无法取得有效结果，请重试。'),
@@ -90,8 +96,15 @@ def execute_agent(messages, request_id, user, token, policy, *, dependencies=Non
                 if item['result'].get('success') is not True]
     status = ('clarification' if any(event['event'] == 'query_clarification' for event in current)
               else 'degraded' if failures else 'success')
-    return AgentResult(policy.agent_name, status, content, deepcopy(sources), evidence,
-                       failures[-1] if failures else '', model)
+    result = AgentResult(policy.agent_name, status, content, deepcopy(sources), evidence,
+                         failures[-1] if failures else '', model)
+    if policy.profile is not None:
+        from .agent_profile import ContractViolation
+        try:
+            policy.profile.output_contract.validate(result, policy.agent_name, task)
+        except ContractViolation as failure:
+            return AgentResult(policy.agent_name, 'failed', '', evidence=evidence, error_code=failure.code, model=model)
+    return result
 
 
 class KnowledgeState(str, Enum):
@@ -319,6 +332,21 @@ def _run_loop(messages, request_id, user, token, policy, dependencies, trace, so
             '请重新调用 get_recent_alarms 取得实时过滤总数，不能从上轮有限明细推算。'})
         trace.append({'event': 'resolved_follow_up', 'effective_query': effective_question,
                       'inherited_time': resolution.inherited_time, 'inherited_type': resolution.inherited_type})
+    if task is not None and task.task_type and policy.profile is not None:
+        # Typed server assignment, not a second intent recognizer. The active
+        # request is reference material; only this agent's subtask is executable.
+        boundary = {'agent': policy.agent_name, 'task_type': task.task_type,
+                    'mission': policy.profile.mission, 'required_evidence': task.required_evidence}
+        instruction = '仅完成服务端分配的子任务。原始复合请求中的其他任务已交其他 Agent，不得代答。'
+        if knowledge_only:
+            instruction += ('不报告或复述告警数量、时间、明细、分割指标或检测结论。'
+                '一般原理可直接回答；若要声称项目 SOP 或资料已经核实，必须先取得本轮真实知识 Chunk。'
+                '未检索或检索失败时只提供标明未核实的一般知识，不要编写“根据项目SOP”的结论。')
+        # Replace a dict in the local list, never mutate the caller-owned memory.
+        current_user = max(index for index, item in enumerate(messages) if item.get('role') == 'user')
+        messages[current_user] = {'role': 'user', 'content': instruction + '\n任务：'
+            + json.dumps(boundary, ensure_ascii=False) + '\n原始请求（仅作参考）：' + original_question}
+        messages.append(MemoryMessage('system', instruction, 'agent_task'))
     tools = [spec.openai_schema() for spec in TOOLS.values()]
     # Give the model actual request time without changing the public chat history.
     for tool in tools:

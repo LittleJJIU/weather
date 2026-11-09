@@ -28,8 +28,9 @@ class OrchestrationLimits:
 
 
 class RequestControl:
-    def __init__(self, limits):
+    def __init__(self, limits, cancel_event=None):
         self.limits = limits
+        self.cancel_event = cancel_event
         self.deadline = time.monotonic() + limits.timeout_seconds
         self._lock = threading.Lock()
         self._closed = False
@@ -40,11 +41,15 @@ class RequestControl:
 
     def check(self):
         with self._lock:
+            if self.cancel_event is not None and self.cancel_event.is_set():
+                raise RequestLimitError('orchestration_cancelled')
             if self._closed or not self.remaining():
                 raise RequestLimitError('orchestration_timeout')
 
     def reserve_model(self):
         with self._lock:
+            if self.cancel_event is not None and self.cancel_event.is_set():
+                raise RequestLimitError('orchestration_cancelled')
             if self._closed or not self.remaining():
                 raise RequestLimitError('orchestration_timeout')
             if self.model_calls >= self.limits.max_model_calls:

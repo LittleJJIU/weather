@@ -1,9 +1,10 @@
-"""Feature-gated orchestration alongside the unchanged legacy entry contract."""
+"""Registered agent contracts, audited collaboration and fact-preserving synthesis."""
 import os
 import logging
 import json
 import re
 import threading
+import time
 from collections import deque
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
@@ -21,7 +22,9 @@ from .execution import (
     is_query_progress, is_knowledge_progress,
 )
 from .agent_schemas import AgentResult, AgentTask
-from .business_agents import KnowledgeAgent, InspectionAgent, PerceptionAgent
+from .business_agents import KnowledgeAgent, InspectionAgent, PerceptionAgent, get_agent_registry
+from .collaboration_resolver import CollaborationResolver
+from .response_composer import ResponseComposer, ComposerInput
 from .intent_recognizer import IntentRecognizer
 from .memory.manager import InspectionContext
 from .request_control import OrchestrationLimits, RequestControl, RequestLimitError
@@ -32,7 +35,7 @@ from .alarm_contract import TYPE_NAMES
 
 
 def routing_enabled():
-    return os.getenv('INSPECTION_MULTI_AGENT_ENABLED', '').strip().lower() == 'true'
+    return os.getenv('INSPECTION_MULTI_AGENT_ENABLED', 'true').strip().lower() == 'true'
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,8 @@ class OrchestrationResult:
     trace: tuple = ()
     query_resolution: object = None
     task_state: object = None
+    composer_mode: str = 'single'
+    composer_fallback_reason: str = ''
 
 
 # Private bounded diagnostics only. There is deliberately no user-facing API.
@@ -118,49 +123,33 @@ def _audited_result(name, result, events):
     return replace(result, sources=deepcopy(result.sources), evidence=audit)
 
 
-def _alarm_content(inspection):
-    """Render verified numbers/units directly; model prose cannot change them."""
-    value = next(item['result'] for item in reversed(inspection.evidence['tool_executions'])
-                 if item['name'] == 'get_recent_alarms' and item.get('alarm_query_succeeded'))
-    kind = TYPE_NAMES.get(value.get('type'), '裂缝')
-    lines = []
-    if value.get('default_time_range_applied'):
-        lines.append('您希望查询哪个时间范围？当前已按最近7天查询。')
-    lines.append('查询范围：' + value['start_time'] + ' 至 ' + value['end_time'] + '（Asia/Shanghai）。')
-    lines.append('共查询到' + str(value['total']) + '条' + kind + '告警。')
-    for record in value['records']:
-        fields = ['ID=' + str(record['id']), TYPE_NAMES.get(record.get('type_code'), kind), record['createTime']]
-        if record.get('location_desc') is not None:
-            fields.append('位置描述：' + record['location_desc'])
-        if record.get('distance_m') is not None:
-            fields.append('距巡检起点' + str(record['distance_m']) + '米')
-        for key, label in (('min_width_px', '最小宽度'), ('max_width_px', '最大宽度'), ('avg_width_px', '平均宽度')):
-            if key in record:
-                fields.append(label + ('未知' if record[key] is None else str(record[key]) + 'px'))
-        lines.append('；'.join(fields))
-    if value['returned_count'] < value['total']:
-        lines.append('本页返回' + str(value['returned_count']) + '条明细，总数以上述查询结果为准。')
-    return '\n'.join(lines)
+from .response_composer import _alarm_content
 
 
 class AgentOrchestrator:
-    def __init__(self, *, recognizer=None, limits=None, agents=None, scheduler=None):
+    def __init__(self, *, recognizer=None, limits=None, agents=None, scheduler=None, registry=None, resolver=None, composer=None):
         self.recognizer = recognizer or IntentRecognizer()
         self.limits = limits or OrchestrationLimits()
-        self.agents = agents or {KNOWLEDGE: KnowledgeAgent(), INSPECTION: InspectionAgent(), PERCEPTION: PerceptionAgent()}
+        self.registry = registry or get_agent_registry()
+        self.agents = agents if agents is not None else self.registry.create_agents()
+        self.resolver = resolver or CollaborationResolver(self.registry)
+        self.composer = composer or ResponseComposer()
         self.scheduler = scheduler or get_scheduler()
 
-    def run(self, message, request_id, user, token, *, context_loader, trace=None):
+    def run(self, message, request_id, user, token, *, context_loader, trace=None, cancel_event=None):
         """Load owned memory exactly once, then perform bounded read-only work.
 
         The caller owns the SQL reservation, idempotency receipt and one final
         history commit. context_loader must perform server ownership checks.
         """
         events = []
-        control = RequestControl(self.limits)
+        started = time.monotonic()
+        control = RequestControl(self.limits, cancel_event)
         decision, resolution, results = None, None, []
         intent = None
         worker_events = {}
+        execution_times = {}
+        futures = {}
         try:
             loaded = context_loader()  # SQL stays in the calling thread.
             if (not isinstance(loaded, InspectionContext) or not loaded
@@ -180,7 +169,7 @@ class AgentOrchestrator:
             events.append({'event': 'intent', 'primary_intent': intent.primary_intent.value,
                            'secondary_intents': [item.value for item in intent.secondary_intents],
                            'confidence': intent.confidence, 'recognition_source': intent.recognition_source})
-            decision = decide_routing(intent, message, resolution, context.attachments)
+            decision = self.resolver.resolve(intent, message, resolution, context.attachments)
             diagnostics = dict(getattr(context, 'intent_diagnostics', {}))
             diagnostics.update(final_intent=intent.primary_intent.value, final_agents=list(decision.agent_names),
                 clarification_reason=(diagnostics.get('clarification_reason') or decision.reason)
@@ -201,41 +190,98 @@ class AgentOrchestrator:
                     local_events = worker_events.setdefault(name, [])
                     task = AgentTask(knowledge_only=name == KNOWLEDGE and (decision.requires_alarm or decision.requires_perception),
                                      inspection_only=name == INSPECTION and len(decision.agent_names) > 1,
-                                     dependency_evidence=dependency or {})
-                    return self.scheduler.submit(control, lambda: self.agents[name].run(
-                        context, request_id, user, token, local_events, task=task))
+                                     dependency_evidence=dependency or {},
+                                     task_type=dict(decision.task_intents).get(name, ''),
+                                     required_evidence=tuple(dict(decision.task_intents).get(before, '')
+                                         for before, after in decision.dependencies if after == name))
+                    def work():
+                        execution_times.setdefault(name, {})['started_ms'] = round((time.monotonic() - started) * 1000, 3)
+                        try:
+                            return self.agents[name].run(context, request_id, user, token, local_events, task=task)
+                        finally:
+                            execution_times[name]['finished_ms'] = round((time.monotonic() - started) * 1000, 3)
+                    return self.scheduler.submit(control, work)
 
-                if decision.mode == 'parallel':
-                    futures = {name: submit(name) for name in decision.agent_names}
+                pending = list(decision.agent_names)
+                completed = {}
+                while pending:
+                    ready = [name for name in pending if all(before in completed
+                             for before, after in decision.dependencies if after == name)]
+                    if not ready: raise RequestLimitError('orchestration_dependency_cycle')
+                    if decision.mode != 'parallel' and not decision.dependencies: ready = ready[:1]
+                    ready = ready[:self.limits.max_concurrency]
+                    futures = {}
+                    for name in ready:
+                        predecessors = [completed[before] for before, after in decision.dependencies if after == name]
+                        if any(item.status not in {'success', 'degraded'} or not (
+                                item.evidence.get('alarm_query_succeeded') or item.evidence.get('perception_succeeded')
+                                or item.sources or any(execution.get('result', {}).get('success') is True
+                                    and (execution.get('handler_executed') or execution.get('cached'))
+                                    for execution in item.evidence.get('tool_executions', [])))
+                                for item in predecessors):
+                            completed[name] = AgentResult(name, 'failed', '', error_code='dependency_failed')
+                            continue
+                        dependency = {'alarm_queries': [], 'perception_results': [], 'verified_results': []}
+                        for predecessor in predecessors:
+                            dependency['verified_results'].append({'agent_name': predecessor.agent_name,
+                                'task_type': dict(decision.task_intents).get(predecessor.agent_name, ''),
+                                'tool_results': [execution['result'] for execution in predecessor.evidence.get('tool_executions', [])
+                                    if execution.get('result', {}).get('success') is True
+                                    and (execution.get('handler_executed') or execution.get('cached'))]})
+                            for execution in predecessor.evidence.get('tool_executions', []):
+                                if execution['name'] == 'get_recent_alarms' and execution.get('alarm_query_succeeded'):
+                                    dependency['alarm_queries'].append(execution['result'])
+                                if execution['name'] == 'segment_crack_image' and execution['result'].get('success') is True:
+                                    dependency['perception_results'].append(execution['result'])
+                        futures[name] = submit(name, dependency)
                     for name, future in futures.items():
-                        result = self.scheduler.result(future, control)
-                        results.append(_audited_result(name, result, worker_events[name]))
-                else:
-                    dependency = None
-                    for name in decision.agent_names:
-                        if decision.dependencies and results and (
-                                results[0].status not in {'success', 'degraded'}
-                                or not (results[0].evidence.get('alarm_query_succeeded') or results[0].evidence.get('perception_succeeded'))):
-                            results.append(AgentResult(name, 'failed', '', error_code='dependency_failed'))
-                            break
-                        result = self.scheduler.result(submit(name, dependency), control)
-                        audited = _audited_result(name, result, worker_events[name])
-                        results.append(audited)
-                        if decision.dependencies:
-                            dependency = {'alarm_queries': [item['result'] for item in audited.evidence.get('tool_executions', [])
-                                if item['name'] == 'get_recent_alarms' and item.get('alarm_query_succeeded')]}
-                            dependency['perception_results'] = [item['result'] for item in audited.evidence.get('tool_executions', [])
-                                if item['name'] == 'segment_crack_image' and item['result'].get('success') is True]
+                        try:
+                            raw = self.scheduler.result(future, control)
+                            audited = _audited_result(name, raw, worker_events[name])
+                        except RequestLimitError:
+                            raise
+                        except Exception:
+                            audited = AgentResult(name, 'failed', '', error_code='agent_execution_error')
+                        from .agent_profile import ContractViolation
+                        try:
+                            self.registry.profiles[name].output_contract.validate(audited, name)
+                        except ContractViolation as failure:
+                            audited = AgentResult(name, 'failed', '', error_code=failure.code)
+                        completed[name] = audited
+                        results = [completed[item] for item in decision.agent_names if item in completed]
+                    pending = [name for name in pending if name not in completed]
+                    results = [completed[name] for name in decision.agent_names if name in completed]
                 outcome = self._compose(decision, results, message=message)
+                if len(results) > 1:
+                    data = ComposerInput.from_audited(message, decision, results)
+                    try:
+                        base_outcome = outcome
+                        future = self.scheduler.submit(control, lambda: self.composer.compose(data, base_outcome, control))
+                        outcome = self.scheduler.result(future, control)
+                    except RequestLimitError as failure:
+                        outcome = replace(outcome, composer_mode='fallback', composer_fallback_reason=failure.code)
+
         except RequestLimitError as error:
-            if decision and any(item.agent_name == INSPECTION and item.status in {'success', 'degraded'}
-                                and item.evidence.get('alarm_query_succeeded') for item in results):
+            known = {item.agent_name for item in results}
+            for name, future in futures.items():
+                if name not in known and future.done() and not future.cancelled():
+                    try:
+                        result = _audited_result(name, future.result(timeout=0), worker_events.get(name, []))
+                        results.append(result)
+                    except Exception:
+                        pass
+            if decision and any(item.status in {'success', 'degraded'} for item in results):
                 completed = {item.agent_name for item in results}
                 results.extend(AgentResult(name, 'failed', '', error_code=error.code)
                                for name in decision.agent_names if name not in completed)
                 outcome = self._compose(decision, results, message=message)
+                if error.code == 'orchestration_cancelled':
+                    outcome = replace(outcome, content='请求已取消；以下仅保留取消前已核实的结果。\n\n' + outcome.content,
+                                      error_code=error.code, composer_mode='deterministic_partial')
             else:
-                outcome = OrchestrationResult('failed', '本次任务未能在执行限额内完成，请重试。', error_code=error.code,
+                message_text = ('本次请求已取消，未继续执行业务操作。' if error.code == 'orchestration_cancelled'
+                                else '本次任务未能在执行限额内完成，请重试。')
+                outcome = OrchestrationResult('failed', message_text, error_code=error.code,
                                               routing=decision, agent_results=tuple(results))
         except Exception:
             outcome = OrchestrationResult('failed', '巡检任务处理失败，无法取得有效结果，请重试。',
@@ -248,6 +294,7 @@ class AgentOrchestrator:
             events.append({'event': 'agent_execution', 'agent_name': name,
                            'status': ('skipped' if result and result.error_code == 'dependency_failed'
                                       else result.status if result else 'failed'),
+                           **execution_times.get(name, {}),
                            'error_code': (_code(result.error_code) if result.error_code else '') if result else outcome.error_code})
             for item in list(local):
                 if item['event'] == 'tool':
@@ -256,8 +303,18 @@ class AgentOrchestrator:
                         'success': item['result'].get('success') is True,
                         'handler_executed': item['handler_executed'], 'cached': item.get('cached', False),
                         'error_code': _code(item['result'].get('code')) if item['result'].get('success') is not True else ''})
+        events.append({'event': 'composer', 'mode': outcome.composer_mode, 'fallback_reason': outcome.composer_fallback_reason})
+        events.append({'event': 'collaboration', 'primary_intent': intent.primary_intent.value if intent else None,
+            'secondary_intents': [item.value for item in intent.secondary_intents] if intent else [],
+            'primary_agent': decision.primary_agent if decision else None,
+            'supporting_agents': list(decision.supporting_agents) if decision else [],
+            'collaboration_reason': decision.collaboration_reason if decision else '',
+            'execution_mode': decision.mode if decision else '',
+            'agents_status': {item.agent_name: item.status for item in results},
+            'composer_mode': outcome.composer_mode, 'final_status': outcome.status})
         events.append({'event': 'final_result', 'status': outcome.status, 'error_code': outcome.error_code,
-                       'model_calls': control.model_calls, 'sources_count': len(outcome.sources)})
+                       'model_calls': control.model_calls, 'sources_count': len(outcome.sources),
+                       'duration_ms': round((time.monotonic() - started) * 1000, 3)})
         safe_trace = tuple(deepcopy(events))
         if trace is not None:
             trace.extend(deepcopy(events))
@@ -268,53 +325,8 @@ class AgentOrchestrator:
 
     @staticmethod
     def _compose(decision, results, *, message=''):
-        by_name = {item.agent_name: item for item in results}
-        inspection = by_name.get(INSPECTION)
-        perception = by_name.get(PERCEPTION)
-        if decision.requires_alarm and (not inspection or inspection.status not in {'success', 'degraded'}
-                                       or not inspection.evidence.get('alarm_query_succeeded')):
-            return OrchestrationResult('failed', '实时告警查询未完成，无法报告数量或明细，请重试。',
-                error_code='alarm_query_incomplete', routing=decision, agent_results=tuple(results))
-        if decision.requires_perception and (not perception or perception.status not in {'success', 'degraded'}
-                                             or not perception.evidence.get('perception_succeeded')):
-            return OrchestrationResult('failed', 'SegMAN 能力当前不可用，未取得可信分割结果；不能判断裂缝或报告宽度。',
-                error_code='segmentation_unavailable', routing=decision, agent_results=tuple(results))
-        if not any(item.status in {'success', 'degraded'} for item in results):
-            return OrchestrationResult('failed', '任务处理失败，未能取得有效结果，请重试。',
-                error_code=results[0].error_code if results else 'agent_execution_error',
-                routing=decision, agent_results=tuple(results))
-        sections, sources, degraded = [], [], False
-        for result in results:
-            if result.status not in {'success', 'degraded'}:
-                sections.append('知识部分处理失败，未能核实项目资料；无法提供该部分结果。')
-                degraded = True
-                continue
-            content = _alarm_content(result) if result.agent_name == INSPECTION and decision.requires_alarm else result.content
-            if result.agent_name == PERCEPTION:
-                item = next(item['result'] for item in reversed(result.evidence['tool_executions'])
-                            if item['name'] == 'segment_crack_image' and item['result'].get('success') is True)
-                metrics = item['metrics']
-                from .perception_report import render_report
-                content = render_report(metrics, result.content, message)
-            if result.agent_name == KNOWLEDGE and decision.requires_alarm and re.search(
-                    r'(?:告警|裂缝).{0,12}\d+\s*条|\d+\s*条.{0,8}(?:告警|裂缝)', content):
-                sections.append('知识部分包含未经独立核实的告警统计，已略去；项目处置建议未能核实。')
-                degraded = True
-                continue
-            if result.status == 'degraded':
-                degraded = True
-            sections.append(content)
-            for source in result.sources:
-                if source not in sources and len(sources) < 5:
-                    sources.append(source)
-        if not sections:
-            return OrchestrationResult('failed', '任务未完成，请重试。', error_code='agent_execution_error', routing=decision)
-        if decision.unsupported_intents:
-            sections.append('部分请求尚未接入对应工具，未执行这些操作。')
-            degraded = True
-        return OrchestrationResult('degraded' if degraded else 'success', '\n\n'.join(sections), sources,
-            '+'.join(dict.fromkeys(item.model for item in results if item.model)),
-            'partial_failure' if degraded else '', decision, tuple(results))
+        from .response_composer import deterministic_compose
+        return deterministic_compose(decision, results, message)
 
 
 def run_agent(messages, request_id, user, token, trace=None, source_collector=None):

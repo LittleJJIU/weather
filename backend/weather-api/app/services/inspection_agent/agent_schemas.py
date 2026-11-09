@@ -20,3 +20,5 @@ class AgentTask:
     knowledge_only: bool = False
     inspection_only: bool = False
     dependency_evidence: dict = field(default_factory=dict)
+    task_type: str = ''
+    required_evidence: tuple = ()

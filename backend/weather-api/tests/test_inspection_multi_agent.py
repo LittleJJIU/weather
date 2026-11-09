@@ -25,7 +25,7 @@ from test_inspection_agent_rag_tool import PassBudget, knowledge_result
 from test_inspection_agent_tools import NOW, USER, call, final
 from test_inspection_routing import intent, context_for
 
-COMPOUND = '最近三天危险告警有多少，按照 SOP 怎么处理'
+COMPOUND = '最近三天危险告警有多少，同时解释裂缝分割原理'
 ALARM_ANSWER = '最近三天有4条危险裂缝告警。'
 GENERAL = '项目 SOP 未能核实。一般可安排专业人员复核。'
 
@@ -53,6 +53,10 @@ class MultiAgentTest(unittest.TestCase):
             self.addCleanup(mock.stop)
         self.requests = []
         self.context_ids = []
+        composer = MagicMock()
+        composer.compose.side_effect = lambda _data, base, _control: replace(base, composer_mode='fallback', composer_fallback_reason='fixture_disabled')
+        mock = patch.object(orchestrator, 'ResponseComposer', return_value=composer)
+        mock.start(); self.addCleanup(mock.stop)
 
     def run_chain(self, question, queues, recognized=None, *, limits=None, context=None, agents=None, model_hook=None):
         queues = {key: deque(value) for key, value in queues.items()}
@@ -138,7 +142,7 @@ class MultiAgentTest(unittest.TestCase):
         self.assertIn('4条危险裂缝告警', result.content)
         self.assertEqual(result.trace[-1]['model_calls'], 5)
         self.assertEqual({item['event'] for item in result.trace}, {
-            'intent', 'routing', 'agent_execution', 'tool_execution', 'final_result'})
+            'intent', 'routing', 'agent_execution', 'tool_execution', 'composer', 'collaboration', 'final_result'})
 
     def test_dependent_task_waits_and_receives_only_fresh_audited_evidence(self):
         alarm_finished = threading.Event()
@@ -172,16 +176,17 @@ class MultiAgentTest(unittest.TestCase):
         self.assertNotIn('9999', result.content)
         self.knowledge.assert_not_called()
 
-    def test_parallel_alarm_failure_cannot_be_hidden_by_successful_rag(self):
+    def test_parallel_alarm_failure_preserves_successful_rag_without_faking_alarm(self):
         self.alarm.side_effect = None
         self.alarm.return_value = {'success': False, 'code': 'alarm_timeout'}
         result = self.run_chain(COMPOUND, {
             INSPECTION: [call(), final('有9999条'), final('没有告警')],
             KNOWLEDGE: [self.knowledge_call(), final('根据资料先人工复核。')]})
-        self.assertEqual(result.status, 'failed')
+        self.assertEqual(result.status, 'degraded')
         self.assertEqual(result.error_code, 'alarm_query_incomplete')
         self.assertNotIn('9999', result.content)
-        self.assertEqual(result.sources, [])
+        self.assertEqual(len(result.sources), 1)
+        self.assertIn('根据资料先人工复核', result.content)
 
     def test_rag_failure_is_disclosed_degradation_and_keeps_real_alarm(self):
         self.knowledge.side_effect = KnowledgeToolError('knowledge_unavailable', '知识库不可用')
