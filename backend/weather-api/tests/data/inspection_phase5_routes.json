@@ -4,7 +4,7 @@
     "message": "你好",
     "primary_intent": "general_chat",
     "secondary_intents": [],
-    "expected_primary": "knowledge_agent",
+    "expected_primary": "general_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],

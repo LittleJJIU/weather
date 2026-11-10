@@ -1,0 +1,76 @@
+{
+  "scope": "Existing real Qwen classification and Agent calls; isolated Weather TestClient, SQL and files. No production alarm/RAG/GPU/control/write inference test.",
+  "passed": true,
+  "cases": [
+    {
+      "message": "你好",
+      "http_status": 200,
+      "status": "success",
+      "agents": [
+        "general_agent"
+      ],
+      "tool_count": 0,
+      "composer_mode": "single",
+      "model_calls": 2,
+      "duration_ms": 8102.175,
+      "response": "你好！我是 Weather 巡检助手，可以协助你进行天气相关的日常交流和系统能力介绍。有什么我可以帮你的吗？",
+      "error_code": ""
+    },
+    {
+      "message": "你是谁？",
+      "http_status": 200,
+      "status": "success",
+      "agents": [
+        "general_agent"
+      ],
+      "tool_count": 0,
+      "composer_mode": "single",
+      "model_calls": 2,
+      "duration_ms": 2743.801,
+      "response": "我是 Weather 巡检助手，负责提供问候、闲聊、日常交流以及介绍系统能力。我可以帮助您了解一些通用信息，如果您有具体的需求或问题，欢迎随时告诉我！",
+      "error_code": ""
+    },
+    {
+      "message": "你能做什么？",
+      "http_status": 200,
+      "status": "success",
+      "agents": [
+        "general_agent"
+      ],
+      "tool_count": 0,
+      "composer_mode": "single",
+      "model_calls": 2,
+      "duration_ms": 2523.563,
+      "response": "我可以帮助您进行日常交流、提供一般性建议，并介绍系统的基本功能。如果您有具体的问题或需要进一步的帮助，请随时告诉我！",
+      "error_code": ""
+    },
+    {
+      "message": "谢谢",
+      "http_status": 200,
+      "status": "success",
+      "agents": [
+        "general_agent"
+      ],
+      "tool_count": 0,
+      "composer_mode": "single",
+      "model_calls": 2,
+      "duration_ms": 2134.209,
+      "response": "不客气！有什么我可以帮您的吗？",
+      "error_code": ""
+    },
+    {
+      "message": "今天有点累",
+      "http_status": 200,
+      "status": "success",
+      "agents": [
+        "general_agent"
+      ],
+      "tool_count": 0,
+      "composer_mode": "single",
+      "model_calls": 2,
+      "duration_ms": 2585.448,
+      "response": "听起来你今天过得挺辛苦的，希望你能好好休息一下，调整好状态。如果需要聊聊或者有什么我可以帮忙的，随时告诉我哦！",
+      "error_code": ""
+    }
+  ]
+}

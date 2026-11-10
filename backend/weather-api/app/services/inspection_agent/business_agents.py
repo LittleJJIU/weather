@@ -6,7 +6,7 @@ Neither class loads memory, routes intents, writes history or controls devices.
 from dataclasses import replace
 from .execution import AgentPolicy, execute_agent
 from .perception_report import explanation_prompt, wants_detail
-from .prompts import KNOWLEDGE_SYSTEM_PROMPT, INSPECTION_SYSTEM_PROMPT
+from .prompts import GENERAL_SYSTEM_PROMPT, KNOWLEDGE_SYSTEM_PROMPT, INSPECTION_SYSTEM_PROMPT
 
 
 class _BusinessAgent:
@@ -15,6 +15,10 @@ class _BusinessAgent:
 
     def run(self, messages, request_id, user, token, trace=None, *, task=None):
         return execute_agent(messages, request_id, user, token, self.execution_policy(messages), trace=trace, task=task)
+
+
+class GeneralAgent(_BusinessAgent):
+    policy = AgentPolicy('general_agent', (), GENERAL_SYSTEM_PROMPT)
 
 
 class KnowledgeAgent(_BusinessAgent):
@@ -47,10 +51,17 @@ class PerceptionAgent(_BusinessAgent):
 # and output checks run in execute_agent, handoffs are resolved by the coordinator.
 from .agent_profile import AgentRegistry, HandoffCondition, attach_profile
 
+GENERAL_PROFILE = attach_profile(GeneralAgent,
+    role='通用对话与能力介绍', mission='结合可信会话自然回应问候、日常交流与系统能力咨询。',
+    workflow=('理解当前交流与对话历史', '直接回应普通交流', '对含糊业务需求说明所需信息'),
+    tasks=('general_chat',),
+    handoffs=(HandoffCondition('knowledge_query', 'knowledge_agent', '专业知识或文档由知识 Agent 回答'),
+              HandoffCondition('alarm_query', 'inspection_agent', '真实告警由业务 Agent 查询'),
+              HandoffCondition('perception_query', 'perception_agent', '图片检测由视觉 Agent 执行')))
 KNOWLEDGE_PROFILE = attach_profile(KnowledgeAgent,
     role='知识、SOP 与私有文档顾问', mission='回答一般咨询，按需检索并区分项目证据与一般知识。',
     workflow=('校验任务与私有文档作用域', '读取本轮已审计依赖', '可选检索 RAG 或使用本轮文档片段', '审计来源和检索状态后回答'),
-    tasks=('general_chat', 'knowledge_query', 'document_analysis'),
+    tasks=('knowledge_query', 'document_analysis'),
     attachments=(('document_analysis', 'text', 3),),
     handoffs=(HandoffCondition('alarm_query', 'inspection_agent', '实时告警必须查询本轮业务数据', True),
               HandoffCondition('perception_query', 'perception_agent', '图像事实必须经过本轮分割', True)))
@@ -66,7 +77,7 @@ PERCEPTION_PROFILE = attach_profile(PerceptionAgent,
     handoffs=(HandoffCondition('knowledge_query', 'knowledge_agent', '基于检测结果的 SOP 建议必须后置', True),
               HandoffCondition('alarm_query', 'inspection_agent', '实时告警另行获取真实数据')))
 
-REGISTRY = AgentRegistry(((KNOWLEDGE_PROFILE, KnowledgeAgent), (INSPECTION_PROFILE, InspectionAgent),
+REGISTRY = AgentRegistry(((GENERAL_PROFILE, GeneralAgent), (KNOWLEDGE_PROFILE, KnowledgeAgent), (INSPECTION_PROFILE, InspectionAgent),
                           (PERCEPTION_PROFILE, PerceptionAgent)))
 
 

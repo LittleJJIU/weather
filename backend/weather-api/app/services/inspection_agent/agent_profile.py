@@ -66,6 +66,14 @@ class OutputContract:
                                 and not item.get('cached') and item.get('result', {}).get('success') is True
                                 for item in executions):
             raise ContractViolation('agent_live_evidence_missing')
+        if name == 'general_agent':
+            if result.sources or any(item.get('handler_executed') or item.get('cached') for item in executions):
+                raise ContractViolation('general_execution_not_allowed')
+            from .answer_evidence import EvidenceLedger, InconsistentAnswer
+            try:
+                EvidenceLedger().render_prose(result.content, speaker=name)
+            except InconsistentAnswer as error:
+                raise ContractViolation('general_unverified_claim') from error
         if name == 'knowledge_agent':
             state = result.evidence.get('knowledge_execution', {}).get('state', 'NOT_SEARCHED')
             if state not in self.knowledge_states: raise ContractViolation('knowledge_state_invalid')

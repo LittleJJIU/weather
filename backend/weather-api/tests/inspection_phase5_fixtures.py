@@ -83,7 +83,7 @@ class FlowFixture(unittest.TestCase):
         def complete(messages, _request, **kwargs):
             advertised = {tool['function']['name'] for tool in kwargs.get('tools') or []}
             name = ('inspection_agent' if ALARM_TOOL.name in advertised else 'perception_agent'
-                    if SEGMENT_TOOL.name in advertised else 'knowledge_agent')
+                    if SEGMENT_TOOL.name in advertised else 'knowledge_agent' if advertised else 'general_agent')
             model_calls.append(name)
             if fault == 'timeout': time.sleep(0.04)
             if fault == 'knowledge_model_failed' and name == 'knowledge_agent': raise RuntimeError('private-model-error')

@@ -13,11 +13,11 @@ from app.services.inspection_agent import execution, orchestrator
 from app.services.inspection_agent.agent_schemas import AgentResult
 from app.services.inspection_agent.business_agents import InspectionAgent, KnowledgeAgent
 from app.services.inspection_agent.intent_recognizer import IntentRecognizer
-from app.services.inspection_agent.prompts import INSPECTION_SYSTEM_PROMPT
+from app.services.inspection_agent.prompts import GENERAL_SYSTEM_PROMPT, INSPECTION_SYSTEM_PROMPT
 from app.services.inspection_agent.request_control import (
     OrchestrationLimits, RequestControl, request_scope, reserve_model_call, bounded_timeout,
 )
-from app.services.inspection_agent.routing import KNOWLEDGE, INSPECTION
+from app.services.inspection_agent.routing import GENERAL, KNOWLEDGE, INSPECTION
 from app.services.inspection_agent.scheduling import OrchestrationScheduler
 from app.services.inspection_agent.tool_registry import ALARM_TOOL, KNOWLEDGE_TOOL
 from app.services.inspection_agent.tools.knowledge import KnowledgeToolError
@@ -27,7 +27,7 @@ from test_inspection_routing import intent, context_for
 
 COMPOUND = '最近三天危险告警有多少，同时解释裂缝分割原理'
 ALARM_ANSWER = '最近三天有4条危险裂缝告警。'
-GENERAL = '项目 SOP 未能核实。一般可安排专业人员复核。'
+GENERAL_ADVICE = '项目 SOP 未能核实。一般可安排专业人员复核。'
 
 
 def alarm_result(args):
@@ -64,7 +64,8 @@ class MultiAgentTest(unittest.TestCase):
         self.requests = []
 
         def complete(messages, request_id, **kwargs):
-            name = INSPECTION if kwargs['system_prompt'] == INSPECTION_SYSTEM_PROMPT else KNOWLEDGE
+            name = (INSPECTION if kwargs['system_prompt'] == INSPECTION_SYSTEM_PROMPT else
+                    GENERAL if kwargs['system_prompt'] == GENERAL_SYSTEM_PROMPT else KNOWLEDGE)
             with lock:
                 self.requests.append((name, copy.deepcopy(list(messages))))
                 reply = queues[name].popleft()
@@ -92,11 +93,11 @@ class MultiAgentTest(unittest.TestCase):
     def knowledge_call(ident='k1'):
         return call('{"query":"巡检SOP"}', KNOWLEDGE_TOOL.name, ident)
 
-    def test_single_agent_runs_only_knowledge(self):
-        result = self.run_chain('你好', {KNOWLEDGE: [final('你好')]}, intent('general_chat'))
+    def test_single_chat_runs_only_general(self):
+        result = self.run_chain('你好', {GENERAL: [final('你好')]}, intent('general_chat'))
         self.assertEqual(result.status, 'success')
         self.assertEqual(result.content, '你好')
-        self.assertEqual([name for name, _ in self.requests], [KNOWLEDGE])
+        self.assertEqual([name for name, _ in self.requests], [GENERAL])
         self.alarm.assert_not_called()
         self.assertEqual(result.trace[-1]['model_calls'], 2)
 
@@ -158,7 +159,7 @@ class MultiAgentTest(unittest.TestCase):
                 captured.extend(tasks)
 
         result = self.run_chain(question, {
-            INSPECTION: [call(), final(ALARM_ANSWER)], KNOWLEDGE: [final(GENERAL)]}, model_hook=hook)
+            INSPECTION: [call(), final(ALARM_ANSWER)], KNOWLEDGE: [final(GENERAL_ADVICE)]}, model_hook=hook)
         self.assertEqual(result.status, 'degraded')
         self.assertIn('项目处置要求尚未核实', result.content)
         self.assertEqual(result.routing.mode, 'sequential')
@@ -264,7 +265,7 @@ class MultiAgentTest(unittest.TestCase):
 
     def test_total_model_budget_includes_intent_and_both_agents(self):
         result = self.run_chain(COMPOUND, {
-            INSPECTION: [call(), final(ALARM_ANSWER)], KNOWLEDGE: [self.knowledge_call(), final(GENERAL)]},
+            INSPECTION: [call(), final(ALARM_ANSWER)], KNOWLEDGE: [self.knowledge_call(), final(GENERAL_ADVICE)]},
             limits=OrchestrationLimits(max_model_calls=3, max_concurrency=1))
         self.assertEqual(result.trace[-1]['model_calls'], 3)
         self.assertEqual(len(self.requests), 2)
@@ -298,11 +299,11 @@ class MultiAgentTest(unittest.TestCase):
         finally:
             release.set()
         # Drain the bounded scheduler with a following request, rather than a sleep.
-        self.run_chain('你好', {KNOWLEDGE: [final('你好')]}, intent('general_chat'))
+        self.run_chain('你好', {GENERAL: [final('你好')]}, intent('general_chat'))
         self.alarm.assert_not_called()
 
     def test_no_agent_success_yields_failed_not_degraded(self):
-        result = self.run_chain('你好', {KNOWLEDGE: [RuntimeError('secret')]}, intent('general_chat'))
+        result = self.run_chain('你好', {GENERAL: [RuntimeError('secret')]}, intent('general_chat'))
         self.assertEqual(result.status, 'failed')
         self.assertEqual(result.error_code, 'agent_execution_error')
 
@@ -313,7 +314,7 @@ class MultiAgentTest(unittest.TestCase):
                 release.wait(timeout=2)
         try:
             result = self.run_chain(COMPOUND, {INSPECTION: [call(), final(ALARM_ANSWER)],
-                KNOWLEDGE: [final(GENERAL)]}, limits=OrchestrationLimits(timeout_seconds=0.15), model_hook=block)
+                KNOWLEDGE: [final(GENERAL_ADVICE)]}, limits=OrchestrationLimits(timeout_seconds=0.15), model_hook=block)
             self.assertEqual(result.status, 'degraded')
             self.assertIn('4条危险裂缝告警', result.content)
             self.assertEqual(result.agent_results[-1].error_code, 'orchestration_timeout')
@@ -362,10 +363,11 @@ class RoutingPersistenceTest(unittest.TestCase):
         recognizer = MagicMock()
         recognizer.recognize.return_value = recognized or intent('general_chat')
         coordinator = orchestrator.AgentOrchestrator(recognizer=recognizer)
-        scripts = {name: deque(replies) for name, replies in (queues or {KNOWLEDGE: [final('最终回复')]}).items()}
+        scripts = {name: deque(replies) for name, replies in (queues or {GENERAL: [final('最终回复')]}).items()}
 
         def complete(messages, request_id, **kwargs):
-            name = INSPECTION if kwargs['system_prompt'] == INSPECTION_SYSTEM_PROMPT else KNOWLEDGE
+            name = (INSPECTION if kwargs['system_prompt'] == INSPECTION_SYSTEM_PROMPT else
+                    GENERAL if kwargs['system_prompt'] == GENERAL_SYSTEM_PROMPT else KNOWLEDGE)
             return scripts[name].popleft(), 'fixture-qwen'
 
         alarm = MagicMock(side_effect=lambda _context, args: alarm_result(args))
@@ -403,7 +405,7 @@ class RoutingPersistenceTest(unittest.TestCase):
         from app.models.inspection import InspectionMessage
         response, replay, loader, _, alarm = self.run_api(question=COMPOUND,
             recognized=intent('alarm_query', ['knowledge_query']), queues={
-                INSPECTION: [call(), final(ALARM_ANSWER)], KNOWLEDGE: [final(GENERAL)]})
+                INSPECTION: [call(), final(ALARM_ANSWER)], KNOWLEDGE: [final(GENERAL_ADVICE)]})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json(), replay.json())
         loader.assert_called_once()

@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 from app.services.inspection_agent.agent_profile import (AgentProfile, AgentRegistry, ContractViolation,
     InputContract, OutputContract)
 from app.services.inspection_agent.agent_schemas import AgentResult, AgentTask
-from app.services.inspection_agent.business_agents import get_agent_registry, KnowledgeAgent, InspectionAgent, PerceptionAgent
+from app.services.inspection_agent.business_agents import get_agent_registry, GeneralAgent, KnowledgeAgent, InspectionAgent, PerceptionAgent
 from app.services.inspection_agent.collaboration_resolver import CollaborationResolver
 from app.services.inspection_agent import execution, orchestrator
 from app.services.inspection_agent.request_control import RequestControl, OrchestrationLimits, request_scope
@@ -24,8 +24,8 @@ from test_inspection_agent_rag_tool import PassBudget
 class ProfileContractTest(unittest.TestCase):
     def test_all_profiles_are_complete_immutable_and_enforce_actual_scope(self):
         registry = get_agent_registry()
-        self.assertEqual(set(registry.profiles), {'knowledge_agent', 'inspection_agent', 'perception_agent'})
-        for agent in (KnowledgeAgent(), InspectionAgent(), PerceptionAgent()):
+        self.assertEqual(set(registry.profiles), {'general_agent', 'knowledge_agent', 'inspection_agent', 'perception_agent'})
+        for agent in (GeneralAgent(), KnowledgeAgent(), InspectionAgent(), PerceptionAgent()):
             profile = agent.profile
             self.assertTrue(profile.role and profile.mission and profile.workflow and profile.handoff_conditions)
             self.assertIs(agent.policy.profile, profile)

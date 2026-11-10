@@ -6,6 +6,10 @@ units and current results; normative project claims need actual quoted support.
 import re
 from dataclasses import dataclass, field
 from .alarm_contract import TYPE_NAMES
+from .numeric_facts import SegmentationFacts, InvalidMeasurement, QUALIFIER
+
+
+PAGE_COUNT_PREFIX = r'(?:返回|(?:当前页|本页).{0,6}显示|[仅只]显示)(?:了)?\s*$'
 
 
 class InconsistentAnswer(ValueError):
@@ -56,6 +60,10 @@ class EvidenceLedger:
                        for item in data.agent_results if item.agent_name == 'knowledge_agent'), 'NOT_SEARCHED'),
                    any(item.agent_name in {'inspection_agent', 'perception_agent'} for item in data.agent_results))
 
+    @property
+    def verified_derived_facts(self):
+        return SegmentationFacts(self.facts.get('segmentation_result', {}).get('metrics')).derived
+
     def values(self):
         values = {}
         alarm = self.facts.get('alarm_result')
@@ -65,11 +73,14 @@ class EvidenceLedger:
         segment = self.facts.get('segmentation_result')
         if segment:
             metrics = segment['metrics']
-            if metrics['detected']:
-                for field_name, key in [('min_width', 'min_width_px'), ('max_width', 'max_width_px'), ('avg_width', 'avg_width_px')]:
-                    values['segmentation_result.' + field_name] = format(metrics[key], '.2f') + ' px'
-            values['segmentation_result.category'] = metrics['type']
-            values['segmentation_result.pixels'] = str(metrics['crack_pixels'])
+            typed = SegmentationFacts(metrics)
+            for field_name, label in [('min_width', '最小'), ('max_width', '最大'), ('avg_width', '平均')]:
+                if label in typed.widths: values['segmentation_result.' + field_name] = typed.widths[label].display
+            values.update({'segmentation_result.' + key: value for key, value in SegmentationFacts(metrics).slots().items()})
+            if metrics.get('type') in {'普通裂缝', '危险裂缝', '无裂缝'}:
+                values['segmentation_result.category'] = metrics['type']
+            if type(metrics.get('crack_pixels')) is int and metrics['crack_pixels'] >= 0:
+                values['segmentation_result.pixels'] = str(metrics['crack_pixels'])
         return values
 
     def validate_references(self, fact_refs, source_refs):
@@ -92,32 +103,42 @@ class EvidenceLedger:
             # A valid reference under a false label is still a false claim.
             prefix = match.string[max(0, match.start() - 20):match.start()]
             for label, expected in [('最小宽度', 'min_width'), ('最大宽度', 'max_width'), ('平均宽度', 'avg_width'),
-                                    ('裂缝像素数量', 'pixels'), ('裂缝类型', 'category')]:
-                if re.search(re.escape(label) + r'\s*(?:为|是|[:：])?\s*$', prefix) and key != 'segmentation_result.' + expected:
+                                    ('裂缝像素数量', 'pixels'), ('裂缝类型', 'category'), ('宽度范围', 'width_range_px')]:
+                if re.search(re.escape(label) + QUALIFIER + '$', prefix) and key != 'segmentation_result.' + expected:
                     raise InconsistentAnswer('mislabelled fact reference')
+            try:
+                SegmentationFacts(self.facts.get('segmentation_result', {}).get('metrics')).verify_reference(prefix, values[key])
+            except InvalidMeasurement as error:
+                raise InconsistentAnswer(str(error)) from error
+            if re.search(PAGE_COUNT_PREFIX, prefix) and key != 'alarm_result.returned_count':
+                raise InconsistentAnswer('mislabelled page count reference')
+            if re.search(r'告警总数' + QUALIFIER + '$', prefix) and key != 'alarm_result.total':
+                raise InconsistentAnswer('mislabelled alarm total reference')
             suffix = match.string[match.end():match.end() + 5]
-            if re.match(r'\s*(?:条|毫米|mm|米|厘米|处)', suffix, re.I):
+            if re.match(r'\s*(?:毫米|mm|米|厘米|处)', suffix, re.I) or (key.startswith('segmentation_result.') and re.match(r'\s*条', suffix)):
                 raise InconsistentAnswer('wrong referenced unit')
-            return protect(values[key])
-        text = re.sub(r'\{\{([^{}]+)\}\}', reference, text)
+            try:
+                return protect(SegmentationFacts.bind_reference_unit(key, values[key], match.group(2)))
+            except InvalidMeasurement as error:
+                raise InconsistentAnswer(str(error)) from error
+        try:
+            text = SegmentationFacts(self.facts.get('segmentation_result', {}).get('metrics')).ground_ranges(text, protect, values)
+        except InvalidMeasurement as error:
+            raise InconsistentAnswer(str(error)) from error
+        text = re.sub(r'\{\{([^{}]+)\}\}(?:\s*(px|像素|mm|毫米|cm|厘米|%|％|条|个像素|个))?', reference, text, flags=re.I)
         if '{{' in text or '}}' in text: raise InconsistentAnswer('malformed reference')
         segment = self.facts.get('segmentation_result', {}).get('metrics')
-        # Known label + value + unit: a true literal is rebuilt by the server.
-        for label, key in [('最小宽度', 'min_width_px'), ('最大宽度', 'max_width_px'), ('平均宽度', 'avg_width_px')]:
-            def measurement(match, key=key):
-                if not segment or not segment['detected'] or match.group(2).lower() not in {'px', '像素'}:
-                    raise InconsistentAnswer('unsupported measurement')
-                if float(match.group(1)) not in {segment[key], float(format(segment[key], '.2f'))}:
-                    raise InconsistentAnswer('wrong measurement')
-                return label + '为' + protect(format(segment[key], '.2f') + ' px')
-            text = re.sub(re.escape(label) + r'\s*(?:为|是|[:：])?\s*(\d+(?:\.\d+)?)\s*(px|像素|mm|毫米|厘米)', measurement, text, flags=re.I)
+        try:
+            text = SegmentationFacts(segment).ground(text, protect)
+        except InvalidMeasurement as error:
+            raise InconsistentAnswer(str(error)) from error
         num = r'[\d零〇一二两三四五六七八九十百千]+'
         # A quantity from a source quote is rendered separately, never silently
         # treated as a measurement of the current image or query.
         def alarm_count(match):
             alarm = self.facts.get('alarm_result')
             prefix = match.string[max(0, match.start() - 16):match.start()]
-            expected = alarm.get('returned_count') if alarm and re.search(r'(?:返回|当前页.{0,6}显示|[仅只]显示)(?:了)?\s*$', prefix) else alarm.get('total') if alarm else None
+            expected = alarm.get('returned_count') if alarm and re.search(PAGE_COUNT_PREFIX, prefix) else alarm.get('total') if alarm else None
             if not alarm or _number(match.group(1)) != expected: raise InconsistentAnswer('wrong alarm total')
             kind = TYPE_NAMES.get(alarm.get('type'))
             if kind and (('危险' in match.group(2) and '危险' not in kind) or ('普通' in match.group(2) and '普通' not in kind)):
@@ -133,15 +154,17 @@ class EvidenceLedger:
             return match.group(1) + protect(str(alarm['returned_count'])) + '条明细'
         text = re.sub(r'((?:返回|显示)(?:了)?\s*)(' + num + r')\s*条(?:明细|记录)', page_count, text)
         def pixel_count(match):
-            if not segment or _number(match.group(1)) != segment['crack_pixels']:
+            if not segment or _number(match.group(1)) != segment.get('crack_pixels'):
                 raise InconsistentAnswer('wrong pixel count')
-            return '裂缝像素数量为' + protect(str(segment['crack_pixels']))
+            return '裂缝像素数量为' + protect(str(segment.get('crack_pixels')))
         text = re.sub(r'(?:裂缝像素数量|裂缝像素数)\s*(?:为|是|[:：])?\s*(' + num + r')(?:\s*(?:个)?像素)?', pixel_count, text)
         alarm = self.facts.get('alarm_result')
-        for ident in re.findall(r'\bID\s*[:=：]\s*(\d+)', text, re.I):
+        for ident in re.findall(r'(?<![A-Za-z0-9_])ID\s*[:=：]\s*(\d+)', text, re.I):
             if not alarm or str(ident) not in {str(item['id']) for item in alarm['records']}:
                 raise InconsistentAnswer('unknown alarm record')
+        validate_dates = self.requires_business_evidence or bool(re.search(r'告警|报警', text))
         for date in re.findall(r'\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}:\d{2})?', text):
+            if not validate_dates: continue  # Ordinary conversation dates are not realtime query facts.
             alarm = self.facts.get('alarm_result')
             if not alarm or date not in {alarm['start_time'], alarm['end_time'], alarm['start_time'][:10], alarm['end_time'][:10]}:
                 raise InconsistentAnswer('wrong query time')
@@ -153,7 +176,7 @@ class EvidenceLedger:
                 day = datetime.fromisoformat(alarm[key])
                 allowed_dates.update({f'{day.year}年{day.month}月{day.day}日', f'{day.month}月{day.day}日'})
         for date in re.findall(r'(?:\d{4}年)?\d{1,2}月\d{1,2}日', text):
-            if date not in allowed_dates: raise InconsistentAnswer('wrong localized query date')
+            if validate_dates and date not in allowed_dates: raise InconsistentAnswer('wrong localized query date')
             text = text.replace(date, protect(date))
         for sentence in re.split(r'[。！？；;，,\n]|但是|然而|不过|但', text):
             if not sentence.strip(): continue
@@ -162,10 +185,14 @@ class EvidenceLedger:
                 if not alarm or alarm['total'] != 0: raise InconsistentAnswer('unsupported empty alarm claim')
             if re.search(r'(?:未找到|未检索到|没有找到).{0,12}(?:SOP|项目资料|知识库)', sentence, re.I) and self.retrieval_state in {'NOT_SEARCHED', 'FAILED'}:
                 raise InconsistentAnswer('retrieval failure or absence misreported as empty')
+            if self.requires_business_evidence and re.search(r'(?:工程(?:危险|风险|安全)?等级|结构安全等级)\s*(?:为|是|达到|[:：])\s*(?:[\d一二三四五六七八九十IVXABCⅠⅡⅢⅣ]+|高|中|低|严重|安全)', sentence, re.I):
+                raise InconsistentAnswer('unverified engineering grade')
             if re.search(r'无需处理|未达到.{0,8}(?:处理|危险|安全).{0,3}标准', sentence):
                 raise InconsistentAnswer('unsupported engineering threshold')
-            if speaker == 'knowledge_agent' and not negative and re.search(
+            if speaker in {'knowledge_agent', 'general_agent'} and not negative and re.search(
                     r'(?:我|我们|本Agent)(?:已|已经|刚刚|重新)(?:完成|执行)?(?:查询|检测|分割).{0,10}(?:告警|图片|图像|裂缝)', sentence, re.I):
+                raise InconsistentAnswer('wrong executing agent')
+            if speaker == 'general_agent' and not negative and re.search(r'(?:已|已经)(?:调用|完成).{0,12}(?:SegMAN|分割)', sentence, re.I):
                 raise InconsistentAnswer('wrong executing agent')
             if not negative and re.search(r'(?:已|已经)(?:自动)?(?:保存告警|写入告警|控制机器狗|下发巡检)', sentence):
                 raise InconsistentAnswer('unexecuted write')
@@ -182,8 +209,9 @@ class EvidenceLedger:
                 raise InconsistentAnswer('unsupported visual or structural observation')
             if not negative and re.search(r'(?:(?:本次|当前|该图|检测结果).{0,15}|(?:裂缝类型|裂缝类别|裂缝分类|分类结果|分级结果)\s*(?:为|是|[:：])\s*)(?:普通裂缝|危险裂缝|无裂缝)', sentence):
                 types = re.findall(r'普通裂缝|危险裂缝|无裂缝', sentence)
-                if not segment or any(value != segment['type'] for value in types): raise InconsistentAnswer('wrong category')
-            if re.search(r'(?:SOP|项目(?:规范|规定|要求)|规程).*(?:规定|要求|必须|正式|生效|批准)|(?:根据|依据|按照|结合).{0,10}(?:SOP|项目(?:规范|规定|要求))', sentence, re.I) and not re.search(r'不能(?:根据|依据)|(?:SOP|项目规范).{0,8}(?:尚未核实|未能核实|无法确认|未批准|未正式批准)', sentence):
+                if not segment or any(value != segment.get('type') for value in types): raise InconsistentAnswer('wrong category')
+            directive = self.requires_business_evidence and re.search(r'(?:必须|应当|应立即|需立即|需要立即).{0,4}(?:维修|修复|加固|封桥|停用)|(?:因此|所以|据此).{0,5}(?:应|需|需要).{0,4}(?:维修|修复|加固|封桥|停用)', sentence)
+            if (directive or re.search(r'(?:SOP|项目(?:规范|规定|要求)|规程).*(?:规定|要求|必须|正式|生效|批准)|(?:根据|依据|按照|结合).{0,10}(?:SOP|项目(?:规范|规定|要求))', sentence, re.I)) and not re.search(r'不能(?:根据|依据)|(?:SOP|项目规范).{0,8}(?:尚未核实|未能核实|无法确认|未批准|未正式批准)', sentence):
                 # Exact support for the substantive requirement, not just a valid ID.
                 tail = re.split(r'规定|要求|必须|[，,：:]', sentence)[-1].strip().strip('“”\"')
                 compact = lambda value: re.sub(r'[\s，,。；;：:]', '', value)

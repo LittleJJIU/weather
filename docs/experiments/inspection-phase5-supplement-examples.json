@@ -1,0 +1,70 @@
+{
+  "scope": "Two separate synthetic fixtures with contract-validated Agent results; actual EvidenceLedger and ResponseComposer fallback. The sole Composer attempt raises a Mock timeout; NOT live Qwen or GPU inference.",
+  "numeric_input_metrics": {
+    "detected": true,
+    "type": "普通裂缝",
+    "min_width_px": 2.0,
+    "max_width_px": 4.0,
+    "avg_width_px": 3.0,
+    "crack_pixels": 10,
+    "width_unit": "px",
+    "image_width": 16,
+    "image_height": 12
+  },
+  "derived_facts": {
+    "width_range_px": {
+      "min": 2.0,
+      "max": 4.0,
+      "unit": "px",
+      "precision": 2
+    },
+    "width_difference_px": {
+      "value": 2.0,
+      "unit": "px",
+      "precision": 2
+    },
+    "max_avg_difference_px": {
+      "value": 1.0,
+      "unit": "px",
+      "precision": 2
+    },
+    "crack_pixel_ratio": {
+      "value": 5.208333333333334,
+      "unit": "%",
+      "precision": 2
+    }
+  },
+  "numbers": [
+    {
+      "input": "裂缝宽度介于 2.00～4.00 px，平均为 3.00 px。",
+      "rendered": "宽度范围为2.00 px～4.00 px，平均宽度为3.00 px。"
+    },
+    {
+      "input": "最大宽度比平均宽度高 1.00 px。",
+      "rendered": "最大宽度比平均宽度高1.00 px。"
+    },
+    {
+      "input": "裂缝像素占图像总像素的约 5.21%。",
+      "rendered": "裂缝像素占图像总像素的5.21%。"
+    }
+  ],
+  "fallback_input_metrics": {
+    "detected": true,
+    "type": "普通裂缝",
+    "min_width_px": 2.125,
+    "max_width_px": 4.875,
+    "avg_width_px": 3.333,
+    "crack_pixels": 123,
+    "width_unit": "px",
+    "image_width": 100,
+    "image_height": 100
+  },
+  "fallback": {
+    "status": "success",
+    "mode": "fallback",
+    "model_attempts": 1,
+    "fallback_model_calls": 0,
+    "composer_attempts": 1,
+    "content": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.12 px\n最大宽度：4.88 px\n平均宽度：3.33 px\n裂缝像素数量：123\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度比平均宽度高 1.54 px，这表明标记区域的宽度存在变化，可优先核对较宽部分的分割边界。\n\n标记区域包含 123 个裂缝像素，占输入图像像素的 1.23%，反映的是本次图像中被标记的区域规模，建议结合叠加图复查边界是否贴合，以排除局部误分割对宽度统计的影响。\n\n先对照原图与叠加图检查较宽区域，再核查标记边界；\n\n如画面模糊，可补拍同尺度清晰图像后复测。\n\n对照原图核对分割边界。\n\n保留同尺度复测记录。\n\n**未完成部分及必要限制**\n\n- 宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。"
+  }
+}

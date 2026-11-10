@@ -1,5 +1,7 @@
 # Inspection Multi-Agent 阶段五验收
 
+> 2026-11-10 新增的四 Agent、确定性回退和数值验证，以文末“阶段五补充实验”为准；前文保留上轮历史验收记录。
+
 ## 实施基点与启用
 
 分支：`feat/inspection-agent-intent`，本轮补充优化的实施基点 `bc1d3d888e765b5165129a8fa0d67d329ad651dc`。通过已连接 GitHub Compare API 核对远端同分支为 identical，ahead/behind 为零。
@@ -225,3 +227,88 @@ PYTHONPATH=.:tests python tests/verify_inspection_flow.py --output /tmp/phase5-c
 4. 服务端启动配置用 `registry.with_agent(profile, factory)` 生成新注册表，再注入 Orchestrator。当前注册表不允许原地修改，能力重复注册会拒绝。例如 ReportAgent 可声明 prerequisites=('alarm_query',)，由 Orchestrator 先执行 Inspection，再交接审计后的结构化结果。
 5. 新增结果归一化/校验和固定事实渲染，以及权限、依赖失败、时限、工具白名单、隔离和固定评估用例。需要多轮继承新业务时再显式扩展既有 task_context 的受信任状态类型，而不是把任意历史助手文字当成状态。
 6. 确认契约/工具齐备后注册；当前没有虚称 Device/Patrol/Report 已实现，也不会让 unknown 自动进入这些未来能力。
+
+
+## 2026-11-10 阶段五补充实验
+
+实施基点为 `8a9ae05`，分支 `feat/inspection-agent-intent`。本次接收的需求文件在“系统兼容性要求”标题后结束；按已提供的三项要求实施，沿用既有鉴权、服务端记忆、幂等、实时证据、ToolRuntime、TTL/熔断、7 次总模型调用、2 并发和 60 秒请求限额。
+
+### GeneralAgent 与路由
+
+参考 EchoMind 的轻量角色定义，在 `_BusinessAgent` 上新增 GeneralAgent，共用 `execute_agent()`。完整冻结 Profile、角色 Prompt 和注册表见 [当前 Profiles](experiments/inspection-agent-profiles.json)。
+
+| Agent | 注册意图 | 工具 |
+|---|---|---|
+| GeneralAgent | general_chat | 空元组 `()` |
+| KnowledgeAgent | knowledge_query、document_analysis | search_inspection_knowledge |
+| InspectionAgent | alarm_query | get_recent_alarms |
+| PerceptionAgent | perception_query | segment_crack_image |
+
+未新增意图类别或第二次分类。Resolver 按现有注册表解析能力；闲聊不自动加入 Knowledge 或 Composer，UNKNOWN 仍澄清，真实告警守卫仍能纠正误分类。General 不是失败接管者或备用整合模型。
+
+General 的能力介绍不会只因提到 SOP 就被当作一次项目 SOP 查询；普通聊天中的日期也不作为实时告警日期检查。General 的空工具范围在原执行循环内强制生效；伪造业务执行或来源不能通过其输出契约。其成功轮次也记录为现有可信任务状态中的 general_chat / 空工具列表，不会成为图片任务的继承依据。没有新增记忆系统。
+
+### 无额外模型调用的确定性回退
+
+多 Agent 的 `deterministic_compose()` 按三部分输出：
+
+1. 已验证业务事实：代码渲染告警范围/总数/记录、分割结论/指标/模型和真实 Chunk 来源/版本/批准状态。
+2. 分析与建议：Perception 使用原报告已验证的解读，其余文字仍经过 EvidenceLedger；统一空格和段落，去除输入 Markdown 标题与列表编号，完全相同的句段只保留一次。
+3. 未完成部分及必要限制：业务失败、未接入能力、缺失 SOP、事实被剔除、补充内容超长及单次像素限制说明。
+
+只有完整匹配的、已验证的字段陈述会作为重复指标删去；比较、分析、建议不因“相似”而删除。语义相近但不同的建议可以保留。图像结果 ID 与附件关联仍来自原 AgentResult.evidence，不经过文本去重；sources 与 agent_results 保留。权威事实、来源和失败说明不受分析文字限长影响。
+
+普通分析总计最多 2400 字符，每 Agent 最多 1400 字符；仅保留完整句段，超出时明确提示省略。单 Agent 保持原返回结构。Composer 失败只标记 `composer_mode=fallback` 与原因：若业务结果有效成功，仍可返回 success；部分业务失败为 degraded，全部失败为 failed。原实时告警/分割错误码保持可辨识。General 不参与任何 fallback 重试。
+
+[Mock 超时回退及数值示例](experiments/inspection-phase5-supplement-examples.json) 实际执行 EvidenceLedger 和回退函数：一次 Composer 尝试模拟超时，fallback 增加模型调用为 0，业务状态仍为 success。
+
+### 类型化数值解析与派生事实
+
+新增 `numeric_facts.py`，用同一套 NUMBER/UNIT/字段/二元运算语法处理数值，不按每条示例增加独立规则。字段语义、端点、操作符及单位同时匹配，裸区间只在完整独立表达时接受；混入长度、告警数量或平均值范围不能借用最小/最大值通行。
+
+| 表达 | 以 min=2、max=4、avg=3、pixels=10、图像16×12为例 |
+|---|---|
+| 2.00～4.00 px / 2.00-4.00 px / 2.00 至4.00像素 / 2.00到4.00 px / 宽度范围为2.00–4.00 px | 通过，代码重建真实范围 |
+| 裂缝宽度介于2.00和4.00像素之间，平均为3.00 px | 通过 |
+| 平均宽度约为3.00 px | 通过；“约”不扩大容差 |
+| 最大宽度比平均宽度高1.00 px | 通过，Python 计算4−3 |
+| 裂缝像素占图像总像素的约5.21% | 通过，Python 计算10/(16×12)×100 |
+| 1.00～4.00 px / 2.00～5.00 px / 4.00～2.00 px / 2.00～4.00 mm | 拒绝 |
+| 最大宽度比平均宽度高2.00 px | 拒绝 |
+| 真实3.00 px，因此必须立即维修 | 没有有效工程/SOP依据时拒绝 |
+
+`verified_derived_facts` 及对应可插入字段由服务端产生：width_range_px、width_difference_px（最大−最小）、max_avg_difference_px（最大−平均）、crack_pixel_ratio。最后一项明确使用 **百分数单位 %**，不是0～1小数。缺少有效尺寸、像素计数或分割事实时不登记对应派生量。
+
+精度沿用现有报告的 Python 有限浮点 `:.2f` 格式。合法字面值必须等于真实原值或其两位小数展示值；例如 avg=3.333 时允许3.333/3.33，拒绝用“约3.3”扩大范围。输出重新使用服务端展示值。占位符与字面值采用相同的字段、区间端点、比较方向及单位义务，不能互换最小/最大/平均引用，或把像素数量引用成px宽度。未被类型化语法解释的业务数量仍走原全局拦截；引用 ID 或合法数字不等于工程结论、维修阈值、批准状态、执行状态已获证实。
+
+### 测试与实验结果
+
+- Inspection 全量回归 **498 项通过**（218.606秒）。
+- 最后回退、数值引用/工程结论、路由相关 **94 项通过**（19.919秒）。
+- Traffic 后端 **45 项通过**（3.068秒）。
+- 新增17项测试方法，使用子用例覆盖合法/错误范围、单值、近似、差值、百分比、缺失原始数据、错误字段引用、维修阈值及权限隔离；单 Agent 和多轮任务回归保留。
+
+测试中的 Redis/RAG 故障降级日志与客户端资源警告为既有测试现象，无失败断言。
+
+真实现有 Qwen3-8B 的五条普通交流均通过：[完整回复与耗时](experiments/inspection-phase5-supplement-live-qwen.json)。每条只运行 GeneralAgent，模型尝试为2（一次意图识别、一次通用回复），工具0，Composer为single；使用隔离 SQL/文件，没有生产业务操作。
+
+> 用户：今天有点累
+>
+> 通用对话回复：听起来你今天过得挺辛苦的，希望你能好好休息一下，调整好状态。如果需要聊聊或者有什么我可以帮忙的，随时告诉我哦！
+
+79条固定集 [本轮结果](experiments/inspection-phase5-supplement-routing.json)：行为符合预期79/79，完整路由77/79；原有075/076漏报辅助意图的缺口保留。闲聊测试向量只更新能力所有者，不增加关键词补路由。
+
+本轮未重新验证真实 SegMAN/GPU，也未重跑专业 SOP 的真实 Qwen 复合验收；上轮这些质量缺口不能因此被声称已解决。新数值语法是有限的，未覆盖的关键事实继续安全回退；去重只保证完全相同的已规范化句段，语义近似的建议仍可能重复。
+
+### 复现与修改范围
+
+```bash
+cd backend/weather-api
+INSPECTION_MULTI_AGENT_ENABLED=false PYTHONPATH=.:tests python -m unittest discover -s tests -p 'test_inspection*.py'
+PYTHONPATH=.:tests python -m unittest discover -s tests -p 'test_agent*.py'
+PYTHONPATH=.:tests python scripts/evaluation/verify_inspection_supplement.py --output /tmp/inspection-supplement-qwen.json
+```
+
+主要源码：business_agents.py、prompts.py、agent_profile.py、routing.py（General注册与空工具契约）；task_context.py（可信 General 任务状态）；numeric_facts.py、answer_evidence.py（数值/派生与事实校验）；response_composer.py（确定性整理和派生事实输入）。现有领域执行循环、领域自主回答机制、IntentRecognizer、Resolver 算法、ToolRuntime 以及前端保持原实现。
+
+新增测试 test_inspection_supplement.py；更新阶段五、路由、业务协作、分割和固定集测试中对闲聊归属和回退排版的旧假设。第一轮全量的两处失败分别是“闲聊仍预期Knowledge”和“格式整理后仍要求原句连续无换行”；修正断言后重新回归，保留实际指标和详细分析的验证。

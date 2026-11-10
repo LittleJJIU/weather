@@ -8,7 +8,7 @@ from app.services.inspection_agent.intent_schemas import IntentType
 from app.services.inspection_agent.memory.manager import InspectionContext
 from app.services.inspection_agent.orchestrator import routing_enabled
 from app.services.inspection_agent.query_context import resolve_query_context
-from app.services.inspection_agent.routing import decide_routing, resolve_routing_query, KNOWLEDGE, INSPECTION
+from app.services.inspection_agent.routing import decide_routing, resolve_routing_query, GENERAL, KNOWLEDGE, INSPECTION
 from app.services.inspection_agent.request_control import OrchestrationLimits
 from test_inspection_agent_tools import NOW
 
@@ -35,7 +35,7 @@ class RoutingTest(unittest.TestCase):
     def test_single_general_and_knowledge_requests_only_select_one_agent(self):
         for question, primary in [('你好', 'general_chat'), ('危险裂缝如何处理', 'knowledge_query')]:
             decision, _ = self.route(question, intent(primary))
-            self.assertEqual(decision.agent_names, (KNOWLEDGE,))
+            self.assertEqual(decision.agent_names, (GENERAL if primary == 'general_chat' else KNOWLEDGE,))
             self.assertEqual(decision.mode, 'single')
             self.assertFalse(decision.requires_alarm)
 

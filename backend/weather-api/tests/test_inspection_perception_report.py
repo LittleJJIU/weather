@@ -154,7 +154,7 @@ class PerceptionReportTest(unittest.TestCase):
         compound = AgentOrchestrator._compose(decision, [perception, knowledge], message='详细分析')
         self.assertIn(knowledge.content, compound.content)
         self.assertIn('平均宽度：3.33 px', compound.content)
-        self.assertIn(EXPANDED, compound.content)
+        self.assertIn(EXPANDED, compound.content.replace('\n', ''))
         failed = AgentOrchestrator._compose(decision, [replace(perception, status='failed'), knowledge])
         self.assertEqual(failed.status, 'degraded')
         self.assertIn(knowledge.content, failed.content)

@@ -8,11 +8,12 @@ import re
 
 PRIVATE_TASK_STATE = '_inspection_task_state'
 AGENT_TOOLS = {
+    'general_agent': set(),
     'perception_agent': {'segment_crack_image'},
     'inspection_agent': {'get_recent_alarms'},
     'knowledge_agent': {'search_inspection_knowledge'},
 }
-TASKS = {'perception_query', 'alarm_query', 'knowledge_query', 'document_analysis'}
+TASKS = {'general_chat', 'perception_query', 'alarm_query', 'knowledge_query', 'document_analysis'}
 STATUSES = {'success', 'degraded', 'failed', 'clarification', 'unsupported'}
 
 
@@ -48,7 +49,7 @@ def execution_state(outcome, intent, message=''):
         if name not in AGENT_TOOLS:
             continue
         task_type = {'perception_agent': 'perception_query', 'inspection_agent': 'alarm_query',
-                     'knowledge_agent': 'knowledge_query'}[name]
+                     'knowledge_agent': 'knowledge_query', 'general_agent': 'general_chat'}[name]
         if (name == 'knowledge_agent' and intent is not None and 'document_analysis' in
                 {intent.primary_intent.value, *(item.value for item in intent.secondary_intents)}):
             task_type = 'document_analysis'

@@ -16,7 +16,7 @@ from app.api.v1 import inspection_agent as api
 from app.models.inspection import InspectionPerceptionResult, InspectionAlarmWrite, InspectionMessage
 from app.services.inspection_agent import execution, orchestrator
 from app.services.inspection_agent.business_agents import PerceptionAgent
-from app.services.inspection_agent.routing import decide_routing, resolve_routing_query, PERCEPTION, INSPECTION, KNOWLEDGE
+from app.services.inspection_agent.routing import decide_routing, resolve_routing_query, GENERAL, PERCEPTION, INSPECTION, KNOWLEDGE
 from app.services.inspection_agent.segmentation_client import SegmentationClient, SegmentationError, segman_origin
 from app.services.inspection_agent.tool_registry import SEGMENT_TOOL, TOOLS, ALARM_TOOL, validate_arguments
 from app.services.inspection_agent.prompts import INSPECTION_SYSTEM_PROMPT, KNOWLEDGE_SYSTEM_PROMPT
@@ -76,7 +76,7 @@ class SegmentationContractTest(unittest.TestCase):
             self.assertEqual(decision.attachment_metadata[0]['id'], image['id'])
         # A malicious filename cannot itself create a visual task.
         decision = decide_routing(intent('general_chat'), '你好', context_for('你好').query_resolution, [image])
-        self.assertEqual(decision.agent_names, (KNOWLEDGE,))
+        self.assertEqual(decision.agent_names, (GENERAL,))
 
     def test_private_document_counts_do_not_become_live_alarm_queries(self):
         document = {'id': 'a' * 32, 'kind': 'text', 'mime': 'text/csv', 'size': 100, 'metadata': {}}

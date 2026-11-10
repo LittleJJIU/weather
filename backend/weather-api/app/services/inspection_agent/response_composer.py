@@ -3,7 +3,7 @@ import json
 import re
 from copy import deepcopy
 from dataclasses import dataclass, replace
-from .routing import INSPECTION, KNOWLEDGE, PERCEPTION
+from .routing import GENERAL, INSPECTION, KNOWLEDGE, PERCEPTION
 from .alarm_contract import TYPE_NAMES
 from .answer_evidence import EvidenceLedger, InconsistentAnswer, approved
 from .perception_report import render_report, NOTICE
@@ -34,7 +34,7 @@ def _alarm_content(inspection):
     return '\n'.join(lines)
 
 
-def deterministic_compose(decision, results, message=''):
+def _single_compose(decision, results, message=''):
     from .orchestrator import OrchestrationResult
     by_name = {item.agent_name: item for item in results}
     inspection = by_name.get(INSPECTION)
@@ -64,7 +64,7 @@ def deterministic_compose(decision, results, message=''):
             content = render_report(metrics, result.content, message)
         if result.status == 'degraded':
             degraded = True
-        if result.agent_name in {KNOWLEDGE, INSPECTION}:
+        if result.agent_name in {GENERAL, KNOWLEDGE, INSPECTION}:
             # Discussion is unrestricted; only unsupported factual assertions are
             # removed. A valid cross-agent metric is not an authorization error.
             ledger = EvidenceLedger.build(ComposerInput.from_audited(message, decision, results))
@@ -76,7 +76,7 @@ def deterministic_compose(decision, results, message=''):
                 except InconsistentAnswer:
                     # Inspection's full authoritative answer is already rebuilt
                     # from live data; dropping an unsafe extra is not tool failure.
-                    if result.agent_name == KNOWLEDGE: degraded = True
+                    if result.agent_name in {GENERAL, KNOWLEDGE}: degraded = True
             grounded = '\n'.join(kept).strip()
             content = content + ('\n' + grounded if grounded and grounded not in content else '') if result.agent_name == INSPECTION else grounded
             if not content:
@@ -101,6 +101,129 @@ def deterministic_compose(decision, results, message=''):
     return OrchestrationResult('degraded' if degraded else 'success', '\n\n'.join(sections), sources,
         '+'.join(dict.fromkeys(item.model for item in results if item.model)),
         error_code if degraded else '', decision, tuple(results), completion_diagnostics=diagnostics)
+
+
+_FAILURES = {
+    INSPECTION: '实时告警查询未完成，无法报告数量或明细，请重试。',
+    PERCEPTION: 'SegMAN 能力当前不可用，未取得可信分割结果；不能判断裂缝或报告宽度。',
+    KNOWLEDGE: '知识部分处理失败，未能核实项目资料；无法提供该部分结果。',
+    GENERAL: '通用对话未完成，请重试。',
+}
+_MISSING_SOP = '本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。'
+
+
+def _sources_content(ledger):
+    parts = []
+    for ident, source in ledger.sources.items():
+        label = '已批准' if approved(source) else '未核实为正式有效规范'
+        parts.append('来源 [' + ident + ']：' + source['title'] + ' / ' + source['section']
+            + '（' + label + '；版本 ' + source['document_version']
+            + '；知识状态 ' + source['knowledge_status'] + '；审批状态 ' + source['approval_status'] + '）。\n'
+            + '> 原文：' + source['content'][:1800].replace('\n', '\n> '))
+    return parts
+
+
+def _prose_lines(content):
+    """Flatten presentation only; no fuzzy similarity or semantic rewriting."""
+    for raw in content.splitlines():
+        raw = raw.strip()
+        if not raw or re.fullmatch(r'[-*_]{3,}', raw): continue
+        if re.match(r'^#{1,6}\s', raw): continue
+        raw = re.sub(r'^\s*(?:[-*+]\s+|\d+[.、)]\s*)', '', raw)
+        # Standalone Markdown titles are rendered by our own section structure.
+        if re.fullmatch(r'\*\*[^*]+\*\*[:：]?', raw): continue
+        raw = raw.replace('**', '')
+        if raw.endswith(('：', ':')): continue
+        for paragraph in re.split(r'(?<=[。！？；;])\s*', raw):
+            value = re.sub(r'[ \t]+', ' ', paragraph).strip()
+            if value: yield value
+
+
+def _fact_only(content, ledger):
+    """Only full, already-validated field statements are redundant facts.
+
+    Never remove a comparison, explanation or recommendation for looking similar.
+    """
+    scalar = r'(?:最小宽度|最大宽度|平均宽度)(?:为|是|[:：])?\s*\d+(?:\.\d+)?\s*px'
+    count = r'裂缝像素数量(?:为|是|[:：])?\s*\d+'
+    category = r'(?:裂缝类型|系统像素宽度分级)(?:为|是|[:：])?\s*(?:普通裂缝|危险裂缝|无裂缝)'
+    alarm = r'(?:共查询到|查询到|共有|共)?\s*\d+\s*条\s*(?:(?:危险|普通)?裂缝|危险|普通)?告警'
+    field = '(?:' + '|'.join((scalar, count, category, alarm)) + ')'
+    record_id = re.fullmatch(r'(?:告警\s*)?ID\s*[:=：]\s*(\d+)[。]?', content, re.I)
+    if record_id and any(str(row['id']) == record_id.group(1) for row in ledger.facts.get('alarm_result', {}).get('records', ())): return True
+    if 'segmentation_result' in ledger.facts and re.fullmatch(r'模型[:：]\s*SegMAN-S[。]?', content): return True
+    parts = [part.strip(' 。') for part in re.split(r'[，,；;]', content) if part.strip(' 。')]
+    return bool(parts) and bool(ledger.facts) and all(re.fullmatch(field, part, flags=re.I) for part in parts)
+
+
+def deterministic_compose(decision, results, message=''):
+    # Preserve established single-Agent response formats and zero Composer calls.
+    if len(results) <= 1:
+        return _single_compose(decision, results, message)
+    if not any(item.status in {'success', 'degraded'} for item in results):
+        failed = _single_compose(decision, results, message)
+        failures = dict.fromkeys(_FAILURES.get(item.agent_name, '部分业务任务失败，未取得有效结果。') for item in results)
+        return replace(failed, content='**未完成部分及必要限制**\n\n' + '\n'.join('- ' + item for item in failures))
+    from .orchestrator import OrchestrationResult
+    data = ComposerInput.from_audited(message, decision, results)
+    ledger = EvidenceLedger.build(data)
+    diagnostics = completion_diagnostics(data)
+    facts, analysis, limitations, sources = [], [], [], []
+    seen, rejected, omitted = set(), False, False
+    remaining = 2400  # Prose only. Authoritative facts, sources and failures are never trimmed.
+    for result in results:
+        for source in result.sources:
+            if source not in sources: sources.append(deepcopy(source))
+        if result.status not in {'success', 'degraded'}:
+            limitations.append(_FAILURES.get(result.agent_name, '部分业务任务失败，未取得有效结果。'))
+            continue
+        if result.agent_name == INSPECTION:
+            facts.append(_alarm_content(result))
+        if result.agent_name == PERCEPTION:
+            metrics = ledger.facts['segmentation_result']['metrics']
+            facts.append(report_facts(metrics))
+            # Existing report validates its prose/derived comparisons independently.
+            prose = render_report(metrics, result.content, message).split('**结果分析**\n', 1)[1]
+        else:
+            prose = result.content
+        agent_remaining = min(1400, remaining)
+        for paragraph in _prose_lines(prose.replace(NOTICE, '')):
+            try:
+                grounded = (paragraph if result.agent_name == PERCEPTION else
+                    ledger.render_prose(paragraph, list(ledger.sources), speaker=result.agent_name))
+            except InconsistentAnswer:
+                rejected = True
+                continue
+            if not grounded or _fact_only(grounded, ledger): continue
+            key = re.sub(r'\s+', '', grounded).strip('。；;')
+            if key in seen: continue
+            seen.add(key)
+            if len(grounded) > agent_remaining:
+                omitted = True
+                continue  # Keep whole verified sentences, never truncated factual clauses.
+            analysis.append(grounded)
+            remaining -= len(grounded); agent_remaining -= len(grounded)
+    facts.extend(_sources_content(ledger))
+    if decision.unsupported_intents:
+        limitations.append('部分请求尚未接入对应工具，未执行这些操作。')
+    if 'approved_project_source' in diagnostics['evidence_gaps']:
+        limitations.append(_MISSING_SOP)
+    if rejected:
+        limitations.append('部分未经证据支持的业务表述已略去；以上以核实结果为准。')
+    if omitted:
+        limitations.append('部分较长的补充说明已省略。')
+    if 'segmentation_result' in ledger.facts: limitations.append(NOTICE)
+    sections = []
+    if facts: sections.append('**已验证业务事实**\n\n' + '\n\n'.join(facts))
+    if analysis: sections.append('**分析与建议**\n\n' + '\n\n'.join(analysis))
+    if limitations: sections.append('**未完成部分及必要限制**\n\n' + '\n'.join('- ' + item for item in dict.fromkeys(limitations)))
+    degraded = (any(item.status != 'success' for item in results) or bool(decision.unsupported_intents)
+                or bool(diagnostics['evidence_gaps']) or rejected)
+    return OrchestrationResult('degraded' if degraded else 'success', '\n\n'.join(sections), sources,
+        '+'.join(dict.fromkeys(item.model for item in results if item.model)),
+        ('alarm_query_incomplete' if decision.requires_alarm and 'alarm_result' not in ledger.facts else
+         'segmentation_unavailable' if decision.requires_perception and 'segmentation_result' not in ledger.facts else
+         'partial_failure') if degraded else '', decision, tuple(results), completion_diagnostics=diagnostics)
 
 
 @dataclass(frozen=True)
@@ -168,7 +291,8 @@ def completion_diagnostics(data):
     """Evidence gaps, not a linguistic template or a claim of semantic proof."""
     ledger = EvidenceLedger.build(data)
     failed = [name for name, status in data.execution_status if status not in {'success', 'degraded'}]
-    wants_sop = bool(re.search(r'SOP|项目规范|正式规程', data.user_request, re.I))
+    only_general = bool(data.agent_results) and all(item.agent_name == GENERAL for item in data.agent_results)
+    wants_sop = not only_general and bool(re.search(r'SOP|项目规范|正式规程', data.user_request, re.I))
     missing_sop = wants_sop and not any(approved(source) for source in ledger.sources.values())
     return {'evidence_gaps': failed + (['approved_project_source'] if missing_sop else []),
             'semantic_completeness': 'unverified', 'model_missing_parts_count': 0}
@@ -189,11 +313,7 @@ def authoritative_content(data):
             metrics = next(item['metrics'] for item in data.verified_facts if item['agent'] == PERCEPTION)
             parts.append(report_facts(metrics))
     ledger = EvidenceLedger.build(data)
-    for ident, source in ledger.sources.items():
-        label = '已批准' if approved(source) else '未核实为正式有效规范'
-        parts.append('来源 [' + ident + ']：' + source['title'] + ' / ' + source['section']
-                     + '（' + label + '；版本 ' + source['document_version'] + '）。\n'
-                     + '> 原文：' + source['content'][:1800].replace('\n', '\n> '))
+    parts.extend(_sources_content(ledger))
     diagnostics = completion_diagnostics(data)
     if 'approved_project_source' in diagnostics['evidence_gaps']:
         parts.append('本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。')
@@ -247,6 +367,7 @@ class ResponseComposer:
                                         'knowledge_state': item.evidence.get('knowledge_execution', {}).get('state')}
                                        for item in data.agent_results],
                    'facts': ledger.facts, 'fact_values': ledger.values(),
+                   'verified_derived_facts': ledger.verified_derived_facts,
                    'sources': {key: {**source, 'content': source['content'][:5000], 'approved': approved(source)}
                                for key, source in ledger.sources.items()},
                    'execution_status': dict(data.execution_status)}
