@@ -1,0 +1,50 @@
+[
+  {
+    "probe": "minimal_role",
+    "scope": "Single direct transport probe, auto tool_choice, no knowledge runtime execution; excluded from autonomous Agent rates.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-b10b821f5af2706c",
+        "type": "function",
+        "function": {
+          "name": "search_inspection_knowledge",
+          "arguments": "{\"query\": \"项目巡检 SOP 的裂缝复核要求\", \"top_k\": 3}"
+        }
+      }
+    ],
+    "text": null,
+    "latency_ms": 6732.349
+  },
+  {
+    "probe": "current_role",
+    "scope": "Single direct transport probe, auto tool_choice, no knowledge runtime execution; excluded from autonomous Agent rates.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-a693c558843735cb",
+        "type": "function",
+        "function": {
+          "name": "search_inspection_knowledge",
+          "arguments": "{\"query\": \"项目巡检 SOP 裂缝复核要求\", \"top_k\": 3}"
+        }
+      }
+    ],
+    "text": null,
+    "latency_ms": 1129.254
+  },
+  {
+    "probe": "current_role_original_D_without_agent_packet",
+    "scope": "Isolated original D question without dynamic context; standard auto tools, no runtime execution, excluded from Agent selection metrics.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-bb6baae9f091a7c2",
+        "type": "function",
+        "function": {
+          "name": "search_inspection_knowledge",
+          "arguments": "{\"query\": \"项目巡检 SOP 裂缝处理\", \"top_k\": 3}"
+        }
+      }
+    ],
+    "text": null,
+    "latency_ms": 6396.847
+  }
+]

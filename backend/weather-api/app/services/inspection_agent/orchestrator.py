@@ -303,6 +303,8 @@ class AgentOrchestrator:
                            **execution_times.get(name, {}),
                            'error_code': (_code(result.error_code) if result.error_code else '') if result else outcome.error_code})
             for item in list(local):
+                if item['event'] == 'knowledge_tool_selection':
+                    events.append(deepcopy(item))
                 if item['event'] == 'tool':
                     events.append({'event': 'tool_execution', 'agent_name': name,
                         'tool_name': item['name'] if item['name'] in TOOLS else 'unregistered_tool',

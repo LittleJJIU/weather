@@ -1,0 +1,43 @@
+[
+  {
+    "probe": "full_context",
+    "scope": "Isolated original D, same public user message/schema and auto tools. System context placement only; no tool execution; excluded from Agent outcome rates.",
+    "tool_calls": [],
+    "text": "根据项目巡检 SOP，裂缝的处理通常包括以下几个步骤：\n\n1. **识别与记录**：在巡检过程中，如果发现裂缝，应立即进行记录。记录内容应包括裂缝的位置、尺寸、形状、方向以及可能的成因。\n\n2. **分类与评估**：根据裂缝的性质和严重程度，将其分类为轻微、中等或严重。评估裂缝对结构安全的影响，必要时进行进一步的检测或分析。\n\n3. **制定处理方案**：根据评估结果，制定相应的处理方案。处理方案可能包括修补、加固、更换受损部件等。\n\n4. **实施处理措施**：按照制定的处理方案，实施具体的处理措施。处理过程中应确保操作符合安全规范，并采取必要的防护措施。\n\n5. **复查与记录**：处理完成后，应进行复查，确认裂缝已得到有效处理，并记录处理过程和结果。\n\n6. **报告与反馈**：将处理结果和相关记录整理成报告，反馈给相关部门或负责人，以便后续的跟踪和管理。\n\n具体的处理步骤和要求可能会根据项目的实际情况和相关规范有所不同，建议参考项目具体的巡检 SOP 文档以获取详细信息。",
+    "system_message_count": 3,
+    "latency_ms": 11977.85
+  },
+  {
+    "probe": "without_agent_packet",
+    "scope": "Isolated original D, same public user message/schema and auto tools. System context placement only; no tool execution; excluded from Agent outcome rates.",
+    "tool_calls": [],
+    "text": "根据项目巡检 SOP，裂缝的处理应遵循以下步骤：\n\n1. **识别与记录**：在巡检过程中，若发现裂缝，应立即记录其位置、尺寸、形状及可能的成因。\n\n2. **分类评估**：根据裂缝的严重程度进行分类，通常分为轻微、中度和严重。轻微裂缝可能对结构影响较小，而严重裂缝可能需要紧急处理。\n\n3. **初步处理**：对于轻微裂缝，可采取表面处理措施，如清洁裂缝表面、涂抹修补材料等。对于中度裂缝，可能需要更深入的修复，如灌浆或使用专用修补剂。\n\n4. **专业评估**：对于严重裂缝，应由专业工程师或结构专家进行详细评估，以确定是否需要进一步的加固或修复措施。\n\n5. **记录与报告**：所有裂缝的处理过程和结果应详细记录，并在巡检报告中进行说明。若裂缝处理涉及重大工程，需上报相关部门并遵循相应的审批流程。\n\n6. **后续监测**：处理后的裂缝应定期监测，以确保其稳定性并防止再次发生。\n\n以上步骤应根据具体的项目要求和设备使用规范进行调整。如需更详细的处理方法或具体操作指南，建议参考项目相关的巡检 SOP 文档。",
+    "system_message_count": 2,
+    "latency_ms": 7046.001
+  },
+  {
+    "probe": "without_knowledge_state",
+    "scope": "Isolated original D, same public user message/schema and auto tools. System context placement only; no tool execution; excluded from Agent outcome rates.",
+    "tool_calls": [],
+    "text": "根据项目巡检 SOP，裂缝的处理流程通常包括以下几个步骤：\n\n1. **识别与记录**：在巡检过程中，发现裂缝后应立即记录其位置、尺寸、形状及可能的成因。使用标准化表格或电子系统进行记录，确保信息的准确性和可追溯性。\n\n2. **分类与评估**：根据裂缝的类型（如表面裂缝、贯穿裂缝、横向裂缝等）和严重程度（如轻微、中等、严重）进行分类。评估裂缝对结构安全性和功能的影响，必要时进行结构安全评估。\n\n3. **初步处理**：对于轻微裂缝，可采取临时措施，如表面修补或使用密封材料进行封闭，防止水分渗透和进一步扩展。对于中等或严重的裂缝，需制定详细的修复方案。\n\n4. **修复与加固**：根据评估结果，选择合适的修复方法，如灌浆、碳纤维加固、钢筋加固等。修复过程中需遵循相关施工规范，确保修复质量。\n\n5. **复查与监控**：修复完成后，进行复查以确认修复效果。对于重要结构或高风险区域，应建立长期监控机制，定期检查裂缝的变化情况，确保结构安全。\n\n6. **报告与记录**：将裂缝的发现、处理过程及结果记录在案，形成完整的巡检报告。报告应包括裂缝的详细描述、处理措施、修复结果及后续监控计划。\n\n以上步骤需结合项目的具体要求和实际情况进行调整。如需更详细的处理规范，建议查阅项目相关的巡检 SOP 文档。",
+    "system_message_count": 2,
+    "latency_ms": 8853.123
+  },
+  {
+    "probe": "single_system_context",
+    "scope": "Isolated original D, same public user message/schema and auto tools. System context placement only; no tool execution; excluded from Agent outcome rates.",
+    "tool_calls": [
+      {
+        "id": "chatcmpl-tool-808c4a075e568f18",
+        "type": "function",
+        "function": {
+          "name": "search_inspection_knowledge",
+          "arguments": "{\"query\": \"项目巡检 SOP 裂缝处理\", \"top_k\": 3}"
+        }
+      }
+    ],
+    "text": null,
+    "system_message_count": 1,
+    "latency_ms": 1234.732
+  }
+]

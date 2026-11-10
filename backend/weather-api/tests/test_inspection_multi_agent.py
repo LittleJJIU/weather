@@ -143,7 +143,7 @@ class MultiAgentTest(unittest.TestCase):
         self.assertIn('4条危险裂缝告警', result.content)
         self.assertEqual(result.trace[-1]['model_calls'], 5)
         self.assertEqual({item['event'] for item in result.trace}, {
-            'intent', 'routing', 'agent_execution', 'tool_execution', 'composer', 'collaboration', 'final_result'})
+            'intent', 'routing', 'agent_execution', 'tool_execution', 'composer', 'collaboration', 'final_result', 'knowledge_tool_selection'})
 
     def test_dependent_task_waits_and_receives_only_fresh_audited_evidence(self):
         alarm_finished = threading.Event()

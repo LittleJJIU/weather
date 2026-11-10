@@ -1,0 +1,59 @@
+{
+  "base_commit": "680b5cb",
+  "branch": "feat/inspection-agent-intent",
+  "date": "2026-11-10",
+  "focused": {
+    "tests": 13,
+    "seconds": 5.613,
+    "result": "OK"
+  },
+  "isolated_commit_scope_inspection": {
+    "tests": 511,
+    "seconds": 212.578,
+    "result": "OK",
+    "verified_files_match_current_submission": [
+      "backend/weather-api/.env.example",
+      "backend/weather-api/app/services/inspection_agent/execution.py",
+      "backend/weather-api/app/services/inspection_agent/orchestrator.py",
+      "backend/weather-api/app/services/inspection_agent/prompts.py",
+      "backend/weather-api/app/services/inspection_agent/tool_registry.py",
+      "backend/weather-api/app/services/inspection_llm.py",
+      "backend/weather-api/tests/test_inspection_multi_agent.py",
+      "backend/weather-api/app/services/inspection_agent/knowledge_diagnostics.py",
+      "backend/weather-api/tests/test_inspection_rag_choice.py",
+      "backend/weather-api/scripts/evaluation/verify_inspection_rag_choice.py"
+    ],
+    "environment": "existing weather Python; isolated test-only SECRET_KEY; original rewrite/rerank defaults False; no production .env copied"
+  },
+  "isolated_commit_scope_traffic": {
+    "tests": 45,
+    "seconds": 3.067,
+    "result": "OK"
+  },
+  "extra_working_tree_changes": {
+    "file": "backend/weather-api/app/services/inspection_agent/rag/retrieval.py",
+    "excluded_from_commit": true,
+    "defaults": "rewrite_enabled=True, rerank_enabled=True; corrected invalid lowercase true spelling preserving enabled intent",
+    "tests": 511,
+    "seconds": 225.439,
+    "result": "11 failures",
+    "failure_cases": [
+      "test_publish_failure_keeps_cache_disabled_even_after_successful_index_update (test_inspection_knowledge_invalidation.KnowledgeInvalidationTest)",
+      "test_rollback_failure_blocks_old_cache_and_new_writers (test_inspection_knowledge_invalidation.KnowledgeInvalidationTest)",
+      "test_same_version_content_update_rebuild_and_delete_invalidate_immediately (test_inspection_knowledge_invalidation.KnowledgeInvalidationTest)",
+      "test_defaults_keep_optional_llm_features_disabled (test_inspection_rag_retrieval.RetrievalTest)",
+      "test_empty_and_unavailable_are_distinct (test_inspection_rag_retrieval.RetrievalTest)",
+      "test_invalid_rerank_indices_fall_back_to_vector_order (test_inspection_rag_retrieval.RetrievalTest) (output='[1, 1, 0]')",
+      "test_invalid_rerank_indices_fall_back_to_vector_order (test_inspection_rag_retrieval.RetrievalTest) (output='[9, 0, 1]')",
+      "test_invalid_rerank_indices_fall_back_to_vector_order (test_inspection_rag_retrieval.RetrievalTest) (output='[]')",
+      "test_rerank_reorders_without_mutating_content_or_metadata (test_inspection_rag_retrieval.RetrievalTest)",
+      "test_rewrite_merges_by_stable_chunk_id_and_keeps_best_score (test_inspection_rag_retrieval.RetrievalTest)",
+      "test_vector_only_result_contract_and_cosine_score (test_inspection_rag_retrieval.RetrievalTest)"
+    ]
+  },
+  "notes": [
+    "ResourceWarning and mock Redis/RAG/maintenance outage diagnostics occurred without failed assertions in isolated run.",
+    "First isolated attempt lacked SECRET_KEY and failed imports; rerun above uses test-only value.",
+    "Live experiment data backends are synthetic; Qwen HTTP/tool selection is real."
+  ]
+}

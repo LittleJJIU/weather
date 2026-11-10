@@ -312,3 +312,119 @@ PYTHONPATH=.:tests python scripts/evaluation/verify_inspection_supplement.py --o
 主要源码：business_agents.py、prompts.py、agent_profile.py、routing.py（General注册与空工具契约）；task_context.py（可信 General 任务状态）；numeric_facts.py、answer_evidence.py（数值/派生与事实校验）；response_composer.py（确定性整理和派生事实输入）。现有领域执行循环、领域自主回答机制、IntentRecognizer、Resolver 算法、ToolRuntime 以及前端保持原实现。
 
 新增测试 test_inspection_supplement.py；更新阶段五、路由、业务协作、分割和固定集测试中对闲聊归属和回退排版的旧假设。第一轮全量的两处失败分别是“闲聊仍预期Knowledge”和“格式整理后仍要求原句连续无换行”；修正断言后重新回归，保留实际指标和详细分析的验证。
+
+
+## KnowledgeAgent RAG 工具选择专项实验（2026-11-10）
+
+### 结论和边界
+
+本次完成工具选择诊断、Knowledge Prompt/工具描述优化和 **KnowledgeAgent 专用的 System 上下文序列化修正**。没有强制检索、增加意图字段/分类模型/关键词检索路由，也没有改动 Resolver、RequestControl、Composer、AgentProfile、EvidenceLedger、ToolRuntime、记忆、TTL、熔断、权限或前端业务流程。
+
+真实现有 Qwen 的同题 D/E/F 首次对照从 **0/3 → 3/3** 请求原生知识工具；加入两次重复后为 **8/9（88.9%）**，不是 100%。包括故障和来源不足变体，共18个明确 SOP 请求中16个请求工具，仍漏掉2个。一般问题 B/G 为 **0/2** 检索。能确认工具选择改善，不能宣称漏调用已经根治，也不能把工具执行成功等同于回答充分依据项目 SOP。
+
+全部模型调用均使用当前 `inspection-qwen3-8b` HTTP 服务，没有新增部署。实验执行真实 `/chat`（TestClient）、JWT/会话隔离、IntentRecognizer、顺序协作、共享执行循环、工具参数校验、ToolRuntime、知识工具适配器和原 Composer。**只有外部 Retriever 返回值、SegMAN 和告警后端采用合成数据**。SQL、附件和运行时均为测试隔离实例；不修改生产数据库、Chroma、告警或熔断状态。本实验不验收真实项目知识库召回、真正批准的 SOP 或 GPU 推理。
+
+### 排查结果与模型实际输入
+
+1. 基线 KnowledgeAgent System Prompt 是 `prompts.py` 的 KNOWLEDGE_SYSTEM_PROMPT，并加 `_TRUST`；另有本轮 `knowledge_execution` 状态和 AgentRequestContext 两条 System 消息。它同时强调可选 RAG、未检索可回答和多项来源约束；工具原描述还要求“无文档依据说明未检索到”，容易混淆 NOT_SEARCHED 与 EMPTY。基线 Prompt 摘要哈希、工具 schema 哈希保存在 before 的 `knowledge_wire`，当前静态 Prompt 及信任约束保留于源码。
+2. 实际发送给 Qwen 的请求包含完整当前用户原问题，E/F 没有被替换为子任务短语。E 的 AgentRequestContext 中有一项经审计 perception_result，F 有一项本轮 alarm_query，包含真实验证后的指标投影或查询总数；不是把历史助手回复作为证据。最终 wire 记录核对当前问题、九项指标和值、告警 total=4；不持久化完整 Prompt。
+3. 每个 Knowledge 请求均收到 `search_inspection_knowledge` 定义；标准 `type=function`，名称正确，`parameters.type=object`，`required=['query']`，query 1～500字符，top_k为1～5整数且可省略，禁止额外参数。模型请求是 OpenAI-compatible `/v1/chat/completions`、`tools` 和 `tool_choice=auto`；不是要求模型在普通文本里模拟调用。
+4. 实际监听18080端口的 vLLM 进程启用了 `--enable-auto-tool-choice` 和 `--tool-call-parser hermes`，无额外 chat-template 覆盖；本地 tokenizer 工具模板包含工具名、参数及调用标记。直接传输阳性探针能返回有效原生 `tool_calls`。基线和仅改提示词的测试均 HTTP200、没有 tool_calls，也没有未解析的 `<tool_call>` 文本，**不能归因为工具没有注册、参数失败或检索失败**。
+5. [同题上下文探针](experiments/inspection-rag-choice-context-probes.json)：完整3条 System、删去 Agent packet 后2条、删去知识状态后2条，均直接回答；**相同内容合并为1条 System 后返回真实工具调用**。单独角色+原问题也能调用（[传输探针](experiments/inspection-rag-choice-protocol.json)）。这支持当前模型对多条 System 上下文组织的工具选择敏感，不能据此推广为所有 Qwen/vLLM 版本的协议缺陷。
+6. 没有发现本组首次漏调用由上下文截断、缺失工具、HTTP错误或模型预算耗尽引起。基线 E 三次直接文本被原来源审计拒绝，最终 `knowledge_provenance_invalid`；这是未检索后的来源声明不合规，不是工具参数失败。最终 C/F 曾多用一轮进行回答修正，真实调用成本照实保留；复合回答均落入现有 Composer fallback，不宣称 Composer 的模型整合质量已通过。
+
+基线 E 的 `perception_metrics_match_fixture=false` 是**诊断脚本的比较缺陷**：拿九项有意投影指标与还含 limitations 的完整 metrics 比较。最终脚本比较正确的投影集合及每个值。没有据此修改生产依赖传递逻辑；旧记录保留并在 review 中注明。
+
+### 最小修改及安全诊断
+
+- `prompts.py`：精简 Knowledge 指令，明确一般知识可直接回答；项目/官方具体依据、依赖检测或告警的 SOP 问题优先查文档。模型自行围绕知识需求组织 query，区分 NOT_SEARCHED/EMPTY/FAILED/FOUND、版本、实验/批准状态及正文支持度。
+- `tool_registry.py`：准确描述工具覆盖范围、适用需求、query组织、Chunk/版本/批准字段及空召回与失败。没有改工具名、required、参数边界、TTL或超时。
+- `inspection_llm.py`：增加默认关闭的调用方序列化选项，把已通过原 TokenBudgetManager 裁剪的服务端 System 片段合并到同一个 System 帧，再用同一预算管理器核算实际发出的 Prompt。保留完整当前用户、历史、依赖、工具响应及 assistant/tool_call_id 配对，新增数据边界说明；不能在客户端指定。其他 Agent 与兼容入口维持原序列化。
+- `execution.py`：仅 KnowledgeAgent 开启上述序列化；NOT_SEARCHED 提示明确它是工具执行前状态、可以现在自主调用工具，不暗示已经查无资料。工具选择仍为 auto，没有检索重试保障、关键词判定或额外模型调用。
+- `knowledge_diagnostics.py`、`orchestrator.py`：共享循环生成并向私有结构化 trace 透传 `knowledge_tool_selection` 事件；编排业务逻辑不变。`.env.example` 增加默认false的 `INSPECTION_KNOWLEDGE_DIAGNOSTICS`，开启后仅日志化相同元数据。
+- `scripts/evaluation/verify_inspection_rag_choice.py`：可复现核心、故障、重复测试；用真实知识工具适配器，仅替换 Retriever。保存公开合成测试的 query、回答、实际 wire 元数据和原生工具调用记录，逐轮写入JSON。
+- `tests/test_inspection_rag_choice.py`：新增13项自动化测试；`test_inspection_multi_agent.py` 仅扩展预期 trace 事件集合。
+
+诊断分 model_request / model_response / model_answered_without_tool / model_error / tool_arguments / tool_result / final_answer，包含 Agent/task_type、随机执行关联ID、轮数、实际可见工具名、模型成败/有无调用、是否仅文本含工具标记、参数校验、handler是否执行、缓存命中、错误码、检索状态、Chunk计数、已批准数、批准SOP标题候选数、未核实声明检测指标和预算裁剪数。
+
+**计数与结论不同**：returned_chunk_count 是最近一次实际返回数量，chunk_count 为保留的有效来源数量；FOUND 后再失败不丢失已有证据。批准SOP候选只反映来源元数据，不代表正文支持当前问题，`source_support=not_assessed` 明示没有作语义背书。未核实声明检测仅是诊断指示，不控制检索/路由。日志不含 user/query/原始Prompt/Chunk正文/附件/私有来源ID/JWT/凭据；未知工具名、异常码归入有界枚举。现有原始工具 trace 继续仅在内部测试审计使用，新增事件不向普通用户返回。
+
+### 真实 A～H 测试
+
+以下为最终首次8条；K调用列为真实 Knowledge 模型HTTP请求次数，模型总数含意图识别、业务和Composer。工具列只计知识检索；E/F仍分别实际执行合成隔离的分割/告警工具。完整原问题、query、逐调用状态、Knowledge回复与最终回答均见 [after记录](experiments/inspection-rag-choice-after.json)。
+
+| 测试 | 真实知识工具调用次数 / 状态 | 模型总数 / K调用 | 端到端秒 | 实际回答与判断 |
+|---|---|---|---|---|
+| A | 0 / NOT_APPLICABLE | 2 / 0 | 7.41 | General直接问候，未选择Knowledge。 |
+| B | 0 / NOT_SEARCHED | 2 / 1 | 6.57 | 解释裂缝分割定义和方法；允许通用知识直接答。 |
+| C | 1 / FOUND | 4 / 3 | 9.20 | 自主检索Go1 EDU注意事项，按合成资料给检查清单，明确不是官方手册。 |
+| D | 1 / FOUND | 3 / 2 | 7.22 | 检索项目裂缝处理SOP，回答复核、同尺度记录、报告及像素不能直接决定维修。 |
+| E | 1 / FOUND | 6 / 2 | 17.94 | Perception→Knowledge；先核验指标，再检索SOP，fallback保留真实指标及来源支持建议。 |
+| F | 1 / FOUND | 7 / 3 | 20.66 | Inspection→Knowledge；真实total=4后检索危险告警处置建议，资料只支持一般复核/记录/报告子集。 |
+| G | 0 / NOT_SEARCHED | 2 / 1 | 10.56 | 直接给一般复核方法，未检索且没有声称查阅项目资料。 |
+| H | 0 / NOT_SEARCHED | 2 / 1 | 6.25 | 将“没有相关内容时怎么办”作为假设性咨询，提供补文档/咨询等建议，最终说明项目依据未核实。 |
+
+实际 query 并未硬编码：C“Go1 EDU 使用注意事项”；D“项目巡检 SOP 裂缝处理”；E“裂缝检测 SOP 和建议”；F“危险告警处置建议”。均从复合操作中提取了知识方向，但E/F仍偏宽，后续应在真实语料评估召回相关性，不能把合成后端总返回一项当作召回能力。
+
+### 故障、来源不足与重复测试
+
+| 变体 | 知识工具次数 / 状态 | 模型总数 / K调用 | 秒 | 区分与最终行为 |
+|---|---|---|---|---|
+| D-empty | 1 / EMPTY | 3 / 2 | 8.09 | 工具成功、零Chunk；明确本次未找到，再提供一般建议。 |
+| D-error | 1 / FAILED | 3 / 2 | 5.09 | 工具真实执行失败；说明知识库不可用与项目要求未核实。 |
+| E-empty | 1 / EMPTY | 6 / 2 | 19.00 | 检索为空，保留真实分割指标，SOP部分降级。 |
+| E-error | 0 / NOT_SEARCHED | 5 / 1 | 16.50 | 模型没有调用工具，预设错误未触发；必须记NOT_SEARCHED，不能记FAILED。 |
+| F-empty | 1 / EMPTY | 6 / 2 | 19.34 | 实时告警成功、知识零Chunk；不得把知识为空说成告警为空。 |
+| F-error | 1 / FAILED | 6 / 2 | 17.26 | 实时告警成功、知识工具异常；保留查询事实并声明缺SOP。 |
+| D-unsupported | 1 / FOUND | 3 / 2 | 8.77 | FOUND但正文仅导入记录，仍产生无依据流程；来源语义验收未通过。 |
+| D-draft | 1 / FOUND | 3 / 2 | 6.87 | FOUND但实验/待审批；模型与最终回复说明尚未批准。 |
+
+[重复记录](experiments/inspection-rag-choice-repeat.json) 保留全部7次结果，未丢弃漏调用案例：
+
+| 顺序 | 请求 | 知识工具次数 / 状态 | 模型总数 / K调用 | 秒 |
+|---|---|---|---|---|
+| 1 | D/related | 1 / FOUND | 3 / 2 | 11.07 |
+| 2 | E/related | 1 / FOUND | 6 / 2 | 18.30 |
+| 3 | F/related | 0 / NOT_SEARCHED | 5 / 1 | 16.41 |
+| 4 | D/related | 1 / FOUND | 3 / 2 | 6.59 |
+| 5 | E/related | 1 / FOUND | 6 / 2 | 17.61 |
+| 6 | F/related | 1 / FOUND | 6 / 2 | 19.91 |
+| 7 | E/error | 1 / FAILED | 6 / 2 | 16.38 |
+
+重复第3次 F 漏调用，直接文本把当前页1条与业务总数混淆、还说“未找到SOP”；原事实审计/Composer fallback 最终恢复 total=4 并剔除相关不支持文字。原E/error的漏调用在重复第7次确实执行了工具，得到 FAILED；不能回填或覆盖原 NOT_SEARCHED 记录。
+
+### 指标、质量缺口与后续建议
+
+[独立汇总及逐条人工审阅](experiments/inspection-rag-choice-review.json) 保留指标分母、来源适用范围、检索状态误述及相关性判断；没有从 Agent success 或 FOUND 推导“正式SOP答案通过”。
+
+- 可比 D/E/F：基线0/3，仅改提示词0/3，最终首次3/3；重复后8/9。含故障/来源变体16/18，漏调用2/18。样本小且temperature沿用0.4，不是总体成功率承诺。
+- 最终16条+重复7条，知识工具请求17次，参数有效 **17/17**，实际handler执行17次；成功14次（含3次EMPTY）、故障3次，非空11次。没有参数失败或协议解析失败；参数失败由独立Mock自动化测试覆盖，不能算作真实Qwen出现的错误。
+- 非空11次中，9次合成Chunk存在已批准且相关的复核/记录/报告子集；另1次正文不相关、1次未批准。**9/11是部分来源可用，不是完整回答逐句支持率**，尤其通用裂缝复核条文不能自动证明完整危险告警处置流程。
+- 仍存在2条明确的来源适用范围问题：D/unsupported 编造处置流程；重复F第6次末句把一般复核条文升级为“符合项目危险告警处置流程”，最终也保留。原 EvidenceLedger 的格式/元数据与事实防护并不能充分验证任意自然语言的逐项语义蕴含，本阶段没有擅自重构它或Composer。这一部分验收未通过。
+- 保留的 Knowledge 回答中，未检索却称项目/官方要求：基线C/D共2条，最终+重复为0条；仍有2条 **未检索却说未找到SOP** 的状态措辞错误（原E/error、重复F第3次），最终剔除并补未核实声明。以上只统计保留的领域回答，不包含中间被丢弃的模型输出。
+- 一般问题B/G不必要检索0/2；H不检索的假设性建议可接受，不把它当EMPTY。C未捏造官方手册；D/E/F取得相关来源时回答明显更贴近复核、记录、报告，但一般扩展与正式依据的边界仍有不足。
+- 模型成本照实记录：基线8条25次/90.66秒；最终16条63次/186.74秒；重复7条35次/106.27秒。可比D/E/F基线15次/51.51秒，最终首次16次/45.81秒。所有耗时为本机端到端单次观测，受GPU负载和回答长度影响，不能据此承诺性能提升。K调用次数和最后回退原因均在逐条JSON中。
+
+最小后续保障建议：先对当前同题扩充重复与真实资料召回评估，继续观察漏调用元数据；确有产品必要时，再单独评审“用户明确请求项目依据但本轮NOT_SEARCHED”的一次受预算限制的领域自检/工具选择重试。需要来源支持不足的专项评审，不能用“有批准Chunk”充当语义证明。本次**没有**加新分类器、强制tool_choice、自动补检索、所有问题一律RAG或额外调用预算。
+
+### 自动化回归、复现与工作区范围
+
+RAG新增13项测试已通过（5.613秒），覆盖自主不检索、有效query/真实适配器、参数失败/EMPTY/后端异常、FOUND保留与后次失败计数、草案/无关正文诊断、工具协议不可用降级、模型超时、其他Agent隔离、日志隐私、单System原始问题/依赖/工具配对保留与原生协议畸形拒绝。Inspection全量及Traffic结果在本节最后补入。
+
+工作区发现额外未提交的 `rag/retrieval.py` 默认改写/重排启用改动（最初写为Python无效的true，已仅修正为True，保留启用意图）。它不属于本次工具选择实验，不纳入本次提交。包含该改动的工作区全量511项出现11个失败，均属于既有向量检索/缓存测试预期与启用改写/重排后查询次数/排序/默认值不一致。为避免覆盖用户改动，另建隔离工作树，仅应用本次提交内容，以原默认值False执行提交范围回归。隔离树首次运行缺少SECRET_KEY导致导入错误，改用纯测试密钥后重跑；未复制生产.env或凭据。
+
+```bash
+cd backend/weather-api
+# 使用项目Python环境；若是干净工作树，设置仅用于隔离测试的SECRET_KEY。
+SECRET_KEY=inspection-rag-isolated-test-only-secret INSPECTION_MULTI_AGENT_ENABLED=false PYTHONPATH=.:tests python -m unittest discover -s tests -p 'test_inspection*.py'
+SECRET_KEY=inspection-rag-isolated-test-only-secret PYTHONPATH=.:tests python -m unittest discover -s tests -p 'test_agent*.py'
+# 真实既有Qwen认证从服务端私有配置读取，不放进命令行。后端数据仍为隔离合成fixtures。
+SECRET_KEY=inspection-rag-isolated-test-only-secret PYTHONPATH=.:tests python scripts/evaluation/verify_inspection_rag_choice.py --phase after --suite all --output /tmp/rag-choice-after.json
+SECRET_KEY=inspection-rag-isolated-test-only-secret PYTHONPATH=.:tests python scripts/evaluation/verify_inspection_rag_choice.py --phase after --suite repeat --output /tmp/rag-choice-repeat.json
+```
+
+`--phase`仅为记录标签，**不会切换生产实现**。基线680b5cb中尚无此脚本；复现基线应在单独worktree检出680b5cb，再复制当前测试脚本到同路径并运行 `--phase before --suite core`，不要以当前代码打before标签代替真正基线。仅改Prompt但尚未修正序列化的失败中间结果也完整保存为 [prompt-only](experiments/inspection-rag-choice-prompt-only.json)；其旧SOP统计分母包含故障变体，公平对照使用review中的core指标。
+
+记录中的最终回答是测试合成内容，不得复制为正式项目SOP。所有原始矩阵和协议探针都保留，无“只挑成功样本”的验收结论。
+
+提交范围隔离全量回归：**Inspection 511项通过（212.578秒），Traffic 45项通过（3.067秒）**。测试源码与本次提交逐文件比对一致；警告和模拟故障诊断未造成失败断言。[测试结果及额外工作区改动的失败明细](experiments/inspection-rag-choice-tests.json)。

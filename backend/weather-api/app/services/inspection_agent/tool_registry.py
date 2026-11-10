@@ -58,10 +58,13 @@ ALARM_TOOL = make_tool(
 
 KNOWLEDGE_TOOL = make_tool(
     'search_inspection_knowledge',
-    '只读检索已审核的巡检知识文档，适用于 Go1 EDU 使用、裂缝识别说明和巡检 SOP。'
-    '不查询实时告警，不执行设备操作。无文档依据时必须明确说明未检索到。',
+    '只读检索项目知识库中的巡检 SOP、Go1 EDU 使用资料、裂缝检测说明等文档。'
+    '适合核实项目具体规定、设备使用要求，或依据本轮检测/告警结果寻找处置规范；通用定义和一般方法可以不检索。'
+    'query 应聚焦需要查证的知识主题和关键实体，不照搬图片检测或实时告警查询命令。'
+    '返回相关 Chunk 正文、文档及章节、版本、knowledge_status 和 approval_status；有 Chunk 不等于支持本题或已批准，需核对正文与状态。'
+    '成功但无 Chunk 才表示本次未找到资料；工具错误不等于空结果，未调用也不等于查无资料。不查询实时告警，不执行设备操作。',
     {
-        'query': {'type': 'string', 'description': '与用户问题一致的中文检索查询，最多500字符',
+        'query': {'type': 'string', 'description': '由当前知识需求、必要的已审计业务背景和关键实体组织的检索短语，最多500字符；不是业务操作命令',
                   'minLength': 1, 'maxLength': 500},
         'top_k': {'type': 'integer', 'description': '最多返回的相关知识块，默认3，最大5',
                   'minimum': 1, 'maximum': 5},
