@@ -132,7 +132,7 @@ class PerceptionApiTest(unittest.TestCase):
         session.post.return_value = upstream
         if fail: session.post.side_effect = __import__('requests').ConnectionError('private-secret')
         with patch.object(api, 'routing_enabled', return_value=True), patch.object(api, 'AgentOrchestrator', return_value=coordinator), \
-                patch.object(execution, 'TOOLS', {**TOOLS, ALARM_TOOL.name: replace(ALARM_TOOL,
+                patch.object(execution, 'TOOLS', {**execution.TOOLS, ALARM_TOOL.name: replace(ALARM_TOOL,
                     handler=lambda _context, args: {'success': True, **args, 'total': 0, 'records': [], 'returned_count': 0})}), \
                 patch.object(execution, 'TokenBudgetManager', return_value=PassBudget()), \
                 patch.object(execution, 'complete_turn', side_effect=model), \
@@ -224,7 +224,7 @@ class PerceptionApiTest(unittest.TestCase):
             self.assertEqual(db.query(InspectionMessage).count(), 0)
 
     def test_segman_failure_uses_existing_shared_breaker_and_does_not_reset_on_new_agent(self):
-        with patch.dict(TOOLS, {SEGMENT_TOOL.name: replace(SEGMENT_TOOL, failure_threshold=1)}):
+        with patch.object(execution, 'TOOLS', {**TOOLS, SEGMENT_TOOL.name: replace(SEGMENT_TOOL, failure_threshold=1)}):
             first, session = self.detect(fail=True, client_request_id='breaker-one')
             self.assertEqual(first.status_code, 502)
             session.post.assert_called_once()

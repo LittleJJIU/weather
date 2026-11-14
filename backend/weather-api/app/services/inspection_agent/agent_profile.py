@@ -1,5 +1,5 @@
 """Immutable server-owned agent contracts and a sealed, extensible registry."""
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from types import MappingProxyType
 
 
@@ -106,14 +106,20 @@ class AgentProfile:
                 or not isinstance(self.workflow, tuple) or not isinstance(self.tool_scope, tuple)
                 or not isinstance(self.handoff_conditions, tuple) or not isinstance(self.input_contract, InputContract)
                 or not isinstance(self.output_contract, OutputContract)
-                or any(not isinstance(item, HandoffCondition) for item in self.handoff_conditions)):
+                or any(not isinstance(item, HandoffCondition) for item in self.handoff_conditions)
+                or any(not isinstance(name, str) or not name for name in self.tool_scope)
+                or len(set(self.tool_scope)) != len(self.tool_scope)
+                or any(not isinstance(step, str) for step in self.workflow)):
             raise ValueError('incomplete agent profile')
 
     def enforce_policy(self, policy, tools):
         if policy.agent_name != self.name or tuple(policy.allowed_tools) != self.tool_scope:
             raise ContractViolation('agent_tool_scope_invalid')
-        if any(name not in tools for name in self.tool_scope):
-            raise ContractViolation('agent_tool_unavailable')
+        from .tool_registry import ToolRegistry
+        try:
+            ToolRegistry.from_mapping(tools).for_profile(self)
+        except (KeyError, ValueError):
+            raise ContractViolation('agent_tool_unavailable') from None
 
 
 @dataclass(frozen=True)
@@ -142,12 +148,20 @@ class AgentRegistry:
         return AgentRegistry([*( (p, self.factories[name]) for name, p in self.profiles.items()), (profile, factory)])
 
 
-def attach_profile(agent_class, *, role, mission, workflow, tasks, attachments=(), live_tool='', handoffs=()):
-    """Bootstrap helper; no client/model-driven profile mutation endpoint exists."""
-    policy = agent_class.policy
-    profile = AgentProfile(policy.agent_name, role, mission, tuple(workflow),
+def attach_profile(agent_class, *, name, role, mission, workflow, tool_scope, system_prompt,
+                   tasks, attachments=(), live_tool='', handoffs=()):
+    """Declare the trusted Profile first, then derive its execution Policy.
+
+    Local imports avoid a module initialization cycle; no previous class policy
+    is read, and neither user messages nor request parameters enter this path.
+    """
+    from .execution import AgentPolicy
+    from .tool_registry import TOOLS
+    profile = AgentProfile(name, role, mission, tuple(workflow),
         InputContract(tuple(tasks), tuple(attachments)), OutputContract(requires_live_tool=live_tool),
-        tuple(handoffs), tuple(policy.allowed_tools), policy.system_prompt)
+        tuple(handoffs), tool_scope, system_prompt)
+    policy = AgentPolicy.from_profile(profile)
+    profile.enforce_policy(policy, TOOLS)
     agent_class.profile = profile
-    agent_class.policy = replace(policy, allowed_tools=profile.tool_scope, profile=profile)
+    agent_class.policy = policy
     return profile

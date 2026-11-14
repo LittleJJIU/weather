@@ -236,7 +236,7 @@ class AgentToolTest(unittest.TestCase):
 
     def test_internal_errors_are_failed_results_without_secrets(self):
         original = registry.TOOLS['get_recent_alarms']
-        with patch.dict(registry.TOOLS, {'get_recent_alarms': replace(original,
+        with patch.object(agent, 'TOOLS', {**registry.TOOLS, 'get_recent_alarms': replace(original,
                 handler=MagicMock(side_effect=RuntimeError('private-secret')))}):
             result, trace, *_ = self.run_loop('查询裂缝告警', expect_incomplete=True)
         self.assertEqual(trace[1]['result']['code'], 'alarm_tool_error')
@@ -317,7 +317,7 @@ class AgentToolTest(unittest.TestCase):
     def test_truthy_success_values_do_not_count_as_success(self):
         original = registry.TOOLS['get_recent_alarms']
         for value in [False, None, 1, 'true']:
-            with self.subTest(success=value), patch.dict(registry.TOOLS, {
+            with self.subTest(success=value), patch.object(agent, 'TOOLS', {**registry.TOOLS,
                     'get_recent_alarms': replace(original, handler=MagicMock(return_value={'success':value}))}):
                 _, trace, _, _, _ = self.run_loop('查询裂缝告警', expect_incomplete=True)
                 self.assertTrue(trace[1]['handler_executed'])

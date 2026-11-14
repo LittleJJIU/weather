@@ -1,7 +1,11 @@
 """Explicit tool specifications and dispatch; no reflection or model-selected URLs."""
 import json
 import math
-from dataclasses import dataclass
+import re
+from collections.abc import Mapping
+from copy import deepcopy
+from types import MappingProxyType
+from dataclasses import dataclass, replace
 from typing import Callable
 
 from .time_ranges import ToolInputError, normalize_range
@@ -31,7 +35,7 @@ class AgentToolSpec:
 
     def openai_schema(self):
         return {'type': 'function', 'function': {
-            'name': self.name, 'description': self.description, 'parameters': self.input_schema,
+            'name': self.name, 'description': self.description, 'parameters': deepcopy(self.input_schema),
         }}
 
 
@@ -40,6 +44,87 @@ def make_tool(name, description, properties, handler, required=(), **policy):
         'type': 'object', 'properties': properties, 'required': list(required),
         'additionalProperties': False,
     }, handler, **policy)
+
+
+@dataclass(frozen=True)
+class ToolRegistry(Mapping):
+    """Sealed server definitions, separate from execution/runtime state.
+
+    Mapping reads preserve TOOLS.get/items/values compatibility. Schema copies
+    prevent a request or a caller from mutating registered parameter definitions.
+    Dependency-injected mappings go through the same registration checks.
+    """
+    _tools: object
+
+    def __init__(self, *specs):
+        tools = {}
+        for spec in specs:
+            self._validate(spec)
+            if spec.name in tools:
+                raise ValueError('duplicate tool name')
+            tools[spec.name] = self._copy(spec)
+        object.__setattr__(self, '_tools', MappingProxyType(tools))
+
+    @staticmethod
+    def _copy(spec):
+        return replace(spec, input_schema=deepcopy(spec.input_schema))
+
+    @staticmethod
+    def _validate(spec):
+        if (not isinstance(spec, AgentToolSpec) or not isinstance(spec.name, str)
+                or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]{0,63}', spec.name)
+                or not isinstance(spec.description, str) or not spec.description.strip()
+                or not callable(spec.handler)):
+            raise ValueError('invalid tool definition')
+        schema = spec.input_schema
+        if (not isinstance(schema, dict) or schema.get('type') != 'object'
+                or not isinstance(schema.get('properties'), dict)
+                or schema.get('additionalProperties') is not False):
+            raise ValueError('invalid tool parameters')
+        properties, required = schema['properties'], schema.get('required', [])
+        if (not isinstance(required, list) or any(not isinstance(name, str) for name in required)
+                or len(set(required)) != len(required) or set(required) - set(properties)
+                or any(not isinstance(name, str) or not name or not isinstance(rule, dict)
+                       or not isinstance(rule.get('type'), str)
+                       or rule['type'] not in {'string', 'integer', 'number', 'boolean', 'object', 'array'}
+                       for name, rule in properties.items())):
+            raise ValueError('invalid tool parameter names')
+        try:
+            json.dumps(schema, allow_nan=False)
+        except (ValueError, TypeError, RecursionError) as error:
+            raise ValueError('tool parameters must be finite JSON') from error
+
+    @classmethod
+    def from_mapping(cls, tools):
+        if isinstance(tools, cls): return tools
+        if (not isinstance(tools, Mapping)
+                or any(not isinstance(spec, AgentToolSpec) or name != spec.name for name, spec in tools.items())):
+            raise ValueError('invalid tool mapping')
+        return cls(*tools.values())
+
+    def __getitem__(self, name):
+        return self._copy(self._tools[name])
+
+    def __iter__(self):
+        return iter(self._tools)
+
+    def __len__(self):
+        return len(self._tools)
+
+    def for_scope(self, scope):
+        if (not isinstance(scope, tuple) or any(not isinstance(name, str) for name in scope)
+                or len(set(scope)) != len(scope)):
+            raise ValueError('tool scope must be a tuple of unique names')
+        # Unknown configuration is an error, never silently filtered out.
+        return {name: self[name] for name in scope}
+
+    def for_profile(self, profile):
+        return self.for_scope(profile.tool_scope)
+
+
+def register_tools(*specs):
+    """Single registration entry; extensions construct a new sealed mapping."""
+    return ToolRegistry(*specs)
 
 
 ALARM_TOOL = make_tool(
@@ -70,13 +155,12 @@ KNOWLEDGE_TOOL = make_tool(
                   'minimum': 1, 'maximum': 5},
     }, search_inspection_knowledge, required=('query',), cache_ttl=300, timeout_seconds=35,
 )
-TOOLS = {tool.name: tool for tool in (ALARM_TOOL, KNOWLEDGE_TOOL)}
 SEGMENT_TOOL = make_tool('segment_crack_image',
     '使用已有 SegMAN-S 服务分割本轮已授权单张图片；不能修改告警或分析视频，不接受文件路径或 URL。',
     {'attachment_id': {'type': 'string', 'description': '当前消息服务端授权的图片附件 ID',
                        'pattern': '^[a-f0-9]{32}$'}}, segment_crack_image,
     required=('attachment_id',), cache_ttl=0, timeout_seconds=45)
-TOOLS[SEGMENT_TOOL.name] = SEGMENT_TOOL
+TOOLS = register_tools(ALARM_TOOL, KNOWLEDGE_TOOL, SEGMENT_TOOL)
 
 
 def resolved_time_message(query_context):

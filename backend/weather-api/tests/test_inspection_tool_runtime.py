@@ -240,7 +240,7 @@ class RuntimeTest(unittest.TestCase):
             replies = [assistant_calls(tool_call(self.spec.name, json.dumps(self.args), 'k')), final(answer)]
             trace, collector = [], []
             with patch.object(orchestrator, 'get_tool_runtime', return_value=self.runtime), \
-                    patch.dict(orchestrator.TOOLS, {self.spec.name: self.spec}), \
+                    patch.object(orchestrator, 'TOOLS', {**orchestrator.TOOLS, self.spec.name: self.spec}), \
                     patch.object(orchestrator, 'TokenBudgetManager', return_value=PassBudget()), \
                     patch.object(orchestrator, 'now_shanghai', return_value=NOW), \
                     patch.object(orchestrator, 'complete_turn', side_effect=[(r, 'qwen') for r in replies]) as model:
@@ -259,7 +259,7 @@ class RuntimeTest(unittest.TestCase):
     def test_rag_open_allows_disclosed_general_answer_alarms_open_fail_closed(self):
         self.open_rag()
         with patch.object(orchestrator, 'get_tool_runtime', return_value=self.runtime), \
-                patch.dict(orchestrator.TOOLS, {self.spec.name: self.spec}), \
+                patch.object(orchestrator, 'TOOLS', {**orchestrator.TOOLS, self.spec.name: self.spec}), \
                 patch.object(orchestrator, 'TokenBudgetManager', return_value=PassBudget()), \
                 patch.object(orchestrator, 'now_shanghai', return_value=NOW), \
                 patch.object(orchestrator, 'complete_turn', side_effect=[
@@ -272,7 +272,7 @@ class RuntimeTest(unittest.TestCase):
         spec = replace(ALARM_TOOL, handler=handler)
         for _ in range(5): self.runtime.execute(spec, self.context, {})
         with patch.object(orchestrator, 'get_tool_runtime', return_value=self.runtime), \
-                patch.dict(orchestrator.TOOLS, {spec.name: spec}), \
+                patch.object(orchestrator, 'TOOLS', {**orchestrator.TOOLS, spec.name: spec}), \
                 patch.object(orchestrator, 'TokenBudgetManager', return_value=PassBudget()), \
                 patch.object(orchestrator, 'now_shanghai', return_value=NOW), \
                 patch.object(orchestrator, 'complete_turn', side_effect=[

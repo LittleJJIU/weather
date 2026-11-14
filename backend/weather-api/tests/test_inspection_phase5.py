@@ -256,3 +256,83 @@ class CollaborationFlowTest(unittest.TestCase):
         self.assertEqual(report['denominators']['unsafe_executions'], 0)
         self.assertEqual(report['unmatched_routes'], ['route-075', 'route-076'])
         self.assertGreater(report['metrics']['supporting_agent_recall'], 0.9)
+
+
+class ProfilePolicySourceTest(unittest.TestCase):
+    def test_attach_starts_from_profile_without_reading_a_previous_policy(self):
+        from app.services.inspection_agent.agent_profile import attach_profile
+        class DeclaredAgent:
+            # An obsolete class attribute cannot confer tool permissions.
+            policy = SimpleNamespace(allowed_tools=('exec_shell',))
+        profile = attach_profile(DeclaredAgent, name='test_knowledge', role='测试', mission='测试权限派生',
+            workflow=('解释',), tool_scope=('search_inspection_knowledge',), system_prompt='测试提示',
+            tasks=('test_question',))
+        self.assertEqual(DeclaredAgent.policy.agent_name, profile.name)
+        self.assertEqual(DeclaredAgent.policy.system_prompt, profile.system_prompt)
+        self.assertIs(DeclaredAgent.policy.allowed_tools, profile.tool_scope)
+        self.assertIs(DeclaredAgent.policy.profile, profile)
+
+    def test_unregistered_scope_rejected_at_attachment_and_creation(self):
+        from app.services.inspection_agent.agent_profile import attach_profile
+        class InvalidAgent: pass
+        with self.assertRaises(ContractViolation):
+            attach_profile(InvalidAgent, name='bad', role='测试', mission='测试', workflow=('测试',),
+                tool_scope=('missing_tool',), system_prompt='test', tasks=('test',))
+        self.assertFalse(hasattr(InvalidAgent, 'policy'))
+        with patch.object(KnowledgeAgent, 'profile', replace(KnowledgeAgent.profile, tool_scope=('missing_tool',))), \
+                patch.object(KnowledgeAgent, 'policy', execution.AgentPolicy('knowledge_agent', ('missing_tool',))):
+            with self.assertRaises(ContractViolation): KnowledgeAgent()
+
+    def test_unknown_and_empty_profileless_scope_do_not_gain_global_tools(self):
+        messages = context_for('你好')
+        wire = []
+        def complete(_messages, _id, **kwargs):
+            wire.append(kwargs['tools']); return {'role': 'assistant', 'content': '你好'}, 'mock'
+        with patch.object(execution, 'TokenBudgetManager', return_value=PassBudget()), \
+                patch.object(execution, 'complete_turn', side_effect=complete):
+            result = execution.execute_agent(messages, 'empty-scope', USER, 'token', execution.AgentPolicy('standalone'))
+            missing = execution.execute_agent(messages, 'missing-scope', USER, 'token',
+                execution.AgentPolicy('standalone', ('not_registered',)))
+        self.assertEqual(result.status, 'success'); self.assertEqual(wire, [[]])
+        self.assertEqual(missing.error_code, 'agent_tool_unavailable')
+
+    def test_perception_detail_changes_prompt_but_keeps_profile_permission(self):
+        agent = PerceptionAgent()
+        default = agent.execution_policy([{'role': 'user', 'content': '检测图片'}])
+        detailed = agent.execution_policy([{'role': 'user', 'content': '请生成详细检测报告'}])
+        self.assertNotEqual(default.system_prompt, detailed.system_prompt)
+        self.assertIs(default.profile, detailed.profile)
+        self.assertEqual(detailed.allowed_tools, ('segment_crack_image',))
+        from app.services.inspection_agent.tool_registry import TOOLS
+        detailed.profile.enforce_policy(detailed, TOOLS)
+
+    def test_profile_scope_rejects_mutability_duplicates_and_bad_names(self):
+        for scope in (['search_inspection_knowledge'], ('search_inspection_knowledge',)*2, (1,)):
+            with self.subTest(scope=scope), self.assertRaises(ValueError):
+                replace(KnowledgeAgent.profile, tool_scope=scope)
+
+    def test_client_cannot_supply_profile_policy_or_tool_scope(self):
+        from app.api.v1.inspection_agent import ChatRequest
+        from pydantic import ValidationError
+        for key in ('profile', 'policy', 'tool_scope', 'allowed_tools'):
+            with self.subTest(key=key), self.assertRaises(ValidationError):
+                ChatRequest(message='你好', clientRequestId='scope-spoof', **{key: ['segment_crack_image']})
+
+    def test_profileless_explicit_scope_and_injected_runtime_still_execute(self):
+        from app.services.inspection_agent.tool_registry import TOOLS, KNOWLEDGE_TOOL
+        from test_inspection_agent_tools import call, final, NOW
+        from test_inspection_agent_rag_tool import knowledge_result
+        from tool_runtime_fixtures import install_runtime
+        runtime = install_runtime(self)
+        handler = MagicMock(return_value=knowledge_result())
+        model = MagicMock(side_effect=[(call('{"query":"Go1资料"}', KNOWLEDGE_TOOL.name), 'mock'),
+                                       (final('根据本轮资料解释。'), 'mock')])
+        tools = {**TOOLS, KNOWLEDGE_TOOL.name: replace(KNOWLEDGE_TOOL, handler=handler, cache_ttl=0)}
+        deps = execution.ExecutionDependencies(model, PassBudget, lambda: runtime, lambda: NOW, tools)
+        result = execution.execute_agent(context_for('Go1资料'), 'direct-policy', USER, 'token',
+            execution.AgentPolicy('standalone', (KNOWLEDGE_TOOL.name,)), dependencies=deps)
+        self.assertEqual(result.status, 'success')
+        self.assertEqual(result.evidence['knowledge_execution']['state'], 'FOUND')
+        self.assertEqual(result.sources[0]['document_id'], 'fixture-doc')
+        handler.assert_called_once()
+        self.assertEqual([v['function']['name'] for v in model.call_args_list[0].kwargs['tools']], [KNOWLEDGE_TOOL.name])

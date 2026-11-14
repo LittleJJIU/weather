@@ -4,12 +4,16 @@ Use only with server-owned messages after identity/conversation ownership checks
 Neither class loads memory, routes intents, writes history or controls devices.
 """
 from dataclasses import replace
-from .execution import AgentPolicy, execute_agent
+from .execution import execute_agent
 from .perception_report import explanation_prompt, wants_detail
 from .prompts import GENERAL_SYSTEM_PROMPT, KNOWLEDGE_SYSTEM_PROMPT, INSPECTION_SYSTEM_PROMPT
 
 
 class _BusinessAgent:
+    def __init__(self):
+        from .tool_registry import TOOLS
+        self.profile.enforce_policy(self.policy, TOOLS)
+
     def execution_policy(self, messages):
         return self.policy
 
@@ -18,15 +22,15 @@ class _BusinessAgent:
 
 
 class GeneralAgent(_BusinessAgent):
-    policy = AgentPolicy('general_agent', (), GENERAL_SYSTEM_PROMPT)
+    pass
 
 
 class KnowledgeAgent(_BusinessAgent):
-    policy = AgentPolicy('knowledge_agent', ('search_inspection_knowledge',), KNOWLEDGE_SYSTEM_PROMPT)
+    pass
 
 
 class InspectionAgent(_BusinessAgent):
-    policy = AgentPolicy('inspection_agent', ('get_recent_alarms',), INSPECTION_SYSTEM_PROMPT)
+    pass
 
 
 class PerceptionAgent(_BusinessAgent):
@@ -38,7 +42,6 @@ class PerceptionAgent(_BusinessAgent):
 优先完成图像检测与指标解释，可结合完整问题提供一般复核建议、相关领域背景或引用已验证依赖；不能编造其他领域结果或正式 SOP。不调用告警写入工具，保存必须独立确认。
 聊天暂不执行视频分割；原巡检页面的视频流程保持原样。
 '''
-    policy = AgentPolicy('perception_agent', ('segment_crack_image',), system_base + explanation_prompt() + '\n/no_think')
 
     def execution_policy(self, messages):
         message = messages[-1].get('content', '') if messages else ''
@@ -52,6 +55,7 @@ class PerceptionAgent(_BusinessAgent):
 from .agent_profile import AgentRegistry, HandoffCondition, attach_profile
 
 GENERAL_PROFILE = attach_profile(GeneralAgent,
+    name='general_agent', tool_scope=(), system_prompt=GENERAL_SYSTEM_PROMPT,
     role='通用对话与能力介绍', mission='结合可信会话自然回应问候、日常交流与系统能力咨询。',
     workflow=('理解当前交流与对话历史', '直接回应普通交流', '对含糊业务需求说明所需信息'),
     tasks=('general_chat',),
@@ -59,6 +63,7 @@ GENERAL_PROFILE = attach_profile(GeneralAgent,
               HandoffCondition('alarm_query', 'inspection_agent', '真实告警由业务 Agent 查询'),
               HandoffCondition('perception_query', 'perception_agent', '图片检测由视觉 Agent 执行')))
 KNOWLEDGE_PROFILE = attach_profile(KnowledgeAgent,
+    name='knowledge_agent', tool_scope=('search_inspection_knowledge',), system_prompt=KNOWLEDGE_SYSTEM_PROMPT,
     role='知识、SOP 与私有文档顾问', mission='回答一般咨询，按需检索并区分项目证据与一般知识。',
     workflow=('校验任务与私有文档作用域', '读取本轮已审计依赖', '可选检索 RAG 或使用本轮文档片段', '审计来源和检索状态后回答'),
     tasks=('knowledge_query', 'document_analysis'),
@@ -66,11 +71,13 @@ KNOWLEDGE_PROFILE = attach_profile(KnowledgeAgent,
     handoffs=(HandoffCondition('alarm_query', 'inspection_agent', '实时告警必须查询本轮业务数据', True),
               HandoffCondition('perception_query', 'perception_agent', '图像事实必须经过本轮分割', True)))
 INSPECTION_PROFILE = attach_profile(InspectionAgent,
+    name='inspection_agent', tool_scope=('get_recent_alarms',), system_prompt=INSPECTION_SYSTEM_PROMPT,
     role='实时告警与巡检业务查询', mission='按当前用户权限和服务端筛选条件查询真实告警。',
     workflow=('校验任务及继承的查询条件', '验证时间类型和业务权限', '通过共享运行时查询实时告警', '审计实时证据并报告'),
     tasks=('alarm_query',), live_tool='get_recent_alarms',
     handoffs=(HandoffCondition('knowledge_query', 'knowledge_agent', '知识解读由知识 Agent 处理'),))
 PERCEPTION_PROFILE = attach_profile(PerceptionAgent,
+    name='perception_agent', tool_scope=('segment_crack_image',), system_prompt=PerceptionAgent.system_base + explanation_prompt() + '\n/no_think',
     role='裂缝图像分割与指标解读', mission='对本轮授权单图调用既有 SegMAN-S，解释真实像素指标。',
     workflow=('校验当前授权原图', '通过共享运行时调用 SegMAN', '验证并保存指标与受保护叠加图', '自然解读指标，由服务端固定渲染事实'),
     tasks=('perception_query',), attachments=(('perception_query', 'image', 1),), live_tool='segment_crack_image',

@@ -7,12 +7,13 @@ from copy import deepcopy
 import re
 
 PRIVATE_TASK_STATE = '_inspection_task_state'
-AGENT_TOOLS = {
-    'general_agent': set(),
-    'perception_agent': {'segment_crack_image'},
-    'inspection_agent': {'get_recent_alarms'},
-    'knowledge_agent': {'search_inspection_knowledge'},
-}
+def _agent_tools():
+    # Lazy import: routing/intent import this module during agent bootstrap.
+    # Receipt validation reuses trusted Profiles, not a second permission table.
+    from .business_agents import get_agent_registry
+    return {name: profile.tool_scope for name, profile in get_agent_registry().profiles.items()}
+
+
 TASKS = {'general_chat', 'perception_query', 'alarm_query', 'knowledge_query', 'document_analysis'}
 STATUSES = {'success', 'degraded', 'failed', 'clarification', 'unsupported'}
 
@@ -22,6 +23,7 @@ def public_receipt(response):
 
 
 def validated_state(value):
+    agent_tools = _agent_tools()
     if not isinstance(value, dict) or set(value) not in ({'version', 'status', 'tasks'}, {'version', 'status', 'tasks', 'continuation_blocked'}):
         return None
     if (type(value['version']) is not int or value['version'] != 1
@@ -33,20 +35,21 @@ def validated_state(value):
         return None
     for task in value['tasks']:
         if (not isinstance(task, dict) or set(task) != {'agent_name', 'task_type', 'status', 'tools'}
-                or not isinstance(task['agent_name'], str) or task['agent_name'] not in AGENT_TOOLS
+                or not isinstance(task['agent_name'], str) or task['agent_name'] not in agent_tools
                 or not isinstance(task['task_type'], str) or task['task_type'] not in TASKS
                 or not isinstance(task['status'], str) or task['status'] not in STATUSES
                 or not isinstance(task['tools'], list) or len(task['tools']) > 1
-                or any(not isinstance(tool, str) or tool not in AGENT_TOOLS[task['agent_name']] for tool in task['tools'])):
+                or any(not isinstance(tool, str) or tool not in agent_tools[task['agent_name']] for tool in task['tools'])):
             return None
     return deepcopy(value)
 
 
 def execution_state(outcome, intent, message=''):
+    agent_tools = _agent_tools()
     tasks = []
     for result in outcome.agent_results:
         name = result.agent_name
-        if name not in AGENT_TOOLS:
+        if name not in agent_tools:
             continue
         task_type = {'perception_agent': 'perception_query', 'inspection_agent': 'alarm_query',
                      'knowledge_agent': 'knowledge_query', 'general_agent': 'general_chat'}[name]
@@ -54,7 +57,7 @@ def execution_state(outcome, intent, message=''):
                 {intent.primary_intent.value, *(item.value for item in intent.secondary_intents)}):
             task_type = 'document_analysis'
         tools = sorted({item['name'] for item in result.evidence.get('tool_executions', [])
-                        if item.get('name') in AGENT_TOOLS[name] and item.get('result', {}).get('success') is True
+                        if item.get('name') in agent_tools[name] and item.get('result', {}).get('success') is True
                         and (item.get('handler_executed') or item.get('cached'))})
         tasks.append({'agent_name': name, 'task_type': task_type, 'status': result.status, 'tools': tools})
     state = {'version': 1, 'status': outcome.status, 'tasks': tasks}

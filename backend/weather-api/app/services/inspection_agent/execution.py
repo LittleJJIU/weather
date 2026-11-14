@@ -11,7 +11,7 @@ from .token_budget import TokenBudgetManager, TokenBudgetError, TokenizerUnavail
 from .time_ranges import ToolInputError, now_shanghai
 from .query_context import (ALARM_TIME_SCOPE, ALARM_SUBJECT, requires_alarm_query,
                             resolve_query_context, QueryResolution)
-from .tool_registry import TOOLS, validate_arguments
+from .tool_registry import TOOLS, ToolRegistry, validate_arguments
 from .tool_results import _collect_knowledge_sources
 from .tool_runtime import get_tool_runtime
 from .agent_schemas import AgentResult
@@ -26,9 +26,13 @@ MAX_MODEL_CALLS = 3
 @dataclass(frozen=True)
 class AgentPolicy:
     agent_name: str
-    allowed_tools: tuple
+    allowed_tools: tuple = ()
     system_prompt: str = ''
     profile: object = None
+
+    @classmethod
+    def from_profile(cls, profile):
+        return cls(profile.name, profile.tool_scope, profile.system_prompt, profile)
 
 
 @dataclass(frozen=True)
@@ -37,7 +41,7 @@ class ExecutionDependencies:
     budget_factory: object
     runtime_provider: object
     clock: object
-    tools: dict
+    tools: object
     default_prompt: str = SYSTEM_PROMPT
 
 
@@ -289,7 +293,14 @@ def _run_loop(messages, request_id, user, token, policy, dependencies, trace, so
     TokenBudgetManager = dependencies.budget_factory
     get_tool_runtime = dependencies.runtime_provider
     now_shanghai = dependencies.clock
-    TOOLS = {name: dependencies.tools[name] for name in policy.allowed_tools if name in dependencies.tools}
+    registry = ToolRegistry.from_mapping(dependencies.tools)
+    # Profile is the production authority. A profile-less legacy caller must
+    # explicitly provide its own scope; an empty scope never means all tools.
+    from .agent_profile import ContractViolation
+    try:
+        TOOLS = registry.for_profile(policy.profile) if policy.profile is not None else registry.for_scope(policy.allowed_tools)
+    except (KeyError, ValueError):
+        raise ContractViolation('agent_tool_unavailable') from None
     system_prompt = policy.system_prompt or dependencies.default_prompt
     # Trace is opt-in for local tests/reporting, never returned by the API or logged.
     trace = trace if trace is not None else []
@@ -479,7 +490,8 @@ def _run_loop(messages, request_id, user, token, policy, dependencies, trace, so
             try:
                 if round_number == MAX_MODEL_CALLS:
                     raise AgentLoopToolError('tool_round_limit', '工具调用超过最大轮数，未执行此次查询。')
-                spec = TOOLS.get(name)
+                # Check authorization again, then look up the registered spec.
+                spec = registry.get(name) if name in TOOLS else None
                 if spec is None:
                     raise AgentLoopToolError('unknown_tool', '工具不在允许调用的白名单中。')
                 validated = validate_arguments(spec, raw, context.user_message, context.now, query_context=resolution)
