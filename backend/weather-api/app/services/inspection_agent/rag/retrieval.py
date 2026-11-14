@@ -33,10 +33,10 @@ class RetrievalConfig:
     candidate_k: int = 10
     timeout_seconds: float = 10.0
     query_max_chars: int = 500
-    rewrite_enabled: bool = False
+    rewrite_enabled: bool = True
     rewrite_count: int = 2
     rewrite_concurrency: int = 2
-    rerank_enabled: bool = False
+    rerank_enabled: bool = True
     rerank_summary_chars: int = 300
 
     def __post_init__(self):
