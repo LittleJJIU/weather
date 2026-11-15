@@ -96,6 +96,7 @@ weather/
 │   └── weather-api/config/           Weather 本地运行配置
 │
 ├── docs/                             配置说明与迁移报告
+├── experiments/video_to_sim/          视频到仿真的独立分阶段验证，不参与服务启动
 ├── metadrive-main/                   MetaDrive 仿真引擎
 │
 ├── dev.sh                            A6000 开发环境一键启动

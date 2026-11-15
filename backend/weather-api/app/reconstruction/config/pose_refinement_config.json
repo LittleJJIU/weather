@@ -1,0 +1,19 @@
+{
+  "anchor_sigma_px": 3.0,
+  "position_prior_sigma_widths": 1.0,
+  "acceleration_sigma_mps2": 4.0,
+  "heading_acceleration_sigma_radps2": 2.0,
+  "heading_observation_sigma_rad": 0.18,
+  "heading_window_seconds": 0.8,
+  "heading_stop_speed_mps": 0.25,
+  "heading_start_speed_mps": 0.6,
+  "heading_confirmation_seconds": 0.2,
+  "minimum_motion_signal_to_noise": 2.5,
+  "maximum_iterations": 8,
+  "max_bridge_seconds": 0.6,
+  "static_identity_gap_seconds": 3.0,
+  "static_identity_min_iou": 0.6,
+  "static_identity_center_fraction": 0.3,
+  "static_identity_size_ratio": 1.6,
+  "static_spread_fraction": 0.15
+}

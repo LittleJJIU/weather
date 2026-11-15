@@ -1,0 +1,13 @@
+{
+  "motion_prior_weight": 1.5,
+  "motion_sigma_degrees": 12.0,
+  "maximum_motion_sigma_degrees": 35.0,
+  "turn_relaxation_seconds": 0.5,
+  "role_sigma_degrees": 7.0,
+  "outlier_likelihood": 0.08,
+  "maximum_group_blend": 0.85,
+  "minimum_effective_role_lines": 2.0,
+  "flow_check_window_seconds": 0.6,
+  "flow_alignment_sigma_degrees": 20.0,
+  "minimum_flow_pairs": 2
+}

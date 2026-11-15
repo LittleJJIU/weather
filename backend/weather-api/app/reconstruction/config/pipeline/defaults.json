@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "classes": ["car", "bus", "truck"],
+  "maximum_duration_seconds": 30.0,
+  "tracking_time_limit_seconds": 300,
+  "model_startup_timeout_seconds": 180,
+  "playback_margin_fraction": 0.03,
+  "check_stationary_body_motion": true,
+  "refine_poses": true,
+  "refine_co_motion": true
+}

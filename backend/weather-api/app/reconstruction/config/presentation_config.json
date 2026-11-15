@@ -1,0 +1,18 @@
+{
+  "visual_style": "urban",
+  "surface_mode": "neutral_auto",
+  "framing_mode": "automatic",
+  "framing_radius_m": 24.0,
+  "framing_smoothing_seconds": 1.2,
+  "framing_zoom_speed_mps": 6.0,
+  "framing_elevation_degrees": 35.0,
+  "preferred_track_id": 0,
+  "oblique_distance_m": 18.0,
+  "oblique_height_m": 10.0,
+  "follow_distance_m": 10.0,
+  "follow_height_m": 3.0,
+  "texture_resolution_m": 0.08,
+  "surface_edge_fade_m": 1.0,
+  "max_texture_side_px": 2048,
+  "export_time_limit_seconds": 900
+}
