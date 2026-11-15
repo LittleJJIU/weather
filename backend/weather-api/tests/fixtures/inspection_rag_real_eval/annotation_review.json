@@ -1,0 +1,216 @@
+{
+  "method": "Source-authored questions and exact quotation binding; independent semantic review required.",
+  "human_review_complete": false,
+  "reviews": [
+    {
+      "query_id": "Q01",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q02",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q03",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q04",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q05",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q06",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q07",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q08",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q09",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q10",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q11",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q12",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q13",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q14",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q15",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q16",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q17",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q18",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q19",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q20",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q21",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q22",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q23",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q24",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q25",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q26",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q27",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q28",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q29",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q30",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q31",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q32",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q33",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q34",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    },
+    {
+      "query_id": "Q35",
+      "status": "source_reviewed",
+      "human_review": "pending",
+      "notes": "Separate source-content review checked query, full evidence text and expected answer before retrieval; agent-reviewed, not human gold."
+    }
+  ]
+}

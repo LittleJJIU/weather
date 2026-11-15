@@ -19,6 +19,8 @@ global.localStorage = {
 
 const response = (config, data) => ({ config, data, status: 200, statusText: 'OK', headers: {} })
 axios.defaults.adapter = async config => {
+  if (config.url.endsWith('/auth/refresh')) return response(config, { access_token: storage.get('token') })
+  if (config.url.endsWith('/auth/logout')) return response(config, { status: 'ok' })
   calls.push(config)
   if (config.url === '/api/v1/auth/me') {
     if (identityFails) throw { response: { status: 503 } }

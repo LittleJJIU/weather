@@ -15,11 +15,12 @@ axios.defaults.adapter = config => { calls.push(config); return handler(config) 
 const code = buildSync({ stdin: { contents: `export { createRenderer, h, ref, nextTick } from 'vue';
   export { createPinia, setActivePinia, disposePinia } from 'pinia';
   export { useAuthStore } from './src/store/auth';
+  export { writeToken } from './src/utils/authSession';
   export { useEventSimulation } from './src/components/simulation/useEventSimulation';
   export { parseSimulationEventId, eventSimulationLocation, simulationMedia } from './src/api/eventSimulation';`,
   resolveDir: path.resolve(__dirname,'..'), loader: 'ts' }, bundle:true, packages:'external', platform:'node',format:'cjs',write:false }).outputFiles[0].text
 const mod = { exports:{} }; new Function('require','module','exports',code)(req,mod,mod.exports)
-const { createRenderer,h,ref,nextTick,createPinia,setActivePinia,disposePinia,useAuthStore,useEventSimulation,parseSimulationEventId,eventSimulationLocation,simulationMedia } = mod.exports
+const { createRenderer,h,ref,nextTick,createPinia,setActivePinia,disposePinia,useAuthStore,writeToken,useEventSimulation,parseSimulationEventId,eventSimulationLocation,simulationMedia } = mod.exports
 const renderer = createRenderer({ createElement: type => ({ type,children:[] }), createText: text => ({ text }),createComment: text => ({text}),
   insert: (child,parent) => parent.children.push(child), remove() {}, setText() {}, setElementText() {},patchProp() {},parentNode() {},nextSibling() {} })
 const response = (config,data) => ({ config,data,status:200,statusText:'OK',headers:{} })
@@ -69,9 +70,18 @@ test('late source response cannot overwrite another selected event',async()=>{
 })
 test('logout clears and revokes private video URLs before stale responses are applied',async()=>{
   mount();await tick();assert.ok(state.resultUrl.value)
-  useAuthStore().logout({redirect:false});assert.equal(state.job.value,null);assert.equal(state.sourceUrl.value,'');assert.equal(state.resultUrl.value,'')
+  await useAuthStore().logout({redirect:false});assert.equal(state.job.value,null);assert.equal(state.sourceUrl.value,'');assert.equal(state.resultUrl.value,'')
   assert.ok(revoked.length>=2)
 })
+test('same-session token rotation preserves the task and loaded private videos',async()=>{
+  const token=seconds=>'e30.'+Buffer.from(JSON.stringify({id:1,sid:'simulation-session',exp:Math.floor(Date.now()/1000)+seconds})).toString('base64url')+'.sig'
+  writeToken(token(3600));mount();await tick()
+  const current=state.job.value,source=state.sourceUrl.value,result=state.resultUrl.value,count=calls.length
+  writeToken(token(7200));await tick()
+  assert.equal(state.job.value,current);assert.equal(state.sourceUrl.value,source);assert.equal(state.resultUrl.value,result)
+  assert.equal(calls.length,count);assert.equal(revoked.length,0)
+})
+
 test('cancellation acts on the existing task and does not create a replacement',async()=>{
   const normal=handler;handler=config=>config.url.endsWith('/jobs')?Promise.resolve(response(config,job('running'))):normal(config)
   mount();await tick();assert.equal(state.active.value,true)

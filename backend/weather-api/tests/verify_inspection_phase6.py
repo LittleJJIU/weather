@@ -20,8 +20,8 @@ from app.services.inspection_llm import SYSTEM_PROMPT, load_settings
 def verify_profiles():
     import chromadb
     from chromadb.config import Settings
-    from app.services.inspection_agent.chroma_memory import InspectionChromaArchive
-    from app.services.inspection_agent.profile import ProfileGenerator
+    from app.services.inspection_agent.memory.chroma_memory import InspectionChromaArchive
+    from app.services.inspection_agent.memory.profile import ProfileGenerator
     with tempfile.TemporaryDirectory(prefix='phase6-real-profile-') as folder:
         archive = InspectionChromaArchive(client=chromadb.PersistentClient(
             path=folder, settings=Settings(anonymized_telemetry=False)))

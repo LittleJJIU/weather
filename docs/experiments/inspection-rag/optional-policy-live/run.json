@@ -1,0 +1,10 @@
+{
+  "status": "blocked",
+  "live_cases_completed": 0,
+  "weather_endpoint_probe": "ConnectionError",
+  "configured_qwen_models_probe": "ConnectionError",
+  "mock_model_used": false,
+  "production_services_stopped_or_reconfigured": false,
+  "production_chat_or_alarm_writes": 0,
+  "notes": "Current configured Weather and Qwen endpoints were unreachable. Prior phase-three live results belong to the old policy and are not reused as this fix's live verification. Use a new output directory when retrying."
+}

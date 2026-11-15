@@ -148,6 +148,16 @@ class ChineseEmbeddingFunction:
             raise ArchiveUnavailable() from None
 
 
+def default_persist_path():
+    """Resolve the historical weather-api-relative Chroma directory."""
+    path = Path(os.getenv('INSPECTION_CHROMA_PATH', './data/inspection-chroma')).expanduser()
+    if not path.is_absolute():
+        # This module moved one directory deeper; parents[4] is the same
+        # weather-api root that parents[3] identified before the move.
+        path = Path(__file__).resolve().parents[4] / path
+    return path.resolve()
+
+
 class InspectionChromaArchive:
     enabled = True
 
@@ -156,10 +166,7 @@ class InspectionChromaArchive:
             if client is None:
                 import chromadb
                 from chromadb.config import Settings
-                path = Path(os.getenv('INSPECTION_CHROMA_PATH', './data/inspection-chroma')).expanduser()
-                if not path.is_absolute():
-                    path = Path(__file__).resolve().parents[3] / path
-                path = path.resolve()
+                path = default_persist_path()
                 path.mkdir(parents=True, exist_ok=True)
                 client = chromadb.PersistentClient(
                     path=str(path), settings=Settings(anonymized_telemetry=False))

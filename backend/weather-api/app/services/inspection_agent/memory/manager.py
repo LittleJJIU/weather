@@ -18,12 +18,12 @@ from types import SimpleNamespace
 
 import redis
 
-from .conversations import error, request_fingerprint
+from .conversations import error, request_fingerprint, safe_sources
 from .chroma_memory import ArchiveUnavailable, DisabledArchive, InspectionChromaArchive
-from .memory_config import MemorySettings
-from .query_context import QueryResolution, resolve_query_context
-from .time_ranges import SHANGHAI, now_shanghai, normalize_range
-from .token_budget import MemoryMessage
+from .config import MemorySettings
+from ..query_context import QueryResolution, resolve_query_context
+from ..time_ranges import SHANGHAI, now_shanghai, normalize_range
+from ..token_budget import MemoryMessage
 
 logger = logging.getLogger(__name__)
 SCHEMA_VERSION = 2  # Summary coverage is now part of the Redis snapshot.
@@ -280,8 +280,12 @@ class InspectionMemoryManager:
         if not isinstance(response, dict):
             return False
         if value['status'] == 'completed':
-            return value.get('http_status') == 200 and set(response) == {'message', 'model', 'requestId', 'conversationId'} and all(
-                isinstance(item, str) for item in response.values())
+            required = {'message', 'model', 'requestId', 'conversationId'}
+            if (value.get('http_status') != 200 or set(response) not in (required, required | {'sources'})
+                    or any(not isinstance(response.get(name), str) for name in required)):
+                return False
+            sources = response.get('sources', [])
+            return isinstance(sources, list) and safe_sources(sources) == sources
         return type(value.get('http_status')) is int and 400 <= value['http_status'] <= 599 and 'detail' in response
 
     def _read_snapshot(self, sequence):

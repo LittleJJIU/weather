@@ -108,7 +108,7 @@ export function useEventSimulation(eventId: () => number | null) {
     } catch (cause) { if (current === revision) error.value = errorMessage(cause) }
   }
 
-  watch([eventId, () => auth.token], () => void load(), { immediate: true, flush: 'sync' })
+  watch([eventId, () => auth.sessionKey], () => void load(), { immediate: true, flush: 'sync' })
   onBeforeUnmount(reset)
   return { source, job, loading, error, videoError, sourceUrl, resultUrl, view, mediaLoading, active, load, cancel, selectView }
 }

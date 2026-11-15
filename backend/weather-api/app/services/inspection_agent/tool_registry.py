@@ -5,6 +5,7 @@ from typing import Callable
 
 from .time_ranges import ToolInputError, normalize_range
 from .tools.alarms import get_recent_alarms
+from .tools.knowledge import search_inspection_knowledge
 from .alarm_contract import ALARM_TYPES, TYPE_NAMES, type_code
 
 
@@ -21,9 +22,10 @@ class AgentToolSpec:
         }}
 
 
-def make_tool(name, description, properties, handler):
+def make_tool(name, description, properties, handler, required=()):
     return AgentToolSpec(name, description, {
-        'type': 'object', 'properties': properties, 'additionalProperties': False,
+        'type': 'object', 'properties': properties, 'required': list(required),
+        'additionalProperties': False,
     }, handler)
 
 
@@ -40,7 +42,19 @@ ALARM_TOOL = make_tool(
                  'description': '用户要求的类型编码：普通裂缝=NORMAL，危险裂缝=DANGER；未指定则省略'},
     }, get_recent_alarms,
 )
-TOOLS = {ALARM_TOOL.name: ALARM_TOOL}
+
+KNOWLEDGE_TOOL = make_tool(
+    'search_inspection_knowledge',
+    '只读检索已审核的巡检知识文档，适用于 Go1 EDU 使用、裂缝识别说明和巡检 SOP。'
+    '不查询实时告警，不执行设备操作。无文档依据时必须明确说明未检索到。',
+    {
+        'query': {'type': 'string', 'description': '与用户问题一致的中文检索查询，最多500字符',
+                  'minLength': 1, 'maxLength': 500},
+        'top_k': {'type': 'integer', 'description': '最多返回的相关知识块，默认3，最大5',
+                  'minimum': 1, 'maximum': 5},
+    }, search_inspection_knowledge, required=('query',),
+)
+TOOLS = {tool.name: tool for tool in (ALARM_TOOL, KNOWLEDGE_TOOL)}
 
 
 def resolved_time_message(query_context):
@@ -67,7 +81,7 @@ def unique_object(pairs):
     return result
 
 
-def validate_arguments(spec, raw, user_message, now, query_context=None):
+def _parse_arguments(spec, raw):
     try:
         args = json.loads(raw, object_pairs_hook=unique_object,
                           parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
@@ -75,6 +89,28 @@ def validate_arguments(spec, raw, user_message, now, query_context=None):
         raise ToolInputError('工具参数必须是合法 JSON 对象，且无重复字段。')
     if not isinstance(args, dict) or set(args) - set(spec.input_schema['properties']):
         raise ToolInputError('工具参数必须为对象且不能包含未注册字段。')
+    missing = set(spec.input_schema.get('required', ())) - set(args)
+    if missing:
+        raise ToolInputError('工具缺少必需参数：' + '、'.join(sorted(missing)) + '。')
+    return args
+
+
+def _validate_knowledge_arguments(spec, args):
+    query = args.get('query')
+    if not isinstance(query, str) or not query.strip():
+        raise ToolInputError('query 必须为非空字符串。')
+    query = query.strip()
+    rule = spec.input_schema['properties']['query']
+    if not rule['minLength'] <= len(query) <= rule['maxLength']:
+        raise ToolInputError(f'query 长度必须为 {rule["minLength"]} 到 {rule["maxLength"]} 个字符。')
+    top_k = args.get('top_k', 3)
+    rule = spec.input_schema['properties']['top_k']
+    if type(top_k) is not int or not rule['minimum'] <= top_k <= rule['maximum']:
+        raise ToolInputError(f'top_k 必须为 {rule["minimum"]} 到 {rule["maximum"]} 的整数。')
+    return {'query': query, 'top_k': top_k}
+
+
+def _validate_alarm_arguments(spec, args, user_message, now, query_context=None):
     if query_context is not None and query_context.is_query:
         if query_context.clarification:
             raise ToolInputError('查询条件尚未确定，请先向用户澄清。')
@@ -121,3 +157,12 @@ def validate_arguments(spec, raw, user_message, now, query_context=None):
     # Parse even if mismatched so malformed values never reach a handler.
     # Bind an omitted type to the user's explicit request, never to model guesses.
     return {**normalize_range(args, user_message, now), 'type': expected_type}
+
+
+def validate_arguments(spec, raw, user_message, now, query_context=None):
+    args = _parse_arguments(spec, raw)
+    if spec.name == ALARM_TOOL.name:
+        return _validate_alarm_arguments(spec, args, user_message, now, query_context)
+    if spec.name == KNOWLEDGE_TOOL.name:
+        return _validate_knowledge_arguments(spec, args)
+    raise ToolInputError('工具不在允许调用的白名单中。')

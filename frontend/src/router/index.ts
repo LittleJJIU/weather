@@ -5,7 +5,8 @@ import SimToDetect from '../components/SimToDetect.vue';
 import RealToSim from '../components/RealToSim.vue';
 import Monitor from '../components/Monitor.vue';
 import Simulation from '../components/Simulation.vue';
-// DigitalTwin removed
+const DigitalTwin = () => import('../components/DigitalTwin.vue');
+const Detection3D = () => import('../components/Detection3D.vue');
 import DataCenter from '../components/DataCenter.vue';
 import Dashboard from '../components/Dashboard.vue';
 import SystemSettings from '../components/SystemSettings.vue';
@@ -17,6 +18,8 @@ const routes = [
   { path: '/login', component: Login, meta: { public: true } },
   { path: '/', component: Dashboard },
   { path: '/monitor', component: Monitor },
+  { path: '/digital-twin', component: DigitalTwin },
+  { path: '/detection-3d', component: Detection3D },
   { path: '/robot-patrol', component: RobotPatrol },
   { path: '/simulation', component: Simulation },
   { path: '/data-center', component: DataCenter },
@@ -39,8 +42,13 @@ const router = createRouter({
 // Global Guard
 router.beforeEach(async to => {
   const auth = useAuthStore();
-  auth.checkExpiry();
-  if (!to.meta.public && !await auth.ensureSession()) {
+  const authenticated = await auth.ensureSession();
+  if (to.path === '/login' && authenticated) {
+    const redirect = to.query.redirect;
+    return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+      && !/[\\\r\n]/.test(redirect) && !redirect.startsWith('/login') ? redirect : '/';
+  }
+  if (!to.meta.public && !authenticated) {
     return { path: '/login', query: { redirect: to.fullPath } };
   }
 });

@@ -528,7 +528,11 @@ class ToolWireAPITest(unittest.TestCase):
             response = self.post({**self.body, 'message':'查一下裂缝告警'})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['message'], '模型回答')
-        self.assertEqual(set(response.json()), {'message','conversationId','requestId','model'})
+        self.assertEqual(
+            set(response.json()),
+            {'message', 'conversationId', 'requestId', 'model', 'sources'},
+        )
+        self.assertEqual(response.json()['sources'], [])
         self.assertEqual(session.post.call_args.kwargs['json']['messages'][-1]['role'], 'tool')
         tool_message = session.post.call_args.kwargs['json']['messages'][-1]
         self.assertEqual(tool_message['tool_call_id'], 'call-1')

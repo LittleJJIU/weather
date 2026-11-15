@@ -5,6 +5,7 @@ and SQLite; no process-local lock is relied on for cross-worker exclusion.
 """
 import hashlib
 import json
+import re
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from uuid import NAMESPACE_URL, uuid4, uuid5
@@ -41,6 +42,29 @@ def database_errors(db):
 
 def timestamp(value):
     return value.replace(tzinfo=timezone.utc)
+
+
+def safe_sources(value):
+    if not isinstance(value, list) or len(value) > 5:
+        return []
+    result, identities = [], set()
+    for source in value:
+        document_id = source.get('document_id', source.get('documentId')) if isinstance(source, dict) else None
+        chunk_id = source.get('chunk_id', source.get('chunkId')) if isinstance(source, dict) else None
+        identity = (document_id, chunk_id)
+        if (not isinstance(source, dict)
+                or not isinstance(document_id, str) or not document_id or len(document_id) > 256
+                or not isinstance(chunk_id, str) or not chunk_id or len(chunk_id) > 256
+                or not isinstance(source.get('title'), str) or not source['title']
+                or len(source['title']) > 300
+                or not isinstance(source.get('section', ''), str)
+                or len(source.get('section', '')) > 500
+                or identity in identities):
+            return []
+        identities.add(identity)
+        result.append({'document_id': document_id, 'chunk_id': chunk_id,
+                       'title': source['title'], 'section': source.get('section', '')})
+    return result
 
 
 def conversation_data(row):
@@ -89,17 +113,25 @@ class ConversationRepository:
         more, rows = len(rows) > limit, list(reversed(rows[:limit]))
         return {**conversation_data(row), "messages": [
             {"id": item.id, "sequence": item.sequence, "role": item.role, "content": item.content,
-             "createdAt": timestamp(item.created_at), "clientRequestId": request_id}
-            for item, request_id in self._with_request_ids(rows)],
+             "createdAt": timestamp(item.created_at), "clientRequestId": request_id,
+             "sources": sources if item.role == "assistant" else []}
+            for item, request_id, sources in self._with_turn_data(rows)],
             "limit": limit, "hasMore": more,
             "nextBeforeSequence": rows[0].sequence if more else None}
 
-    def _with_request_ids(self, rows):
+    def _with_turn_data(self, rows):
         if not rows:
             return []
-        turns = dict(self.db.query(Turn.id, Turn.client_request_id).filter(
-            Turn.conversation_id == rows[0].conversation_id, Turn.id.in_({row.turn_id for row in rows})).all())
-        return [(row, turns[row.turn_id]) for row in rows]
+        turns = {item.id: item for item in self.db.query(Turn).filter(
+            Turn.conversation_id == rows[0].conversation_id,
+            Turn.id.in_({row.turn_id for row in rows})).all()}
+        result = []
+        for row in rows:
+            turn = turns[row.turn_id]
+            response = turn.response if isinstance(turn.response, dict) else {}
+            sources = safe_sources(response.get('sources', []))
+            result.append((row, turn.client_request_id, sources))
+        return result
 
     def rename(self, conversation_id, title):
         row = self.owned(conversation_id, lock=True)

@@ -44,6 +44,7 @@ backend/weather-api/app/static/events/
 backend/weather-api/app/static/videos/generated/
 backend/weather-api/datasets/
 backend/weather-api/data/
+docs/knowledge/_admin_uploads/
 metadrive-main/metadrive/assets/
 metadrive-main/metadrive/assets.zip
 metadrive-main/metadrive/assets.lock

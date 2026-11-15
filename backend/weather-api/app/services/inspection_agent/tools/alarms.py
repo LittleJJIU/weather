@@ -4,6 +4,8 @@ import os
 from urllib.parse import urlsplit
 
 import requests
+from fastapi import HTTPException
+from app.core.refresh_sessions import business_access_token
 from ..time_ranges import parse_boundary
 
 from ..alarm_contract import ALARM_TYPES, TYPE_NAMES, type_code
@@ -38,12 +40,16 @@ def get_recent_alarms(context, args):
     if args.get('type') is not None:
         params['type'] = args['type']
     try:
+        bearer = business_access_token(context.token)
+    except HTTPException:
+        raise AlarmToolError('alarm_auth_error', '当前登录会话已失效，请重新登录。')
+    try:
         with requests.Session() as session:
             session.trust_env = False
             response = session.get(
                 base + '/api/getAlarms',
                 params=params,
-                headers={'Authorization': 'Bearer ' + context.token},
+                headers={'Authorization': 'Bearer ' + bearer},
                 timeout=(2, 8), allow_redirects=False,
             )
     except requests.Timeout:
