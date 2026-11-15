@@ -1,0 +1,16 @@
+{
+  "allow_shared_dimension_selection": false,
+  "validation_window_seconds": 2.0,
+  "minimum_audit_observations": 8,
+  "minimum_window_observations": 4,
+  "minimum_window_coverage_fraction": 0.8,
+  "maximum_audit_support_seconds": 0.35,
+  "maximum_unsupported_axis_change_degrees": 5.0,
+  "maximum_unsupported_position_widths": 0.1,
+  "maximum_anchor_fraction_increase": 0.02,
+  "maximum_undercoverage_increase": 0.02,
+  "maximum_score_p90_increase": 0.04,
+  "minimum_score_improvement_fraction": 0.01,
+  "shared_dimension_extra_improvement_fraction": 0.03,
+  "maximum_axis_step_degrees": 15.0
+}

@@ -296,6 +296,12 @@
                              <component :is="IconMap.ChatDotRound" style="width:16px;" />智能复核
                          </button>
                          <p class="ed-action-hint">带入证据和复核问题，在 Traffic 智能体中确认发送。</p>
+                         <button class="ed-act-btn smart-review" :disabled="!currentEvent.video_path"
+                           :title="currentEvent.video_path ? '在仿真工厂中重建事件录像' : '该记录没有视频，暂不可进行3D仿真'"
+                           @click="simulateCurrentEvent">
+                             <component :is="IconMap.Cpu" style="width:16px;" />3D仿真
+                         </button>
+                         <p class="ed-action-hint">带入事件录像，后台生成三维回放并突出事件目标。</p>
                      </div>
 
                      <!-- 右：信息面板 -->
@@ -408,6 +414,7 @@ import axios from 'axios';
 import { VIOLATION_TYPES, violationValues } from '../constants/trafficEvents';
 import { FrameOverlays, passesDetectionThreshold } from '../utils/frameOverlays';
 import EvidenceVideo from './media/EvidenceVideo.vue';
+import { eventSimulationLocation } from '../api/eventSimulation';
 
 // --- State ---
 const pendingCount = ref(0);
@@ -449,6 +456,13 @@ const reviewCurrentEvent = () => {
     const id = Number(currentEvent.value.id);
     if (!Number.isSafeInteger(id) || id <= 0) return;
     void router.push({ path: '/agent/traffic', query: { reviewEvent: String(id) } });
+};
+
+const simulateCurrentEvent = () => {
+    const id = Number(currentEvent.value.id);
+    if (!currentEvent.value.video_path || !Number.isSafeInteger(id) || id <= 0 || id > 2147483647) return;
+    showEventDetail.value = false;
+    void router.push(eventSimulationLocation(id));
 };
 
 const handleEventAction = async (action: 'confirm' | 'ignore') => {

@@ -1,0 +1,14 @@
+{
+  "holdout_fraction": 0.30,
+  "split_gap_seconds": 0.15,
+  "min_train_frames": 12,
+  "min_holdout_frames": 5,
+  "huber_delta_px": 1.5,
+  "joint_iterations": 20,
+  "pose_iterations": 12,
+  "dimension_convergence_fraction": 0.00001,
+  "max_dimension_condition": 1000,
+  "iou_degradation_tolerance": 0.01,
+  "min_holdout_coverage": 0.85,
+  "tangent_error_tolerance_px": 0.2
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "passenger-reference-20261106-v1",
+  "kind": "curated_manufacturer_dimension_reference",
+  "units": "meters",
+  "dimension_order": ["width", "length", "height"],
+  "fleet_distribution_verified": false,
+  "model_presence_in_video_verified": false,
+  "weight_basis": "equal reference-model weights are an engineering assumption, not traffic market shares",
+  "retrieved_on": "2026-11-06",
+  "prior_systematic_sensitivity_fraction": 0.10,
+  "prior_systematic_sensitivity_basis": "engineering +/-10% stress test, not a measured error bound or confidence interval",
+  "models": [
+    {"id": "verna-lc-1999", "dimensions_wlh_m": [1.670, 4.135, 1.395], "weight": 1,
+     "source_url": "https://www.hyundai.com/kr/ko/brand/brandstory/heritage/1990-verna-lc"},
+    {"id": "avante-xd-2000", "dimensions_wlh_m": [1.720, 4.510, 1.425], "weight": 1,
+     "source_url": "https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2000-avante-xd"},
+    {"id": "avante-hd-2006", "dimensions_wlh_m": [1.775, 4.505, 1.480], "weight": 1,
+     "source_url": "https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2000-avante-hd"},
+    {"id": "grandeur-tg-2005", "dimensions_wlh_m": [1.850, 4.895, 1.495], "weight": 1,
+     "source_url": "https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2000-grandeur-tg"},
+    {"id": "sonata-2023", "dimensions_wlh_m": [1.860, 4.910, 1.445], "weight": 1,
+     "source_url": "https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2023-sonata-the-edge"},
+    {"id": "tucson-2025", "dimensions_wlh_m": [1.865, 4.640, 1.665], "weight": 1,
+     "source_url": "https://ownersmanual.hyundai.com/full_webhelp/NX4/2025/en_GN/id7d78bf60701.html"}
+  ]
+}

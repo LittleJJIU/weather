@@ -83,7 +83,8 @@ async function loadTracking() {
     const data = await getEventTracking(eventId, abort.signal)
     if (current !== revision || token !== auth.token || props.eventId !== eventId) return
     if (data.eventId !== eventId || !Array.isArray(data.frames)) throw new Error('Invalid tracking data')
-    tracking.value = data; index = trackingIndex(data); notice.value = data.note
+    tracking.value = data; index = trackingIndex(data)
+    notice.value = data.mode === 'tracked' ? '黄色框用于提示待核对车辆。' : data.note
     seek(); draw()
   } catch {
     if (current === revision) notice.value = '定位资料暂不可用，可继续查看原片。'

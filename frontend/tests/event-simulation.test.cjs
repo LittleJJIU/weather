@@ -1,0 +1,80 @@
+const { test, beforeEach, afterEach } = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const { createRequire } = require('node:module')
+const { buildSync } = require('esbuild')
+const req = createRequire(path.resolve(__dirname, '../package.json'))
+const axios = req('axios')
+const { testToken } = require('./inspection-server-fixture.cjs')
+let storage, calls, handler, pinia, app, state, selected, revoked, blobs
+global.window = { location: { pathname: '/simulation', search: '', hash: '', replace() {} }, addEventListener() {}, removeEventListener() {} }
+global.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key,value) => storage.set(key,String(value)), removeItem: key => storage.delete(key) }
+URL.createObjectURL = () => `blob:verified-${++blobs}`
+URL.revokeObjectURL = value => revoked.push(value)
+axios.defaults.adapter = config => { calls.push(config); return handler(config) }
+const code = buildSync({ stdin: { contents: `export { createRenderer, h, ref, nextTick } from 'vue';
+  export { createPinia, setActivePinia, disposePinia } from 'pinia';
+  export { useAuthStore } from './src/store/auth';
+  export { useEventSimulation } from './src/components/simulation/useEventSimulation';
+  export { parseSimulationEventId, eventSimulationLocation, simulationMedia } from './src/api/eventSimulation';`,
+  resolveDir: path.resolve(__dirname,'..'), loader: 'ts' }, bundle:true, packages:'external', platform:'node',format:'cjs',write:false }).outputFiles[0].text
+const mod = { exports:{} }; new Function('require','module','exports',code)(req,mod,mod.exports)
+const { createRenderer,h,ref,nextTick,createPinia,setActivePinia,disposePinia,useAuthStore,useEventSimulation,parseSimulationEventId,eventSimulationLocation,simulationMedia } = mod.exports
+const renderer = createRenderer({ createElement: type => ({ type,children:[] }), createText: text => ({ text }),createComment: text => ({text}),
+  insert: (child,parent) => parent.children.push(child), remove() {}, setText() {}, setElementText() {},patchProp() {},parentNode() {},nextSibling() {} })
+const response = (config,data) => ({ config,data,status:200,statusText:'OK',headers:{} })
+const job = (status='completed') => ({ id:'a'.repeat(32),event_id:selected.value,algorithm_version:'traffic_geometry_v2',status,
+  stage:status,progress:status==='completed'?100:10,message:status,cancel_requested:false,created_at:'',updated_at:'',
+  views:status==='completed'?{oblique:'/api/v1/event-simulations/jobs/'+ 'a'.repeat(32)+'/video/oblique',overview:'/api/v1/event-simulations/jobs/'+ 'a'.repeat(32)+'/video/overview'}:{},target:null,warnings:[] })
+async function tick() { for(let i=0;i<5;i++) { await nextTick(); await new Promise(resolve=>setImmediate(resolve)) } }
+function mount(id=7) {
+  selected = ref(id)
+  app = renderer.createApp({setup() { state=useEventSimulation(()=>selected.value);return()=>h('div') }})
+  app.use(pinia);app.mount({children:[]})
+}
+beforeEach(() => {
+  storage=new Map([['token',testToken(1,Math.floor(Date.now()/1000)+3600)]]);calls=[];revoked=[];blobs=0;app=null
+  pinia=createPinia();setActivePinia(pinia)
+  handler=async config=>{
+    if(config.url.includes('/source/')&&!config.url.endsWith('/video'))return response(config,{event_id:selected.value,ready:true,video_url:`/api/v1/event-simulations/source/${selected.value}/video`,title:'source'})
+    if(config.url.endsWith('/jobs'))return response(config,job())
+    if(config.url.endsWith('/cancel'))return response(config,job('cancelled'))
+    if(config.responseType==='blob')return response(config,new Blob(['native video'],{type:'video/mp4'}))
+    return response(config,job())
+  }
+})
+afterEach(()=>{app?.unmount();disposePinia(pinia)})
+
+test('bounded event identifiers and media allowlist exclude client-supplied paths',()=>{
+  assert.equal(parseSimulationEventId('7'),7)
+  for(const value of ['0','-1','2147483648','7.mp4',['7'],null,'1e2'])assert.equal(parseSimulationEventId(value),null)
+  assert.deepEqual(eventSimulationLocation(7),{path:'/simulation',query:{mode:'reconstruction',eventId:'7'}})
+  assert.throws(()=>simulationMedia('https://external.example/private'),/无效/)
+})
+test('event entry submits only event ID, authenticates media, and switches views without another job',async()=>{
+  mount();await tick()
+  assert.equal(state.job.value.status,'completed');assert.ok(state.sourceUrl.value);assert.ok(state.resultUrl.value)
+  const creation=calls.find(c=>c.url.endsWith('/jobs'))
+  assert.deepEqual(JSON.parse(creation.data),{event_id:7,retry:false})
+  assert.ok(calls.every(c=>c.headers.Authorization.startsWith('Bearer ')))
+  await state.selectView('overview');assert.equal(state.view.value,'overview')
+  assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,1)
+})
+test('late source response cannot overwrite another selected event',async()=>{
+  const normal=handler;let release
+  handler=config=>config.url.endsWith('/source/7')?new Promise(resolve=>{release=()=>resolve(response(config,{event_id:7,ready:true,video_url:'/api/v1/event-simulations/source/7/video'}))}):normal(config)
+  mount();await tick();selected.value=8;await tick();release();await tick()
+  assert.equal(state.source.value.event_id,8);assert.equal(state.job.value.event_id,8)
+  assert.ok(!calls.some(c=>c.data&&JSON.parse(c.data).event_id===7))
+})
+test('logout clears and revokes private video URLs before stale responses are applied',async()=>{
+  mount();await tick();assert.ok(state.resultUrl.value)
+  useAuthStore().logout({redirect:false});assert.equal(state.job.value,null);assert.equal(state.sourceUrl.value,'');assert.equal(state.resultUrl.value,'')
+  assert.ok(revoked.length>=2)
+})
+test('cancellation acts on the existing task and does not create a replacement',async()=>{
+  const normal=handler;handler=config=>config.url.endsWith('/jobs')?Promise.resolve(response(config,job('running'))):normal(config)
+  mount();await tick();assert.equal(state.active.value,true)
+  await state.cancel();assert.equal(state.job.value.status,'cancelled');assert.equal(state.active.value,false)
+  assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,1)
+})

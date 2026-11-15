@@ -34,6 +34,8 @@ frontend/coverage/
 /robot/unitree-go1/UnitreecameraSDK/build1/
 
 # Runtime uploads, generated media, and logs
+experiments/
+/results/video_to_sim/
 key.txt
 uploads/
 logs/
