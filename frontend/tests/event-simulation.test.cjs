@@ -15,12 +15,13 @@ axios.defaults.adapter = config => { calls.push(config); return handler(config) 
 const code = buildSync({ stdin: { contents: `export { createRenderer, h, ref, nextTick } from 'vue';
   export { createPinia, setActivePinia, disposePinia } from 'pinia';
   export { useAuthStore } from './src/store/auth';
+  export { useSimulationStore } from './src/store/simulation';
   export { writeToken } from './src/utils/authSession';
   export { useEventSimulation } from './src/components/simulation/useEventSimulation';
   export { parseSimulationEventId, eventSimulationLocation, simulationMedia } from './src/api/eventSimulation';`,
   resolveDir: path.resolve(__dirname,'..'), loader: 'ts' }, bundle:true, packages:'external', platform:'node',format:'cjs',write:false }).outputFiles[0].text
 const mod = { exports:{} }; new Function('require','module','exports',code)(req,mod,mod.exports)
-const { createRenderer,h,ref,nextTick,createPinia,setActivePinia,disposePinia,useAuthStore,writeToken,useEventSimulation,parseSimulationEventId,eventSimulationLocation,simulationMedia } = mod.exports
+const { createRenderer,h,ref,nextTick,createPinia,setActivePinia,disposePinia,useAuthStore,useSimulationStore,writeToken,useEventSimulation,parseSimulationEventId,eventSimulationLocation,simulationMedia } = mod.exports
 const renderer = createRenderer({ createElement: type => ({ type,children:[] }), createText: text => ({ text }),createComment: text => ({text}),
   insert: (child,parent) => parent.children.push(child), remove() {}, setText() {}, setElementText() {},patchProp() {},parentNode() {},nextSibling() {} })
 const response = (config,data) => ({ config,data,status:200,statusText:'OK',headers:{} })
@@ -40,6 +41,7 @@ beforeEach(() => {
     if(config.url.includes('/source/')&&!config.url.endsWith('/video'))return response(config,{event_id:selected.value,ready:true,video_url:`/api/v1/event-simulations/source/${selected.value}/video`,title:'source'})
     if(config.url.endsWith('/jobs'))return response(config,job())
     if(config.url.endsWith('/cancel'))return response(config,job('cancelled'))
+    if(config.url.endsWith('/playback'))return response(config,{schema_version:1,job_id:'a'.repeat(32),event_id:selected.value,times:[0,.1],vehicles:[]})
     if(config.responseType==='blob')return response(config,new Blob(['native video'],{type:'video/mp4'}))
     return response(config,job())
   }
@@ -55,6 +57,7 @@ test('bounded event identifiers and media allowlist exclude client-supplied path
 test('event entry submits only event ID, authenticates media, and switches views without another job',async()=>{
   mount();await tick()
   assert.equal(state.job.value.status,'completed');assert.ok(state.sourceUrl.value);assert.ok(state.resultUrl.value)
+  assert.equal(state.playback.value.event_id,7)
   const creation=calls.find(c=>c.url.endsWith('/jobs'))
   assert.deepEqual(JSON.parse(creation.data),{event_id:7,retry:false})
   assert.ok(calls.every(c=>c.headers.Authorization.startsWith('Bearer ')))
@@ -72,6 +75,22 @@ test('logout clears and revokes private video URLs before stale responses are ap
   mount();await tick();assert.ok(state.resultUrl.value)
   await useAuthStore().logout({redirect:false});assert.equal(state.job.value,null);assert.equal(state.sourceUrl.value,'');assert.equal(state.resultUrl.value,'')
   assert.ok(revoked.length>=2)
+  assert.equal(state.playback.value,null)
+})
+
+test('missing interactive artifacts preserve video playback and allow retry',async()=>{
+  const normal=handler
+  handler=config=>config.url.endsWith('/playback')?Promise.reject({response:{status:404}}):normal(config)
+  mount();await tick()
+  assert.equal(state.playback.value,null);assert.ok(state.playbackError.value);assert.ok(state.resultUrl.value)
+  handler=normal;await state.loadPlayback();assert.equal(state.playback.value.event_id,7)
+})
+
+test('late interactive data cannot hydrate a different event',async()=>{
+  const normal=handler;let release
+  handler=config=>config.url.endsWith('/playback')&&selected.value===7?new Promise(resolve=>{release=()=>resolve(response(config,{schema_version:1,job_id:'a'.repeat(32),event_id:7,times:[0,.1],vehicles:[]}))}):normal(config)
+  mount();await tick();selected.value=8;await tick();release();await tick()
+  assert.equal(state.playback.value.event_id,8)
 })
 test('same-session token rotation preserves the task and loaded private videos',async()=>{
   const token=seconds=>'e30.'+Buffer.from(JSON.stringify({id:1,sid:'simulation-session',exp:Math.floor(Date.now()/1000)+seconds})).toString('base64url')+'.sig'
@@ -86,5 +105,47 @@ test('cancellation acts on the existing task and does not create a replacement',
   const normal=handler;handler=config=>config.url.endsWith('/jobs')?Promise.resolve(response(config,job('running'))):normal(config)
   mount();await tick();assert.equal(state.active.value,true)
   await state.cancel();assert.equal(state.job.value.status,'cancelled');assert.equal(state.active.value,false)
+  assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,1)
+})
+
+test('returning to a completed event reads the existing task without submitting reconstruction again',async()=>{
+  const normal=handler
+  handler=config=>config.url.endsWith('/auth/me')?Promise.resolve(response(config,{id:1})):normal(config)
+  await useAuthStore().fetchUserInfo()
+  mount();await tick();assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,1)
+  const first=state.job.value.id
+  app.unmount();app=null
+  assert.equal(useSimulationStore().jobFor(7),first)
+  mount();await tick()
+  assert.equal(state.job.value.id,first);assert.ok(state.resultUrl.value)
+  assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,1)
+  assert.ok(calls.some(c=>c.url.endsWith('/jobs/'+first)))
+})
+
+test('returning to a running task resumes polling and never replaces it on a temporary connection failure',async()=>{
+  const normal=handler,id='a'.repeat(32)
+  handler=config=>config.url.endsWith('/auth/me')?Promise.resolve(response(config,{id:1})):normal(config)
+  await useAuthStore().fetchUserInfo()
+  const workspace=useSimulationStore();workspace.rememberEvent(7);workspace.rememberJob(7,id)
+  handler=config=>config.url.endsWith('/jobs/'+id)?Promise.resolve(response(config,job('running'))):normal(config)
+  mount();await tick();assert.equal(state.active.value,true)
+  assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,0)
+  app.unmount();app=null
+  handler=config=>config.url.endsWith('/jobs/'+id)?Promise.reject({response:{status:503}}):normal(config)
+  mount();await tick();assert.ok(state.error.value);assert.equal(workspace.jobFor(7),id)
+  assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,0)
+})
+
+test('a deleted saved task requires explicit reconnect before submitting a replacement',async()=>{
+  const normal=handler,id='a'.repeat(32)
+  handler=config=>config.url.endsWith('/auth/me')?Promise.resolve(response(config,{id:1})):normal(config)
+  await useAuthStore().fetchUserInfo()
+  const workspace=useSimulationStore();workspace.rememberEvent(7);workspace.rememberJob(7,id)
+  handler=config=>config.url.endsWith('/jobs/'+id)?Promise.reject({response:{status:404}}):normal(config)
+  mount();await tick()
+  assert.ok(state.error.value);assert.equal(workspace.jobFor(7),null)
+  assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,0)
+  handler=normal;await state.load();await tick()
+  assert.equal(state.job.value.status,'completed')
   assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,1)
 })

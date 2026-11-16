@@ -11,6 +11,7 @@ from app.core.database import get_db
 from app.services.event_simulation import service
 from app.services.event_simulation.contracts import CreateJob, EventSource, JobResponse
 from app.services.event_simulation.source import event_source
+from app.services.event_simulation.playback import load_playback
 from app.services.event_simulation.storage import ARTIFACTS, job_folder
 
 router = APIRouter(prefix="/event-simulations", tags=["Event Simulation"])
@@ -115,3 +116,21 @@ def video(job_id: str,
             "artifacts", {}):
         raise HTTPException(404, detail="该重建视角尚不可用。")
     return video_response(job_folder(job_id) / "presentation" / ARTIFACTS[view], request)
+
+
+@router.get("/jobs/{job_id}/playback")
+def playback(job_id: str,
+             response: Response,
+             user=Depends(allowed_user),
+             db: Session = Depends(get_db)):
+    job = service.owned_job(db, job_id, user.id)
+    if job.status != "completed":
+        raise HTTPException(409, detail="三维重建完成后可查看交互场景。")
+    try:
+        data = load_playback(job_folder(job_id), job_id=job.id, event_id=job.event_id,
+                             target_ids=((job.result or {}).get("target") or {}).get("vehicle_ids", []))
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
+        raise HTTPException(404, detail="该任务的交互轨迹不可用，仍可查看已导出的视频。") from None
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return data
