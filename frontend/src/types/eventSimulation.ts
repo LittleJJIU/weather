@@ -32,3 +32,24 @@ export interface EventSimulationJob {
   target: { status: string; vehicle_ids: string[]; note: string } | null
   warnings: string[]
 }
+
+// x/y are ground-plane metres; heading is radians from +x, counterclockwise.
+export type ReplaySample = [number, number, number, number | null] | null
+export interface ReplayVehicle {
+  id: string
+  class_name: string
+  dimensions_m: { width: number; length: number; height: number }
+  is_event_target: boolean
+  samples: ReplaySample[]
+}
+export interface SimulationPlayback {
+  schema_version: 1
+  job_id: string
+  event_id: number
+  times: number[]
+  duration_seconds: number
+  bounds_m: [[number, number], [number, number]]
+  vehicles: ReplayVehicle[]
+  road: { surfaces: number[][]; context: { kind: string; rectangles: number[][] }[] }
+  estimation: { metric_validated: false; note: string }
+}

@@ -226,7 +226,7 @@
      <!-- 告警详情弹窗 -->
       <transition name="fade">
          <div class="matrix-modal" v-if="showEventDetail" @click.self="showEventDetail = false">
-             <div class="ed-modal">
+             <div class="ed-modal" role="dialog" aria-modal="true" aria-labelledby="event-detail-title">
 
                  <!-- 顶部色条 -->
                  <div class="ed-top-bar" :class="currentEvent.type"></div>
@@ -236,7 +236,7 @@
                      <div class="ed-header-left">
                          <span class="ed-type-dot" :class="currentEvent.type"></span>
                          <div>
-                             <div class="ed-modal-title">{{ currentEvent.title || '告警详情' }}</div>
+                             <div id="event-detail-title" class="ed-modal-title">{{ currentEvent.title || '告警详情' }}</div>
                              <div class="ed-modal-sub">事件编号 #{{ currentEvent.id }}</div>
                          </div>
                      </div>
@@ -244,7 +244,7 @@
                          <span class="ed-status-pill" :class="currentEvent.status || 'pending'">
                              {{ { confirmed: '已确认处理', ignored: '已忽略', pending: '待处理' }[currentEvent.status || 'pending'] }}
                          </span>
-                         <button class="ed-close-btn" @click="showEventDetail = false">
+                         <button class="ed-close-btn" aria-label="关闭事件详情" @click="showEventDetail = false">
                              <component :is="IconMap.Close" />
                          </button>
                      </div>
@@ -273,35 +273,11 @@
                                  <component :is="IconMap.VideoCamera" style="width:40px; opacity:0.3;" />
                                  <span>暂无事件视频</span>
                              </div>
-                             <!-- 类型角标 -->
-                             <div class="ed-snap-tag" :class="currentEvent.type">
-                                 {{ { danger: '危险', warning: '警告', info: '提示' }[currentEvent.type] || currentEvent.type }}
-                             </div>
                          </div>
 
-                         <!-- 描述 -->
-                         <div class="ed-desc-card">
-                             <div class="ed-desc-label">自动分析</div>
-                             <p class="ed-desc-text">
-                                 在 <strong>{{ currentEvent.location || currentEvent.device_id || '未知位置' }}</strong>
-                                 检测到 <strong>{{ currentEvent.title }}</strong> 事件。
-                                 <template v-if="currentEvent.meta_data?.track_duration">
-                                     目标追踪持续 <strong>{{ currentEvent.meta_data.track_duration.toFixed(1) }}秒</strong> 后触发告警。
-                                 </template>
-                                 事件已记录存档。
-                             </p>
-                         </div>
-                         <button class="ed-act-btn smart-review" :disabled="!currentEvent.video_path && !currentEvent.snapshot_path"
-                           @click="reviewCurrentEvent">
-                             <component :is="IconMap.ChatDotRound" style="width:16px;" />智能复核
-                         </button>
-                         <p class="ed-action-hint">带入证据和复核问题，在 Traffic 智能体中确认发送。</p>
-                         <button class="ed-act-btn smart-review" :disabled="!currentEvent.video_path"
-                           :title="currentEvent.video_path ? '在仿真工厂中重建事件录像' : '该记录没有视频，暂不可进行3D仿真'"
-                           @click="simulateCurrentEvent">
-                             <component :is="IconMap.Cpu" style="width:16px;" />3D仿真
-                         </button>
-                         <p class="ed-action-hint">带入事件录像，后台生成三维回放并突出事件目标。</p>
+                         <p v-if="Number.isFinite(currentEvent.meta_data?.track_duration)" class="ed-track-duration">
+                             触发前持续跟踪 {{ currentEvent.meta_data.track_duration.toFixed(1) }} 秒
+                         </p>
                      </div>
 
                      <!-- 右：信息面板 -->
@@ -310,7 +286,7 @@
                          <div class="ed-info-grid">
                              <div class="ed-info-item">
                                  <div class="ed-info-label">触发时间</div>
-                                 <div class="ed-info-val">{{ formatTime(currentEvent.timestamp) }}</div>
+                                 <div class="ed-info-val">{{ String(formatTime(currentEvent.timestamp) || '—').replace('T', ' ').split('.')[0] }}</div>
                              </div>
                              <div class="ed-info-item">
                                  <div class="ed-info-label">所属设备</div>
@@ -320,7 +296,7 @@
                                  <div class="ed-info-label">平均车速</div>
                                  <div class="ed-info-val">
                                      {{ currentEvent.meta_data?.stats?.avg_speed ?? '—' }}
-                                     <small v-if="currentEvent.meta_data?.stats?.avg_speed"> km/h</small>
+                                     <small v-if="currentEvent.meta_data?.stats?.avg_speed != null"> km/h</small>
                                  </div>
                              </div>
                              <div class="ed-info-item">
@@ -329,34 +305,34 @@
                                      {{ currentEvent.type === 'danger' ? '高危' : currentEvent.type === 'warning' ? '中等' : '低' }}
                                  </div>
                              </div>
-                             <div class="ed-info-item">
-                                 <div class="ed-info-label">当前状态</div>
-                                 <div class="ed-info-val">
-                                     <span class="ed-status-pill sm" :class="currentEvent.status || 'pending'">
-                                         {{ { confirmed: '已确认', ignored: '已忽略', pending: '待处理' }[currentEvent.status || 'pending'] }}
-                                     </span>
-                                 </div>
-                             </div>
                          </div>
 
-                         <!-- 分割线 -->
-                         <div class="ed-divider"></div>
+                         <div class="ed-explore-actions">
+                             <button class="ed-act-btn smart-review" :disabled="!currentEvent.video_path && !currentEvent.snapshot_path"
+                               title="带入证据与问题，在 Traffic 智能体中确认发送" @click="reviewCurrentEvent">
+                                 <component :is="IconMap.ChatDotRound" style="width:16px;" />智能复核
+                             </button>
+                             <button class="ed-act-btn smart-review" :disabled="!currentEvent.video_path"
+                               :title="currentEvent.video_path ? '在仿真工厂中重建事件录像' : '该记录没有视频，暂不可进行3D仿真'"
+                               @click="simulateCurrentEvent">
+                                 <component :is="IconMap.Cpu" style="width:16px;" />3D仿真
+                             </button>
+                         </div>
 
                          <!-- 操作区 -->
                          <div class="ed-action-section">
                              <div class="ed-action-title">事件处理</div>
                              <template v-if="!currentEvent.status || currentEvent.status === 'pending'">
                                  <div class="ed-action-btns">
-                                     <button class="ed-act-btn confirm" :disabled="actionLoading" @click="handleEventAction('confirm')">
+                                     <button class="ed-act-btn confirm" title="将事件标记为已处理" :disabled="actionLoading" @click="handleEventAction('confirm')">
                                          <component :is="IconMap.Check" style="width:15px;" />
                                          确认处理
                                      </button>
-                                     <button class="ed-act-btn ignore" :disabled="actionLoading" @click="handleEventAction('ignore')">
+                                     <button class="ed-act-btn ignore" title="标记忽略并从待处理统计中移除" :disabled="actionLoading" @click="handleEventAction('ignore')">
                                          <component :is="IconMap.Close" style="width:15px;" />
                                          标记忽略
                                      </button>
                                  </div>
-                                 <p class="ed-action-hint">确认后将标记为已处理，忽略后将不计入待处理统计。</p>
                              </template>
                              <template v-else>
                                  <div class="ed-processed-banner" :class="currentEvent.status">
@@ -1613,28 +1589,29 @@ onUnmounted(() => { // Clean up
 
 /* ---- Alert Detail Modal ---- */
 .ed-modal {
-  width: 1000px; max-width: 95vw;
+  width: 1080px; max-width: calc(100vw - 40px); max-height: calc(100dvh - 40px);
   background: linear-gradient(145deg, #0b1929 0%, #060f1a 100%);
   border-radius: 14px; border: 1px solid rgba(0,234,255,0.2);
   box-shadow: 0 0 60px rgba(0,0,0,0.8), 0 0 30px rgba(0,234,255,0.06);
   overflow: hidden; display: flex; flex-direction: column;
 }
-.ed-top-bar { height: 3px; }
+.ed-top-bar { height: 3px; flex-shrink: 0; }
 .ed-top-bar.danger  { background: linear-gradient(90deg, #ff4d4f, #ff7875); }
 .ed-top-bar.warning { background: linear-gradient(90deg, #faad14, #ffc53d); }
 .ed-top-bar.info    { background: linear-gradient(90deg, #00eaff, #0080ff); }
 .ed-header {
   display: flex; align-items: center; justify-content: space-between;
   padding: 18px 22px 14px; border-bottom: 1px solid rgba(255,255,255,0.07);
+  flex-shrink: 0;
 }
-.ed-header-left  { display: flex; align-items: center; gap: 12px; }
-.ed-header-right { display: flex; align-items: center; gap: 12px; }
+.ed-header-left  { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ed-header-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .ed-type-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 8px currentColor; }
 .ed-type-dot.danger  { background: #ff4d4f; color: #ff4d4f; }
 .ed-type-dot.warning { background: #faad14; color: #faad14; }
 .ed-type-dot.info    { background: #00eaff; color: #00eaff; }
-.ed-modal-title { font-size: 17px; font-weight: 700; color: #f1f5f9; }
-.ed-modal-sub   { font-size: 11px; color: #475569; margin-top: 2px; }
+.ed-modal-title { font-size: 17px; font-weight: 700; color: #f1f5f9; overflow-wrap: anywhere; }
+.ed-modal-sub   { font-size: 11px; color: #758c9e; margin-top: 4px; }
 .ed-close-btn {
   width: 30px; height: 30px; border-radius: 7px;
   background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
@@ -1645,47 +1622,41 @@ onUnmounted(() => { // Clean up
 .ed-status-pill.pending   { background: rgba(250,173,20,0.1);  color: #faad14; border-color: rgba(250,173,20,0.3); }
 .ed-status-pill.confirmed { background: rgba(34,197,94,0.1);   color: #22c55e; border-color: rgba(34,197,94,0.3); }
 .ed-status-pill.ignored   { background: rgba(71,85,105,0.1);   color: #64748b; border-color: rgba(71,85,105,0.3); }
-.ed-body { display: flex; gap: 0; min-height: 420px; }
-.ed-left { width: 380px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid rgba(255,255,255,0.07); }
-.ed-snapshot-wrap { flex: 1; position: relative; background: #030a14; display: flex; align-items: center; justify-content: center; min-height: 200px; }
-.ed-snap-img   { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ed-snap-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #1e3a56; font-size: 12px; }
-.ed-snap-tag   { position: absolute; top: 10px; left: 10px; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; }
-.ed-snap-tag.danger  { background: rgba(255,77,79,0.9);  color: #fff; }
-.ed-snap-tag.warning { background: rgba(250,173,20,0.9); color: #000; }
-.ed-snap-tag.info    { background: rgba(0,234,255,0.9);  color: #000; }
-.ed-desc-card  { padding: 14px 16px; border-top: 1px solid rgba(255,255,255,0.07); background: rgba(0,0,0,0.18); }
-.ed-desc-label { font-size: 10px; font-weight: 700; color: #00eaff; letter-spacing: 1px; margin-bottom: 6px; }
-.ed-desc-text  { font-size: 12px; color: #64748b; line-height: 1.7; margin: 0; }
-.ed-desc-text strong { color: #94a3b8; }
-.ed-right      { flex: 1; display: flex; flex-direction: column; padding: 20px; }
-.ed-info-grid  { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 4px; }
-.ed-info-item  { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 7px; padding: 11px 13px; }
-.ed-info-label { font-size: 10px; color: #334155; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 5px; }
-.ed-info-val   { font-size: 15px; font-weight: 700; color: #e2e8f0; }
+.ed-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; min-height: 0; padding: 20px; overflow: auto; }
+.ed-left { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.ed-snapshot-wrap { position: relative; background: #030a14; border: 1px solid #294155; border-radius: 9px; overflow: hidden; }
+.ed-snap-img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; display: block; }
+.ed-snap-empty { aspect-ratio: 16 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #5f8098; font-size: 12px; }
+.ed-track-duration { margin: 0; font-size: 11px; color: #839eb2; }
+.ed-right { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.ed-info-grid { display: grid; }
+.ed-info-item { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid rgba(150,184,207,.12); }
+.ed-info-item:first-child { padding-top: 4px; }
+.ed-info-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.ed-info-label { font-size: 11px; color: #7e98ad; }
+.ed-info-val { font-size: 13px; font-weight: 600; color: #e2e8f0; line-height: 1.5; overflow-wrap: anywhere; }
+.ed-info-val small { font-size: 11px; font-weight: 400; color: #8da6ba; }
 .ed-info-val.accent { color: #00eaff; }
 .ed-info-val.danger { color: #ff4d4f; }
 .ed-info-val.warn   { color: #faad14; }
-.ed-divider    { height: 1px; background: rgba(255,255,255,0.06); margin: 14px 0; }
-.ed-action-section { margin-top: auto; }
-.ed-action-title   { font-size: 10px; font-weight: 700; color: #334155; letter-spacing: 1px; margin-bottom: 10px; }
-.ed-action-btns    { display: flex; gap: 8px; margin-bottom: 8px; }
+.ed-explore-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.ed-action-section { padding-top: 18px; border-top: 1px solid rgba(150,184,207,.12); }
+.ed-action-title { font-size: 11px; color: #7e98ad; margin-bottom: 10px; }
+.ed-action-btns { display: flex; gap: 8px; }
 .ed-act-btn {
   flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
   padding: 10px 16px; border-radius: 7px; font-size: 13px; font-weight: 700;
   cursor: pointer; transition: all 0.2s; border: 1px solid;
 }
 .ed-act-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.ed-act-btn.smart-review { flex: 0 0 auto; align-self: stretch; margin: 14px 16px 0; color: #00eaff; background: rgba(0, 180, 240, .1); border-color: rgba(0, 234, 255, .35); }
+.ed-act-btn.smart-review { color: #80daef; background: rgba(0, 180, 240, .08); border-color: rgba(91, 188, 216, .35); }
 .ed-act-btn.smart-review:hover:not(:disabled) { background: rgba(0, 180, 240, .2); }
-.ed-left > .ed-action-hint { margin: 8px 16px 14px; color: #85a6c8; line-height: 1.6; }
 .ed-act-btn.confirm { background: rgba(34,197,94,0.08);  color: #22c55e; border-color: rgba(34,197,94,0.25); }
 .ed-act-btn.confirm:not(:disabled):hover { background: rgba(34,197,94,0.18); border-color: #22c55e; box-shadow: 0 0 12px rgba(34,197,94,0.15); }
 .ed-act-btn.ignore  { background: rgba(71,85,105,0.08);  color: #64748b; border-color: rgba(71,85,105,0.2); }
 .ed-act-btn.ignore:not(:disabled):hover  { background: rgba(71,85,105,0.18); border-color: #64748b; color: #94a3b8; }
 .ed-act-btn.ghost   { background: transparent; color: #00eaff; border-color: rgba(0,234,255,0.2); }
 .ed-act-btn.ghost:hover { border-color: #00eaff; box-shadow: 0 0 10px rgba(0,234,255,0.12); }
-.ed-action-hint { font-size: 11px; color: #1e3a56; margin: 0; }
 .ed-processed-banner {
   display: flex; align-items: center; gap: 8px;
   padding: 11px 14px; border-radius: 7px; font-size: 13px; font-weight: 600;
@@ -1693,6 +1664,22 @@ onUnmounted(() => { // Clean up
 }
 .ed-processed-banner.confirmed { background: rgba(34,197,94,0.07);  color: #22c55e; border-color: rgba(34,197,94,0.2); }
 .ed-processed-banner.ignored   { background: rgba(71,85,105,0.07);  color: #64748b; border-color: rgba(71,85,105,0.2); }
+
+@media (max-width: 820px) {
+  .ed-modal { max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+  .ed-header { padding: 15px 16px; }
+  .ed-body { grid-template-columns: 1fr; gap: 18px; padding: 16px; }
+  .ed-right { gap: 14px; }
+  .ed-info-item { padding: 10px 0; }
+  .ed-action-section { padding-top: 14px; }
+}
+@media (max-width: 420px) {
+  .ed-header-left, .ed-header-right { gap: 8px; }
+  .ed-header-left .ed-type-dot { width: 7px; height: 7px; }
+  .ed-modal-title { font-size: 15px; }
+  .ed-status-pill { padding: 3px 8px; }
+  .ed-act-btn { padding: 10px 8px; font-size: 12px; }
+}
 
 /* ---- Misc ---- */
 svg { width: 1em; height: 1em; }

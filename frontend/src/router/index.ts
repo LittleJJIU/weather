@@ -13,6 +13,7 @@ import SystemSettings from '../components/SystemSettings.vue';
 import RobotPatrol from '../components/RobotPatrol.vue';
 import Login from '../views/Login.vue';
 import { useAuthStore } from '../store/auth';
+import { useSimulationStore } from '../store/simulation';
 
 const routes = [
   { path: '/login', component: Login, meta: { public: true } },
@@ -50,6 +51,14 @@ router.beforeEach(async to => {
   }
   if (!to.meta.public && !authenticated) {
     return { path: '/login', query: { redirect: to.fullPath } };
+  }
+  if (to.path === '/simulation' && authenticated) {
+    const simulation = useSimulationStore();
+    const query = simulation.restoreQuery(to.query);
+    if (query.mode !== to.query.mode || query.eventId !== to.query.eventId) {
+      return { path: to.path, query, hash: to.hash, replace: true };
+    }
+    simulation.rememberRoute(to.query);
   }
 });
 

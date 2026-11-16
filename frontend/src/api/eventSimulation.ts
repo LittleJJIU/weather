@@ -1,5 +1,5 @@
 import request from '../utils/request'
-import type { EventSimulationJob, EventSimulationSource } from '../types/eventSimulation'
+import type { EventSimulationJob, EventSimulationSource, SimulationPlayback } from '../types/eventSimulation'
 
 export function parseSimulationEventId(value: unknown): number | null {
   if (typeof value !== 'string' || !/^[1-9][0-9]{0,9}$/.test(value)) return null
@@ -25,6 +25,9 @@ export const getEventSimulation = (id: string, signal?: AbortSignal) =>
 
 export const cancelEventSimulation = (id: string, signal?: AbortSignal) =>
   request.post<EventSimulationJob, EventSimulationJob>(`/api/v1/event-simulations/jobs/${id}/cancel`, {}, { signal })
+
+export const getSimulationPlayback = (id: string, signal?: AbortSignal) =>
+  request.get<SimulationPlayback, SimulationPlayback>(`/api/v1/event-simulations/jobs/${id}/playback`, { signal, timeout: 30000 })
 
 export function simulationMedia(url: string, signal?: AbortSignal) {
   if (!/^\/api\/v1\/event-simulations\/(?:source\/[1-9][0-9]*\/video|jobs\/[a-f0-9]{32}\/video\/(?:oblique|overview|follow))$/.test(url)) {

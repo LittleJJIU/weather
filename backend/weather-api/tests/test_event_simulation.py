@@ -280,6 +280,34 @@ class EventSimulationApiTests(unittest.TestCase):
         self.assertNotIn("sha256", json.dumps(result))
         self.assertEqual(self.client.get(result["views"]["oblique"]).content, b"rendered video")
 
+    def test_browser_playback_is_completed_owner_only_and_missing_data_keeps_video(self):
+        created = self.create().json()
+        url = f'/api/v1/event-simulations/jobs/{created["id"]}/playback'
+        self.assertEqual(self.client.get(url).status_code, 409)
+        with self.sessions() as db:
+            job = db.get(EventSimulationJob, created["id"])
+            job.status = "completed"
+            artifacts = {}
+            for name, filename in storage.ARTIFACTS.items():
+                path = storage.job_folder(job.id) / "presentation" / filename
+                path.parent.mkdir(exist_ok=True)
+                path.write_bytes(b"video")
+                artifacts[name] = {"bytes": 5}
+            job.result = {"artifacts": artifacts, "target": {"vehicle_ids": ["7"]}}
+            db.commit()
+        with patch.object(api, "load_playback", return_value={"schema_version": 1}) as load:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["cache-control"], "private, no-store")
+            self.assertEqual(load.call_args.kwargs["target_ids"], ["7"])
+            self.user = UserResponse(id=2, username="other", role="user")
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(load.call_count, 1)
+        self.user = UserResponse(id=1, username="test", role="user")
+        with patch.object(api, "load_playback", side_effect=ValueError("bad metadata")):
+            self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get(url.replace("/playback", "/video/oblique")).status_code, 200)
+
     def test_worker_connects_tracking_reconstruction_target_matching_and_rendering(self):
         from app.services.event_simulation import worker
         from app.reconstruction import tracking, camera_calibration

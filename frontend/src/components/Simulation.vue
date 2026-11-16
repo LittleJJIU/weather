@@ -16,7 +16,7 @@ function selectMode(selected: 'generate' | 'reconstruction') {
   <div class="simulation-workspace">
     <nav class="factory-modes" role="tablist" aria-label="仿真工厂模式">
       <button role="tab" :aria-selected="mode === 'generate'" @click="selectMode('generate')">场景生成</button>
-      <button role="tab" :aria-selected="mode === 'reconstruction'" @click="selectMode('reconstruction')">真实事件重建</button>
+      <button role="tab" :aria-selected="mode === 'reconstruction'" @click="selectMode('reconstruction')">事件重建</button>
     </nav>
     <div class="factory-content">
       <KeepAlive><SceneGeneration v-if="mode === 'generate'" /></KeepAlive>

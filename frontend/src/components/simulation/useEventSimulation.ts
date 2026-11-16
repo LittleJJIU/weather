@@ -1,7 +1,8 @@
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useAuthStore } from '../../store/auth'
-import { cancelEventSimulation, createEventSimulation, getEventSimulation, getSimulationSource, simulationMedia } from '../../api/eventSimulation'
-import type { EventSimulationJob, EventSimulationSource, SimulationView } from '../../types/eventSimulation'
+import { useSimulationStore } from '../../store/simulation'
+import { cancelEventSimulation, createEventSimulation, getEventSimulation, getSimulationSource, getSimulationPlayback, simulationMedia } from '../../api/eventSimulation'
+import type { EventSimulationJob, EventSimulationSource, SimulationPlayback, SimulationView } from '../../types/eventSimulation'
 
 const activeStatuses = new Set(['queued', 'running'])
 
@@ -15,11 +16,14 @@ function errorMessage(error: any) {
 
 export function useEventSimulation(eventId: () => number | null) {
   const auth = useAuthStore()
+  const workspace = useSimulationStore()
   const source = ref<EventSimulationSource | null>(null)
   const job = ref<EventSimulationJob | null>(null)
   const loading = ref(false), error = ref(''), videoError = ref('')
   const sourceUrl = ref(''), resultUrl = ref(''), view = ref<SimulationView>('oblique')
   const mediaLoading = ref(false)
+  const playback = shallowRef<SimulationPlayback | null>(null)
+  const playbackLoading = ref(false), playbackError = ref('')
   const active = computed(() => !!job.value && activeStatuses.has(job.value.status))
   let revision = 0, viewRevision = 0
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -34,6 +38,7 @@ export function useEventSimulation(eventId: () => number | null) {
     urls.clear(); sourceUrl.value = ''; resultUrl.value = ''
     source.value = null; job.value = null; error.value = ''; videoError.value = ''
     loading.value = false; mediaLoading.value = false; view.value = 'oblique'
+    playback.value = null; playbackLoading.value = false; playbackError.value = ''
   }
 
   async function selectView(selected: SimulationView) {
@@ -59,11 +64,30 @@ export function useEventSimulation(eventId: () => number | null) {
   async function acceptJob(value: EventSimulationJob, current: number) {
     if (current !== revision || value.event_id !== eventId()) return
     job.value = value
+    workspace.rememberJob(value.event_id, value.id)
     if (value.status === 'completed') {
+      if (!playback.value && !playbackLoading.value) void loadPlayback()
       if (!resultUrl.value) await selectView(view.value)
     } else if (activeStatuses.has(value.status)) {
       timer = setTimeout(() => void poll(current), 2000)
     }
+  }
+
+  async function loadPlayback() {
+    const currentJob = job.value
+    if (!currentJob || currentJob.status !== 'completed') return
+    const current = revision
+    playbackLoading.value = true; playbackError.value = ''
+    try {
+      const value = await getSimulationPlayback(currentJob.id, controller.signal)
+      if (current !== revision) return
+      if (value.schema_version !== 1 || value.job_id !== currentJob.id || value.event_id !== eventId()
+          || !Array.isArray(value.times) || value.times.length < 2 || !Array.isArray(value.vehicles)) throw new Error('Invalid replay data')
+      playback.value = value
+    } catch (cause: any) {
+      if (current === revision && !controller.signal.aborted) playbackError.value = cause.response?.status === 404
+        ? '该任务暂无可用交互轨迹，可查看导出视频。' : errorMessage(cause)
+    } finally { if (current === revision) playbackLoading.value = false }
   }
 
   async function poll(current: number) {
@@ -80,6 +104,8 @@ export function useEventSimulation(eventId: () => number | null) {
     const id = eventId()
     reset()
     if (!id || !auth.token) return
+    workspace.rememberEvent(id)
+    const savedJob = workspace.jobFor(id)
     const current = revision
     loading.value = true
     try {
@@ -92,7 +118,26 @@ export function useEventSimulation(eventId: () => number | null) {
         if (current !== revision) return
         const url = URL.createObjectURL(blob); urls.set('source', url); sourceUrl.value = url
       }).catch(cause => { if (current === revision && !controller.signal.aborted) videoError.value = errorMessage(cause) })
-      const valueJob = await createEventSimulation(id, retry, controller.signal)
+      let valueJob: EventSimulationJob
+      if (savedJob && !retry) {
+        try {
+          valueJob = await getEventSimulation(savedJob, controller.signal)
+        } catch (cause: any) {
+          if (current !== revision) return
+          if (cause.response?.status === 404) {
+            workspace.forgetJob(id, savedJob)
+            error.value = '此前重建任务已不可用，点击重新连接可重新提交。'
+            return
+          }
+          throw cause
+        }
+        if (current !== revision) return
+        if (valueJob.event_id !== id) {
+          workspace.forgetJob(id, savedJob)
+          error.value = '保存的重建任务与当前事件不一致，请重新连接。'
+          return
+        }
+      } else valueJob = await createEventSimulation(id, retry, controller.signal)
       await acceptJob(valueJob, current)
     } catch (cause) {
       if (current === revision && !controller.signal.aborted) error.value = errorMessage(cause)
@@ -110,5 +155,6 @@ export function useEventSimulation(eventId: () => number | null) {
 
   watch([eventId, () => auth.sessionKey], () => void load(), { immediate: true, flush: 'sync' })
   onBeforeUnmount(reset)
-  return { source, job, loading, error, videoError, sourceUrl, resultUrl, view, mediaLoading, active, load, cancel, selectView }
+  return { source, job, loading, error, videoError, sourceUrl, resultUrl, view, mediaLoading, active, load, cancel, selectView,
+    playback, playbackLoading, playbackError, loadPlayback }
 }
