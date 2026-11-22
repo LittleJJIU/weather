@@ -1,5 +1,6 @@
 """Authenticated Inspection conversations and durable server-owned chat history."""
 import logging
+import os
 from datetime import datetime
 from typing import List, Literal, Optional
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ from app.core.database import get_db
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import sessionmaker
 from app.services.inspection_agent.orchestrator import run_agent, AgentOrchestrator, routing_enabled
+from app.services.inspection_agent.chat_debug import ChatDebugSummary, build_debug_summary
 from app.services.inspection_agent.titles import name_conversation
 from app.services.inspection_agent.attachments import AttachmentManager, normalize_ids
 from app.services.inspection_agent.memory import (
@@ -105,6 +107,7 @@ class ChatResponse(BaseModel):
     model: str
     sources: List[KnowledgeSource] = Field(default_factory=list, max_items=5)
     attachments: List[dict] = Field(default_factory=list, max_items=12)
+    debug: Optional[ChatDebugSummary] = None
 
 
 class ConversationCreate(BaseModel):
@@ -441,6 +444,7 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                     return context
 
                 task_state = None
+                outcome = None
                 if routing_enabled():
                     outcome = AgentOrchestrator().run(
                         body.message, body.clientRequestId, current_user, token, context_loader=load_context)
@@ -488,4 +492,12 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                     maintain_conversation, sessionmaker(bind=db.get_bind()),
                     current_user.id, ident, store, archive)
             response.headers['X-Inspection-Memory'] = memory.mode
+            if (os.getenv('INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED', 'false').strip().lower() == 'true'
+                    and current_user.role == 'admin' and outcome is not None):
+                try:
+                    # commit_turn/cache_receipt may retain the business dict.
+                    # Attach to a fresh copy only after the commit boundary.
+                    result = {**result, 'debug': build_debug_summary(outcome).dict()}
+                except Exception:
+                    logging.getLogger(__name__).warning('Inspection chat debug summary unavailable')
             return result
