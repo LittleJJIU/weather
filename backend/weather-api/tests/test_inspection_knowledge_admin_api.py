@@ -359,6 +359,8 @@ class InspectionKnowledgeAdminAuthTest(unittest.TestCase):
 
 class InspectionKnowledgeAdminChromaIntegrationTest(unittest.TestCase):
     def test_search_ids_and_delete_are_backed_by_isolated_real_collection(self):
+        from tool_runtime_fixtures import revision_store
+        revisions = revision_store(self)
         with tempfile.TemporaryDirectory() as raw_root:
             root = Path(raw_root)
             chroma_path = root / "chroma"
@@ -370,9 +372,9 @@ class InspectionKnowledgeAdminChromaIntegrationTest(unittest.TestCase):
             kb = KnowledgeBase(
                 DocumentLoader([root]), StructuredChunker(), client=client,
                 embedding_function=embedding, embedding_model=embedding.model_name,
-                persist_path=chroma_path)
+                persist_path=chroma_path, revision_store=revisions)
             retriever = InspectionKnowledgeRetriever(
-                kb, RetrievalConfig(top_k=3, candidate_k=5))
+                kb, RetrievalConfig(top_k=3, candidate_k=5, rewrite_enabled=False, rerank_enabled=False))
             storage = api.UploadStorage(root)
             app = FastAPI()
             app.include_router(api.router, prefix="/api/v1")

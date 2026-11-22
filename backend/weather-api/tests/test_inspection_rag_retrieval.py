@@ -1,4 +1,6 @@
 import json
+import os
+from unittest.mock import patch
 import time
 import unittest
 
@@ -67,7 +69,8 @@ class RetrievalTest(unittest.TestCase):
     def make(self, **overrides):
         values = dict(top_k=3, candidate_k=10, timeout_seconds=1,
                       query_max_chars=100, rewrite_count=2,
-                      rewrite_concurrency=2, rerank_summary_chars=100)
+                      rewrite_concurrency=2, rerank_summary_chars=100,
+                      rewrite_enabled=False, rerank_enabled=False)
         values.update(overrides)
         kb, client = FakeKnowledgeBase(), FakeQwen()
         return InspectionKnowledgeRetriever(kb, RetrievalConfig(**values), client), kb, client
@@ -173,8 +176,44 @@ class RetrievalTest(unittest.TestCase):
         finally:
             retriever.close()
 
-    def test_defaults_keep_optional_llm_features_disabled(self):
-        config = RetrievalConfig()
-        self.assertEqual((config.top_k, config.candidate_k), (3, 10))
-        self.assertFalse(config.rewrite_enabled)
-        self.assertFalse(config.rerank_enabled)
+    def test_class_and_missing_environment_defaults_enable_enhancements(self):
+        with patch.dict(os.environ, {}, clear=True):
+            direct, service = RetrievalConfig(), RetrievalConfig.from_env()
+        self.assertEqual(direct, service)
+        self.assertEqual((service.top_k, service.candidate_k), (3, 10))
+        self.assertTrue(service.rewrite_enabled)
+        self.assertTrue(service.rerank_enabled)
+
+    def test_explicit_environment_overrides_are_independent(self):
+        cases = [({'INSPECTION_RAG_QUERY_REWRITE_ENABLED': 'false'}, (False, True)),
+                 ({'INSPECTION_RAG_RERANK_ENABLED': 'false'}, (True, False)),
+                 ({'INSPECTION_RAG_QUERY_REWRITE_ENABLED': 'false',
+                   'INSPECTION_RAG_RERANK_ENABLED': 'false'}, (False, False)),
+                 ({'INSPECTION_RAG_QUERY_REWRITE_ENABLED': ' TRUE ',
+                   'INSPECTION_RAG_RERANK_ENABLED': 'True'}, (True, True))]
+        for env, expected in cases:
+            with self.subTest(env=env), patch.dict(os.environ, env, clear=True):
+                config = RetrievalConfig.from_env()
+                self.assertEqual((config.rewrite_enabled, config.rerank_enabled), expected)
+
+    def test_service_defaults_actually_run_rewrite_and_rerank(self):
+        with patch.dict(os.environ, {}, clear=True):
+            config = RetrievalConfig.from_env()
+        kb, client = FakeKnowledgeBase(), FakeQwen()
+        retriever = InspectionKnowledgeRetriever(kb, config, client)
+        self.addCleanup(retriever.close)
+        results = retriever.search('原查询')
+        self.assertEqual(len(client.calls), 2)  # Rewrite and rerank, not real Qwen.
+        self.assertEqual({query for query, _ in kb.calls}, {'原查询', '补充查询1', '补充查询2'})
+        self.assertEqual([item['chunk_id'] for item in results], ['b', 'c', 'a'])
+
+    def test_service_can_explicitly_use_vector_only(self):
+        with patch.dict(os.environ, {'INSPECTION_RAG_QUERY_REWRITE_ENABLED': 'false',
+                                    'INSPECTION_RAG_RERANK_ENABLED': 'false'}, clear=True):
+            config = RetrievalConfig.from_env()
+        kb, client = FakeKnowledgeBase(), FakeQwen()
+        retriever = InspectionKnowledgeRetriever(kb, config, client)
+        self.addCleanup(retriever.close)
+        self.assertEqual([item['chunk_id'] for item in retriever.search('原查询')], ['a', 'b', 'c'])
+        self.assertEqual(kb.calls, [('原查询', config.candidate_k)])
+        self.assertEqual(client.calls, [])

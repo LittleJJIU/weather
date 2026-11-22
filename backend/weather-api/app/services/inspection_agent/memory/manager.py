@@ -206,12 +206,18 @@ def get_memory_store():
 
 class InspectionContext(list):
     """Model-visible messages plus a Python-only authoritative resolution."""
-    def __init__(self, messages, query_resolution, summary='', relevant_history=None, user_profile=None):
+    def __init__(self, messages, query_resolution, summary='', relevant_history=None, user_profile=None,
+                 attachments=None, attachment_chunks=None, attachment_access=None, task_state=None, previous_image_ids=()):
         super().__init__(messages)
         self.query_resolution = query_resolution
         self.summary = summary
         self.relevant_history = relevant_history or []
         self.user_profile = user_profile or {}
+        self.attachments = tuple(attachments or ())
+        self.attachment_chunks = tuple(attachment_chunks or ())
+        self.attachment_access = attachment_access
+        self.task_state = task_state
+        self.previous_image_ids = tuple(previous_image_ids)
 
 
 class InspectionMemoryManager:
@@ -244,13 +250,13 @@ class InspectionMemoryManager:
     def _fallback(self):
         self.mode = 'mysql-fallback'
 
-    def replay(self, conversation_id, request_id, message):
+    def replay(self, conversation_id, request_id, message, attachment_ids=()):
         """SQL confirms terminal state before a cache can return any response."""
         self.repo.owned(conversation_id)
         state = self.repo.receipt_state(conversation_id, request_id)
         if state is None:
             return None
-        fingerprint = request_fingerprint(message)
+        fingerprint = request_fingerprint(message, attachment_ids)
         if state.fingerprint != fingerprint or state.status not in ('completed', 'failed'):
             return self.repo.replay(self.repo.turn(conversation_id, request_id), fingerprint)
         keys = memory_keys(self.repo.user_id, conversation_id)
@@ -453,13 +459,16 @@ class InspectionMemoryManager:
         for index in range(len(recent) - 2, -1, -2):
             question, answer = recent[index:index + 2]
             pairs[0:0] = [MemoryMessage(item['role'], item['content'], 'recent') for item in (question, answer)]
+        task_state, previous_ids = self.repo.latest_task_state(conversation_id, with_attachment_ids=True)
         return InspectionContext(reference + pairs + [{'role': 'user', 'content': query}],
-                                 self.resolution, self.summary, accepted_hits, profile_data)
+                                 self.resolution, self.summary, accepted_hits, profile_data,
+                                 task_state=task_state, previous_image_ids=previous_ids)
 
-    def commit_turn(self, conversation_id, turn_id, response):
+    def commit_turn(self, conversation_id, turn_id, response, *, task_state=None):
         # This is the commit boundary: SQL success is never undone/reported as a
         # failed answer just because subsequent Redis maintenance fails.
-        sequence, receipt = self.repo.complete(conversation_id, turn_id, response)
+        sequence, receipt = (self.repo.complete(conversation_id, turn_id, response, task_state=task_state)
+                             if task_state is not None else self.repo.complete(conversation_id, turn_id, response))
         turn = SimpleNamespace(**receipt)
         self.messages.extend([{'sequence': sequence - 1, 'role': 'user', 'content': turn.message},
                               {'sequence': sequence, 'role': 'assistant', 'content': response['message']}])

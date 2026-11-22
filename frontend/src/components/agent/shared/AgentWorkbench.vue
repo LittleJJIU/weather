@@ -37,6 +37,7 @@ const props = withDefaults(defineProps<{
   attachmentsEnabled?: boolean
   attachmentAccept?: string
   uploading?: boolean
+  attachmentHint?: string
 }>(), { sendEnabled: true, refreshEnabled: false, retryEnabled: undefined })
 const emit = defineEmits<{
   (event: 'new-conversation'): void
@@ -122,6 +123,7 @@ async function remove(conversation: AgentConversation) {
         :submit-disabled="sendBlocked"
         :remote="remote" :sending="sending" :placeholder="placeholder"
         :attachments="attachments" :attachments-enabled="attachmentsEnabled" :attachment-accept="attachmentAccept" :uploading="uploading"
+        :attachment-hint="attachmentHint"
         @upload="emit('upload', $event)" @remove-attachment="emit('remove-attachment', $event)" @preview="emit('preview', $event)"
         @update:model-value="emit('update:draft', $event)" @send="send" />
     </div>

@@ -1,0 +1,97 @@
+{
+  "validation": "Real Qwen3-8B HTTP calls, real Weather chat/authorization/tool loop and isolated SQL/file persistence; SegMAN mocked, NOT GPU inference; no Java alarm writes.",
+  "distinct_current_images": 3,
+  "distinct_results": 3,
+  "turns": [
+    {
+      "turn": 1,
+      "image": "A",
+      "message": "检测这张图片的裂缝",
+      "intent": {
+        "event": "intent",
+        "primary_intent": "perception_query",
+        "secondary_intents": [],
+        "confidence": 0.95,
+        "recognition_source": "llm"
+      },
+      "agents": [
+        "perception_agent"
+      ],
+      "metrics": {
+        "detected": true,
+        "type": "普通裂缝",
+        "min_width_px": 2,
+        "max_width_px": 4,
+        "avg_width_px": 3,
+        "width_unit": "px",
+        "crack_pixels": 10,
+        "image_width": 16,
+        "image_height": 12,
+        "limitations": "SegMAN-S 单图像素分割结果，不代表独立裂缝条数或结构安全结论；未标定不能换算毫米。"
+      },
+      "tool_calls_so_far": 1,
+      "model": "inspection-qwen3-8b",
+      "assistant_response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n\n**结果分析**\n像素宽度反映分割区域在图像坐标中的尺度，可用于理解本次检测指标，不代表实际物理尺寸。最小、最大与平均宽度描述不同的统计特征，不能仅凭其中某项判断裂缝发展程度。裂缝像素数量描述模型标记区域的像素规模，不能据此计算独立裂缝条数或裂缝长度。系统裂缝类型属于像素宽度分级，不等同于工程危险程度或结构安全评价。跨图像比较需要保持成像尺度与采集条件可比，否则指标变化可能来自拍摄条件。\n\n**进一步检查建议**\n建议人工对照原图与叠加图，核实模型标记区域是否对应真实裂缝，并检查可能的漏检和误检。如需工程判断，应结合现场检查、结构部位、材料及使用环境，由专业人员综合评估。需要物理尺寸时，应采用相机标定或现场测量，不能直接将像素宽度换算为毫米。后续复查宜保留原始图片及采集条件，使用可比的拍摄方式记录变化。如需保存告警，请使用独立的保存告警确认流程；本次检测不会自动写入告警库。\n\n**模型与测量局限**\n结果来自单张图片的自动分割，可能受分辨率、光照、模糊、遮挡、输入缩放和训练数据分布影响。当前文本模型只解释实际检测指标，没有直接观察或理解原图与叠加图的视觉内容。本次结果不能提供裂缝成因、具体位置、深度、发展趋势或结构承载能力的可靠结论。\n\n模型：SegMAN-S。原图与结果叠加图可在附件中对照预览。本次检测未写入告警库。"
+    },
+    {
+      "turn": 2,
+      "image": "B",
+      "message": "还有这张",
+      "intent": {
+        "event": "intent",
+        "primary_intent": "perception_query",
+        "secondary_intents": [],
+        "confidence": 0.95,
+        "recognition_source": "llm"
+      },
+      "agents": [
+        "perception_agent"
+      ],
+      "metrics": {
+        "detected": true,
+        "type": "普通裂缝",
+        "min_width_px": 1,
+        "max_width_px": 3,
+        "avg_width_px": 2,
+        "width_unit": "px",
+        "crack_pixels": 20,
+        "image_width": 16,
+        "image_height": 12,
+        "limitations": "SegMAN-S 单图像素分割结果，不代表独立裂缝条数或结构安全结论；未标定不能换算毫米。"
+      },
+      "tool_calls_so_far": 2,
+      "model": "inspection-qwen3-8b",
+      "assistant_response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：1.00 px\n最大宽度：3.00 px\n平均宽度：2.00 px\n裂缝像素数量：20\n\n**结果分析**\n像素宽度反映分割区域在图像坐标中的尺度，可用于理解本次检测指标，不代表实际物理尺寸。最小、最大与平均宽度描述不同的统计特征，不能仅凭其中某项判断裂缝发展程度。裂缝像素数量描述模型标记区域的像素规模，不能据此计算独立裂缝条数或裂缝长度。系统裂缝类型属于像素宽度分级，不等同于工程危险程度或结构安全评价。跨图像比较需要保持成像尺度与采集条件可比，否则指标变化可能来自拍摄条件。\n\n**进一步检查建议**\n建议人工对照原图与叠加图，核实模型标记区域是否对应真实裂缝，并检查可能的漏检和误检。如需工程判断，应结合现场检查、结构部位、材料及使用环境，由专业人员综合评估。需要物理尺寸时，应采用相机标定或现场测量，不能直接将像素宽度换算为毫米。后续复查宜保留原始图片及采集条件，使用可比的拍摄方式记录变化。如需保存告警，请使用独立的保存告警确认流程；本次检测不会自动写入告警库。\n\n**模型与测量局限**\n结果来自单张图片的自动分割，可能受分辨率、光照、模糊、遮挡、输入缩放和训练数据分布影响。当前文本模型只解释实际检测指标，没有直接观察或理解原图与叠加图的视觉内容。本次结果不能提供裂缝成因、具体位置、深度、发展趋势或结构承载能力的可靠结论。\n\n模型：SegMAN-S。原图与结果叠加图可在附件中对照预览。本次检测未写入告警库。"
+    },
+    {
+      "turn": 3,
+      "image": "C",
+      "message": "这张呢",
+      "intent": {
+        "event": "intent",
+        "primary_intent": "perception_query",
+        "secondary_intents": [],
+        "confidence": 0.95,
+        "recognition_source": "llm"
+      },
+      "agents": [
+        "perception_agent"
+      ],
+      "metrics": {
+        "detected": true,
+        "type": "危险裂缝",
+        "min_width_px": 3,
+        "max_width_px": 5,
+        "avg_width_px": 4,
+        "width_unit": "px",
+        "crack_pixels": 30,
+        "image_width": 16,
+        "image_height": 12,
+        "limitations": "SegMAN-S 单图像素分割结果，不代表独立裂缝条数或结构安全结论；未标定不能换算毫米。"
+      },
+      "tool_calls_so_far": 3,
+      "model": "inspection-qwen3-8b",
+      "assistant_response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：危险裂缝。\n\n**检测指标**\n最小宽度：3.00 px\n最大宽度：5.00 px\n平均宽度：4.00 px\n裂缝像素数量：30\n\n**结果分析**\n像素宽度反映分割区域在图像坐标中的尺度，可用于理解本次检测指标，不代表实际物理尺寸。最小、最大与平均宽度描述不同的统计特征，不能仅凭其中某项判断裂缝发展程度。\n\n**进一步检查建议**\n建议人工对照原图与叠加图，核实模型标记区域是否对应真实裂缝，并检查可能的漏检和误检。如需工程判断，应结合现场检查、结构部位、材料及使用环境，由专业人员综合评估。\n\n**模型与测量局限**\n结果来自单张图片的自动分割，可能受分辨率、光照、模糊、遮挡、输入缩放和训练数据分布影响。当前文本模型只解释实际检测指标，没有直接观察或理解原图与叠加图的视觉内容。\n\n模型：SegMAN-S。原图与结果叠加图可在附件中对照预览。本次检测未写入告警库。"
+    }
+  ]
+}

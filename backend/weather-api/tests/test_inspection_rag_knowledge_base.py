@@ -75,6 +75,11 @@ class FailDeleteOnceCollection:
 
 class KnowledgeBaseTest(unittest.TestCase):
     def setUp(self):
+        from tool_runtime_fixtures import revision_store
+        self.revisions = revision_store(self)
+        revision_patch = patch("app.services.inspection_agent.rag.knowledge_base.SQLRevisionStore", return_value=self.revisions)
+        revision_patch.start()
+        self.addCleanup(revision_patch.stop)
         self.temp = tempfile.TemporaryDirectory(prefix="inspection-rag-kb-")
         self.root = Path(self.temp.name)
         self.docs = self.root / "docs"
@@ -118,6 +123,14 @@ review_status: "待技术负责人审核"
 {body}
 """, encoding="utf-8")
         return path
+
+    def test_revision_scope_uses_client_resolved_path_without_explicit_persist_path(self):
+        from app.services.inspection_agent.knowledge_revision import knowledge_scope, SQLRevisionStore
+        with patch('app.services.inspection_agent.rag.knowledge_base.SQLRevisionStore', wraps=SQLRevisionStore) as factory:
+            base = KnowledgeBase(self.kb.loader, self.kb.chunker, client=self.client,
+                                 embedding_function=self.embedding, embedding_model=self.embedding.model_name)
+        self.assertEqual(base.persist_path, str(self.chroma.resolve()))
+        self.assertEqual(factory.call_args.args[0], knowledge_scope(self.chroma, base.collection_name))
 
     def test_first_import_idempotence_query_metadata_and_counts(self):
         path = self.write_document(

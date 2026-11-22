@@ -1,9 +1,12 @@
 """Authenticated Inspection conversations and durable server-owned chat history."""
+import logging
+import os
 from datetime import datetime
 from typing import List, Literal, Optional
 from types import SimpleNamespace
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, conlist, constr, root_validator, validator
 
 from app.api.v1.auth import get_current_user, oauth2_scheme
@@ -11,7 +14,10 @@ from app.models.schemas import UserResponse
 from app.core.database import get_db
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import sessionmaker
-from app.services.inspection_agent.orchestrator import run_agent
+from app.services.inspection_agent.orchestrator import run_agent, AgentOrchestrator, routing_enabled
+from app.services.inspection_agent.chat_debug import ChatDebugSummary, build_debug_summary
+from app.services.inspection_agent.titles import name_conversation
+from app.services.inspection_agent.attachments import AttachmentManager, normalize_ids
 from app.services.inspection_agent.memory import (
     ArchiveUnavailable,
     ConversationRepository,
@@ -50,6 +56,11 @@ class ChatRequest(BaseModel):
     history: List[HistoryMessage] = Field(default_factory=list, max_items=MAX_HISTORY_MESSAGES)
     conversationId: Optional[OpaqueId] = None
     clientRequestId: OpaqueId
+    attachmentIds: List[str] = Field(default_factory=list, max_items=3)
+
+    @validator('attachmentIds', pre=True)
+    def normalized_attachments(cls, value):
+        return normalize_ids(value)
 
     @validator("history", pre=True)
     def history_is_array(cls, value):
@@ -95,6 +106,8 @@ class ChatResponse(BaseModel):
     requestId: str
     model: str
     sources: List[KnowledgeSource] = Field(default_factory=list, max_items=5)
+    attachments: List[dict] = Field(default_factory=list, max_items=12)
+    debug: Optional[ChatDebugSummary] = None
 
 
 class ConversationCreate(BaseModel):
@@ -132,6 +145,7 @@ class MessageResponse(BaseModel):
     createdAt: datetime
     clientRequestId: str
     sources: List[KnowledgeSource] = Field(default_factory=list, max_items=5)
+    attachments: List[dict] = Field(default_factory=list)
 
 
 class ConversationDetail(ConversationResponse):
@@ -281,6 +295,7 @@ def delete_conversation(conversation_id: OpaqueId, current_user: UserResponse = 
         memory = InspectionMemoryManager(repo, store, archive)
         with memory.session(current_user.id, conversation_id):
             repo.delete(conversation_id)  # Tombstone is durable BEFORE cache cleanup.
+            AttachmentManager().retire_conversation(db, current_user.id, conversation_id)
             try:
                 store.clear(memory.keys)
             except MemoryUnavailable:
@@ -296,7 +311,106 @@ def delete_conversation(conversation_id: OpaqueId, current_user: UserResponse = 
         'X-Inspection-Memory': memory.mode, 'X-Inspection-Archive': archive_status})
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post('/attachments', status_code=201)
+async def upload_attachment(request: Request, conversationId: Optional[OpaqueId] = None,
+                            current_user: UserResponse = Depends(inspection_identity), db: Session = Depends(get_db)):
+    import asyncio
+    from urllib.parse import unquote
+    name = request.headers.get('X-File-Name', '')
+    if not name or len(name) > 2048:
+        raise error(422, 'attachment_filename', '需要有效的附件文件名。')
+    with database_errors(db):
+        try:
+            return await asyncio.wait_for(AttachmentManager().upload(db, current_user.id,
+                unquote(name), request.stream(), conversationId), timeout=120)
+        except asyncio.TimeoutError:
+            raise error(408, 'attachment_timeout', '附件上传超时，请重新上传。') from None
+
+
+@router.get('/attachments')
+def list_attachments(conversationId: Optional[str] = None,
+                     current_user: UserResponse = Depends(inspection_identity), db: Session = Depends(get_db)):
+    from app.models.inspection import InspectionAttachment as Attachment, InspectionTurnAttachment as Link
+    from datetime import datetime
+    if conversationId: ConversationRepository(db, current_user.id).owned(conversationId)
+    rows = db.query(Attachment).filter(Attachment.user_id == current_user.id,
+        Attachment.conversation_id == conversationId, Attachment.is_deleted.is_(False),
+        Attachment.expires_at > datetime.utcnow(), ~db.query(Link).filter(Link.attachment_id == Attachment.id).exists()
+        ).order_by(Attachment.created_at).limit(100).all()
+    return {'items': [AttachmentManager.metadata(row) for row in rows]}
+
+
+@router.get('/attachments/{attachment_id}/content')
+def attachment_content(attachment_id: str, current_user: UserResponse = Depends(inspection_identity),
+                       db: Session = Depends(get_db)):
+    row, path = AttachmentManager().resolve(db, current_user.id, attachment_id)
+    return FileResponse(path, media_type=row.mime, filename=row.name, headers={
+        'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'"})
+
+
+@router.get('/attachments/{attachment_id}/preview')
+def attachment_preview(attachment_id: str, query: str = Query('', max_length=500),
+                       current_user: UserResponse = Depends(inspection_identity), db: Session = Depends(get_db)):
+    row, _ = AttachmentManager().resolve(db, current_user.id, attachment_id)
+    from app.services.inspection_agent.attachments import query_tokens
+    tokens = query_tokens(query)
+    chunks = sorted(enumerate(row.chunks), key=lambda item: -sum(token in item[1].casefold() for token in tokens))[:6]
+    return {'attachment': AttachmentManager.metadata(row), 'chunks': [
+        {'index': index, 'text': text[:1200]} for index, text in chunks]}
+
+
+@router.delete('/attachments/{attachment_id}', status_code=204, response_class=Response)
+def delete_attachment(attachment_id: str, current_user: UserResponse = Depends(inspection_identity),
+                      db: Session = Depends(get_db)):
+    AttachmentManager().delete(db, current_user.id, attachment_id)
+    return Response(status_code=204)
+
+
+class AlarmSaveRequest(BaseModel):
+    clientRequestId: OpaqueId
+
+    class Config:
+        extra = 'forbid'
+
+
+class AlarmSaveConfirmation(AlarmSaveRequest):
+    confirmationToken: constr(strict=True, min_length=32, max_length=128)
+    confirmed: bool
+
+    @validator('confirmed', pre=True)
+    def explicit_confirmation(cls, value):
+        if value is not True: raise ValueError('explicit confirmation required')
+        return value
+
+
+@router.get('/perception-results/{result_id}')
+def get_perception_result(result_id: str, current_user: UserResponse = Depends(inspection_identity),
+                           db: Session = Depends(get_db)):
+    from app.services.inspection_agent.alarm_write import owned_result
+    row = owned_result(db, current_user.id, result_id)
+    overlay, _ = AttachmentManager().resolve(db, current_user.id, row.overlay_attachment_id)
+    return {'id': row.id, 'metrics': row.metrics, 'overlay': AttachmentManager.metadata(overlay)}
+
+
+@router.post('/perception-results/{result_id}/alarm/prepare')
+def prepare_alarm_save(result_id: str, body: AlarmSaveRequest,
+                       current_user: UserResponse = Depends(inspection_identity), db: Session = Depends(get_db)):
+    from app.services.inspection_agent.alarm_write import prepare_write
+    with database_errors(db):
+        return prepare_write(db, current_user, result_id, body.clientRequestId)
+
+
+@router.post('/perception-results/{result_id}/alarm/confirm')
+def confirm_alarm_save(result_id: str, body: AlarmSaveConfirmation,
+                       current_user: UserResponse = Depends(inspection_identity), token: str = Depends(oauth2_scheme),
+                       db: Session = Depends(get_db)):
+    from app.services.inspection_agent.alarm_write import confirm_write
+    with database_errors(db):
+        return confirm_write(db, current_user, token, result_id, body.clientRequestId, body.confirmationToken)
+
+
+@router.post("/chat", response_model=ChatResponse, response_model_exclude_unset=True)
 def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTasks,
          current_user: UserResponse = Depends(inspection_identity), token: str = Depends(oauth2_scheme),
          db: Session = Depends(get_db), store=Depends(get_memory_store), archive=Depends(get_archive_store)):
@@ -304,23 +418,52 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
         repo = ConversationRepository(db, current_user.id)
         ident = repo.resolve(body.conversationId, body.clientRequestId, body.message)
         memory = InspectionMemoryManager(repo, store, archive)
-        receipt = memory.replay(ident, body.clientRequestId, body.message)
+        receipt = memory.replay(ident, body.clientRequestId, body.message, body.attachmentIds)
         if receipt is not None:
             response.headers['X-Inspection-Memory'] = memory.mode
             return receipt
         with memory.session(current_user.id, ident):
-            turn_id, receipt = repo.reserve(ident, body.clientRequestId, body.message)
+            turn_id, receipt = repo.reserve(ident, body.clientRequestId, body.message, body.attachmentIds)
             if receipt is not None:
                 response.headers['X-Inspection-Memory'] = memory.mode
                 return receipt
+            initial = repo.owned(ident)
+            needs_title = initial.message_count == 0 and initial.title_source == "pending"
             # Browser history is never imported into trusted memory or filters.
             # Context contains a Python-only resolution alongside model messages.
             try:
-                messages = memory.get_context(current_user.id, ident, body.message)
-                db.rollback()  # No SQL connection held during model/tool HTTP work.
-                sources = []
-                message, model = run_agent(
-                    messages, body.clientRequestId, current_user, token, None, sources)
+                def load_context():
+                    context = memory.get_context(current_user.id, ident, body.message)
+                    if body.attachmentIds:
+                        from app.services.inspection_agent.perception import AttachmentAccess
+                        context.attachments, context.attachment_chunks = AttachmentManager().context_data(
+                            db, current_user.id, ident, body.attachmentIds, body.message)
+                        context.attachment_access = AttachmentAccess(sessionmaker(bind=db.get_bind()),
+                            current_user.id, ident, turn_id, body.attachmentIds)
+                    db.rollback()  # No SQL connection held during model/tool HTTP work.
+                    return context
+
+                task_state = None
+                outcome = None
+                if routing_enabled():
+                    outcome = AgentOrchestrator().run(
+                        body.message, body.clientRequestId, current_user, token, context_loader=load_context)
+                    if outcome.status == 'failed':
+                        status = 504 if outcome.error_code == 'orchestration_timeout' else 502
+                        raise error(status, outcome.error_code, outcome.content, body.clientRequestId)
+                    message, model, sources = outcome.content, outcome.model, outcome.sources
+                    task_state = outcome.task_state
+                    # Persist only the server parser's conditions, never model
+                    # entities. This also preserves compound-query follow-ups.
+                    memory.resolution = outcome.query_resolution
+                else:
+                    messages = load_context()
+                    sources = []
+                    if any(item['kind'] in {'image', 'video'} for item in messages.attachments):
+                        raise error(503, 'perception_routing_disabled',
+                            '附件已安全保存；图像检测需要管理员启用 Inspection 多 Agent 路由。当前未执行视觉推理。', body.clientRequestId)
+                    message, model = run_agent(
+                        messages, body.clientRequestId, current_user, token, None, sources)
             except HTTPException as failure:
                 memory.cache_turn(SimpleNamespace(**repo.failed(ident, turn_id, failure)))
                 failure.headers = {**(failure.headers or {}), 'X-Inspection-Memory': memory.mode}
@@ -330,13 +473,31 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                 memory.cache_turn(SimpleNamespace(**repo.failed(ident, turn_id, failure)))
                 failure.headers = {'X-Inspection-Memory': memory.mode}
                 raise failure from None
+            attachment_metadata = AttachmentManager().for_turn(db, current_user.id, turn_id) if body.attachmentIds else []
             result = ChatResponse(message=message, conversationId=ident,
                                   requestId=body.clientRequestId, model=model,
-                                  sources=sources).dict()
-            memory.commit_turn(ident, turn_id, result)
+                                  sources=sources, **({'attachments': attachment_metadata} if body.attachmentIds else {})).dict(exclude_unset=True)
+            if task_state is not None:
+                memory.commit_turn(ident, turn_id, result, task_state=task_state)
+            else:
+                memory.commit_turn(ident, turn_id, result)
+            if needs_title:
+                try:
+                    background_tasks.add_task(name_conversation, sessionmaker(bind=db.get_bind()),
+                                              current_user.id, ident, turn_id)
+                except Exception:
+                    logging.getLogger(__name__).warning("Inspection title scheduling failed")
             if archive.enabled:
                 background_tasks.add_task(
                     maintain_conversation, sessionmaker(bind=db.get_bind()),
                     current_user.id, ident, store, archive)
             response.headers['X-Inspection-Memory'] = memory.mode
+            if (os.getenv('INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED', 'false').strip().lower() == 'true'
+                    and current_user.role == 'admin' and outcome is not None):
+                try:
+                    # commit_turn/cache_receipt may retain the business dict.
+                    # Attach to a fresh copy only after the commit boundary.
+                    result = {**result, 'debug': build_debug_summary(outcome).dict()}
+                except Exception:
+                    logging.getLogger(__name__).warning('Inspection chat debug summary unavailable')
             return result

@@ -198,3 +198,133 @@ test('422 and 503 have distinct failed versus recoverable UI state', async () =>
     assert.ok(store.requestError)
   }
 })
+
+function titleClock(t) {
+  const timers = new Map(); let serial = 0
+  const originalSet = global.setTimeout, originalClear = global.clearTimeout
+  t.mock.method(global, 'setTimeout', (fn, delay, ...args) => {
+    if (![1000, 2000, 3000, 5000, 8000, 12000].includes(delay)) return originalSet(fn, delay, ...args)
+    const id = 'title-' + ++serial; timers.set(id, { fn, delay }); return id
+  })
+  t.mock.method(global, 'clearTimeout', id => { if (!timers.delete(id)) originalClear(id) })
+  return {
+    get size() { return timers.size },
+    async next() {
+      const [id, timer] = timers.entries().next().value
+      timers.delete(id); await timer.fn(); await turn()
+    },
+  }
+}
+
+test('first question creates temporary title and poll updates title without replacing messages or draft', async t => {
+  const clock = titleClock(t), store = useInspectionAgentStore(); await store.initialize()
+  store.setDraft('请统计最近三天桥梁危险裂缝并分析告警变化趋势'.repeat(20)); await store.sendMessage()
+  const id = store.currentId, row = server.rows.get(id), messages = store.currentConversation.messages
+  assert.equal(row.title, '新会话')
+  assert.equal(JSON.parse(calls.find(item => item.url === root && item.method === 'post').data).title, '新会话')
+  assert.equal(clock.size, 1)
+  store.setDraft('下一轮草稿'); row.title = '桥梁危险裂缝趋势'
+  await clock.next()
+  assert.equal(store.currentConversation.title, row.title)
+  assert.equal(store.currentConversation.messages, messages)
+  assert.equal(store.draft, '下一轮草稿'); assert.equal(clock.size, 0)
+})
+
+test('title refresh is bounded when model result is unavailable', async t => {
+  const clock = titleClock(t), store = useInspectionAgentStore(); await store.initialize()
+  store.setDraft('你好'); await store.sendMessage()
+  const before = calls.length
+  for (let i = 0; i < 6; i++) { assert.equal(clock.size, 1); await clock.next() }
+  assert.equal(calls.length - before, 6); assert.equal(clock.size, 0)
+  assert.equal(store.currentConversation.title, '新会话'); assert.equal(store.requestError, '')
+})
+
+test('failed first turn starts no poll; successful explicit retry starts title refresh', async t => {
+  const clock = titleClock(t), store = useInspectionAgentStore(); await store.initialize()
+  handler = (config, body) => { throw { response: { status: 503, data: { detail: {
+    requestId: body.clientRequestId, code: 'model_unavailable', message: '模型未启动' } } } } }
+  store.setDraft('你好'); await store.sendMessage(); assert.equal(clock.size, 0)
+  handler = commit; await store.retryMessage(store.retryMessageId); assert.equal(clock.size, 1)
+  server.rows.get(store.currentId).title = '巡检问候'; await clock.next()
+  assert.equal(store.currentConversation.title, '巡检问候')
+})
+
+test('selection changes, deletion, manual rename and logout cancel title refresh', async t => {
+  const clock = titleClock(t), store = useInspectionAgentStore(); await store.initialize()
+  async function pendingTitle() {
+    await store.newConversation(); store.setDraft('告警查询'); await store.sendMessage()
+    assert.equal(clock.size, 1); return store.currentId
+  }
+  const first = await pendingTitle(); await store.newConversation(); assert.equal(clock.size, 0)
+  await store.selectConversation(first); assert.equal(clock.size, 1)
+  await store.renameConversation(first, '用户指定标题'); assert.equal(clock.size, 0)
+  const deleted = await pendingTitle(); await store.deleteConversation(deleted); assert.equal(clock.size, 0)
+  await pendingTitle()
+  storage.delete('token'); useAuthStore().token = ''; assert.equal(clock.size, 0)
+  assert.equal(store.currentConversation, null)
+})
+
+test('in-flight title response cannot overwrite a manual rename or enter another account', async t => {
+  const clock = titleClock(t), store = useInspectionAgentStore(); await store.initialize()
+  store.setDraft('告警统计'); await store.sendMessage()
+  let finish
+  const handle = server.handle.bind(server)
+  server.handle = config => {
+    if (config.method === 'get' && config.url === root + '/' + store.currentId && !finish) {
+      const stale = handle(config)
+      finish = () => stale
+      return new Promise(resolve => { const result = finish; finish = () => resolve(result()) })
+    }
+    return handle(config)
+  }
+  const polling = clock.next(); await turn()
+  await store.renameConversation(store.currentId, '我的标题'); finish(); await polling
+  assert.equal(store.currentConversation.title, '我的标题'); assert.equal(clock.size, 0)
+  server.handle = handle
+  await store.newConversation(); store.setDraft('用户一问题'); await store.sendMessage()
+  storage.set('token', TOKEN2); useAuthStore().token = TOKEN2; await store.initialize()
+  assert.equal(clock.size, 0); assert.equal(store.userId, '2'); assert.equal(store.conversations.length, 0)
+})
+
+test('relogin reloads SQL title and resumes bounded refresh for a still pending title', async t => {
+  const clock = titleClock(t), store = useInspectionAgentStore(); await store.initialize()
+  store.setDraft('查询告警'); await store.sendMessage(); const id = store.currentId
+  storage.delete('token'); useAuthStore().token = ''; assert.equal(clock.size, 0)
+  storage.set('token', TOKEN1); useAuthStore().token = TOKEN1; await store.initialize()
+  assert.equal(store.currentId, id); assert.equal(clock.size, 1)
+  server.rows.get(id).title = '巡检告警概览'; await clock.next()
+  assert.equal(store.currentConversation.title, '巡检告警概览')
+  storage.delete('token'); useAuthStore().token = ''
+  storage.set('token', TOKEN1); useAuthStore().token = TOKEN1; await store.initialize()
+  assert.equal(store.currentConversation.title, '巡检告警概览'); assert.equal(clock.size, 0)
+})
+
+
+test('history excludes empty conversations including pending or failed first turns', async () => {
+  server.create(1, '旧的空会话')
+  const store = useInspectionAgentStore(); await store.initialize()
+  assert.equal(store.historyConversations.length, 0)
+  await store.newConversation()
+  const id = store.currentId
+  assert.equal(store.currentConversation.id, id)
+  assert.equal(store.historyConversations.length, 0)
+  let finish
+  handler = (config, body) => new Promise(resolve => { finish = () => resolve(commit(config, body)) })
+  store.setDraft('第一条问题')
+  const sending = store.sendMessage(); await turn()
+  assert.equal(store.currentConversation.messages.length, 1)
+  assert.equal(store.historyConversations.length, 0)
+  finish(); await sending
+  assert.deepEqual(store.historyConversations.map(item => item.id), [id])
+  assert.equal(store.historyConversations[0].messageCount, 2)
+  await store.newConversation()
+  handler = (config, body) => { throw { response: { status: 503, data: { detail: {
+    requestId: body.clientRequestId, code: 'model_unavailable', message: '模型未启动' } } } } }
+  store.setDraft('失败的首条问题'); await store.sendMessage()
+  assert.equal(store.currentConversation.messageCount, 0)
+  assert.deepEqual(store.historyConversations.map(item => item.id), [id])
+  await store.refresh()
+  assert.deepEqual(store.historyConversations.map(item => item.id), [id])
+  handler = commit; await store.retryMessage(store.retryMessageId)
+  assert.equal(store.historyConversations.length, 2)
+})

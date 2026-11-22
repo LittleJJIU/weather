@@ -1,0 +1,73 @@
+{
+  "validation": "Existing real Qwen3-8B replies and Mock SegMAN metrics from isolated Weather API calls. Reports rendered again with final cleanup rules; NOT real GPU inference; no Java alarm writes.",
+  "reports": [
+    {
+      "turn": 1,
+      "image": "A",
+      "message": "检测这张图片的裂缝",
+      "intent": {
+        "event": "intent",
+        "primary_intent": "perception_query",
+        "secondary_intents": [],
+        "confidence": 0.95,
+        "recognition_source": "llm"
+      },
+      "agents": [
+        "perception_agent"
+      ],
+      "metrics": {
+        "detected": true,
+        "type": "普通裂缝",
+        "min_width_px": 2,
+        "max_width_px": 4,
+        "avg_width_px": 3,
+        "width_unit": "px",
+        "crack_pixels": 10,
+        "image_width": 16,
+        "image_height": 12,
+        "limitations": "SegMAN-S 单图像素分割结果，不代表独立裂缝条数或结构安全结论；未标定不能换算毫米。"
+      },
+      "tool_calls_so_far": 1,
+      "model": "inspection-qwen3-8b",
+      "assistant_response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n**检查建议**\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。",
+      "model_commentary": "{\"analysis\":\"{{width_comparison}}，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。{{area_summary}}，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\",\"recommendations\":\"先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\"}",
+      "natural_commentary_retained": true,
+      "analysis_hanzi": 88,
+      "mode": "default"
+    },
+    {
+      "turn": 1,
+      "image": "A",
+      "message": "检测这张图片的裂缝，请提供详细分析报告",
+      "intent": {
+        "event": "intent",
+        "primary_intent": "perception_query",
+        "secondary_intents": [],
+        "confidence": 0.95,
+        "recognition_source": "llm"
+      },
+      "agents": [
+        "perception_agent"
+      ],
+      "metrics": {
+        "detected": true,
+        "type": "普通裂缝",
+        "min_width_px": 2,
+        "max_width_px": 4,
+        "avg_width_px": 3,
+        "width_unit": "px",
+        "crack_pixels": 10,
+        "image_width": 16,
+        "image_height": 12,
+        "limitations": "SegMAN-S 单图像素分割结果，不代表独立裂缝条数或结构安全结论；未标定不能换算毫米。"
+      },
+      "tool_calls_so_far": 1,
+      "model": "inspection-qwen3-8b",
+      "assistant_response": "**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**结果分析**\n最大宽度比平均宽度高 1.00 px，两者差异较小，标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，占图像总面积的比例较小。建议先关注较宽部分的边界是否贴合，排查背景纹理被误标记后造成的增宽。标记区域的规模适合用于同尺度复测时的结果对照。复核可先检查较宽部分，再检查边界连续性和周边纹理；若图像模糊或照明不稳定，可改善采集条件后复测。比较复测结果时，宜保留原图、叠加图及采集条件，以区分成像变化与分割差异。\n\n**检查建议**\n先核对较宽部分的标记边界，再检查周边纹理与标记是否一致。如存在模糊或遮挡，可补拍同尺度清晰图像复测，并保留采集条件用于对照。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。",
+      "model_commentary": "{\"analysis\": \"本次检测结果显示，图像中存在裂缝标记区域。最大宽度为 4 像素，平均宽度为 3 像素，两者差异较小，表明裂缝宽度分布较为均匀。标记区域的像素规模为 10，占图像总面积的比例较小。建议先关注较宽部分的边界是否贴合，排查背景纹理被误标记后造成的增宽。标记区域的规模适合用于同尺度复测时的结果对照。复核可先检查较宽部分，再检查边界连续性和周边纹理；若图像模糊或照明不稳定，可改善采集条件后复测。比较复测结果时，宜保留原图、叠加图及采集条件，以区分成像变化与分割差异。\", \"recommendations\": \"先核对较宽部分的标记边界，再检查周边纹理与标记是否一致。如存在模糊或遮挡，可补拍同尺度清晰图像复测，并保留采集条件用于对照。\"}",
+      "natural_commentary_retained": true,
+      "analysis_hanzi": 176,
+      "mode": "detailed"
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import hashlib
 import json
 import re
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from fastapi import HTTPException
@@ -23,8 +23,12 @@ def error(status, code, message, request_id=None):
     return HTTPException(status_code=status, detail=detail)
 
 
-def request_fingerprint(message):
-    return hashlib.sha256(json.dumps({'message': message}, ensure_ascii=False,
+def request_fingerprint(message, attachment_ids=()):
+    from ..attachments import normalize_ids
+    identifiers = normalize_ids(attachment_ids)
+    payload = {'message': message}
+    if identifiers: payload['attachmentIds'] = identifiers  # Preserve old text-only fingerprints.
+    return hashlib.sha256(json.dumps(payload, ensure_ascii=False,
                                     sort_keys=True).encode('utf-8')).hexdigest()
 
 
@@ -90,6 +94,7 @@ class ConversationRepository:
     def create(self, title="新会话", conversation_id=None):
         now = datetime.utcnow()
         row = Conversation(id=conversation_id or str(uuid4()), user_id=self.user_id, title=title,
+                           title_source="pending" if title == "新会话" else "manual",
                            created_at=now, updated_at=now, message_count=0, is_deleted=False)
         self.db.add(row)
         self.db.commit()
@@ -114,10 +119,16 @@ class ConversationRepository:
         return {**conversation_data(row), "messages": [
             {"id": item.id, "sequence": item.sequence, "role": item.role, "content": item.content,
              "createdAt": timestamp(item.created_at), "clientRequestId": request_id,
-             "sources": sources if item.role == "assistant" else []}
+             "sources": sources if item.role == "assistant" else [],
+             "attachments": self._attachments(item)}
             for item, request_id, sources in self._with_turn_data(rows)],
             "limit": limit, "hasMore": more,
             "nextBeforeSequence": rows[0].sequence if more else None}
+
+    def _attachments(self, message):
+        from ..attachments import AttachmentManager
+        return [item for item in AttachmentManager().for_turn(self.db, self.user_id, message.turn_id)
+                if bool(item['metadata'].get('derived')) == (message.role == 'assistant')]
 
     def _with_turn_data(self, rows):
         if not rows:
@@ -135,7 +146,7 @@ class ConversationRepository:
 
     def rename(self, conversation_id, title):
         row = self.owned(conversation_id, lock=True)
-        row.title, row.updated_at = title, datetime.utcnow()
+        row.title, row.updated_at, row.title_source = title, datetime.utcnow(), "manual"
         self.db.commit()
         return conversation_data(row)
 
@@ -160,7 +171,7 @@ class ConversationRepository:
         if existing is not None:
             return self.owned(ident).id  # Deleted conversations must never revive.
         try:
-            self.create(" ".join(message.split())[:28], ident)
+            self.create("新会话", ident)
         except IntegrityError:
             self.db.rollback()  # Another worker created the same initial request.
             self.owned(ident)
@@ -184,13 +195,14 @@ class ConversationRepository:
         if row.status == "processing":
             raise error(409, "request_processing", "请求正在处理或结果尚未确认，请勿更换请求 ID 重发。", row.client_request_id)
         if row.status == "completed":
-            return row.response
+            from ..task_context import public_receipt
+            return public_receipt(row.response)
         if row.status == "failed":
             raise HTTPException(status_code=row.http_status, detail=row.response["detail"])
         raise error(503, "turn_state_invalid", "请求状态异常，请联系管理员。", row.client_request_id)
 
-    def reserve(self, conversation_id, request_id, message):
-        fingerprint = request_fingerprint(message)
+    def reserve(self, conversation_id, request_id, message, attachment_ids=()):
+        fingerprint = request_fingerprint(message, attachment_ids)
         self.owned(conversation_id)
         existing = self.turn(conversation_id, request_id)
         if existing is not None:
@@ -215,6 +227,10 @@ class ConversationRepository:
         row = Turn(id=str(uuid4()), conversation_id=conversation_id, client_request_id=request_id,
                    fingerprint=fingerprint, message=message, status="processing")
         self.db.add(row)
+        if attachment_ids:
+            from ..attachments import AttachmentManager
+            self.db.flush()
+            AttachmentManager().bind(self.db, self.user_id, conversation_id, row.id, attachment_ids)
         self.db.commit()  # Durable before any model/tool execution.
         return row.id, None
 
@@ -233,6 +249,11 @@ class ConversationRepository:
                           {"role": "assistant", "content": answer.content}]
             budget -= cost
         return pairs + [{"role": "user", "content": query}]
+
+    def has_private_attachments(self, conversation_id):
+        from app.models.inspection import InspectionTurnAttachment
+        return self.db.query(InspectionTurnAttachment.turn_id).join(Turn,
+            Turn.id == InspectionTurnAttachment.turn_id).filter(Turn.conversation_id == conversation_id).first() is not None
 
     def working_messages(self, conversation_id, limit, after_sequence=0):
         self.owned(conversation_id)
@@ -262,7 +283,43 @@ class ConversationRepository:
                 yield row.content, row.created_at
             after = rows[-1].sequence
 
-    def complete(self, conversation_id, turn_id, response):
+    def latest_task_state(self, conversation_id, *, with_attachment_ids=False):
+        from ..task_context import PRIVATE_TASK_STATE, validated_state
+        from app.models.inspection import InspectionPerceptionResult as Result
+        self.owned(conversation_id)
+        rows = self.db.query(Turn).filter(Turn.conversation_id == conversation_id,
+            Turn.status.in_(['completed', 'failed']),
+            Turn.created_at >= datetime.utcnow() - timedelta(minutes=30)
+        ).order_by(Turn.completed_at.desc(), Turn.created_at.desc(), Turn.id.desc()).limit(6).all()
+
+        def answer(state, identifiers=()):
+            return (state, tuple(identifiers)) if with_attachment_ids else state
+
+        for row in rows:
+            if row.status != 'completed':
+                # An actual failed business turn is a barrier; never reuse its mask.
+                return answer({'version': 1, 'status': 'failed', 'tasks': []})
+            response = row.response if isinstance(row.response, dict) else {}
+            state = validated_state(response.get(PRIVATE_TASK_STATE))
+            if PRIVATE_TASK_STATE in response:
+                if state is None: return answer(None)
+                if state.get('continuation_blocked'): return answer(state)
+                if not state['tasks'] and state['status'] in {'clarification', 'unsupported'}:
+                    continue  # Pure clarification does not erase the last successful task.
+                if not any(task['task_type'] == 'perception_query' for task in state['tasks']):
+                    return answer(state)  # A knowledge/document/alarm turn is a topic barrier.
+            identifiers = [item[0] for item in self.db.query(Result.attachment_id).filter(
+                Result.turn_id == row.id, Result.user_id == self.user_id).limit(6).all()]
+            if state is not None:
+                return answer(state, identifiers)
+            if identifiers:
+                # Backward compatibility uses real persisted results, never prose.
+                return answer({'version': 1, 'status': 'success', 'tasks': [{'agent_name': 'perception_agent',
+                    'task_type': 'perception_query', 'status': 'success', 'tools': ['segment_crack_image']}]}, identifiers)
+            return answer(None)  # Unknown legacy business turn: do not cross it.
+        return answer(None)
+
+    def complete(self, conversation_id, turn_id, response, *, task_state=None):
         conversation = self.owned(conversation_id, lock=True)
         turn = self.db.query(Turn).filter(Turn.id == turn_id, Turn.conversation_id == conversation_id).with_for_update().one()
         if turn.status != "processing" or conversation.active_request_id != turn.client_request_id:
@@ -274,7 +331,13 @@ class ConversationRepository:
             Message(conversation_id=conversation_id, turn_id=turn.id, sequence=sequence + 2,
                     role="assistant", content=response["message"], created_at=now),
         ])
-        turn.status, turn.response, turn.http_status, turn.completed_at = "completed", response, 200, now
+        from ..task_context import PRIVATE_TASK_STATE, validated_state
+        stored = dict(response)
+        if task_state is not None:
+            state = validated_state(task_state)
+            if state is None: raise ValueError('invalid server task state')
+            stored[PRIVATE_TASK_STATE] = state
+        turn.status, turn.response, turn.http_status, turn.completed_at = "completed", stored, 200, now
         conversation.message_count, conversation.updated_at = sequence + 2, now
         conversation.active_request_id = None
         # Materialize before commit expires ORM attributes; cache maintenance

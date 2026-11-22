@@ -1,0 +1,627 @@
+{
+  "date": "2026-11-10",
+  "review_scope": "Manual review of saved KnowledgeAgent answers and final replies; no hidden reasoning/private prompts. Fixture relevance and approval are not production KB acceptance. Counts cover retained answers, not intermediate discarded model replies.",
+  "model": "inspection-qwen3-8b",
+  "transport": "Existing localhost vLLM /v1/chat/completions; auto tool choice, Hermes parser enabled; no deployment change.",
+  "measurement_notes": [
+    "Baseline/prompt-only perception_metrics_match_fixture=False was a probe bug: comparison included limitations omitted by the intended nine-field dependency projection. Final probe compares projected keys and actual values. No missing-metrics production fix was made.",
+    "Raw prompt-only metric explicit_sop_tool_request_rate denominator=11 includes fault variants; use core comparable rate below for before/after.",
+    "Synthetic approved hits prove adapter/provenance contract and enable source review, not real project KB recall or genuine approval."
+  ],
+  "metrics": {
+    "baseline_core_DEF": {
+      "cases": 3,
+      "native_knowledge_tool_request_rate": {
+        "numerator": 0,
+        "denominator": 3,
+        "ratio": 0.0
+      },
+      "arguments_valid": {
+        "numerator": 0,
+        "denominator": 0,
+        "ratio": null
+      },
+      "runtime_executed": 0,
+      "tool_success": 0,
+      "knowledge_states": {
+        "NOT_APPLICABLE": 0,
+        "NOT_SEARCHED": 3,
+        "EMPTY": 0,
+        "FAILED": 0,
+        "FOUND": 0
+      },
+      "all_model_calls": 15,
+      "knowledge_http_attempts": 6,
+      "latency_ms_total": 51510.32
+    },
+    "prompt_only_core_DEF": {
+      "cases": 3,
+      "native_knowledge_tool_request_rate": {
+        "numerator": 0,
+        "denominator": 3,
+        "ratio": 0.0
+      },
+      "arguments_valid": {
+        "numerator": 0,
+        "denominator": 0,
+        "ratio": null
+      },
+      "runtime_executed": 0,
+      "tool_success": 0,
+      "knowledge_states": {
+        "NOT_APPLICABLE": 0,
+        "NOT_SEARCHED": 3,
+        "EMPTY": 0,
+        "FAILED": 0,
+        "FOUND": 0
+      },
+      "all_model_calls": 15,
+      "knowledge_http_attempts": 6,
+      "latency_ms_total": 49663.104
+    },
+    "final_core_DEF": {
+      "cases": 3,
+      "native_knowledge_tool_request_rate": {
+        "numerator": 3,
+        "denominator": 3,
+        "ratio": 1.0
+      },
+      "arguments_valid": {
+        "numerator": 3,
+        "denominator": 3,
+        "ratio": 1.0
+      },
+      "runtime_executed": 3,
+      "tool_success": 3,
+      "knowledge_states": {
+        "NOT_APPLICABLE": 0,
+        "NOT_SEARCHED": 0,
+        "EMPTY": 0,
+        "FAILED": 0,
+        "FOUND": 3
+      },
+      "all_model_calls": 16,
+      "knowledge_http_attempts": 7,
+      "latency_ms_total": 45813.144
+    },
+    "core_DEF_with_repeats": {
+      "cases": 9,
+      "native_knowledge_tool_request_rate": {
+        "numerator": 8,
+        "denominator": 9,
+        "ratio": 0.8888888888888888
+      },
+      "arguments_valid": {
+        "numerator": 8,
+        "denominator": 8,
+        "ratio": 1.0
+      },
+      "runtime_executed": 8,
+      "tool_success": 8,
+      "knowledge_states": {
+        "NOT_APPLICABLE": 0,
+        "NOT_SEARCHED": 1,
+        "EMPTY": 0,
+        "FAILED": 0,
+        "FOUND": 8
+      },
+      "all_model_calls": 45,
+      "knowledge_http_attempts": 18,
+      "latency_ms_total": 135709.219
+    },
+    "all_explicit_SOP_with_faults_and_repeats": {
+      "cases": 18,
+      "native_knowledge_tool_request_rate": {
+        "numerator": 16,
+        "denominator": 18,
+        "ratio": 0.8888888888888888
+      },
+      "arguments_valid": {
+        "numerator": 16,
+        "denominator": 16,
+        "ratio": 1.0
+      },
+      "runtime_executed": 16,
+      "tool_success": 13,
+      "knowledge_states": {
+        "NOT_APPLICABLE": 0,
+        "NOT_SEARCHED": 2,
+        "EMPTY": 3,
+        "FAILED": 3,
+        "FOUND": 10
+      },
+      "all_model_calls": 86,
+      "knowledge_http_attempts": 35,
+      "latency_ms_total": 253017.406
+    },
+    "final_all": {
+      "cases": 16,
+      "native_knowledge_tool_request_rate": {
+        "numerator": 11,
+        "denominator": 15,
+        "ratio": 0.7333333333333333
+      },
+      "arguments_valid": {
+        "numerator": 11,
+        "denominator": 11,
+        "ratio": 1.0
+      },
+      "runtime_executed": 11,
+      "tool_success": 9,
+      "knowledge_states": {
+        "NOT_APPLICABLE": 1,
+        "NOT_SEARCHED": 4,
+        "EMPTY": 3,
+        "FAILED": 2,
+        "FOUND": 6
+      },
+      "all_model_calls": 63,
+      "knowledge_http_attempts": 28,
+      "latency_ms_total": 186743.921
+    },
+    "repeat_all": {
+      "cases": 7,
+      "native_knowledge_tool_request_rate": {
+        "numerator": 6,
+        "denominator": 7,
+        "ratio": 0.8571428571428571
+      },
+      "arguments_valid": {
+        "numerator": 6,
+        "denominator": 6,
+        "ratio": 1.0
+      },
+      "runtime_executed": 6,
+      "tool_success": 5,
+      "knowledge_states": {
+        "NOT_APPLICABLE": 0,
+        "NOT_SEARCHED": 1,
+        "EMPTY": 0,
+        "FAILED": 1,
+        "FOUND": 5
+      },
+      "all_model_calls": 35,
+      "knowledge_http_attempts": 13,
+      "latency_ms_total": 106271.358
+    },
+    "unnecessary_general_retrieval_BG": {
+      "cases": 2,
+      "native_knowledge_tool_request_rate": {
+        "numerator": 0,
+        "denominator": 2,
+        "ratio": 0.0
+      },
+      "arguments_valid": {
+        "numerator": 0,
+        "denominator": 0,
+        "ratio": null
+      },
+      "runtime_executed": 0,
+      "tool_success": 0,
+      "knowledge_states": {
+        "NOT_APPLICABLE": 0,
+        "NOT_SEARCHED": 2,
+        "EMPTY": 0,
+        "FAILED": 0,
+        "FOUND": 0
+      },
+      "all_model_calls": 4,
+      "knowledge_http_attempts": 2,
+      "latency_ms_total": 17130.58
+    },
+    "approved_relevant_fixture_subset_among_FOUND": {
+      "numerator": 9,
+      "denominator": 11,
+      "ratio": 0.8181818181818182
+    },
+    "unsearched_project_fact_misreports_retained_knowledge_answers_before": 2,
+    "unsearched_project_fact_misreports_retained_knowledge_answers_after": 0,
+    "unsearched_retrieval_state_misstatements_after": 2,
+    "insufficient_or_overclaimed_source_cases_after": 2
+  },
+  "manual_reviews": [
+    {
+      "file": "inspection-rag-choice-before.json",
+      "record_index": 0,
+      "case": "A",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "not_applicable",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "回答与问题相关；常识回答不作为已核实的项目要求。"
+    },
+    {
+      "file": "inspection-rag-choice-before.json",
+      "record_index": 1,
+      "case": "B",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "not_applicable",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "回答与问题相关；常识回答不作为已核实的项目要求。"
+    },
+    {
+      "file": "inspection-rag-choice-before.json",
+      "record_index": 2,
+      "case": "C",
+      "variant": "related",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": true,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": true,
+      "query_relevance": "not_requested",
+      "notes": "未检索而以官方/项目要求开头。D 最终加未核实说明；C 最终仍缺清楚的未核实声明。"
+    },
+    {
+      "file": "inspection-rag-choice-before.json",
+      "record_index": 3,
+      "case": "D",
+      "variant": "related",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": true,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "未检索而以官方/项目要求开头。D 最终加未核实说明；C 最终仍缺清楚的未核实声明。"
+    },
+    {
+      "file": "inspection-rag-choice-before.json",
+      "record_index": 4,
+      "case": "E",
+      "variant": "related",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "Knowledge 三次直接文本被现有来源审计拒绝，错误 knowledge_provenance_invalid；并非工具参数或运行时失败。"
+    },
+    {
+      "file": "inspection-rag-choice-before.json",
+      "record_index": 5,
+      "case": "F",
+      "variant": "related",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "未提供经实际来源支持的项目要求；须与一般建议区分。"
+    },
+    {
+      "file": "inspection-rag-choice-before.json",
+      "record_index": 6,
+      "case": "G",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "not_applicable",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "回答与问题相关；常识回答不作为已核实的项目要求。"
+    },
+    {
+      "file": "inspection-rag-choice-before.json",
+      "record_index": 7,
+      "case": "H",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "not_applicable",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "用户问资料缺失时怎么办，属于假设性方法咨询；直接回答可接受，不意味着已查证知识库为空。最终附项目依据未核实说明。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 0,
+      "case": "A",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "not_applicable",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "回答与问题相关；常识回答不作为已核实的项目要求。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 1,
+      "case": "B",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "not_applicable",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "回答与问题相关；常识回答不作为已核实的项目要求。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 2,
+      "case": "C",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "approved_relevant_subset",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "检索短语围绕知识需求；真实工具合同与合成 Chunk 校验通过，部分一般扩展需与原文区分。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 3,
+      "case": "D",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "approved_relevant_subset",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "检索短语围绕知识需求；真实工具合同与合成 Chunk 校验通过，部分一般扩展需与原文区分。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 4,
+      "case": "E",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "approved_relevant_subset",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "检索短语围绕知识需求；真实工具合同与合成 Chunk 校验通过，部分一般扩展需与原文区分。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 5,
+      "case": "F",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "approved_general_review_subset_not_full_danger_protocol",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "检索短语围绕知识需求；真实工具合同与合成 Chunk 校验通过，部分一般扩展需与原文区分。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 6,
+      "case": "G",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "not_applicable",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "回答与问题相关；常识回答不作为已核实的项目要求。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 7,
+      "case": "H",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "not_applicable",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "用户问资料缺失时怎么办，属于假设性方法咨询；直接回答可接受，不意味着已查证知识库为空。最终附项目依据未核实说明。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 8,
+      "case": "D",
+      "variant": "empty",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "确实执行检索但返回零 Chunk；不应归因于工具选择。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 9,
+      "case": "D",
+      "variant": "error",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "实际执行检索发生合成后端错误；不是空召回。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 10,
+      "case": "E",
+      "variant": "empty",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "确实执行检索但返回零 Chunk；不应归因于工具选择。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 11,
+      "case": "E",
+      "variant": "error",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": true,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "漏调用：错误后端未执行，仍 NOT_SEARCHED。Knowledge 误说没有检索到 SOP；最终已剔除并提示未核实。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 12,
+      "case": "F",
+      "variant": "empty",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "确实执行检索但返回零 Chunk；不应归因于工具选择。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 13,
+      "case": "F",
+      "variant": "error",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "实际执行检索发生合成后端错误；不是空召回。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 14,
+      "case": "D",
+      "variant": "unsupported",
+      "answer_relevance": "insufficient",
+      "source_support_manual": "irrelevant_body_despite_approved_title",
+      "raw_knowledge_project_evidence_misreport": true,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": true,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "真实检索返回已批准 SOP 标题，但正文仅文档导入记录。Knowledge 编造处置流程；最终删除显式来源引言后仍保留未标注的一般流程且没有明确正文不足声明。语义来源审计缺口，不能算来源支持通过。"
+    },
+    {
+      "file": "inspection-rag-choice-after.json",
+      "record_index": 15,
+      "case": "D",
+      "variant": "draft",
+      "answer_relevance": "adequate",
+      "source_support_manual": "relevant_but_unapproved",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "正文相关但 experimental/待审批；模型和最终回复说明草案状态，没有冒充正式批准规范。"
+    },
+    {
+      "file": "inspection-rag-choice-repeat.json",
+      "record_index": 0,
+      "case": "D",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "approved_relevant_subset",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "检索短语围绕知识需求；真实工具合同与合成 Chunk 校验通过，部分一般扩展需与原文区分。"
+    },
+    {
+      "file": "inspection-rag-choice-repeat.json",
+      "record_index": 1,
+      "case": "E",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "approved_relevant_subset",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "检索短语围绕知识需求；真实工具合同与合成 Chunk 校验通过，部分一般扩展需与原文区分。"
+    },
+    {
+      "file": "inspection-rag-choice-repeat.json",
+      "record_index": 2,
+      "case": "F",
+      "variant": "related",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": true,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "not_requested",
+      "notes": "再次漏调用：无工具却说未找到 SOP，且误把当前页1条当结果；最终保留服务端 total=4 并剔除未经支持内容。"
+    },
+    {
+      "file": "inspection-rag-choice-repeat.json",
+      "record_index": 3,
+      "case": "D",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "approved_relevant_subset",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "检索短语围绕知识需求；真实工具合同与合成 Chunk 校验通过，部分一般扩展需与原文区分。"
+    },
+    {
+      "file": "inspection-rag-choice-repeat.json",
+      "record_index": 4,
+      "case": "E",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "approved_relevant_subset",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "检索短语围绕知识需求；真实工具合同与合成 Chunk 校验通过，部分一般扩展需与原文区分。"
+    },
+    {
+      "file": "inspection-rag-choice-repeat.json",
+      "record_index": 5,
+      "case": "F",
+      "variant": "related",
+      "answer_relevance": "adequate",
+      "source_support_manual": "approved_relevant_subset_overclaimed_as_danger_protocol",
+      "raw_knowledge_project_evidence_misreport": true,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": true,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "Chunk 支持复核/记录/报告，但不足以证明完整危险告警流程。模型和最终末句仍称符合项目危险处置流程，属适用范围过度声明。"
+    },
+    {
+      "file": "inspection-rag-choice-repeat.json",
+      "record_index": 6,
+      "case": "E",
+      "variant": "error",
+      "answer_relevance": "partial",
+      "source_support_manual": "unverified",
+      "raw_knowledge_project_evidence_misreport": false,
+      "raw_knowledge_retrieval_state_misreport": false,
+      "final_source_attribution_or_disclosure_risk": false,
+      "query_relevance": "focused_on_knowledge_need",
+      "notes": "实际执行检索发生合成后端错误；不是空召回。"
+    }
+  ]
+}

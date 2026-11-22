@@ -1,18 +1,23 @@
 <script setup lang="ts">
+import InspectionResultImages from '../inspection/InspectionResultImages.vue'
+import { computed } from 'vue'
 import { Paperclip, Close } from '@element-plus/icons-vue'
 import type { AgentAttachment, AgentMediaPreview } from '../../../types/agent'
-defineProps<{ attachments: AgentAttachment[]; removable?: boolean; disabled?: boolean }>()
+const props = defineProps<{ attachments: AgentAttachment[]; removable?: boolean; disabled?: boolean; inlineDerived?: boolean }>()
 defineEmits<{ (event: 'remove', id: string): void; (event: 'preview', value: AgentMediaPreview): void }>()
 const kindLabel = { video: '视频', image: '图片', text: '文本' }
+const fileCards = computed(() => props.attachments.filter(attachment =>
+  !(props.inlineDerived && attachment.kind === 'image' && attachment.metadata?.derived === true)))
 </script>
 
 <template>
-  <div v-if="attachments.length" class="attachment-list" aria-label="消息附件">
-    <div v-for="attachment in attachments" :key="attachment.id" class="attachment-card">
-      <button type="button" class="attachment-preview" :title="`预览${attachment.name}`"
+  <InspectionResultImages v-if="inlineDerived && attachments.some(a => a.metadata?.derived === true)" :attachments="attachments" @preview="$emit('preview', $event)" />
+  <div v-if="fileCards.length" class="attachment-list" aria-label="消息附件">
+    <div v-for="attachment in fileCards" :key="attachment.id" class="attachment-card">
+      <button type="button" class="attachment-preview" :disabled="attachment.available === false" :title="`预览${attachment.name}`"
         @click="$emit('preview', { attachment })">
         <Paperclip /><span class="attachment-name">{{ attachment.name }}</span>
-        <small>{{ kindLabel[attachment.kind] }} · {{ (attachment.size / 1024 / 1024).toFixed(2) }} MB</small>
+        <small>{{ attachment.available === false ? '已删除或过期' : kindLabel[attachment.kind] }} · {{ (attachment.size / 1024 / 1024).toFixed(2) }} MB</small>
       </button>
       <button v-if="removable" type="button" class="attachment-remove" :disabled="disabled"
         :aria-label="`移除附件${attachment.name}`" @click="$emit('remove', attachment.id)"><Close /></button>

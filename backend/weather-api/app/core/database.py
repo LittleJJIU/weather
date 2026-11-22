@@ -74,6 +74,7 @@ def get_db():
 def init_db():
     from app.models import models  # noqa: F401
     from app.models import inspection  # noqa: F401
+    from app.services.inspection_agent import knowledge_revision  # noqa: F401
     from app.models import event_simulation  # noqa: F401
     Base.metadata.create_all(bind=engine)
     # create_all() does not add columns to an existing table.  Keep upgrades

@@ -53,7 +53,7 @@ def knowledge_result(found=True):
         "source": "synthetic-test-fixture.md",
         "document_version": "fixture-1",
         "knowledge_status": "verified",
-        "approval_status": "已批准测试资料",
+        "approval_status": "已批准",
         "vector_score": 0.9,
         "rank": 1,
         "content": "仅用于自动化测试的知识内容。",
@@ -70,6 +70,10 @@ class PassBudget:
 
 
 class AgentRagToolTest(unittest.TestCase):
+    def setUp(self):
+        from tool_runtime_fixtures import install_runtime
+        self.tool_runtime = install_runtime(self)
+
     def run_agent(self, question, replies, knowledge_handler=None, alarm_handler=None,
                   messages=None, trace=None):
         knowledge_handler = knowledge_handler or MagicMock(return_value=knowledge_result())
@@ -79,7 +83,7 @@ class AgentRagToolTest(unittest.TestCase):
             "start_time": "2026-10-27 12:30:00", "end_time": "2026-10-30 12:30:00"})
         tools = {
             ALARM_TOOL.name: replace(ALARM_TOOL, handler=alarm_handler),
-            KNOWLEDGE_TOOL.name: replace(KNOWLEDGE_TOOL, handler=knowledge_handler),
+            KNOWLEDGE_TOOL.name: replace(KNOWLEDGE_TOOL, handler=knowledge_handler, cache_ttl=0),
         }
         trace = trace if trace is not None else []
         with patch.object(orchestrator, "TOOLS", tools), \

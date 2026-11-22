@@ -26,6 +26,9 @@ def check_schema(bind, allow_time_upgrade=False):
         actual = {item["name"]: item for item in inspector.get_columns(table.name)}
         def matches(column):
             found = actual.get(column.name)
+            if (found is None and allow_time_upgrade and table.name == "inspection_conversations"
+                    and column.name == "title_source"):
+                return True
             if found is None or column.nullable != found["nullable"]:
                 return False
             expected_type, actual_type = column.type._type_affinity, found["type"]._type_affinity
@@ -43,7 +46,7 @@ def check_schema(bind, allow_time_upgrade=False):
             length = getattr(column.type, "length", None)
             return length is None or length == getattr(found["type"], "length", None)
         if not all(matches(column) for column in table.columns):
-            raise ValueError("已有表结构或时间精度不匹配：" + table.name + "；请检查 --sql，DATETIME(0) 可用 --apply 无损升级，其余差异需人工检查。")
+            raise ValueError("已有表结构或时间精度不匹配：" + table.name + "；请检查 --sql，缺少标题来源字段或 DATETIME(0) 可用 --apply 无损升级，其余差异需人工检查。")
         unique = {tuple(item["column_names"]) for item in inspector.get_unique_constraints(table.name)}
         unique.update(tuple(item["column_names"]) for item in inspector.get_indexes(table.name) if item.get("unique"))
         expected = {tuple(column.name for column in constraint.columns) for constraint in table.constraints
@@ -77,6 +80,11 @@ def migrate(bind):
     check_schema(bind, allow_time_upgrade=True)  # Check all existing tables first.
     for table in INSPECTION_TABLES:
         table.create(bind=bind, checkfirst=True)
+    inspector = inspect(bind)
+    if "title_source" not in {item["name"] for item in inspector.get_columns("inspection_conversations")}:
+        with bind.begin() as connection:
+            connection.execute(text("ALTER TABLE inspection_conversations ADD COLUMN "
+                                    "title_source VARCHAR(12) NOT NULL DEFAULT 'manual'"))
     if bind.dialect.name == "mysql":
         inspector = inspect(bind)
         for table in INSPECTION_TABLES:
@@ -94,7 +102,7 @@ def migrate(bind):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--apply", action="store_true", help="新增 Inspection 表或将其时间精度无损升级至 6 位；不修改业务表和数据")
+    group.add_argument("--apply", action="store_true", help="新增 Inspection 表、标题来源字段或升级时间精度；保留现有标题和业务数据")
     group.add_argument("--sql", action="store_true", help="打印本环境方言的建表 SQL，不连接数据库")
     args = parser.parse_args()
     engine.hide_parameters = True

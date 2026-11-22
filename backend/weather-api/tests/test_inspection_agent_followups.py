@@ -22,6 +22,10 @@ def conversation(*questions):
 
 
 class FollowUpTest(unittest.TestCase):
+    def setUp(self):
+        from tool_runtime_fixtures import install_runtime
+        self.tool_runtime = install_runtime(self)
+
     def test_type_follow_ups_inherit_time_and_replace_previous_type(self):
         for follow_up, alarm_type in [('危险的呢', '危险裂缝'), ('那普通的呢？', '普通裂缝'),
                                      ('危险裂缝呢', '危险裂缝'), ('全部的呢', '')]:

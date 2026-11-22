@@ -94,7 +94,7 @@ RAG 复用 Memory 的 `ChineseEmbeddingFunction` 类，默认本地模型为 `BA
 
 默认检索过程：非空且限长的 query → 与入库一致的中文 Embedding → cosine Top-10 → `chunk_id` 去重 → 可选 Rerank → Top-3。`vector_score = 1 - cosine_distance`，不是概率或可信度，未套用长期记忆的 0.65 距离阈值。向量检索通常会返回最近邻，低相关性并不自动等于空结果；仍需后续真实问题评测确认语义相关性策略。
 
-Rewrite 使用现有 Qwen 接口生成补充查询；失败回退原 query。Rerank 只输出候选索引，严格检查范围、唯一性和类型；失败/超时回退向量排序，不改 Chunk 内容和来源。两者默认关闭。主 Agent 的三次调用限制适用于 orchestrator；启用 Rewrite/Rerank 后，其辅助模型请求是额外调用。
+Rewrite 使用现有 Qwen 接口生成补充查询；失败回退原 query。Rerank 只输出候选索引，严格检查范围、唯一性和类型；失败/超时回退向量排序，不改 Chunk 内容和来源。两者默认开启（配置类与环境变量缺省一致，`from_env()` 直接复用配置类默认值）；可分别显式设置 `INSPECTION_RAG_QUERY_REWRITE_ENABLED=false`、`INSPECTION_RAG_RERANK_ENABLED=false` 关闭。主 Agent 的三次调用限制适用于 orchestrator；启用 Rewrite/Rerank 后，其辅助模型请求是额外调用。
 
 注册的知识工具：
 
@@ -177,7 +177,7 @@ PYTHONPATH=. python scripts/admin/import_inspection_knowledge.py \
 | INSPECTION_RAG_EMBEDDING_MODEL / EMBEDDING_DEVICE / EMBEDDING_LOCAL_ONLY | BAAI/bge-small-zh-v1.5 / cpu / true |
 | INSPECTION_RAG_TOP_K / CANDIDATE_K | 3 / 10 |
 | INSPECTION_RAG_SEARCH_TIMEOUT_SECONDS / QUERY_MAX_CHARS | 10 / 500 |
-| INSPECTION_RAG_QUERY_REWRITE_ENABLED / RERANK_ENABLED | false / false |
+| INSPECTION_RAG_QUERY_REWRITE_ENABLED / RERANK_ENABLED | true / true |
 | INSPECTION_RAG_TOOL_CHUNK_CHARS | 1000；工具返回正文长度上限，截断带标记 |
 
 RAG 专用 Embedding 配置未设置时继承共享 `INSPECTION_EMBEDDING_*`；长期记忆仍读原共享配置。示例中的开关默认值不等于某台机器的当前运行值。
@@ -234,3 +234,9 @@ node --test tests/inspection-server.test.cjs tests/alarm-contract.test.cjs
 当前工作区后续调整见 [RAG 可选调用与真实性修复](experiments/inspection-rag/optional-rag-fix.md)。取消了知识主题词和“知识工具曾被请求”对正常回答的强制完成门槛：Qwen 可直接回答一般知识，RAG 空/失败可如实说明未核实后继续提供帮助；实时告警仍必须取得真实工具结果。
 
 新增后端 NOT_SEARCHED/FOUND/EMPTY/FAILED 逐次状态及声明矛盾检查，来源仍只来自真实成功的 Chunk。FOUND 不等于证据充分，后续失败不抹掉已取得的证据。该策略不改检索算法、Memory、告警契约、三轮上限或 API 来源格式。此前步骤七报告为旧策略的历史实测；当前服务不可连接，新策略真实 Qwen 验证仍待完成，不能复用旧结果宣称已验证。
+
+### 2026-11-15：Rewrite / Rerank 默认值统一
+
+配置类、环境变量缺省与 `.env.example` 统一为开启，两项均支持显式 `false` 独立关闭。新增缺省一致性、独立覆盖、默认开启时实际进入改写/重排和显式纯向量模式测试；模型调用使用测试替身。原纯向量、缓存失效及索引API集成测试显式关闭增强，保留原有断言。
+
+当前工作区验证：相关测试 **52项通过（11.922秒）**，Inspection 全量 **526项通过（230.397秒）**。无需排除此前的RAG默认配置改动；未重启服务，运行进程加载新代码后生效。

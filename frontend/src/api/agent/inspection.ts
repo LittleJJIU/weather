@@ -1,5 +1,5 @@
 import request from '../../utils/request'
-import type { AgentChatRequest, AgentChatResponse, AgentKnowledgeSource } from '../../types/agent'
+import type { AgentChatRequest, AgentChatResponse, AgentKnowledgeSource, AgentAttachment } from '../../types/agent'
 
 export type InspectionChatRequest = AgentChatRequest & { workspace: 'inspection' }
 
@@ -9,6 +9,7 @@ export interface InspectionConversation {
 export interface InspectionMessage {
   id: number; sequence: number; role: 'user' | 'assistant'; content: string
   createdAt: string; clientRequestId: string; sources: AgentKnowledgeSource[]
+  attachments?: AgentAttachment[]
 }
 export interface InspectionDetail extends InspectionConversation {
   messages: InspectionMessage[]; hasMore: boolean; nextBeforeSequence: number | null
@@ -34,6 +35,7 @@ export async function chatInspection(body: AgentChatRequest, signal?: AbortSigna
     message: body.message,
     conversationId: body.conversationId,
     clientRequestId: body.clientRequestId,
+    ...(body.attachmentIds?.length ? { attachmentIds: [...new Set(body.attachmentIds)].sort() } : {}),
   }, { timeout: 120000, signal })
   if (!data || typeof data.message !== 'string' || !data.message.trim() ||
       typeof data.conversationId !== 'string' || !data.conversationId ||
@@ -45,6 +47,27 @@ export async function chatInspection(body: AgentChatRequest, signal?: AbortSigna
   data.sources = sources
   return data
 }
+
+const attachmentRoot = '/api/v1/agent/inspection/attachments'
+export const uploadInspectionAttachment = (file: File, conversationId: string, signal?: AbortSignal) => {
+  return request.post<unknown, AgentAttachment>(attachmentRoot, file, { signal, timeout: 120000,
+    params: { conversationId }, headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) } })
+}
+export const listInspectionAttachments = (conversationId: string, signal?: AbortSignal) =>
+  request.get<unknown, { items: AgentAttachment[] }>(attachmentRoot, { params: { conversationId }, signal })
+export const deleteInspectionAttachment = (id: string, signal?: AbortSignal) =>
+  request.delete(attachmentRoot + '/' + encodeURIComponent(id), { signal })
+export const getInspectionAttachment = (id: string, signal?: AbortSignal) =>
+  request.get<unknown, Blob>(attachmentRoot + '/' + encodeURIComponent(id) + '/content', { signal, responseType: 'blob' })
+export const previewInspectionAttachment = (id: string, signal?: AbortSignal) =>
+  request.get<unknown, { attachment: AgentAttachment; chunks: { index: number; text: string }[] }>(
+    attachmentRoot + '/' + encodeURIComponent(id) + '/preview', { signal })
+export const prepareInspectionAlarm = (resultId: string, clientRequestId: string) =>
+  request.post<unknown, { status: string; confirmationToken?: string; message?: string; clientRequestId?: string }>(
+    '/api/v1/agent/inspection/perception-results/' + encodeURIComponent(resultId) + '/alarm/prepare', { clientRequestId })
+export const confirmInspectionAlarm = (resultId: string, clientRequestId: string, confirmationToken: string) =>
+  request.post('/api/v1/agent/inspection/perception-results/' + encodeURIComponent(resultId) + '/alarm/confirm',
+    { clientRequestId, confirmationToken, confirmed: true })
 
 function normalizeSources(value: unknown): AgentKnowledgeSource[] | null {
   if (value === undefined) return [] // Compatible with servers before sources.

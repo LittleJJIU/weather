@@ -21,13 +21,17 @@ def call(ident='k1', query='项目资料', raw=None):
 
 
 class OptionalRagTest(unittest.TestCase):
+    def setUp(self):
+        from tool_runtime_fixtures import install_runtime
+        self.tool_runtime = install_runtime(self)
+
     def execute(self, question, replies, outcomes=None, alarm_result=None, messages=None):
         self.trace, self.sources, self.requests = [], [], []
         self.handler = MagicMock(side_effect=outcomes or [knowledge_result()])
         self.alarm = MagicMock(return_value=alarm_result or {
             'success':True,'source':'synthetic-alarm-fixture','total':1,'records':[], 'returned_count':0})
         self.tools = {ALARM_TOOL.name:replace(ALARM_TOOL,handler=self.alarm),
-                      KNOWLEDGE_TOOL.name:replace(KNOWLEDGE_TOOL,handler=self.handler)}
+                      KNOWLEDGE_TOOL.name:replace(KNOWLEDGE_TOOL,handler=self.handler,cache_ttl=0)}
         iterator=iter(replies)
         def complete(messages, *_args, **_kwargs):
             self.requests.append(copy.deepcopy(list(messages)))
