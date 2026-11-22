@@ -1,0 +1,10 @@
+{
+  "smoothing_window_seconds": 0.4,
+  "heading_window_seconds": 0.6,
+  "minimum_heading_speed_mps": 0.3,
+  "max_interpolation_gap_seconds": 0.2,
+  "minimum_segment_observations": 4,
+  "anchor_solver_iterations": 10,
+  "anchor_tolerance_px": 0.5,
+  "replay_time_limit_seconds": 120
+}

@@ -1,0 +1,10 @@
+{
+  "minimum_size_observations": 5,
+  "limited_size_min_prior_ratio": 0.65,
+  "limited_size_max_prior_ratio": 1.35,
+  "class_dimensions_wlh_m": {
+    "truck": [2.3, 5.74, 2.8]
+  },
+  "default_stationary_heading_degrees": -90.0,
+  "stationary_heading_overrides_degrees": {}
+}

@@ -116,7 +116,6 @@ textarea::placeholder { color: var(--meta-text-sub); opacity: .65; }
 .composer-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 10px; }
 .attachment-entry { display: flex; align-items: center; gap: 6px; font-size: 12px; background: none; border: none; color: var(--meta-text-sub); }
 .attachment-entry span { border: 1px solid var(--meta-primary-dim); border-radius: 4px; padding: 2px 5px; font-size: 10px; }
-.media-hint { margin: 8px 0 0; color: var(--meta-text-sub); font-size: 11px; line-height: 1.6; }
 .composer-toolbar { flex-wrap: wrap; }
 .send-button { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; background: linear-gradient(135deg, rgba(0, 195, 255, .55), rgba(0, 115, 245, .7)); color: var(--meta-text-main); border: 1px solid var(--meta-primary-dim); }
 @media (max-width: 600px) { .composer-area { padding: 8px 12px 12px; } }

@@ -1,0 +1,45 @@
+"""Versioned public contracts for the first event reconstruction workflow."""
+from datetime import datetime
+from typing import Dict, List, Literal, Optional
+
+from pydantic import BaseModel, Field
+
+
+class CreateJob(BaseModel):
+    event_id: int = Field(..., ge=1, le=2147483647)
+    retry: bool = False
+
+    class Config:
+        extra = "forbid"
+
+
+class EventSource(BaseModel):
+    event_id: int
+    title: str
+    event_type: str
+    event_status: str
+    device_id: Optional[str]
+    timestamp: datetime
+    ready: bool
+    message: str
+    video_url: Optional[str] = None
+    trigger_seconds: Optional[float] = None
+    source_target_id: Optional[str] = None
+    target_mode: str = "unavailable"
+    tracking_available: bool = False
+
+
+class JobResponse(BaseModel):
+    id: str
+    event_id: int
+    algorithm_version: str
+    status: Literal["queued", "running", "completed", "failed", "cancelled", "needs_evidence"]
+    stage: str
+    progress: int
+    message: str
+    cancel_requested: bool
+    created_at: datetime
+    updated_at: datetime
+    views: Dict[str, str] = Field(default_factory=dict)
+    target: Optional[dict] = None
+    warnings: List[str] = Field(default_factory=list)

@@ -1,0 +1,14 @@
+{
+  "confidence": 0.5,
+  "min_track_observations": 20,
+  "min_track_displacement_px": 25,
+  "image_y_range": [0.2, 0.75],
+  "min_klt_displacement_px": 2.5,
+  "foreground_difference": 12,
+  "vp_threshold_degrees": 2.0,
+  "min_parallel_vehicle_fraction": 0.5,
+  "min_motion_segments_per_vehicle": 20,
+  "stability_subsets": 40,
+  "max_background_drift_px": 2.0,
+  "max_focal_subset_relative_spread": 0.25
+}

@@ -43,7 +43,15 @@ from app.robot_video.api import router as robot_video_router
 from app.robot_video.manager import manager as robot_video_manager
 
 # Auth dependencies
-from app.api.v1 import auth, inspection_agent, inspection_knowledge_admin, agent
+from app.api.v1 import (
+    agent,
+    auth,
+    event_simulations,
+    inspection_agent,
+    inspection_knowledge_admin,
+)
+from app.services.event_simulation.manager import manager as event_simulation_manager
+# Register ORM models before initializing the database.
 from app.models import models
 
 @asynccontextmanager
@@ -71,12 +79,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
         db.close()
     print("info: StreamManager started")
     robot_video_manager.start()
+    event_simulation_manager.start()
     
     # The legacy Redis event subscriber remains disabled.
     
     try:
         yield
     finally:
+        event_simulation_manager.close()
         robot_video_manager.close()
         stream_manager.stop()
 
@@ -107,6 +117,7 @@ app.add_middleware(
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(videos.router, prefix="/api/v1")
 app.include_router(simulation_factory.router, prefix="/api/v1")
+app.include_router(event_simulations.router, prefix="/api/v1")
 app.include_router(digital_twin.router, prefix="/api/v1")
 app.include_router(devices.router, prefix="/api/v1/devices")
 app.include_router(events.router, prefix="/api/v1/events")
