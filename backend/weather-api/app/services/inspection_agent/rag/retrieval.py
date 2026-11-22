@@ -50,16 +50,16 @@ class RetrievalConfig:
 
     @classmethod
     def from_env(cls):
-        enabled = lambda name, default="false": os.getenv(name, default).lower() == "true"
+        enabled = lambda name, default: os.getenv(name, str(default)).strip().lower() == "true"
         return cls(
             top_k=int(os.getenv("INSPECTION_RAG_TOP_K", "3")),
             candidate_k=int(os.getenv("INSPECTION_RAG_CANDIDATE_K", "10")),
             timeout_seconds=float(os.getenv("INSPECTION_RAG_SEARCH_TIMEOUT_SECONDS", "10")),
             query_max_chars=int(os.getenv("INSPECTION_RAG_QUERY_MAX_CHARS", "500")),
-            rewrite_enabled=enabled("INSPECTION_RAG_QUERY_REWRITE_ENABLED"),
+            rewrite_enabled=enabled("INSPECTION_RAG_QUERY_REWRITE_ENABLED", cls.rewrite_enabled),
             rewrite_count=int(os.getenv("INSPECTION_RAG_QUERY_REWRITE_COUNT", "2")),
             rewrite_concurrency=int(os.getenv("INSPECTION_RAG_QUERY_REWRITE_CONCURRENCY", "2")),
-            rerank_enabled=enabled("INSPECTION_RAG_RERANK_ENABLED"),
+            rerank_enabled=enabled("INSPECTION_RAG_RERANK_ENABLED", cls.rerank_enabled),
             rerank_summary_chars=int(os.getenv("INSPECTION_RAG_RERANK_SUMMARY_CHARS", "300")),
         )
 

@@ -22,7 +22,7 @@ class KnowledgeInvalidationTest(unittest.TestCase):
         self.client = fakeredis.FakeRedis(decode_responses=True)
         self.runtime = tool_runtime.ToolRuntime(self.client, self.revisions, config_version=lambda: 'integration-v1')
         self.addCleanup(self.runtime.close)
-        retriever = InspectionKnowledgeRetriever(self.kb, RetrievalConfig(candidate_k=5))
+        retriever = InspectionKnowledgeRetriever(self.kb, RetrievalConfig(candidate_k=5, rewrite_enabled=False, rerank_enabled=False))
         self.addCleanup(retriever.close)
         retriever_patch = patch.object(knowledge, 'get_knowledge_retriever', return_value=retriever)
         retriever_patch.start(); self.addCleanup(retriever_patch.stop)

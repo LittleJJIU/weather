@@ -374,7 +374,7 @@ class InspectionKnowledgeAdminChromaIntegrationTest(unittest.TestCase):
                 embedding_function=embedding, embedding_model=embedding.model_name,
                 persist_path=chroma_path, revision_store=revisions)
             retriever = InspectionKnowledgeRetriever(
-                kb, RetrievalConfig(top_k=3, candidate_k=5))
+                kb, RetrievalConfig(top_k=3, candidate_k=5, rewrite_enabled=False, rerank_enabled=False))
             storage = api.UploadStorage(root)
             app = FastAPI()
             app.include_router(api.router, prefix="/api/v1")
