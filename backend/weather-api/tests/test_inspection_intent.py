@@ -154,6 +154,15 @@ class IntentRecognitionTest(unittest.TestCase):
                 self.assertIn('请', result.reason)
                 model.assert_not_called()
 
+    def test_alarm_level_query_survives_model_failure(self):
+        question = '最近三天有哪些危险级别的告警？请统计数量并列出相关记录。'
+        with patch.object(inspection_llm, '_complete', side_effect=ValueError('invalid classification')):
+            result = self.recognizer.recognize(question, now=NOW)
+        self.assertEqual(result.primary_intent, 'alarm_query')
+        self.assertEqual(result.recognition_source, 'rule_fallback')
+        self.assertEqual(result.entities.time_range.days, 3)
+        self.assertEqual(result.entities.alarm_type, 'DANGER')
+
     def test_model_uncertainty_is_unknown(self):
         for data in (model_data('unknown', confidence=0.9), model_data('patrol_command', confidence=0.2)):
             result, _ = self.recognize('那个处理一下', data)

@@ -55,6 +55,14 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual(resolution.time_range, {'days': 3})
         self.assertEqual(resolution.alarm_type, 'DANGER')
 
+    def test_alarm_level_word_is_not_a_negated_request(self):
+        question = '最近三天有哪些危险级别的告警？请统计数量并列出相关记录。'
+        decision, resolution = self.route(question, intent('unknown', source='rule_fallback', confidence=0))
+        self.assertEqual(decision.agent_names, (INSPECTION,))
+        self.assertTrue(decision.requires_alarm)
+        self.assertEqual(resolution.time_range, {'days': 3})
+        self.assertEqual(resolution.alarm_type, 'DANGER')
+
     def test_dependent_knowledge_task_is_sequential(self):
         question = '先查询最近三天危险告警，再根据查询结果逐条说明 SOP 处置建议'
         decision, _ = self.route(question, intent('alarm_query', ['knowledge_query']))
@@ -85,7 +93,8 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual(decision.agent_names, ())
 
     def test_negated_visual_and_method_questions_do_not_require_live_queries(self):
-        for question in ('不要查询告警', '分析这张图片有没有裂缝', '告警数量怎么统计', '危险裂缝怎么处理'):
+        for question in ('不要查询告警', '别查询告警', '别统计危险级别的告警',
+                         '分析这张图片有没有裂缝', '告警数量怎么统计', '危险裂缝怎么处理'):
             with self.subTest(question=question):
                 decision, _ = self.route(question, intent('knowledge_query'))
                 self.assertFalse(decision.requires_alarm)
