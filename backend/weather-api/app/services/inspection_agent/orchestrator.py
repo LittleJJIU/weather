@@ -27,7 +27,7 @@ from .collaboration_resolver import CollaborationResolver
 from .response_composer import ResponseComposer, ComposerInput
 from .intent_recognizer import IntentRecognizer, is_pure_greeting
 from .memory.manager import InspectionContext
-from .request_control import OrchestrationLimits, RequestControl, RequestLimitError
+from .request_control import OrchestrationLimits, RequestControl, RequestLimitError, model_stage
 from .routing import RoutingDecision, decide_routing, resolve_routing_query, INSPECTION, KNOWLEDGE, PERCEPTION
 from .scheduling import get_scheduler
 from .tool_results import _collect_knowledge_sources
@@ -53,6 +53,7 @@ class OrchestrationResult:
     composer_mode: str = 'single'
     composer_fallback_reason: str = ''
     completion_diagnostics: dict = field(default_factory=dict)
+    timing: dict = field(default_factory=dict)
 
 
 # Private bounded diagnostics only. There is deliberately no user-facing API.
@@ -161,8 +162,10 @@ class AgentOrchestrator:
                 previous_image_ids=getattr(loaded, 'previous_image_ids', ()))
             resolution = resolve_routing_query(context, message, now_shanghai())
             context.query_resolution = resolution
-            future = self.scheduler.submit(control, lambda: self.recognizer.recognize(
-                message, context=context, request_id=request_id))
+            def recognize():
+                with control.timing.phase('intent_ms'), model_stage('intent'):
+                    return self.recognizer.recognize(message, context=context, request_id=request_id)
+            future = self.scheduler.submit(control, recognize)
             intent = self.scheduler.result(future, control)
             events.append({'event': 'intent', 'primary_intent': intent.primary_intent.value,
                            'secondary_intents': [item.value for item in intent.secondary_intents],
@@ -207,7 +210,8 @@ class AgentOrchestrator:
                     def work():
                         execution_times.setdefault(name, {})['started_ms'] = round((time.monotonic() - started) * 1000, 3)
                         try:
-                            return self.agents[name].run(context, request_id, user, token, local_events, task=task)
+                            with model_stage(name):
+                                return self.agents[name].run(context, request_id, user, token, local_events, task=task)
                         finally:
                             execution_times[name]['finished_ms'] = round((time.monotonic() - started) * 1000, 3)
                     return self.scheduler.submit(control, work)
@@ -266,7 +270,13 @@ class AgentOrchestrator:
                     data = ComposerInput.from_audited(message, decision, results)
                     try:
                         base_outcome = outcome
-                        future = self.scheduler.submit(control, lambda: self.composer.compose(data, base_outcome, control))
+                        def compose():
+                            if not any(item.status in {'success', 'degraded'} for item in results):
+                                return self.composer.compose(data, base_outcome, control)
+                            control.timing.value('composer_remaining_ms', round(control.remaining()*1000, 3))
+                            with control.timing.phase('composer_ms'), model_stage('composer'):
+                                return self.composer.compose(data, base_outcome, control)
+                        future = self.scheduler.submit(control, compose)
                         outcome = self.scheduler.result(future, control)
                     except RequestLimitError as failure:
                         outcome = replace(outcome, composer_mode='fallback', composer_fallback_reason=failure.code)
@@ -334,7 +344,9 @@ class AgentOrchestrator:
         with _TRACE_LOCK:
             _RECENT_TRACES.append(safe_trace)
         from .task_context import execution_state
-        return replace(outcome, trace=safe_trace, query_resolution=resolution, task_state=execution_state(outcome, intent, message))
+        return replace(outcome, trace=safe_trace, query_resolution=resolution, task_state=execution_state(outcome, intent, message),
+            timing=control.timing.snapshot(total_ms=events[-1]['duration_ms'], budget_calls=control.model_calls,
+                                           request_started=started, agent_times=execution_times))
 
     @staticmethod
     def _compose(decision, results, *, message=''):

@@ -157,6 +157,29 @@ class DebugApiTest(unittest.TestCase):
         repeat = self.env.chat(response.json()['conversationId'],user='admin',request_id='intent-route-debug')
         self.assertNotIn('debug',repeat.json())
 
+    def test_timing_is_admin_only_numeric_and_never_in_receipts(self):
+        from app.services.inspection_agent.request_control import RequestControl, OrchestrationLimits
+        import time
+        control=RequestControl(OrchestrationLimits());start=time.monotonic()
+        control.close()
+        timing=control.timing.snapshot(total_ms=0.1,budget_calls=0,request_started=start,agent_times={})
+        self.result=replace(self.result,timing=timing)
+        response=self.env.chat(user='admin',request_id='timing-diagnostics')
+        self.assertEqual(response.status_code,200,response.text)
+        self.assertEqual(response.json()['debug']['timing']['total_ms'],0.1)
+        self.assertIsNone(response.json()['debug']['timing']['rag_total_ms'])
+        self.assertNotIn('debug',self.env.chat(user='a').json())
+        with self.env.sessions() as db:
+            turn=db.query(InspectionTurn).filter_by(client_request_id='timing-diagnostics').one()
+            self.assertNotIn('\"timing\"',json.dumps(turn.response))
+        cached=self.env.memory_store.client.hget(memory_keys(3,response.json()['conversationId'])['receipts'],digest('timing-diagnostics'))
+        self.assertNotIn('\"timing\"',json.dumps(json.loads(cached)['response']))
+        self.result=replace(self.result,timing={**timing,'prompt':'PRIVATE_PROMPT'})
+        bad=self.env.chat(user='admin',request_id='bad-timing')
+        self.assertEqual(bad.status_code,200)
+        self.assertNotIn('PRIVATE_PROMPT',bad.text)
+        self.assertNotIn('debug',bad.json())
+
     def test_switch_defaults_off_and_requires_explicit_true(self):
         for value in (None, 'false', '1', 'yes', ''):
             with self.subTest(value=value), patch.dict(os.environ):

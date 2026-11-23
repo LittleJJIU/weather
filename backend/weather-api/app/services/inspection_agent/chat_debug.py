@@ -2,10 +2,11 @@
 import re
 from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel, StrictBool, confloat
+from pydantic import BaseModel, StrictBool, confloat, conint, validator
 
 from .orchestrator import OrchestrationResult
 from .intent_schemas import IntentType, RecognitionSource
+from .request_timing import DURATIONS
 from .response_composer import safe_composer_reason
 
 AgentName = Literal['general_agent', 'inspection_agent', 'knowledge_agent', 'perception_agent']
@@ -43,6 +44,46 @@ class RoutingDebugSummary(DiagnosticModel):
         'rule_fallback', 'server_realtime_guard', 'server_private_document_scope', 'contract_prerequisite']]
 
 
+Milliseconds = confloat(strict=True, ge=0, allow_inf_nan=False)
+
+
+class TimingDebugSummary(DiagnosticModel):
+    total_ms: Optional[Milliseconds] = None
+    intent_ms: Optional[Milliseconds] = None
+    general_agent_ms: Optional[Milliseconds] = None
+    inspection_agent_ms: Optional[Milliseconds] = None
+    knowledge_agent_ms: Optional[Milliseconds] = None
+    perception_agent_ms: Optional[Milliseconds] = None
+    general_agent_model_ms: Optional[Milliseconds] = None
+    inspection_agent_model_ms: Optional[Milliseconds] = None
+    knowledge_agent_model_ms: Optional[Milliseconds] = None
+    perception_agent_model_ms: Optional[Milliseconds] = None
+    rag_total_ms: Optional[Milliseconds] = None
+    rag_rewrite_ms: Optional[Milliseconds] = None
+    rag_retrieval_ms: Optional[Milliseconds] = None
+    rag_rerank_ms: Optional[Milliseconds] = None
+    rag_rewrite_model_ms: Optional[Milliseconds] = None
+    rag_rerank_model_ms: Optional[Milliseconds] = None
+    composer_remaining_ms: Optional[Milliseconds] = None
+    composer_ms: Optional[Milliseconds] = None
+    composer_input_chars: Optional[conint(strict=True, ge=0)] = None
+    rag_rewrite_enabled: Optional[StrictBool] = None
+    rag_rerank_enabled: Optional[StrictBool] = None
+    rag_cached: Optional[StrictBool] = None
+    rag_rewrite_succeeded: Optional[StrictBool] = None
+    rag_rerank_succeeded: Optional[StrictBool] = None
+    model_calls: conint(strict=True, ge=0)
+    budget_model_calls: conint(strict=True, ge=0)
+    model_calls_by_stage: Dict[Literal['intent','general_agent','inspection_agent','knowledge_agent',
+        'perception_agent','composer','rag_rewrite','rag_rerank','unattributed'], conint(strict=True, ge=0)]
+    incomplete_stages: List[str]
+
+    @validator('incomplete_stages', each_item=True)
+    def known_stage(cls, value):
+        if value not in DURATIONS: raise ValueError('unknown timing stage')
+        return value
+
+
 class ChatDebugSummary(DiagnosticModel):
     primary_agent: Optional[AgentName]
     supporting_agents: List[AgentName]
@@ -55,6 +96,7 @@ class ChatDebugSummary(DiagnosticModel):
     knowledge_state: Optional[KnowledgeState]
     intent: Optional[IntentDebugSummary] = None
     routing: RoutingDebugSummary
+    timing: Optional[TimingDebugSummary] = None
 
 
 def build_debug_summary(outcome: OrchestrationResult) -> ChatDebugSummary:
@@ -90,6 +132,7 @@ def build_debug_summary(outcome: OrchestrationResult) -> ChatDebugSummary:
     intent = (IntentDebugSummary(primary=recognized['primary_intent'], secondary=recognized['secondary_intents'],
         recognition_source=recognized['recognition_source'], confidence=recognized['confidence']) if recognized else None)
     return ChatDebugSummary(
+        timing=TimingDebugSummary(**outcome.timing) if outcome.timing else None,
         intent=intent, routing=RoutingDebugSummary(primary_agent=outcome.routing.primary_agent,
             supporting_agents=list(outcome.routing.supporting_agents),
             supporting_origins=dict(outcome.routing.supporting_origins)),

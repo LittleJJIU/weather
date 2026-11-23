@@ -17,7 +17,7 @@ from .tool_runtime import get_tool_runtime
 from .agent_schemas import AgentResult
 from .tools.alarms import AlarmToolError
 from .tools.knowledge import KnowledgeToolError
-from .request_control import check_request, reserve_model_call, RequestLimitError
+from .request_control import timing_phase, timing_value, check_request, reserve_model_call, RequestLimitError
 from .knowledge_diagnostics import KnowledgeDiagnostics, disclosed_unverified
 
 MAX_MODEL_CALLS = 3
@@ -380,9 +380,10 @@ def _run_loop(messages, request_id, user, token, policy, dependencies, trace, so
             reserve_model_call()
             diagnostics.emit('model_request', round_number=round_number, tools=tools, state=knowledge.state.value,
                 trimmed_items=getattr(getattr(messages, 'report', None), 'trimmed_items', 0))
-            reply, model = complete_turn(messages, request_id, tools=tools,
-                                         **({'system_prompt': system_prompt} if policy.system_prompt else {}),
-                                         **({'coalesce_system_messages': True} if policy.agent_name == 'knowledge_agent' else {}))
+            with timing_phase(policy.agent_name + '_model_ms'):
+                reply, model = complete_turn(messages, request_id, tools=tools,
+                                             **({'system_prompt': system_prompt} if policy.system_prompt else {}),
+                                             **({'coalesce_system_messages': True} if policy.agent_name == 'knowledge_agent' else {}))
             check_request()
         except TokenizerUnavailable:
             diagnostics.emit('model_error', round_number=round_number, tools=tools, state=knowledge.state.value, code='inspection_tokenizer_unavailable', model_success=False)
@@ -497,7 +498,12 @@ def _run_loop(messages, request_id, user, token, policy, dependencies, trace, so
                 validated = validate_arguments(spec, raw, context.user_message, context.now, query_context=resolution)
                 diagnostics.emit('tool_arguments', round_number=round_number, tools=tools, requested_tool=name, state=knowledge.state.value, arguments_valid=True)
                 check_request()
-                execution = get_tool_runtime().execute(spec, context, validated)
+                if name == 'search_inspection_knowledge':
+                    with timing_phase('rag_total_ms'):
+                        execution = get_tool_runtime().execute(spec, context, validated)
+                    timing_value('rag_cached', execution.cached)
+                else:
+                    execution = get_tool_runtime().execute(spec, context, validated)
                 check_request()
                 handler_executed, cached = execution.handler_executed, execution.cached
                 has_executed_tool = has_executed_tool or handler_executed

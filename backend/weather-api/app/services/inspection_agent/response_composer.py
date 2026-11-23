@@ -9,7 +9,7 @@ from .routing import GENERAL, INSPECTION, KNOWLEDGE, PERCEPTION
 from .alarm_contract import TYPE_NAMES
 from .answer_evidence import EvidenceLedger, InconsistentAnswer, approved
 from .perception_report import render_report, NOTICE
-from .request_control import reserve_model_call, request_scope, RequestLimitError, check_request
+from .request_control import reserve_model_call, request_scope, RequestLimitError, check_request, timing_value
 
 # Closed allowlist shared with the admin HTTP projection. Exception messages
 # and upstream response bodies must never become public diagnostics.
@@ -563,7 +563,9 @@ class ResponseComposer:
                    'sources': {key: {**source, 'content': source['content'][:5000], 'approved': approved(source)}
                                for key, source in ledger.sources.items()},
                    'execution_status': dict(data.execution_status)}
-        if len(json.dumps(payload, ensure_ascii=False)) > 30000:
+        payload_chars = len(json.dumps(payload, ensure_ascii=False))
+        timing_value('composer_input_chars', payload_chars)
+        if payload_chars > 30000:
             return replace(base, composer_mode='fallback', composer_fallback_reason='composer_input_limit')
         try:
             from app.services import inspection_llm
