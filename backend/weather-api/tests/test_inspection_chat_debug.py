@@ -110,6 +110,18 @@ class DebugApiTest(unittest.TestCase):
         self.assertNotIn('debug', self.run.call_args.kwargs)
         SAMPLES['A_admin_http'] = data
 
+    def test_admin_http_includes_safe_actual_composer_reason(self):
+        self.result = replace(self.result, composer_mode='fallback',
+                              composer_fallback_reason='composer_json_invalid')
+        response = self.env.chat(user='admin', request_id='composer-reason')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['debug']['composer_fallback_reason'], 'composer_json_invalid')
+        self.assertNotIn('debug', self.env.chat(user='a').json())
+        self.result = replace(self.result, composer_fallback_reason='private_token_in_exception')
+        sanitized = self.env.chat(user='admin', request_id='composer-secret')
+        self.assertNotIn('private_token', sanitized.text)
+        self.assertEqual(sanitized.json()['debug']['composer_fallback_reason'], 'composer_output_invalid_or_unavailable')
+
     def test_switch_defaults_off_and_requires_explicit_true(self):
         for value in (None, 'false', '1', 'yes', ''):
             with self.subTest(value=value), patch.dict(os.environ):

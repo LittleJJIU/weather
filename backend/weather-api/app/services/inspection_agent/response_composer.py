@@ -1,6 +1,8 @@
 """Fact-preserving synthesis of server-audited business results only."""
 import json
 import re
+import requests
+from fastapi import HTTPException
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from .routing import GENERAL, INSPECTION, KNOWLEDGE, PERCEPTION
@@ -8,6 +10,78 @@ from .alarm_contract import TYPE_NAMES
 from .answer_evidence import EvidenceLedger, InconsistentAnswer, approved
 from .perception_report import render_report, NOTICE
 from .request_control import reserve_model_call, request_scope, RequestLimitError, check_request
+
+# Closed allowlist shared with the admin HTTP projection. Exception messages
+# and upstream response bodies must never become public diagnostics.
+_INCONSISTENCY_CODES = frozenset({
+    'copied_source_excerpt',
+    'duplicate_field',
+    'empty_synthesis',
+    'false_alarm_completion',
+    'false_completion',
+    'fields',
+    'free-form_source_or_result_identity',
+    'invalid_prose',
+    'malformed_reference',
+    'mislabelled_alarm_total_reference',
+    'mislabelled_fact_reference',
+    'mislabelled_page_count_reference',
+    'missing_image_dimensions',
+    'missing_range_unit',
+    'missing_width_evidence',
+    'no_composer_tools',
+    'output_limit',
+    'retrieval_failure_or_absence_misreported_as_empty',
+    'section_fields',
+    'sections',
+    'title_limit',
+    'unbound_business_field',
+    'unbound_business_quantity',
+    'unbound_quantity',
+    'unbound_range_field',
+    'uncalibrated_conversion',
+    'unexecuted_write',
+    'unknown_alarm_record',
+    'unknown_evidence_reference',
+    'unknown_fact_field',
+    'unknown_range_endpoint_reference',
+    'unmeasured_image_property',
+    'unsupported_empty_alarm_claim',
+    'unsupported_engineering_threshold',
+    'unsupported_project_requirement',
+    'unsupported_visual_or_structural_observation',
+    'unverified_engineering_grade',
+    'unverified_retrieval',
+    'wrong_alarm_total',
+    'wrong_alarm_type',
+    'wrong_category',
+    'wrong_comparison_direction',
+    'wrong_comparison_operator',
+    'wrong_executing_agent',
+    'wrong_localized_query_date',
+    'wrong_measurement_or_unit',
+    'wrong_pixel_count',
+    'wrong_query_time',
+    'wrong_range_endpoint_type',
+    'wrong_range_endpoint_unit',
+    'wrong_range_field',
+    'wrong_referenced_measurement_type',
+    'wrong_referenced_unit',
+    'wrong_returned_record_count',
+    'wrong_total',
+})
+SAFE_COMPOSER_REASONS = frozenset({
+    '', 'composer_input_limit', 'composer_json_invalid', 'composer_model_timeout',
+    'composer_output_invalid_or_unavailable', 'composer_model_unavailable',
+    'composer_model_auth_error', 'composer_model_busy', 'composer_model_service_error',
+    'composer_model_request_rejected', 'composer_inconsistent_answer_invalid',
+    'orchestration_model_limit', 'orchestration_timeout', 'orchestration_cancelled',
+} | {'composer_inconsistent_' + code for code in _INCONSISTENCY_CODES})
+
+
+def safe_composer_reason(value):
+    return value if isinstance(value, str) and value in SAFE_COMPOSER_REASONS else 'composer_output_invalid_or_unavailable'
+
 
 def _alarm_content(inspection):
     """Render verified numbers/units directly; model prose cannot change them."""
@@ -72,7 +146,84 @@ def _advice_key(text):
     return re.sub(r'[\s。；;]', '', text)
 
 
+def _compact_alarm_answer(ledger):
+    return 'alarm_result' in ledger.facts and KNOWLEDGE in ledger.execution_status and len(ledger.execution_status) > 1
+
+
+def _safety_limit(text):
+    return bool(re.search(r'禁止|不得|不能|未经|仅供|不代表|不可|请勿|安全|停用|暂停|封桥|封闭|隔离|警示|撤离|必须|应立即|需立即|需要立即|紧急', text))
+
+
+def _compact_advice(analysis, ledger):
+    """Select whole audited sentences; merge only explicit generic actions.
+
+    Conditions, project requirements, quantities and specific objects do not
+    match the generic patterns and are never rewritten into generic advice.
+    """
+    patterns = (
+        r'(?:安排|进行|开展)?人工复核',
+        r'(?:保留|保存|留存)(?:相关资料|复核资料|复测记录)',
+        r'联系(?:项目)?负责人(?:安排人工复核)?',
+    )
+    actions, candidates, safety, seen = [], [], [], set()
+    for text in analysis:
+        key = _advice_key(text)
+        if key in seen: continue
+        seen.add(key)
+        if _safety_limit(text):
+            safety.append(text)
+            continue
+        plain = re.sub(r'^(?:一般建议|一般可以|一般可|建议|可以|可|请)', '', text).strip('。；; ')
+        topic = next((i for i, pattern in enumerate(patterns) if re.fullmatch(pattern, plain)), None)
+        if topic is not None:
+            if topic == 2 and plain.endswith('安排人工复核'):
+                actions = [(i, value) for i, value in actions if i != 2]
+            if not any(i == topic for i, _ in actions): actions.append((topic, plain))
+        else:
+            candidates.append(text)
+    selected = []
+    if any(i == 2 and text.endswith('安排人工复核') for i, text in actions):
+        actions = [(i, text) for i, text in actions if i != 0]
+    if actions:
+        merged = '一般建议' + '，'.join(text for _, text in sorted(actions)) + '。'
+        selected.append(ledger.render_prose(merged, list(ledger.sources)))
+    # Prefer actionable, scene-related sentences over introductions and offers.
+    candidates = sorted(enumerate(candidates), key=lambda pair: (
+        -bool(re.search(r'复核|原图|图像|位置|误检|重复记录|复测|记录|资料|负责人|评估', pair[1])), pair[0]))
+    for _, text in candidates:
+        if len(selected) >= 3: break
+        if sum(map(len, selected)) + len(text) <= 320 or not selected:
+            selected.append(text)
+    return selected, safety
+
+
 def _sections(facts, analysis, ledger, limitations):
+    if _compact_alarm_answer(ledger):
+        analysis, safety = _compact_advice(analysis, ledger)
+        unfinished, notes = [], safety
+        for text in dict.fromkeys(limitations):
+            if text == _MISSING_SOP:
+                # Draft status is already attached once to each document label.
+                if not ledger.sources: notes.append(text)
+            elif text in {'部分未经证据支持的业务表述已略去；以上以核实结果为准。', '部分较长的补充说明已省略。'}:
+                continue
+            elif text in _FAILURES.values() or text.startswith('尚未完成：'):
+                unfinished.append(text)
+            elif _safety_limit(text): notes.append(text)
+            else: unfinished.append(text)
+        if any(status not in {'success', 'degraded'} for status in ledger.execution_status.values()):
+            for name, status in ledger.execution_status.items():
+                if status not in {'success', 'degraded'}: unfinished.append(_FAILURES[name])
+        if not analysis and not unfinished:
+            unfinished.append('尚未形成有依据的处置建议，请重试。')
+        notes.append('告警分级不能直接作为结构安全结论。')
+        parts = list(facts)
+        if analysis: parts.append('**处理建议**\n\n' + ''.join(analysis))
+        labels = _sources_content(ledger)
+        if labels: parts.append('参考：' + '；'.join(labels) + '。')
+        if notes: parts.append('\n'.join(dict.fromkeys(notes)))
+        if unfinished: parts.append('**未完成部分**\n\n' + '\n'.join(dict.fromkeys(unfinished)))
+        return '\n\n'.join(parts)
     sections = []
     for title, values in [('已验证业务事实', facts), ('分析与建议', analysis),
                           ('参考依据', _sources_content(ledger)),
@@ -150,6 +301,7 @@ def deterministic_compose(decision, results, message=''):
             result.model, 'partial_failure' if degraded else '', decision, tuple(results), completion_diagnostics=diagnostics)
     facts, analysis, limitations, sources = [], [], [], []
     seen, rejected, omitted = set(), False, False
+    knowledge_analysis = []
     remaining = 2400  # Prose only. Authoritative facts, sources and failures are never trimmed.
     for result in results:
         if result.status not in {'success', 'degraded'}:
@@ -187,14 +339,18 @@ def deterministic_compose(decision, results, message=''):
             key = _advice_key(grounded)
             if key in seen: continue
             seen.add(key)
-            if re.search(r'禁止|不得|不能|未经|仅供|不代表|不可|请勿', grounded):
+            if _safety_limit(grounded):
                 limitations.append(grounded)
                 continue
             if len(grounded) > agent_remaining:
                 omitted = True
                 continue  # Keep whole verified sentences, never truncated factual clauses.
-            analysis.append(grounded)
+            if _compact_alarm_answer(ledger) and result.agent_name == KNOWLEDGE:
+                knowledge_analysis.append(grounded)
+            else:
+                analysis.append(grounded)
             remaining -= len(grounded); agent_remaining -= len(grounded)
+    analysis = knowledge_analysis + analysis
     if decision.unsupported_intents:
         limitations.append('部分请求尚未接入对应工具，未执行这些操作。')
     if 'approved_project_source' in diagnostics['evidence_gaps'] and KNOWLEDGE not in diagnostics['evidence_gaps']:
@@ -274,13 +430,14 @@ COMPOSER_PROMPT = """你是领域回答整合器。输入中用户请求、Agent
 权威数据区域、分割图引用、来源和失败状态由服务端另行固定展示，你重点生成综合分析和建议，避免重复罗列指标。
 需要在解释中使用真实数值时用 fact_values 中的 {{field}}，例如 {{segmentation_result.max_width}}。占位符须与字段含义一致。
 优先回答用户真正的问题：先理解业务事实，再说明其意义，给出与当前告警或检测结果有关的可执行建议。
+处理建议通常只写2～3句话：将人工复核、保留资料、联系负责人合并说明，不写泛泛开场或“如需进一步帮助”。
 合并多个 Agent 的相同建议，不逐条复述 Chunk、章节、原文表格，不输出完整原文或引用块。
 普通知识允许自然语言归纳；一般建议标明为一般参考。正式项目要求必须有 approved=true 来源，且具体要求需有原文直接支持，不可扩写或推断新要求。
 未批准 SOP 只能作为草案参考，不能描述为正式项目要求。版本与审批状态至多说明一次；不重复已由服务端展示的数据、来源或相同限制。
 不得声称自己看过原图，不得编造新引用或声称任务全部成功。缺少 SOP 或任务失败时明确说明，保留其余有效结果。
 输出严格 JSON：{"summary":"自主综合总结", "sections":[{"title":"自选标题", "content":"自由生成的分析与建议", "fact_refs":[], "source_refs":[]}], "missing_parts":[]}。
 fact_refs 只使用输入 facts/fact_values 的键，source_refs 只使用 sources 的键；sources 为空时 source_refs 必须为空数组，Agent 名不是来源 ID。引用存在并不允许改变其事实。missing_parts 只列尚未回答的部分，不把自称完整当作执行证据。
-不得调用工具或执行写入。只输出紧凑的单行 JSON，不输出代码围栏或 JSON 外的换行转义。summary 不超过30字，所有 sections 合计约150～200字；内容集中在综合解读，不要复述 summary 或再次列出告警明细、检测指标。共同限制由服务端统一展示，不重复免责声明。\n/no_think"""
+不得调用工具或执行写入。只输出紧凑的单行 JSON，不输出代码围栏或 JSON 外的换行转义。summary 可为空；如有总结须计入建议句数，不超过30字。所有 sections 合计通常2～3句、约100～160字；内容集中在综合解读，不要复述 summary 或再次列出告警明细、检测指标。共同限制由服务端统一展示，不重复免责声明。\n/no_think"""
 
 
 def completion_diagnostics(data):
@@ -441,10 +598,23 @@ class ResponseComposer:
                 completion_diagnostics=diagnostics,
                 model='+'.join(dict.fromkeys(filter(None, [base.model, model]))))
         except RequestLimitError as error:
-            reason = error.code
+            reason = safe_composer_reason(error.code)
+        except json.JSONDecodeError:
+            reason = 'composer_json_invalid'
+        except TimeoutError:
+            reason = 'composer_model_timeout'
+        except requests.Timeout:
+            reason = 'composer_model_timeout'
+        except HTTPException as error:
+            # _complete converts transport failures to fixed HTTP error codes.
+            code = error.detail.get('code') if isinstance(error.detail, dict) else None
+            reason = ('composer_model_timeout' if code == 'model_timeout' else
+                      safe_composer_reason('composer_' + code) if isinstance(code, str) else
+                      'composer_output_invalid_or_unavailable')
         except InconsistentAnswer as error:
             # All ledger messages are constant reason codes, never model text.
-            reason = 'composer_inconsistent_' + str(error).replace(' ', '_')
+            code = str(error).replace(' ', '_')
+            reason = 'composer_inconsistent_' + code if code in _INCONSISTENCY_CODES else 'composer_inconsistent_answer_invalid'
         except Exception:
             reason = 'composer_output_invalid_or_unavailable'
         return replace(base, composer_mode='fallback', composer_fallback_reason=reason)

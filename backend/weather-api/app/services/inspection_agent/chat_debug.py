@@ -5,6 +5,7 @@ from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, StrictBool
 
 from .orchestrator import OrchestrationResult
+from .response_composer import safe_composer_reason
 
 AgentName = Literal['general_agent', 'inspection_agent', 'knowledge_agent', 'perception_agent']
 AgentStatus = Literal['success', 'degraded', 'clarification', 'unsupported', 'failed', 'skipped']
@@ -34,6 +35,7 @@ class ChatDebugSummary(DiagnosticModel):
     tools_used: List[ToolName]
     tool_executions: List[ToolExecutionSummary]
     composer_mode: Literal['single', 'llm', 'fallback', 'deterministic_partial']
+    composer_fallback_reason: str = ''
     knowledge_state: Optional[KnowledgeState]
 
 
@@ -71,4 +73,6 @@ def build_debug_summary(outcome: OrchestrationResult) -> ChatDebugSummary:
         supporting_agents=list(outcome.routing.supporting_agents),
         execution_mode=outcome.routing.mode, agent_statuses=statuses,
         tools_used=used, tool_executions=executions,
-        composer_mode=outcome.composer_mode, knowledge_state=state)
+        composer_mode=outcome.composer_mode, knowledge_state=state,
+        composer_fallback_reason=(safe_composer_reason(outcome.composer_fallback_reason)
+                                  if outcome.composer_mode == 'fallback' else ''))

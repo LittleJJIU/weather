@@ -1,0 +1,33 @@
+{
+  "baseline": "c254022",
+  "branch": "feat/inspection-agent-intent",
+  "inspection_suite": {
+    "tests": 564,
+    "failures": 0,
+    "errors": 0,
+    "seconds": 230.308,
+    "environment": {
+      "INSPECTION_MULTI_AGENT_ENABLED": "false",
+      "INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED": "false"
+    }
+  },
+  "final_focused_suite": {
+    "tests": 78,
+    "failures": 0,
+    "errors": 0,
+    "seconds": 16.72,
+    "environment": {
+      "INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED": "false"
+    }
+  },
+  "counts_overlap": true,
+  "protected_logic_modified": false,
+  "composer_model_calls_per_attempt": {
+    "normal": 1,
+    "quota_exhausted": 0,
+    "fallback_retry": 0
+  },
+  "real_qwen_scope": "Composer only with the same audited synthetic evidence before/after; no live alarm or RAG service",
+  "real_qwen_fallback_before": "composer_inconsistent_unbound_business_quantity",
+  "real_qwen_fallback_after": "composer_inconsistent_unsupported_project_requirement"
+}

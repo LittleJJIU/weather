@@ -1,0 +1,47 @@
+{
+  "baseline": false,
+  "scope": "Real Qwen Composer with fixed synthetic audited evidence",
+  "cases": [
+    {
+      "question": "查询最近三天的危险裂缝告警，并结合项目 SOP 给出处置建议。",
+      "variant": "qwen",
+      "mode": "fallback",
+      "reason": "composer_inconsistent_unsupported_project_requirement",
+      "status": "degraded",
+      "model": "",
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n**处理建议**\n\n一般建议进行人工复核，保留相关资料，联系项目负责人。优先核实原始图像与告警位置，排除误检和重复记录。对复测变化进行持续跟踪。\n\n参考：巡检 SOP / 7.1、7.2（草案参考，未核实为正式有效规范）。\n\n未经标定不能将像素宽度换算为物理宽度。\n告警分级不能直接作为结构安全结论。",
+      "length": 348,
+      "sources": [
+        {
+          "document_id": "fixture-doc",
+          "chunk_id": "sop-7.1",
+          "title": "巡检 SOP",
+          "section": "7.1"
+        },
+        {
+          "document_id": "fixture-doc",
+          "chunk_id": "sop-7.2",
+          "title": "巡检 SOP",
+          "section": "7.2"
+        }
+      ],
+      "composer_model_calls": 1,
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "inspection_agent": "success",
+          "knowledge_agent": "success"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "fallback",
+        "composer_fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+        "knowledge_state": "FOUND"
+      }
+    }
+  ]
+}
