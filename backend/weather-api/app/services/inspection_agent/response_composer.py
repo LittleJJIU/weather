@@ -117,6 +117,20 @@ _FAILURES = {
 _MISSING_SOP = '本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。'
 
 
+def _source_label(title, sections):
+    # Abbreviate only known document titles; public sources retain full metadata.
+    short_title = {
+        '机器狗裂缝巡检标准操作流程（SOP）': '巡检 SOP',
+        'weather 裂缝识别与告警结果说明': '裂缝识别与告警说明',
+    }.get(title.replace('(', '（').replace(')', '）'), title)
+    leaves = list(dict.fromkeys(re.split(r'\s*[>›»]\s*', section)[-1].strip() for section in sections))
+    numbers = [re.match(r'^(?:第\s*)?(\d+(?:\.\d+)*)(?!\.\d)(?:\s*节)?(?=[.．、\s]|$)', leaf) for leaf in leaves]
+    if leaves and all(numbers):
+        return short_title + ' 第 ' + '、'.join(dict.fromkeys(match.group(1) for match in numbers)) + ' 节'
+    return short_title + (' / ' + '、'.join(leaf for leaf in leaves if leaf and leaf != title)
+                          if any(leaf and leaf != title for leaf in leaves) else '')
+
+
 def _sources_content(ledger):
     """Public labels only; chunks remain internal evidence, never a response appendix."""
     documents = {}
@@ -124,7 +138,7 @@ def _sources_content(ledger):
         key = (source['document_id'], source['title'], approved(source))
         sections = documents.setdefault(key, [])
         if source['section'] not in sections: sections.append(source['section'])
-    return [title + ' / ' + '、'.join(sections)
+    return [_source_label(title, sections)
             + ('' if is_approved else '（草案参考，未核实为正式有效规范）')
             for (_, title, is_approved), sections in documents.items()]
 
