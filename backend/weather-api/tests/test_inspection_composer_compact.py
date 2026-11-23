@@ -36,6 +36,12 @@ class CompactComposerTest(unittest.TestCase):
                 self.assertEqual(result.sources, base.sources)
                 advice = result.content.split('**处理建议**\n\n')[1].split('\n\n')[0]
                 self.assertLessEqual(advice.count('。'), 3)
+                self.assertEqual(len(advice.splitlines()), 3)
+                self.assertTrue(all(line.endswith('。') for line in advice.splitlines()))
+                self.assertLess(result.content.index('未经标定不能'), result.content.index('参考：'))
+                self.assertLess(result.content.index('告警分级不能'), result.content.index('参考：'))
+                self.assertTrue(result.content.split('参考：', 1)[1].endswith('。'))
+                self.assertNotIn('\n', result.content.split('参考：', 1)[1])
                 self.assertEqual(advice.count('人工复核'), 1)
                 self.assertEqual(advice.count('相关资料'), 1)
                 self.assertEqual(advice.count('负责人'), 1)

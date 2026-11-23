@@ -232,16 +232,16 @@ def _sections(facts, analysis, ledger, limitations):
             unfinished.append('尚未形成有依据的处置建议，请重试。')
         notes.append('告警分级不能直接作为结构安全结论。')
         parts = list(facts)
-        if analysis: parts.append('**处理建议**\n\n' + ''.join(analysis))
+        if analysis: parts.append('**处理建议**\n\n' + '\n'.join(analysis))
         labels = _sources_content(ledger)
-        if labels: parts.append('参考：' + '；'.join(labels) + '。')
         if notes: parts.append('\n'.join(dict.fromkeys(notes)))
         if unfinished: parts.append('**未完成部分**\n\n' + '\n'.join(dict.fromkeys(unfinished)))
+        if labels: parts.append('参考：' + '；'.join(labels) + '。')
         return '\n\n'.join(parts)
     sections = []
     for title, values in [('已验证业务事实', facts), ('分析与建议', analysis),
-                          ('参考依据', _sources_content(ledger)),
-                          ('未完成部分及必要限制', list(dict.fromkeys(limitations)))]:
+                          ('未完成部分及必要限制', list(dict.fromkeys(limitations))),
+                          ('参考依据', _sources_content(ledger))]:
         if values: sections.append('**' + title + '**\n\n' + '\n\n'.join(values))
     return '\n\n'.join(sections)
 
@@ -309,7 +309,7 @@ def deterministic_compose(decision, results, message=''):
             limitations.append('部分请求尚未接入对应工具，未执行这些操作。')
         if 'approved_project_source' in diagnostics['evidence_gaps']:
             limitations.append(_MISSING_SOP)
-        content = '\n\n'.join([content, *_sources_content(ledger), *limitations])
+        content = '\n\n'.join([content, *limitations, *_sources_content(ledger)])
         degraded = result.status != 'success' or bool(limitations)
         return OrchestrationResult('degraded' if degraded else 'success', content, deepcopy(result.sources),
             result.model, 'partial_failure' if degraded else '', decision, tuple(results), completion_diagnostics=diagnostics)
