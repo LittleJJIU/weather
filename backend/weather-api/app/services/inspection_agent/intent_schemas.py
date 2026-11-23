@@ -91,8 +91,11 @@ class ModelIntent(StrictSchema):
         return values
 
 
+RecognitionSource = Literal['llm', 'rule_fastpath', 'rule_fallback', 'context', 'input_guard']
+
+
 class IntentResult(ModelIntent):
-    recognition_source: Literal['llm', 'rule_fallback', 'context', 'input_guard']
+    recognition_source: RecognitionSource
 
 
 def parse_model_intent(raw: str) -> ModelIntent:

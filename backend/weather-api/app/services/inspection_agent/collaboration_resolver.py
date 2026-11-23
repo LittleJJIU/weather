@@ -20,7 +20,8 @@ class CollaborationResolver:
         tasks = [intent.primary_intent.value, *(item.value for item in intent.secondary_intents)]
         origins = {task: (('llm_primary' if index == 0 else 'llm_secondary')
                          if intent.recognition_source == 'llm' else 'context_inheritance'
-                         if intent.recognition_source == 'context' else 'rule_fallback')
+                         if intent.recognition_source == 'context' else 'rule_fastpath'
+                         if intent.recognition_source == 'rule_fastpath' else 'rule_fallback')
                    for index, task in enumerate(tasks)}
         live = resolution.is_query
         if live and 'alarm_query' not in tasks:

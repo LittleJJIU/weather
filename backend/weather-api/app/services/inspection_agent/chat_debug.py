@@ -2,9 +2,10 @@
 import re
 from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel, StrictBool, confloat
 
 from .orchestrator import OrchestrationResult
+from .intent_schemas import IntentType, RecognitionSource
 from .response_composer import safe_composer_reason
 
 AgentName = Literal['general_agent', 'inspection_agent', 'knowledge_agent', 'perception_agent']
@@ -27,6 +28,21 @@ class ToolExecutionSummary(DiagnosticModel):
     error_code: str
 
 
+class IntentDebugSummary(DiagnosticModel):
+    primary: IntentType
+    secondary: List[IntentType]
+    recognition_source: RecognitionSource
+    confidence: confloat(strict=True, ge=0, le=1, allow_inf_nan=False)
+
+
+class RoutingDebugSummary(DiagnosticModel):
+    primary_agent: Optional[AgentName]
+    supporting_agents: List[AgentName]
+    supporting_origins: Dict[AgentName, Literal[
+        'llm_primary', 'llm_secondary', 'context_inheritance', 'rule_fastpath',
+        'rule_fallback', 'server_realtime_guard', 'server_private_document_scope', 'contract_prerequisite']]
+
+
 class ChatDebugSummary(DiagnosticModel):
     primary_agent: Optional[AgentName]
     supporting_agents: List[AgentName]
@@ -37,6 +53,8 @@ class ChatDebugSummary(DiagnosticModel):
     composer_mode: Literal['single', 'llm', 'fallback', 'deterministic_partial']
     composer_fallback_reason: str = ''
     knowledge_state: Optional[KnowledgeState]
+    intent: Optional[IntentDebugSummary] = None
+    routing: RoutingDebugSummary
 
 
 def build_debug_summary(outcome: OrchestrationResult) -> ChatDebugSummary:
@@ -68,7 +86,13 @@ def build_debug_summary(outcome: OrchestrationResult) -> ChatDebugSummary:
         state = knowledge.evidence.get('knowledge_execution', {}).get('state', 'NOT_SEARCHED')
     elif 'knowledge_agent' in statuses:
         state = 'NOT_SEARCHED'
+    recognized = next((event for event in outcome.trace if event.get('event') == 'intent'), None)
+    intent = (IntentDebugSummary(primary=recognized['primary_intent'], secondary=recognized['secondary_intents'],
+        recognition_source=recognized['recognition_source'], confidence=recognized['confidence']) if recognized else None)
     return ChatDebugSummary(
+        intent=intent, routing=RoutingDebugSummary(primary_agent=outcome.routing.primary_agent,
+            supporting_agents=list(outcome.routing.supporting_agents),
+            supporting_origins=dict(outcome.routing.supporting_origins)),
         primary_agent=outcome.routing.primary_agent,
         supporting_agents=list(outcome.routing.supporting_agents),
         execution_mode=outcome.routing.mode, agent_statuses=statuses,

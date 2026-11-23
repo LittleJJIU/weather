@@ -145,6 +145,12 @@ def _rule_intents(text, resolution):
     return intents
 
 
+def is_pure_greeting(message):
+    """An anchored allowlist: a greeting plus a business request never matches."""
+    return isinstance(message, str) and bool(re.fullmatch(
+        r'\s*(?:你好|您好|谢谢|再见)[！!。？?，,、…～~\s]*', message))
+
+
 class IntentRecognizer:
     def __init__(self, confidence_threshold=0.55):
         if type(confidence_threshold) not in (int, float) or not 0 < confidence_threshold <= 1:
@@ -182,6 +188,12 @@ class IntentRecognizer:
 
         if visual_cancelled(message):
             return _result(reason='本轮明确取消图片检测，未执行分割。', source='input_guard')
+
+        # Decide from this turn only, before reading history, tasks or attachments.
+        if is_pure_greeting(message):
+            diagnostics['confidence'] = 1.0
+            return _result(IntentType.GENERAL_CHAT, confidence=1.0,
+                           reason='本轮为明确的纯问候或礼貌用语。', source='rule_fastpath')
 
         current_time = now or now_shanghai()
         history = []

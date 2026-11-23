@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, field, replace
 from app.services.inspection_llm import complete_turn, SYSTEM_PROMPT
 from .token_budget import TokenBudgetManager
 from .time_ranges import now_shanghai
-from .query_context import requires_alarm_query, resolve_query_context
+from .query_context import QueryResolution, requires_alarm_query, resolve_query_context
 from .tool_registry import TOOLS, validate_arguments
 from .tool_runtime import get_tool_runtime
 from .execution import (
@@ -25,7 +25,7 @@ from .agent_schemas import AgentResult, AgentTask
 from .business_agents import KnowledgeAgent, InspectionAgent, PerceptionAgent, get_agent_registry
 from .collaboration_resolver import CollaborationResolver
 from .response_composer import ResponseComposer, ComposerInput
-from .intent_recognizer import IntentRecognizer
+from .intent_recognizer import IntentRecognizer, is_pure_greeting
 from .memory.manager import InspectionContext
 from .request_control import OrchestrationLimits, RequestControl, RequestLimitError
 from .routing import RoutingDecision, decide_routing, resolve_routing_query, INSPECTION, KNOWLEDGE, PERCEPTION
@@ -167,6 +167,10 @@ class AgentOrchestrator:
             events.append({'event': 'intent', 'primary_intent': intent.primary_intent.value,
                            'secondary_intents': [item.value for item in intent.secondary_intents],
                            'confidence': intent.confidence, 'recognition_source': intent.recognition_source})
+            if intent.recognition_source == 'rule_fastpath' and is_pure_greeting(message):
+                # A greeting cannot revive stale alarm filters supplied by memory.
+                resolution = QueryResolution(message)
+                context.query_resolution = resolution
             decision = self.resolver.resolve(intent, message, resolution, context.attachments)
             diagnostics = dict(getattr(context, 'intent_diagnostics', {}))
             diagnostics.update(final_intent=intent.primary_intent.value, final_agents=list(decision.agent_names),

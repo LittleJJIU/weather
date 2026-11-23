@@ -63,6 +63,11 @@ class IntentRecognitionTest(unittest.TestCase):
             with self.subTest(message=message):
                 result, model = self.recognize(message, model_data(expected))
                 self.assertEqual(result.primary_intent, expected)
+                if message == '你好':
+                    self.assertEqual(result.recognition_source, 'rule_fastpath')
+                    self.assertEqual(result.confidence, 1.0)
+                    model.assert_not_called()
+                    continue
                 self.assertEqual(result.recognition_source, 'llm')
                 self.assertEqual(result.confidence, 0.94)
                 kwargs = model.call_args.kwargs
@@ -189,7 +194,7 @@ class IntentRecognitionTest(unittest.TestCase):
                     result = self.recognizer.recognize(message, now=NOW)
                     self.assertEqual(result.primary_intent, primary)
                     self.assertEqual(result.secondary_intents, secondary)
-                    self.assertEqual(result.recognition_source, 'rule_fallback')
+                    self.assertEqual(result.recognition_source, 'rule_fastpath' if message == '你好' else 'rule_fallback')
 
     def test_failure_follow_up_keeps_server_resolution(self):
         for failure in (requests.Timeout(), requests.ConnectionError(), HTTPException(503), ValueError()):

@@ -57,6 +57,22 @@ class DebugProjectionTest(unittest.TestCase):
         self.assertEqual(summary['composer_mode'], 'fallback')
         SAMPLES['G_failure_cache_fallback'] = summary
 
+    def test_intent_and_origins_are_copied_without_model_reason_or_recomputation(self):
+        event = {'event':'intent','primary_intent':'general_chat','secondary_intents':['alarm_query'],
+                 'recognition_source':'llm','confidence':0.95,'reason':'PRIVATE_MODEL_REASON','entities':{'token':'PRIVATE_TOKEN'}}
+        value = outcome(agents=(GENERAL,INSPECTION),trace=(event,))
+        value = replace(value,routing=replace(value.routing,supporting_origins=((INSPECTION,'llm_secondary'),)))
+        summary = build_debug_summary(value)
+        self.assertEqual(summary.intent.primary,'general_chat')
+        self.assertEqual(summary.intent.secondary,['alarm_query'])
+        self.assertEqual(summary.intent.recognition_source,'llm')
+        self.assertEqual(summary.intent.confidence,0.95)
+        self.assertEqual(summary.routing.supporting_origins,dict(value.routing.supporting_origins))
+        self.assertNotIn('PRIVATE',summary.json())
+        self.assertIsNone(build_debug_summary(outcome()).intent)
+        with self.assertRaises(ValueError):
+            build_debug_summary(replace(value,routing=replace(value.routing,supporting_origins=((INSPECTION,'PRIVATE_ORIGIN'),))))
+
     def test_knowledge_states_come_from_evidence_not_sources_or_text(self):
         for state in ('FOUND', 'EMPTY', 'FAILED', 'NOT_SEARCHED'):
             with self.subTest(state=state):
@@ -121,6 +137,25 @@ class DebugApiTest(unittest.TestCase):
         sanitized = self.env.chat(user='admin', request_id='composer-secret')
         self.assertNotIn('private_token', sanitized.text)
         self.assertEqual(sanitized.json()['debug']['composer_fallback_reason'], 'composer_output_invalid_or_unavailable')
+
+    def test_admin_intent_routing_fields_remain_outside_receipts_and_user_responses(self):
+        event = {'event':'intent','primary_intent':'general_chat','secondary_intents':[],
+                 'recognition_source':'rule_fastpath','confidence':1.0,'reason':'PRIVATE_REASON'}
+        self.result = outcome(trace=(event,))
+        response = self.env.chat(user='admin',request_id='intent-route-debug')
+        self.assertEqual(response.status_code,200,response.text)
+        debug = response.json()['debug']
+        self.assertEqual(debug['intent'],{'primary':'general_chat','secondary':[],
+            'recognition_source':'rule_fastpath','confidence':1.0})
+        self.assertEqual(debug['routing'],{'primary_agent':GENERAL,'supporting_agents':[],'supporting_origins':{}})
+        self.assertNotIn('PRIVATE',response.text)
+        with self.env.sessions() as db:
+            turn = db.query(InspectionTurn).filter_by(client_request_id='intent-route-debug').one()
+            self.assertNotIn('debug',turn.response)
+            self.assertNotIn('recognition_source',json.dumps(turn.response))
+        self.assertNotIn('debug',self.env.chat(user='a').json())
+        repeat = self.env.chat(response.json()['conversationId'],user='admin',request_id='intent-route-debug')
+        self.assertNotIn('debug',repeat.json())
 
     def test_switch_defaults_off_and_requires_explicit_true(self):
         for value in (None, 'false', '1', 'yes', ''):

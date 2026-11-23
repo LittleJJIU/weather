@@ -117,8 +117,12 @@ class ContinuationRecognitionTest(unittest.TestCase):
     def test_upload_alone_and_old_image_id_do_not_trigger_unknown_recovery(self):
         for message in ('处理一下', '你好', '帮我解释Python', '不要检测'):
             context = self.context(message)
-            result, _ = self.recognize(message, 'unknown', context)
-            self.assertEqual(result.primary_intent, 'unknown')
+            result, payload = self.recognize(message, 'unknown', context)
+            self.assertEqual(result.primary_intent, 'general_chat' if message == '你好' else 'unknown')
+            if message == '你好':
+                self.assertEqual(payload, {})
+                self.assertEqual(result.secondary_intents, [])
+                self.assertFalse(context.intent_diagnostics['task_inherited'])
         context = self.context('这张呢'); context.previous_image_ids = (B['id'],)
         result, _ = self.recognize('这张呢', 'unknown', context)
         self.assertEqual(result.primary_intent, 'unknown')
