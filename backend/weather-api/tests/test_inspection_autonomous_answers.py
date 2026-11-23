@@ -142,7 +142,7 @@ class SourceEntailmentTest(unittest.TestCase):
         result = self.compose(data, base, '一般建议保留复测记录，正式项目SOP尚未核实。')
         self.assertEqual(result.composer_mode, 'llm')
         self.assertEqual(result.status, 'degraded')
-        self.assertIn('未核实为正式有效规范', result.content)
+        self.assertIn('尚未正式批准', result.content)
         self.assertIn('approved_project_source', result.completion_diagnostics['evidence_gaps'])
         self.assertEqual(result.completion_diagnostics['semantic_completeness'], 'unverified')
 

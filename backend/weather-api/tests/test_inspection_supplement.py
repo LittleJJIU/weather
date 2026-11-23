@@ -212,7 +212,7 @@ class StructuredFallbackTest(unittest.TestCase):
         self.assertEqual(result.content.count('ID=1'), 1)
         self.assertNotIn('告警 ID', result.content)
         self.assertIn(value['start_time'], result.content)
-        self.assertIn('一般可保留复核记录', result.content)
+        self.assertIn('保留复核记录', result.content)
 
     def test_duplicate_metrics_and_footer_appear_once(self):
         _, base = self.inputs('最小宽度：2.12 px，最大宽度：4.88 px，平均宽度：3.33 px。\n'
@@ -250,7 +250,7 @@ class StructuredFallbackTest(unittest.TestCase):
         result = deterministic_compose(decision, data.agent_results, '请结合SOP解释')
         self.assertEqual(result.status, 'degraded')
         self.assertEqual(result.sources, base.sources)
-        self.assertIn('未核实为正式有效规范', result.content)
+        self.assertIn('尚未正式批准', result.content)
         self.assertNotIn('知识状态 experimental', result.content)
         self.assertNotIn('审批状态 待审批草案', result.content)
         self.assertNotIn('原文：', result.content)

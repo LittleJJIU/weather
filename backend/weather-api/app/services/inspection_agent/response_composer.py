@@ -139,7 +139,7 @@ def _sources_content(ledger):
         sections = documents.setdefault(key, [])
         if source['section'] not in sections: sections.append(source['section'])
     return [_source_label(title, sections)
-            + ('' if is_approved else '（草案参考，未核实为正式有效规范）')
+            + ('' if is_approved else '（草案，尚未正式批准）')
             for (_, title, is_approved), sections in documents.items()]
 
 
@@ -168,75 +168,107 @@ def _safety_limit(text):
     return bool(re.search(r'禁止|不得|不能|未经|仅供|不代表|不可|请勿|安全|停用|暂停|封桥|封闭|隔离|警示|撤离|必须|应立即|需立即|需要立即|紧急', text))
 
 
-def _compact_advice(analysis, ledger):
-    """Select whole audited sentences; merge only explicit generic actions.
+def _workflow_actions(text):
+    """Recognize routine review steps, never numbers or conditional requirements.
 
-    Conditions, project requirements, quantities and specific objects do not
-    match the generic patterns and are never rewritten into generic advice.
+    Only already-audited Agent prose reaches this function. Unknown or qualified
+    advice stays verbatim instead of being fuzzy-matched to a generic step.
     """
-    patterns = (
-        r'(?:安排|进行|开展)?人工复核',
-        r'(?:保留|保存|留存)(?:相关资料|复核资料|复测记录)',
-        r'联系(?:项目)?负责人(?:安排人工复核)?',
-    )
-    actions, candidates, safety, seen = [], [], [], set()
+    if re.search(r'\d|ID|SOP|规程|项目(?:要求|规定|规范)|如果|除非|仅|已授权|当.+时|若|同尺度|带位置|不同|比较|对比|无需|不需|不要|不必|不能|不得|禁止|不应|无法|尚未|未能|没有|安全|风险|应急|停用|暂停|封桥|撤离', text, re.I):
+        return set()
+    if re.search(r'不(?:再|要|应|宜|需|用|建议|必|能)?(?:联系|通知|保留|保存|留存|安排|开展|进行|核查|核实|核对|检查|确认|对照|排除|复核)', text):
+        return set()
+    steps = set()
+    if re.search(r'核查|核实|核对|检查|确认|对照|排除', text):
+        if re.search(r'原始图像|原图|图像|画面|真实来源|图像来源|真实采集|演示数据|历史回放', text): steps.add('image')
+        if re.search(r'告警位置|裂缝位置|现场位置', text): steps.add('position')
+        if re.search(r'误检|误分割|分割真实性|阴影|接缝|反光|纹理|分割.+(?:几何|一致)', text): steps.add('false_positive')
+        if re.search(r'重复记录|重复告警|是否重复', text): steps.add('duplicates')
+    if re.search(r'(?:保留|保存|留存|归档)(?:相关资料|复核资料|复测记录|复核记录|原始图像|原图|视频|图像)', text): steps.add('records')
+    if re.search(r'(?:安排|开展|进行|建议|需|应|必须).*(?:人工复核|人工复查)|^(?:人工复核|人工复查)[。；;]?$', text): steps.add('review')
+    if re.search(r'(?:联系|通知|交由|交给|提交)(?:给|至)?(?:项目负责人|指定业务负责人|负责人)(?:安排|开展|进行|[。，；;]|$)', text): steps.add('owner')
+    return steps
+
+
+def _compact_advice(analysis, ledger):
+    """Build one evidence-driven review chain; preserve distinct safety clauses."""
+    steps, candidates, safety, seen = set(), [], [], set()
+    record_objects, owners = [], []
     for text in analysis:
         key = _advice_key(text)
         if key in seen: continue
         seen.add(key)
-        if _safety_limit(text):
+        # Labels only describe presentation, not additional business evidence.
+        plain = re.sub(r'^(?:图像来源|真实来源|核查真实来源|分割真实性|排除误检|人工复核|复核建议|资料留存|记录归档|处理建议)[:：]\s*', '', text)
+        if re.fullmatch(r'(?:以下|以上)(?:是|为|综合|整理)?(?:本轮|本次|已取得的)?(?:告警|业务|检测)?(?:结果|建议|说明)[。]?', plain): continue
+        recognized = _workflow_actions(plain)
+        if recognized:
+            steps.update(recognized)
+            if 'owner' in recognized:
+                for value in re.findall(r'(?:联系|通知|交由|交给|提交)(?:给|至)?(项目负责人|指定业务负责人|负责人)', plain):
+                    if value not in owners: owners.append(value)
+            if 'records' in recognized:
+                for value in re.findall(r'(?:保留|保存|留存|归档)(相关资料|复核资料|复测记录|复核记录|原始图像|原图|视频|图像)', plain):
+                    if value not in record_objects: record_objects.append(value)
+        elif _safety_limit(text):
             safety.append(text)
-            continue
-        plain = re.sub(r'^(?:一般建议|一般可以|一般可|建议|可以|可|请)', '', text).strip('。；; ')
-        topic = next((i for i, pattern in enumerate(patterns) if re.fullmatch(pattern, plain)), None)
-        if topic is not None:
-            if topic == 2 and plain.endswith('安排人工复核'):
-                actions = [(i, value) for i, value in actions if i != 2]
-            if not any(i == topic for i, _ in actions): actions.append((topic, plain))
         else:
             candidates.append(text)
+    clauses = []
+    if 'image' in steps and 'position' in steps: clauses.append('优先核查原始图像与告警位置')
+    elif 'image' in steps: clauses.append('优先核查原始图像的真实来源')
+    elif 'position' in steps: clauses.append('优先核查告警位置')
+    if {'false_positive', 'duplicates'} <= steps: clauses.append('排除误检或重复记录')
+    elif 'false_positive' in steps: clauses.append('排除误检')
+    elif 'duplicates' in steps: clauses.append('排除重复记录')
+    followup = []
+    if 'records' in steps:
+        if len(record_objects) > 1: record_objects = [value for value in record_objects if value != '相关资料']
+        followup.append('保留' + '、'.join(record_objects))
+    if 'owner' in steps:
+        if len(owners) > 1: owners = [value for value in owners if value != '负责人']
+        followup.append('联系' + '、'.join(owners) + ('开展人工复核' if 'review' in steps else ''))
+    elif 'review' in steps: followup.append('安排人工复核')
+    if followup: clauses.append('并'.join(followup))
     selected = []
-    if any(i == 2 and text.endswith('安排人工复核') for i, text in actions):
-        actions = [(i, text) for i, text in actions if i != 0]
-    if actions:
-        merged = '一般建议' + '，'.join(text for _, text in sorted(actions)) + '。'
-        selected.append(ledger.render_prose(merged, list(ledger.sources)))
-    # Prefer actionable, scene-related sentences over introductions and offers.
+    if clauses:
+        # The merged sentence receives the same project/fact checks again.
+        selected.append(ledger.render_prose('建议' + '，'.join(clauses) + '。', list(ledger.sources)))
     candidates = sorted(enumerate(candidates), key=lambda pair: (
         -bool(re.search(r'复核|原图|图像|位置|误检|重复记录|复测|记录|资料|负责人|评估', pair[1])), pair[0]))
     for _, text in candidates:
-        if len(selected) >= 3: break
-        if sum(map(len, selected)) + len(text) <= 320 or not selected:
+        if len(selected) >= max(1, 3 - len(safety)): break
+        if sum(map(len, selected)) + len(text) <= 240 or not selected:
             selected.append(text)
     return selected, safety
 
 
 def _sections(facts, analysis, ledger, limitations):
     if _compact_alarm_answer(ledger):
-        analysis, safety = _compact_advice(analysis, ledger)
-        unfinished, notes = [], safety
+        unfinished, notes = [], []
         for text in dict.fromkeys(limitations):
             if text == _MISSING_SOP:
-                # Draft status is already attached once to each document label.
                 if not ledger.sources: notes.append(text)
             elif text in {'部分未经证据支持的业务表述已略去；以上以核实结果为准。', '部分较长的补充说明已省略。'}:
                 continue
             elif text in _FAILURES.values() or text.startswith('尚未完成：'):
                 unfinished.append(text)
-            elif _safety_limit(text): notes.append(text)
+            elif _safety_limit(text): analysis = [*analysis, text]
             else: unfinished.append(text)
-        if any(status not in {'success', 'degraded'} for status in ledger.execution_status.values()):
-            for name, status in ledger.execution_status.items():
-                if status not in {'success', 'degraded'}: unfinished.append(_FAILURES[name])
-        if not analysis and not unfinished:
+        analysis, safety = _compact_advice(analysis, ledger)
+        for name, status in ledger.execution_status.items():
+            if status not in {'success', 'degraded'}: unfinished.append(_FAILURES[name])
+        if not analysis and not safety and not unfinished:
             unfinished.append('尚未形成有依据的处置建议，请重试。')
-        notes.append('告警分级不能直接作为结构安全结论。')
         parts = list(facts)
-        if analysis: parts.append('**处理建议**\n\n' + '\n'.join(analysis))
-        labels = _sources_content(ledger)
-        if notes: parts.append('\n'.join(dict.fromkeys(notes)))
+        if analysis or safety or notes:
+            parts.append('\n'.join(dict.fromkeys([*analysis, *safety, *notes])))
         if unfinished: parts.append('**未完成部分**\n\n' + '\n'.join(dict.fromkeys(unfinished)))
-        if labels: parts.append('参考：' + '；'.join(labels) + '。')
+        labels = _sources_content(ledger)
+        if labels:
+            # A brief primary reference in prose; all audited sources remain in HTTP sources.
+            label = next((label for label in labels if re.search(r'\bSOP\b', label, re.I)), labels[0])
+            parts.append('参考：' + label + '。')
         return '\n\n'.join(parts)
     sections = []
     for title, values in [('已验证业务事实', facts), ('分析与建议', analysis),

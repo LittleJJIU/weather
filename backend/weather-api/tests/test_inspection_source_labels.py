@@ -20,8 +20,8 @@ class SourceLabelsTest(unittest.TestCase):
         ledger = EvidenceLedger.build(replace(data, verified_sources=tuple(sources+[other])))
         before = deepcopy(ledger.sources)
         labels = _sources_content(ledger)
-        self.assertEqual(labels, ['巡检 SOP 第 7.1、7.2 节（草案参考，未核实为正式有效规范）',
-                                  '裂缝识别与告警说明 第 8 节（草案参考，未核实为正式有效规范）'])
+        self.assertEqual(labels, ['巡检 SOP 第 7.1、7.2 节（草案，尚未正式批准）',
+                                  '裂缝识别与告警说明 第 8 节（草案，尚未正式批准）'])
         self.assertEqual(ledger.sources, before)
         self.assertNotIn('>', '；'.join(labels))
         self.assertNotIn(sources[0]['content'], '；'.join(labels))

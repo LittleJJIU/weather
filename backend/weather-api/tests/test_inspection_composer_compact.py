@@ -34,12 +34,13 @@ class CompactComposerTest(unittest.TestCase):
                              '1.5px','3.2px','1.2px','2.75px','平均宽度未知'):
                     self.assertIn(text, result.content)
                 self.assertEqual(result.sources, base.sources)
-                advice = result.content.split('**处理建议**\n\n')[1].split('\n\n')[0]
+                advice = result.content.split('\n\n')[1]
                 self.assertLessEqual(advice.count('。'), 3)
                 self.assertEqual(len(advice.splitlines()), 3)
                 self.assertTrue(all(line.endswith('。') for line in advice.splitlines()))
                 self.assertLess(result.content.index('未经标定不能'), result.content.index('参考：'))
-                self.assertLess(result.content.index('告警分级不能'), result.content.index('参考：'))
+                self.assertNotIn('告警分级不能直接作为结构安全结论', result.content)
+                self.assertEqual(len(result.content.split('\n\n')), 3)
                 self.assertTrue(result.content.split('参考：', 1)[1].endswith('。'))
                 self.assertNotIn('\n', result.content.split('参考：', 1)[1])
                 self.assertEqual(advice.count('人工复核'), 1)
@@ -48,7 +49,7 @@ class CompactComposerTest(unittest.TestCase):
                 self.assertIn('原始图像与告警位置', advice)
                 self.assertIn('未经标定不能', result.content)
                 self.assertNotIn('未完成部分', result.content)
-                self.assertEqual(result.content.count('草案参考'), 1)
+                self.assertEqual(result.content.count('草案'), 1)
                 self.assertNotIn('本轮未取得已批准', result.content)
                 self.assertNotIn(data.verified_sources[0]['content'], result.content)
                 self.assertLess(len(result.content), 550)
@@ -56,7 +57,7 @@ class CompactComposerTest(unittest.TestCase):
         self.assertEqual(fallback.composer_fallback_reason, 'composer_json_invalid')
         advice, _ = composer._compact_advice(['建议进行人工复核。','联系项目负责人安排人工复核。'], EvidenceLedger.build(data))
         self.assertEqual(''.join(advice).count('人工复核'), 1)
-        self.assertIn('联系项目负责人安排人工复核', ''.join(advice))
+        self.assertIn('联系项目负责人开展人工复核', ''.join(advice))
 
     def test_failure_categories_and_no_retry(self):
         cases = [({'content':'{'}, None, 'composer_json_invalid'),
@@ -110,3 +111,43 @@ class CompactComposerTest(unittest.TestCase):
     def test_invalid_extra_sentence_still_audited_before_compaction(self):
         result, _ = self.compose(response(ADVICE+'共999条危险裂缝告警。'))
         self.assertEqual(result.composer_fallback_reason, 'composer_inconsistent_wrong_alarm_total')
+
+    def test_overlapping_review_checklists_become_one_evidence_driven_chain(self):
+        data, base = inputs()
+        text = ('核查真实来源：核查图像是否来自真实采集，排除演示数据、历史回放或未注明时间的素材。'
+                '分割真实性：检查裂缝分割是否与实际裂缝的几何形状一致，排除光照、阴影、纹理等误检因素。'
+                '核对原始图像与告警位置，排除误检和重复记录。'
+                '人工复核：所有危险裂缝告警必须人工复核。'
+                '保留相关资料并联系项目负责人安排人工复核。')
+        results = [replace(result, content=text) for result in data.agent_results]
+        result = composer.deterministic_compose(base.routing, results, data.user_request)
+        advice = result.content.split('\n\n')[1]
+        self.assertEqual(advice, '建议优先核查原始图像与告警位置，排除误检或重复记录，保留相关资料并联系项目负责人开展人工复核。')
+        self.assertEqual(advice.count('人工复核'), 1)
+        self.assertEqual(advice.count('误检'), 1)
+        self.assertEqual(advice.count('核查'), 1)
+        self.assertEqual(result.sources, base.sources)
+        self.assertIn('参考：巡检 SOP 第 7.1、7.2 节（草案，尚未正式批准）。', result.content)
+        self.assertNotIn('原文', result.content)
+        self.assertNotIn('所有危险裂缝告警必须', result.content)
+
+    def test_conditions_negation_and_specific_review_records_are_not_generalized(self):
+        data, _ = inputs()
+        ledger = EvidenceLedger.build(data)
+        for text in ('如果出现持续扩展，应联系负责人。', '不要联系项目负责人。',
+                     '比较同尺度复测记录。', '保留带位置的复测记录。'):
+            advice, safety = composer._compact_advice([text], ledger)
+            self.assertIn(text, advice+safety)
+        for text in ('仅联系已授权的负责人。', '联系学校负责人。', '不联系项目负责人。'):
+            # Qualified contacts cannot become an unconditional project contact.
+            self.assertFalse(composer._workflow_actions(text))
+
+    def test_unspecified_review_steps_are_not_invented(self):
+        data, _ = inputs()
+        ledger = EvidenceLedger.build(data)
+        advice, _ = composer._compact_advice(['建议保留相关资料。'], ledger)
+        self.assertEqual(advice, ['建议保留相关资料。'])
+        self.assertNotIn('人工复核', ''.join(advice))
+        self.assertNotIn('负责人', ''.join(advice))
+        advice, _ = composer._compact_advice(['联系指定业务负责人。'], ledger)
+        self.assertEqual(advice, ['建议联系指定业务负责人。'])
