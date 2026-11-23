@@ -8,7 +8,7 @@ defineEmits<{ (event: 'retry', id: string): void; (event: 'preview', value: Agen
 const expanded = ref<Record<string, boolean>>({})
 const time = (timestamp: number) => new Date(timestamp).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 type InlinePart = { text: string; strong: boolean }
-type MarkdownBlock = { type: 'paragraph' | 'ordered'; items: InlinePart[][] }
+type MarkdownBlock = { type: 'paragraph' | 'ordered' | 'reference'; items: InlinePart[][] }
 const inlineMarkdown = (text: string): InlinePart[] => text.split(/(\*\*[^*\n]+\*\*)/g)
   .filter(Boolean).map(part => part.startsWith('**') && part.endsWith('**')
     ? { text: part.slice(2, -2), strong: true } : { text: part, strong: false })
@@ -16,6 +16,11 @@ const markdownBlocks = (text: string): MarkdownBlock[] => {
   const blocks: MarkdownBlock[] = []; let paragraph: string[] = []
   const flush = () => { if (paragraph.length) blocks.push({ type: 'paragraph', items: [inlineMarkdown(paragraph.join('\n'))] }); paragraph = [] }
   for (const line of text.split(/\r?\n/)) {
+    if (/^\s*(?:\*\*)?参考\s*[:：]/.test(line)) {
+      flush()
+      blocks.push({ type: 'reference', items: [inlineMarkdown(line.trim())] })
+      continue
+    }
     const ordered = line.match(/^\s*\d+[.)、]\s+(.+)$/)
     if (ordered) {
       flush()
@@ -40,7 +45,7 @@ const markdownBlocks = (text: string): MarkdownBlock[] => {
           <ol v-if="block.type === 'ordered'" class="markdown-ordered">
             <li v-for="(item, itemIndex) in block.items" :key="itemIndex"><template v-for="(part, partIndex) in item" :key="partIndex"><strong v-if="part.strong">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template></li>
           </ol>
-          <p v-else class="markdown-paragraph" :class="{ 'detection-metrics': block.items[0]?.[0]?.text === '检测指标' }"><template v-for="(part, partIndex) in block.items[0]" :key="partIndex"><strong v-if="part.strong">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template></p>
+          <p v-else class="markdown-paragraph" :class="{ 'detection-metrics': block.items[0]?.[0]?.text === '检测指标', 'reference-note': message.role === 'assistant' && block.type === 'reference' }"><template v-for="(part, partIndex) in block.items[0]" :key="partIndex"><strong v-if="part.strong">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template></p>
         </template>
       </div>
       <AgentAttachmentList :attachments="message.attachments || []" :inline-derived="message.role === 'assistant'" @preview="$emit('preview', $event)" />
@@ -85,6 +90,8 @@ const markdownBlocks = (text: string): MarkdownBlock[] => {
 time { font-size: 11px; opacity: .75; }
 .message-bubble { padding: 14px 18px; line-height: 1.85; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(5, 45, 98, .65); border: 1px solid rgba(130, 210, 255, .18); border-radius: 0 12px 12px 12px; }
 .markdown-paragraph { margin: 0; }
+.reference-note { color: #9ca3af; font-size: 12px; font-weight: 400; line-height: 1.65; }
+.reference-note strong { color: inherit; font-weight: inherit; }
 .detection-metrics { padding: 12px 16px; border: 1px solid var(--meta-primary-dim); border-radius: 8px; background: rgba(0, 15, 42, .4); font-variant-numeric: tabular-nums; }
 .markdown-paragraph + .markdown-paragraph, .markdown-paragraph + .markdown-ordered, .markdown-ordered + .markdown-paragraph { margin-top: .7em; }
 .markdown-ordered { margin: 0; padding-left: 1.6em; white-space: normal; }
