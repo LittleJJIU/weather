@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-23",
+  "branch": "feat/inspection-agent-intent",
+  "baseline_commit": "7d8d19c",
+  "inspection_suite": {
+    "tests": 557,
+    "failures": 0,
+    "errors": 0,
+    "seconds": 228.51,
+    "environment": {
+      "INSPECTION_MULTI_AGENT_ENABLED": "false",
+      "INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED": "false"
+    }
+  },
+  "final_focused_suite": {
+    "tests": 76,
+    "failures": 0,
+    "errors": 0,
+    "seconds": 4.845,
+    "environment": {
+      "INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED": "false"
+    },
+    "new_test_methods": 12
+  },
+  "counts_overlap": true,
+  "production_files_changed": [
+    "response_composer.py",
+    "prompts.py"
+  ],
+  "evidence_ledger_modified": false,
+  "source_authenticity_validation_modified": false,
+  "live_scope": "Real Qwen orchestration; synthetic alarm/RAG/segmentation tools; no production business data",
+  "live_llm_composer_success_observed": false,
+  "mock_modes_verified": [
+    "single",
+    "llm",
+    "fallback"
+  ]
+}

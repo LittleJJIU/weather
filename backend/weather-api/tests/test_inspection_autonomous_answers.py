@@ -130,7 +130,8 @@ class SourceEntailmentTest(unittest.TestCase):
         result = self.compose(data, base, 'SOP要求保留同尺度复测记录并核对分割边界。')
         self.assertEqual(result.composer_mode, 'llm')
         self.assertEqual(result.sources, base.sources)
-        self.assertIn('原文：复核人员应保留同尺度复测记录并核对分割边界', result.content)
+        self.assertNotIn('原文：', result.content)
+        self.assertIn('SOP要求保留同尺度复测记录并核对分割边界', result.content)
         result = self.compose(data, base, 'SOP要求立即封桥并向全市发布警报。')
         self.assertEqual(result.composer_mode, 'fallback')
 
