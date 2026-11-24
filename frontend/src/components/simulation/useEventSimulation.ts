@@ -14,10 +14,11 @@ function errorMessage(error: any) {
   return typeof detail === 'string' ? detail : '无法连接事件仿真服务，请稍后重试。'
 }
 
-export function useEventSimulation(eventId: () => number | null) {
+export function useEventSimulation(eventId: () => number | null, requestedJobId: () => string | null = () => null) {
   const auth = useAuthStore()
   const workspace = useSimulationStore()
   const source = ref<EventSimulationSource | null>(null)
+  const sourceError = ref('')
   const job = ref<EventSimulationJob | null>(null)
   const loading = ref(false), error = ref(''), videoError = ref('')
   const sourceUrl = ref(''), resultUrl = ref(''), view = ref<SimulationView>('oblique')
@@ -37,6 +38,7 @@ export function useEventSimulation(eventId: () => number | null) {
     for (const url of urls.values()) URL.revokeObjectURL(url)
     urls.clear(); sourceUrl.value = ''; resultUrl.value = ''
     source.value = null; job.value = null; error.value = ''; videoError.value = ''
+    sourceError.value = ''
     loading.value = false; mediaLoading.value = false; view.value = 'oblique'
     playback.value = null; playbackLoading.value = false; playbackError.value = ''
   }
@@ -100,24 +102,34 @@ export function useEventSimulation(eventId: () => number | null) {
     }
   }
 
+  async function readSource(id: number, current: number) {
+    const value = await getSimulationSource(id, controller.signal)
+    if (current !== revision) return null
+    source.value = value
+    sourceError.value = ''
+    if (value.ready && value.video_url) {
+      void simulationMedia(value.video_url, controller.signal).then(blob => {
+        if (current !== revision) return
+        const url = URL.createObjectURL(blob)
+        urls.set('source', url)
+        sourceUrl.value = url
+      }).catch(() => {
+        if (current === revision && !controller.signal.aborted) sourceError.value = '原始录像读取失败。'
+      })
+    }
+    return value
+  }
+
   async function load(retry = false) {
     const id = eventId()
     reset()
     if (!id || !auth.token) return
     workspace.rememberEvent(id)
-    const savedJob = workspace.jobFor(id)
+    const explicitJob = requestedJobId()
+    const savedJob = explicitJob || workspace.jobFor(id)
     const current = revision
     loading.value = true
     try {
-      const value = await getSimulationSource(id, controller.signal)
-      if (current !== revision) return
-      source.value = value
-      if (!value.ready || !value.video_url) return
-      // Video loading is independent of job creation; a slow download cannot block the queue.
-      void simulationMedia(value.video_url, controller.signal).then(blob => {
-        if (current !== revision) return
-        const url = URL.createObjectURL(blob); urls.set('source', url); sourceUrl.value = url
-      }).catch(cause => { if (current === revision && !controller.signal.aborted) videoError.value = errorMessage(cause) })
       let valueJob: EventSimulationJob
       if (savedJob && !retry) {
         try {
@@ -125,8 +137,8 @@ export function useEventSimulation(eventId: () => number | null) {
         } catch (cause: any) {
           if (current !== revision) return
           if (cause.response?.status === 404) {
-            workspace.forgetJob(id, savedJob)
-            error.value = '此前重建任务已不可用，点击重新连接可重新提交。'
+            if (!explicitJob) workspace.forgetJob(id, savedJob)
+            error.value = explicitJob ? '该重建记录已不可用，请选择其他重建记录。' : '此前重建任务已不可用，点击重新连接可重新提交。'
             return
           }
           throw cause
@@ -137,7 +149,15 @@ export function useEventSimulation(eventId: () => number | null) {
           error.value = '保存的重建任务与当前事件不一致，请重新连接。'
           return
         }
-      } else valueJob = await createEventSimulation(id, retry, controller.signal)
+        // Completed results remain usable when the original event/video was removed.
+        void readSource(id, current).catch(() => {
+          if (current === revision) sourceError.value = '原始事件或录像暂不可用，可继续查看重建结果。'
+        })
+      } else {
+        const value = await readSource(id, current)
+        if (current !== revision || !value?.ready || !value.video_url) return
+        valueJob = await createEventSimulation(id, retry, controller.signal)
+      }
       await acceptJob(valueJob, current)
     } catch (cause) {
       if (current === revision && !controller.signal.aborted) error.value = errorMessage(cause)
@@ -153,8 +173,8 @@ export function useEventSimulation(eventId: () => number | null) {
     } catch (cause) { if (current === revision) error.value = errorMessage(cause) }
   }
 
-  watch([eventId, () => auth.sessionKey], () => void load(), { immediate: true, flush: 'sync' })
+  watch([eventId, requestedJobId, () => auth.sessionKey], () => void load(), { immediate: true, flush: 'sync' })
   onBeforeUnmount(reset)
   return { source, job, loading, error, videoError, sourceUrl, resultUrl, view, mediaLoading, active, load, cancel, selectView,
-    playback, playbackLoading, playbackError, loadPlayback }
+    playback, playbackLoading, playbackError, loadPlayback, sourceError }
 }

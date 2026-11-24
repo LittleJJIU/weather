@@ -2,14 +2,14 @@
 from pathlib import Path
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Path as PathParameter, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path as PathParameter, Query, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.v1.auth import get_current_user
 from app.core.database import get_db
 from app.services.event_simulation import service
-from app.services.event_simulation.contracts import CreateJob, EventSource, JobResponse
+from app.services.event_simulation.contracts import CreateJob, EventSource, JobResponse, JobHistoryPage, JobStatus
 from app.services.event_simulation.source import event_source
 from app.services.event_simulation.playback import load_playback
 from app.services.event_simulation.storage import ARTIFACTS, job_folder
@@ -91,6 +91,19 @@ def create(body: CreateJob,
     return service.response(service.create_job(db, body.event_id, user.id, body.retry))
 
 
+@router.get("/jobs", response_model=JobHistoryPage)
+def history(response: Response,
+            offset: int = Query(0, ge=0, le=100000),
+            limit: int = Query(10, ge=1, le=50),
+            status: JobStatus = Query(None),
+            event_id: int = Query(None, ge=1, le=2147483647),
+            user=Depends(allowed_user),
+            db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    return service.list_jobs(db, user.id, offset=offset, limit=limit,
+                             status=status, event_id=event_id)
+
+
 @router.get("/jobs/{job_id}", response_model=JobResponse)
 def status(job_id: str,
            response: Response,
@@ -103,6 +116,12 @@ def status(job_id: str,
 @router.post("/jobs/{job_id}/cancel", response_model=JobResponse)
 def cancel(job_id: str, user=Depends(allowed_user), db: Session = Depends(get_db)):
     return service.response(service.cancel_job(db, service.owned_job(db, job_id, user.id)))
+
+
+@router.delete("/jobs/{job_id}", status_code=204)
+def delete(job_id: str, user=Depends(allowed_user), db: Session = Depends(get_db)):
+    service.delete_job(db, job_id, user.id)
+    return Response(status_code=204)
 
 
 @router.get("/jobs/{job_id}/video/{view}")

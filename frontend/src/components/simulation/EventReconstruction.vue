@@ -1,19 +1,33 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { parseSimulationEventId } from '../../api/eventSimulation'
+import { useRoute, useRouter } from 'vue-router'
+import { parseSimulationEventId, parseSimulationJobId } from '../../api/eventSimulation'
 import EvidenceVideo from '../media/EvidenceVideo.vue'
 import { useEventSimulation } from './useEventSimulation'
+import ReconstructionHistory from './ReconstructionHistory.vue'
+import { useSimulationStore } from '../../store/simulation'
 import VehicleMetrics from './replay/VehicleMetrics.vue'
 import { frameAt, posesAt } from './replay/kinematics'
 import { useReplayClock } from './replay/useReplayClock'
-import type { EventSimulationStatus, SimulationView } from '../../types/eventSimulation'
+import type { EventSimulationStatus, SimulationView, SimulationHistoryItem } from '../../types/eventSimulation'
 
 const SceneViewport = defineAsyncComponent(() => import('./replay/SceneViewport.vue'))
 const route = useRoute()
-const eventId = computed(() => parseSimulationEventId(route.query.eventId))
+const router = useRouter()
+const simulationStore = useSimulationStore()
+const requestedJobId = computed(() => parseSimulationJobId(route.query.jobId))
+const eventId = computed(() => route.query.jobId !== undefined && !requestedJobId.value ? null : parseSimulationEventId(route.query.eventId))
 const { source, job, loading, error, videoError, sourceUrl, resultUrl, view, mediaLoading, active, load, cancel, selectView,
-  playback, playbackLoading, playbackError, loadPlayback } = useEventSimulation(() => eventId.value)
+  playback, playbackLoading, playbackError, loadPlayback, sourceError } = useEventSimulation(() => eventId.value, () => requestedJobId.value)
+function openHistory(item: SimulationHistoryItem) {
+  void router.replace({ path: '/simulation', query: { mode: 'reconstruction', eventId: String(item.event_id), jobId: item.id } })
+}
+function deletedHistory(item: SimulationHistoryItem, next: SimulationHistoryItem | null) {
+  simulationStore.forgetSelection(item.id)
+  if ((job.value?.id || requestedJobId.value) !== item.id) return
+  if (next) openHistory(next)
+  else void router.replace({ path: '/simulation', query: { mode: 'reconstruction' } })
+}
 const display = ref<'interactive' | 'video'>('interactive')
 const selected = ref(''), compare = ref('nearest'), neighbor = ref('')
 const originalDuration = ref(0)
@@ -25,7 +39,7 @@ const evidence = ref<InstanceType<typeof EvidenceVideo>>()
 const video = ref<HTMLVideoElement>()
 let videoPlayPending = false
 const statusLabels: Record<EventSimulationStatus, string> = {
-  queued: '排队中', running: '重建中', completed: '重建完成', failed: '重建失败', cancelled: '已取消', needs_evidence: '证据不足',
+  queued: '排队中', running: '重建中', completed: '重建完成', failed: '重建失败', cancelled: '已取消', needs_evidence: '证据不足', deleting: '清理中',
 }
 const statusLabel = computed(() => job.value ? statusLabels[job.value.status] : '准备中')
 const views: { key: SimulationView; label: string }[] = [
@@ -41,6 +55,7 @@ watch(playback, data => {
 watch(source, value => { if (!value) { stop(); originalDuration.value = 0 } })
 watch(selected, id => { if (compare.value === id) compare.value = 'nearest' })
 watch(eventId, () => { stop(); seek(0); display.value = 'interactive'; originalDuration.value = 0 })
+watch(requestedJobId, () => { stop(); seek(0); display.value = 'interactive' })
 function syncMedia() {
   evidence.value?.syncPlayback(time.value, playing.value, rate.value)
   const element = video.value
@@ -55,6 +70,10 @@ function syncMedia() {
 watch([time, playing, rate], syncMedia, { flush: 'post' })
 function sourceMetadata(event: Event) {
   originalDuration.value = (event.target as HTMLVideoElement).duration || 0
+  syncMedia()
+}
+function resultMetadata(event: Event) {
+  if (!duration.value) originalDuration.value = (event.target as HTMLVideoElement).duration || 0
   syncMedia()
 }
 function step(direction: number) {
@@ -75,19 +94,24 @@ async function fullscreenComparison() {
 
 <template>
   <section ref="workspace" class="event-reconstruction">
+    <header class="event-header">
+      <div class="event-heading">
+        <div class="eyebrow">仿真工厂 <span>/</span> 事件重建</div>
+        <h2 v-if="eventId">{{ source?.title || '事件重建' }} <span>#{{ eventId }}</span></h2>
+        <div v-if="eventId" class="event-meta"><span>{{ source?.device_id || '正在读取设备' }}</span><i></i><span>{{ source?.timestamp?.replace('T', ' ') || '正在读取事件资料' }}</span><i v-if="source?.source_target_id"></i><span v-if="source?.source_target_id">原记录目标 #{{ source.source_target_id }}</span></div>
+      </div>
+      <div class="header-actions">
+        <ReconstructionHistory :current-id="job?.id || requestedJobId || ''" :auto-restore="!eventId && route.query.eventId === undefined && route.query.jobId === undefined" @select="openHistory" @deleted="deletedHistory" />
+        <span v-if="eventId" class="status-badge" :class="job?.status"><b></b>{{ statusLabel }}</span>
+        <router-link v-if="eventId" to="/">返回实时告警 ↗</router-link>
+      </div>
+    </header>
     <div v-if="!eventId" class="empty-panel">
       <span class="empty-symbol">3D</span><h2>从一个真实事件开始</h2>
-      <p>在实时告警的视频详情中选择“3D仿真”，查看车辆轨迹与空间关系。</p>
+      <p>从重建记录打开已有结果，或在实时告警的视频详情中选择“3D仿真”。</p>
       <router-link class="primary-link" to="/">前往实时告警 ↗</router-link>
     </div>
     <template v-else>
-      <header class="event-header">
-        <div class="event-heading"><div class="eyebrow">仿真工厂 <span>/</span> 事件重建</div>
-          <h2>{{ source?.title || '事件重建' }} <span>#{{ eventId }}</span></h2>
-          <div class="event-meta"><span>{{ source?.device_id || '正在读取设备' }}</span><i></i><span>{{ source?.timestamp?.replace('T', ' ') || '正在读取事件资料' }}</span><i v-if="source?.source_target_id"></i><span v-if="source?.source_target_id">原记录目标 #{{ source.source_target_id }}</span></div>
-        </div>
-        <div class="header-actions"><span class="status-badge" :class="job?.status"><b></b>{{ statusLabel }}</span><router-link to="/">返回实时告警 ↗</router-link></div>
-      </header>
       <div v-if="error" class="notice error" role="alert">{{ error }} <button @click="load()">重新连接</button></div>
       <div class="workspace-grid">
         <main class="scene-column">
@@ -98,7 +122,7 @@ async function fullscreenComparison() {
             <div class="main-stage">
               <SceneViewport v-if="display === 'interactive' && playback" :key="playback.job_id" :data="playback" :poses="poses" :selected="selected" :compare="neighbor" @select="selected = $event" />
               <template v-else-if="display === 'video' && resultUrl">
-                <video ref="video" :src="resultUrl" playsinline preload="metadata" @loadedmetadata="syncMedia" />
+                <video ref="video" :src="resultUrl" playsinline preload="metadata" @loadedmetadata="resultMetadata" />
                 <div class="export-view-switch"><button v-for="item in views" :key="item.key" :aria-pressed="view === item.key" :disabled="!job?.views[item.key] || mediaLoading" @click="switchView(item.key)">{{ item.label }}</button></div>
                 <span v-if="mediaLoading" class="stage-tag">正在读取视角…</span>
               </template>
@@ -112,7 +136,7 @@ async function fullscreenComparison() {
                 <div v-if="active && job" class="progress"><span :style="{width: `${job.progress}%`}"></span></div>
                 <div v-if="active && job" class="progress-label">{{ job.progress }}% <button :disabled="job.cancel_requested" @click="cancel">{{ job.cancel_requested ? '取消中…' : '取消任务' }}</button></div>
                 <div v-if="playbackError" class="placeholder-actions"><button @click="loadPlayback">重试交互场景</button><button @click="display = 'video'">查看导出视频</button></div>
-                <button v-if="job && !active && job.status !== 'completed'" @click="load(true)" :disabled="loading">重新重建</button>
+                <button v-if="job && !active && job.status !== 'completed' && job.status !== 'deleting'" @click="load(true)" :disabled="loading">重新重建</button>
               </div>
             </div>
             <div class="timeline">
@@ -132,7 +156,7 @@ async function fullscreenComparison() {
           <section v-else class="panel analysis-empty"><div class="panel-title"><span class="panel-index">02</span><h3>车辆分析</h3></div><p>重建完成后可点选车辆，查看速度曲线、行程与车辆间距。</p><span>速度 / km/h</span><strong>—</strong><div class="empty-chart"></div></section>
           <section class="panel source-panel"><header class="panel-header"><div class="panel-title"><span class="panel-index">02</span><h3>原始事件录像</h3></div><button class="comparison-fullscreen" @click="fullscreenComparison">全屏对照</button></header>
             <EvidenceVideo v-if="sourceUrl" ref="evidence" :src="sourceUrl" :event-id="eventId" :initial-time="0" :controls="false" @loadedmetadata="sourceMetadata" />
-            <div v-else class="source-placeholder">{{ source?.message || '正在读取事件录像…' }}<button v-if="source && !source.ready" @click="load()" :disabled="loading">重新读取</button></div>
+            <div v-else class="source-placeholder">{{ sourceError || source?.message || '正在读取事件录像…' }}<button v-if="source && !source.ready" @click="load()" :disabled="loading">重新读取</button></div>
           </section>
         </aside>
       </div>

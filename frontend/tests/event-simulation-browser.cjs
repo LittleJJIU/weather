@@ -9,7 +9,7 @@ async function main() {
   const origin = process.env.EVENT_REPLAY_ORIGIN || 'http://127.0.0.1:5177'
   const output = path.resolve(__dirname, '../../.runtime/browser-check/event-reconstruction')
   fs.mkdirSync(output, { recursive: true })
-  const id = 'a'.repeat(32), times = Array.from({ length: 101 }, (_, i) => i / 10)
+  const id = 'a'.repeat(32), olderId = 'b'.repeat(32), times = Array.from({ length: 101 }, (_, i) => i / 10)
   const data = process.env.EVENT_REPLAY_FIXTURE ? JSON.parse(fs.readFileSync(process.env.EVENT_REPLAY_FIXTURE, 'utf8')) : {
     schema_version: 1, job_id: id, event_id: 7, times, duration_seconds: 10,
     bounds_m: [[-20, -20], [30, 30]], road: { surfaces: [[-15,-12,25,18]], context: [] },
@@ -22,6 +22,8 @@ async function main() {
   const browser = await chromium.launch({ headless:true, channel:'msedge', args:['--enable-unsafe-swiftshader'] })
   const errors = [], requests = []
   let jobState = 'completed', submissions = 0
+  const deletedIds = new Set()
+  let deleteCalls = 0, cancelCalls = 0
   try {
     const context = await browser.newContext({ viewport:{width:1440,height:1000} })
     await context.addInitScript(token => {
@@ -34,18 +36,35 @@ async function main() {
       const json=value=>route.fulfill({contentType:'application/json',body:JSON.stringify(value)})
       if(url.endsWith('/auth/refresh'))return json({access_token:token})
       if(url.endsWith('/auth/me'))return json({id:1,username:'UI test',role:'admin'})
+      if(request.method()==='DELETE' && /\/event-simulations\/jobs\/[ab]{32}$/.test(url)) {
+        deletedIds.add(url.split('/').pop());deleteCalls++
+        return route.fulfill({status:204})
+      }
+      if(url.endsWith('/jobs/'+id+'/cancel')) {
+        jobState='cancelled';cancelCalls++
+        return json({id,event_id:7,status:'cancelled'})
+      }
+      if(url.endsWith('/event-simulations/jobs') && request.method()==='GET') {
+        const params=new URL(request.url()).searchParams
+        const rows=submissions ? [{id,event_id:7,title:'逆行事件',device_id:'交通摄像头 01',status:jobState,progress:100,created_at:'2026-11-24T10:00:00',updated_at:'2026-11-24T10:00:00'},
+          {id:olderId,event_id:8,title:'拥堵事件',device_id:'交通摄像头 02',status:'completed',progress:100,created_at:'2026-11-23T09:00:00',updated_at:'2026-11-23T09:00:00'}] : []
+        const filtered=rows.filter(row=>!deletedIds.has(row.id) && (!params.get('event_id') || String(row.event_id)===params.get('event_id')) && (!params.get('status') || row.status===params.get('status')))
+        return json({items:filtered,total:filtered.length,offset:0,limit:10,has_more:false})
+      }
       if(url==='/api/v1/events/')return json({items:[{id:7,title:'逆行',type:'danger',status:'pending',timestamp:'2026-11-04T15:27:00',device_id:'dev_5eb88838',video_path:'/api/v1/event-simulations/source/7/video',meta_data:{stats:{avg_speed:2}}}]})
       if(url.endsWith('/source/7'))return json({event_id:7,title:'逆行事件',timestamp:'2026-11-16T10:26:58',device_id:'交通摄像头 01',ready:true,video_url:'/api/v1/event-simulations/source/7/video',trigger_seconds:5,source_target_id:'42'})
+      if(url.endsWith('/source/8'))return json({event_id:8,title:'拥堵事件',timestamp:'2026-11-23T09:00:00',device_id:'交通摄像头 02',ready:true,video_url:'/api/v1/event-simulations/source/8/video',trigger_seconds:5,source_target_id:null})
       if(url.endsWith('/video')||/\/video\/(oblique|overview|follow)$/.test(url))return route.fulfill({contentType:'video/mp4',body:video})
-      if(url.endsWith('/playback'))return json(data)
+      if(url.endsWith('/playback'))return json(url.includes(olderId)?{...data,job_id:olderId,event_id:8}:data)
       if(url.endsWith('/events/7/tracking'))return json({eventId:7,available:true,mode:'tracked',fps:30,frames:Array.from({length:300},(_,i)=>({frameIndex:i,timestampSeconds:i/30,bbox:[.4,.5,.5,.7],state:'observed'})),note:'黄色框用于提示待核对车辆。'})
       if(url.endsWith('/event-simulations/jobs') || url.endsWith('/event-simulations/jobs/'+id)) {
         if(request.method()==='POST')submissions++
         return json({id,event_id:7,status:jobState,progress:jobState==='completed'?100:30,message:jobState==='completed'?'事件三维重建已完成':'正在估计道路平面与相机几何',views:jobState==='completed'?{oblique:`/api/v1/event-simulations/jobs/${id}/video/oblique`,overview:`/api/v1/event-simulations/jobs/${id}/video/overview`,follow:`/api/v1/event-simulations/jobs/${id}/video/follow`}:{},target:{status:'matched',vehicle_ids:[data.vehicles[0].id]},warnings:[],algorithm_version:'traffic_geometry_v2'})
       }
+      if(url.endsWith('/event-simulations/jobs/'+olderId))return json({id:olderId,event_id:8,status:'completed',progress:100,message:'事件三维重建已完成',views:{oblique:`/api/v1/event-simulations/jobs/${olderId}/video/oblique`},target:null,warnings:[],algorithm_version:'traffic_geometry_v2'})
       return json([])
     })
-    const page = await context.newPage()
+    let page = await context.newPage()
     page.on('pageerror',error=>errors.push(error.message))
     await page.goto(`${origin}/simulation?mode=reconstruction`)
     await page.getByText('从一个真实事件开始',{exact:true}).waitFor()
@@ -120,6 +139,26 @@ async function main() {
     await page.goto(`${origin}/simulation?mode=reconstruction`)
     await page.locator('.canvas-host canvas').waitFor()
     assert.equal(new URL(page.url()).searchParams.get('eventId'),'7')
+    await page.getByRole('button',{name:'重建记录',exact:true}).click()
+    await page.locator('.history-item').filter({hasText:'#8 · 拥堵事件'}).waitFor()
+    await page.screenshot({path:path.join(output,'history-desktop.png'),fullPage:true})
+    await page.getByRole('combobox',{name:'筛选重建状态'}).selectOption('completed')
+    await page.locator('.history-item').filter({hasText:'#8 · 拥堵事件'}).click()
+    await page.waitForURL(url=>url.searchParams.get('eventId')==='8' && url.searchParams.get('jobId')===olderId)
+    await page.locator('.canvas-host canvas').waitFor()
+    assert.equal(submissions,1,'history selection is read-only')
+    await page.close()
+    page=await context.newPage()
+    page.on('pageerror',error=>errors.push(error.message))
+    await page.goto(`${origin}/simulation`)
+    await page.waitForURL(url=>url.searchParams.get('eventId')==='8' && url.searchParams.get('jobId')===olderId)
+    await page.locator('.canvas-host canvas').waitFor()
+    assert.equal(submissions,1,'a new browser tab restores the persisted selected result')
+    await page.evaluate(()=>{localStorage.removeItem('weather:simulation:v1:user:1');sessionStorage.clear()})
+    await page.goto(`${origin}/simulation?mode=reconstruction`)
+    await page.waitForURL(url=>url.searchParams.get('jobId')===id)
+    await page.locator('.canvas-host canvas').waitFor()
+    assert.equal(submissions,1,'server history restores the latest result when browser selection is absent')
     await leave()
     await page.locator('.event-card').first().click()
     const modal=page.getByRole('dialog',{name:'逆行',exact:true})
@@ -138,6 +177,31 @@ async function main() {
     assert.equal(modalOverflow,false)
     await page.screenshot({path:path.join(output,'event-detail-mobile.png'),fullPage:true})
     await modal.getByRole('button',{name:'关闭事件详情',exact:true}).click()
+    await page.setViewportSize({width:1440,height:1000})
+    await returnToFactory();await page.locator('.canvas-host canvas').waitFor()
+    const historyButton=page.getByRole('button',{name:'重建记录',exact:true})
+    const historyBounds=await historyButton.boundingBox(), badgeBounds=await page.locator('.status-badge').boundingBox()
+    assert.ok(historyBounds.x<badgeBounds.x,'history appears to the left of completion status')
+    await historyButton.click()
+    await page.getByRole('button',{name:'删除事件 #8 的重建记录',exact:true}).waitFor()
+    page.once('dialog',dialog=>dialog.accept())
+    await page.getByRole('button',{name:'删除事件 #8 的重建记录',exact:true}).click()
+    await page.waitForFunction(()=>!document.querySelector('.history-row')?.textContent.includes('清理中…'))
+    await page.getByRole('button',{name:'删除事件 #8 的重建记录',exact:true}).waitFor({state:'detached'})
+    assert.equal(new URL(page.url()).searchParams.get('eventId'),'7')
+    page.once('dialog',dialog=>dialog.dismiss())
+    await page.getByRole('button',{name:'删除事件 #7 的重建记录',exact:true}).click()
+    assert.equal(deleteCalls,1,'dismissing confirmation does not delete')
+    jobState='running'
+    await historyButton.click();await historyButton.click()
+    await page.locator('.history-status.running').waitFor()
+    page.once('dialog',dialog=>dialog.accept())
+    await page.getByRole('button',{name:'删除事件 #7 的重建记录',exact:true}).click()
+    await page.getByText('从一个真实事件开始',{exact:true}).waitFor()
+    assert.equal(deleteCalls,2);assert.equal(cancelCalls,1)
+    assert.equal(new URL(page.url()).searchParams.get('eventId'),null)
+    await page.reload();await page.getByText('从一个真实事件开始',{exact:true}).waitFor()
+    assert.equal(submissions,1,'deleting the current result never starts another reconstruction')
     assert.deepEqual(errors,[])
     await context.close()
     console.log('UI: WebGL, playback, source sync, comparison, responsive layout, top navigation return, reload, background completion without duplicate submission: passed')

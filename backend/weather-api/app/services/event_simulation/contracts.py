@@ -4,6 +4,8 @@ from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+JobStatus = Literal["queued", "running", "completed", "failed", "cancelled", "needs_evidence", "deleting"]
+
 
 class CreateJob(BaseModel):
     event_id: int = Field(..., ge=1, le=2147483647)
@@ -33,7 +35,7 @@ class JobResponse(BaseModel):
     id: str
     event_id: int
     algorithm_version: str
-    status: Literal["queued", "running", "completed", "failed", "cancelled", "needs_evidence"]
+    status: JobStatus
     stage: str
     progress: int
     message: str
@@ -43,3 +45,22 @@ class JobResponse(BaseModel):
     views: Dict[str, str] = Field(default_factory=dict)
     target: Optional[dict] = None
     warnings: List[str] = Field(default_factory=list)
+
+
+class JobHistoryItem(BaseModel):
+    id: str
+    event_id: int
+    title: str
+    device_id: Optional[str] = None
+    status: JobStatus
+    progress: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class JobHistoryPage(BaseModel):
+    items: List[JobHistoryItem]
+    total: int
+    offset: int
+    limit: int
+    has_more: bool
