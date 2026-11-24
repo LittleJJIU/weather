@@ -1,11 +1,18 @@
 import request from '../utils/request'
-import type { EventSimulationJob, EventSimulationSource, SimulationPlayback } from '../types/eventSimulation'
+import type { EventSimulationJob, EventSimulationSource, SimulationPlayback, SimulationHistoryPage, EventSimulationStatus } from '../types/eventSimulation'
 
 export function parseSimulationEventId(value: unknown): number | null {
   if (typeof value !== 'string' || !/^[1-9][0-9]{0,9}$/.test(value)) return null
   const id = Number(value)
   return id <= 2147483647 ? id : null
 }
+
+export function parseSimulationJobId(value: unknown): string | null {
+  return typeof value === 'string' && /^[a-f0-9]{32}$/.test(value) ? value : null
+}
+
+export const getSimulationHistory = (params: { offset?: number; limit?: number; status?: EventSimulationStatus; event_id?: number }, signal?: AbortSignal) =>
+  request.get<SimulationHistoryPage, SimulationHistoryPage>('/api/v1/event-simulations/jobs', { params, signal })
 
 export function eventSimulationLocation(eventId: number) {
   if (!Number.isSafeInteger(eventId) || eventId <= 0 || eventId > 2147483647) {
@@ -25,6 +32,9 @@ export const getEventSimulation = (id: string, signal?: AbortSignal) =>
 
 export const cancelEventSimulation = (id: string, signal?: AbortSignal) =>
   request.post<EventSimulationJob, EventSimulationJob>(`/api/v1/event-simulations/jobs/${id}/cancel`, {}, { signal })
+
+export const deleteEventSimulation = (id: string, signal?: AbortSignal) =>
+  request.delete(`/api/v1/event-simulations/jobs/${id}`, { signal, timeout: 60000 })
 
 export const getSimulationPlayback = (id: string, signal?: AbortSignal) =>
   request.get<SimulationPlayback, SimulationPlayback>(`/api/v1/event-simulations/jobs/${id}/playback`, { signal, timeout: 30000 })

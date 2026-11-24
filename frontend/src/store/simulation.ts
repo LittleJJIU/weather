@@ -1,11 +1,10 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
-import { parseSimulationEventId } from '../api/eventSimulation'
+import { parseSimulationEventId, parseSimulationJobId } from '../api/eventSimulation'
 import { useAuthStore } from './auth'
 
 type FactoryMode = 'generate' | 'reconstruction'
-const validJobId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value)
 
 /** Remember navigation identities only; private media and WebGL stay page-owned. */
 export const useSimulationStore = defineStore('simulation', () => {
@@ -20,19 +19,21 @@ export const useSimulationStore = defineStore('simulation', () => {
   function persist() {
     if (!owner.value) return
     try {
-      sessionStorage.setItem(key(), JSON.stringify({ version: 1, mode: mode.value, eventId: eventId.value, jobId: jobId.value }))
-    } catch { /* In-memory navigation still works when tab storage is unavailable. */ }
+      localStorage.setItem(key(), JSON.stringify({ version: 1, mode: mode.value, eventId: eventId.value, jobId: jobId.value }))
+    } catch { /* In-memory navigation still works when browser storage is unavailable. */ }
   }
 
   watch(owner, () => {
     mode.value = 'generate'; eventId.value = null; jobId.value = null
     if (!owner.value) return
     try {
-      const saved = JSON.parse(sessionStorage.getItem(key()) || 'null')
+      const persistent = localStorage.getItem(key())
+      const saved = JSON.parse(persistent || sessionStorage.getItem(key()) || 'null')
       if (saved?.version !== 1) return
       mode.value = saved.mode === 'reconstruction' ? 'reconstruction' : 'generate'
       eventId.value = Number.isSafeInteger(saved.eventId) ? parseSimulationEventId(String(saved.eventId)) : null
-      jobId.value = eventId.value && validJobId(saved.jobId) ? saved.jobId : null
+      jobId.value = eventId.value ? parseSimulationJobId(saved.jobId) : null
+      if (!persistent) persist()
     } catch { /* Invalid or inaccessible storage is never treated as a task result. */ }
   }, { immediate: true, flush: 'sync' })
 
@@ -40,7 +41,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     const restored: LocationQueryRaw = { ...query,
       mode: query.mode === undefined ? mode.value : query.mode === 'reconstruction' ? 'reconstruction' : 'generate' }
     // An explicit event link always takes precedence, including an invalid ID.
-    if (query.eventId === undefined && eventId.value) restored.eventId = String(eventId.value)
+    if (query.eventId === undefined && eventId.value) {
+      restored.eventId = String(eventId.value)
+      if (query.jobId === undefined && jobId.value) restored.jobId = jobId.value
+    }
     return restored
   }
 
@@ -59,11 +63,12 @@ export const useSimulationStore = defineStore('simulation', () => {
       if (eventId.value !== id) jobId.value = null
       eventId.value = id
     }
+    if (query.jobId !== undefined) jobId.value = eventId.value ? parseSimulationJobId(query.jobId) : null
     persist()
   }
 
   function rememberJob(id: number, job: string) {
-    if (!owner.value || eventId.value !== id || !validJobId(job)) return
+    if (!owner.value || eventId.value !== id || !parseSimulationJobId(job)) return
     jobId.value = job
     persist()
   }
@@ -75,5 +80,12 @@ export const useSimulationStore = defineStore('simulation', () => {
     persist()
   }
 
-  return { mode, eventId, jobId, restoreQuery, rememberRoute, rememberEvent, rememberJob, jobFor, forgetJob }
+  function forgetSelection(job: string) {
+    if (jobId.value !== job) return
+    eventId.value = null
+    jobId.value = null
+    persist()
+  }
+
+  return { mode, eventId, jobId, restoreQuery, rememberRoute, rememberEvent, rememberJob, jobFor, forgetJob, forgetSelection }
 })

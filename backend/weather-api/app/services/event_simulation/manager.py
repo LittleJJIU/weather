@@ -101,6 +101,9 @@ class EventSimulationManager:
                 for job in jobs:
                     try:
                         sync_progress(job)
+                        if not available and job.status in TERMINAL:
+                            job.status, job.stage = "running", "finalizing"
+                            job.message = "正在完成重建进程收尾"
                     except (ValueError, OSError, TypeError):
                         if available:
                             job.status, job.stage = "failed", "invalid_artifacts"
@@ -122,7 +125,7 @@ class EventSimulationManager:
                                 with self.sessions() as db:
                                     job = db.query(EventSimulationJob).filter(
                                         EventSimulationJob.status == "queued").order_by(
-                                            EventSimulationJob.created_at).first()
+                                            EventSimulationJob.created_at).with_for_update().first()
                                     if job:
                                         job.status, job.stage = "running", "initializing"
                                         job.message = "正在启动事件重建"
@@ -177,6 +180,9 @@ class EventSimulationManager:
                             job.stage = "cancelled" if cancelled else "timeout"
                             job.message = "任务已取消" if cancelled else "事件重建超时，可重试较短录像。"
                         exited = self.child.poll() is not None
+                        if not exited and job.status in TERMINAL:
+                            job.status, job.stage = "running", "finalizing"
+                            job.message = "正在完成重建进程收尾"
                         if exited and job.status not in TERMINAL:
                             job.status, job.stage, job.message = "failed", "failed", "重建进程提前结束，可重试或查看后台日志。"
                         db.commit()

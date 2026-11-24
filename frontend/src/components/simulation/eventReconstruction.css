@@ -7,7 +7,7 @@ h2 { font-size:23px; letter-spacing:.5px; margin:9px 0 11px; color:#eef5fa; font
 h2 span { font-size:17px; color:#7f9aad; margin-left:8px; font-weight:400; font-family:Consolas,monospace; }
 .event-meta { display:flex; align-items:center; flex-wrap:wrap; gap:10px; color:#89a0b2; font-size:11px; }
 .event-meta i { width:3px; height:3px; border-radius:50%; background:#456476; }
-.header-actions { display:flex; align-items:center; gap:20px; flex-shrink:0; }
+.header-actions { display:flex; align-items:center; gap:20px; flex-shrink:0; position:relative; }
 a { color:#93bacf; font-size:12px; text-decoration:none; }
 a:hover { color:#c8efff; }
 .status-badge { display:flex; align-items:center; gap:7px; padding:6px 10px; font-size:11px; border:1px solid #385465; border-radius:5px; color:#a4c8d5; }
@@ -84,5 +84,5 @@ input[type=range] { width:100%; accent-color:#86d2dc; height:4px; cursor:pointer
 .primary-link { padding:9px 15px; border:1px solid #42687f; background:#1b3c50; border-radius:6px; }
 @media(min-width:1700px) { .workspace-grid { grid-template-columns:minmax(0,1fr) 350px; gap:22px; } }
 @media(max-width:1100px) { .event-reconstruction { padding:18px; } .workspace-grid { grid-template-columns:minmax(0,1fr) 280px; gap:12px; } .header-actions { gap:12px; } .timeline-options>span { display:none; } }
-@media(max-width:850px) { .workspace-grid { grid-template-columns:1fr; } .analysis-column { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; } .main-stage { height:440px; } .event-header { margin-bottom:18px; } .event-meta { font-size:10px; } .header-actions { align-items:flex-end; flex-direction:column; } }
+@media(max-width:850px) { .workspace-grid { grid-template-columns:1fr; } .analysis-column { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; } .main-stage { height:440px; } .event-header { margin-bottom:18px; } .event-meta { font-size:10px; } .header-actions { flex-wrap:wrap; justify-content:flex-end; max-width:200px; gap:8px; } }
 @media(max-width:560px) { .event-reconstruction { padding:12px; } .analysis-column { grid-template-columns:1fr; } .main-stage { height:350px; } .event-header { align-items:flex-start; gap:10px; } .event-meta { gap:7px; } .header-actions a { font-size:10px; } h2 { font-size:20px; } .panel-header { padding:12px; } .segmented button { padding:6px 8px; } .vehicle-count { display:none; } .timeline { padding:12px; } .timeline-options { gap:8px; } }
