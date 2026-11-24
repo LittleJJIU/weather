@@ -18,6 +18,7 @@ class RequestTimings:
         self._lock = threading.Lock()
         self._active, self._elapsed, self._values, self._calls = {}, {}, {}, {}
         self.closed_at = None
+        self._composer = {}
 
     @contextmanager
     def phase(self, field):
@@ -44,6 +45,23 @@ class RequestTimings:
         if stage not in STAGES: stage = 'unattributed'
         with self._lock:
             if self.closed_at is None: self._calls[stage] = self._calls.get(stage, 0) + 1
+
+    def composer_update(self, **values):
+        # Only server-selected enums/counts are supplied by ResponseComposer.
+        with self._lock:
+            if self.closed_at is None:
+                self._composer.update(values)
+
+    def composer_snapshot(self, *, failed=False, reason=''):
+        with self._lock:
+            if not self._composer:
+                return {}
+            value = dict(self._composer)
+        stage = value.pop('stage', None)
+        value['failure_stage'] = stage if failed else None
+        value['validation_code'] = ((reason if reason == 'composer_inconsistent_answer_invalid'
+                                    else reason.removeprefix('composer_inconsistent_')) if failed else None)
+        return value
 
     def freeze(self):
         with self._lock:

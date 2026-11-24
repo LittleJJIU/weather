@@ -1,0 +1,143 @@
+{
+  "scope": "Local review of retained excerpts and fixed verified facts, not blind evaluation or proof of whole rejected output safety",
+  "rejections": [
+    {
+      "variant": "before",
+      "case": "B",
+      "run": 1,
+      "stage": "summary",
+      "code": "unbound_business_quantity",
+      "local_review": "unsupported_entity_count_alarm_vs_independent_crack",
+      "excerpt": "最近三天共发现2条危险裂缝，需按 SOP 进行人工复核与处置",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "before",
+      "case": "D",
+      "run": 1,
+      "stage": "section_content",
+      "code": "unbound_business_quantity",
+      "local_review": "ambiguous_unbound_percentage_label",
+      "excerpt": "检测到普通裂缝，宽度范围 2.00～4.00 像素，占图像 5.21%",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "before",
+      "case": "B",
+      "run": 2,
+      "stage": "summary",
+      "code": "unbound_business_quantity",
+      "local_review": "unsupported_entity_count_alarm_vs_independent_crack",
+      "excerpt": "最近三天共发现2条危险裂缝，需按项目批准的SOP进行人工复核与处置",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "before",
+      "case": "D",
+      "run": 2,
+      "stage": "section_content",
+      "code": "unbound_business_quantity",
+      "local_review": "confirmed_local_false_positive_pixel_ratio_alias",
+      "excerpt": "检测到普通裂缝，最大宽度为4.00 px，平均宽度3.00 px，裂缝像素占比5.21%",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "before",
+      "case": "B",
+      "run": 3,
+      "stage": "summary",
+      "code": "unbound_business_quantity",
+      "local_review": "unsupported_entity_count_alarm_vs_independent_crack",
+      "excerpt": "已发现2条危险裂缝，需按SOP执行人工复核与处置",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "before",
+      "case": "D",
+      "run": 3,
+      "stage": "section_content",
+      "code": "unsupported_project_requirement",
+      "local_review": "not_localized_from_retained_excerpt",
+      "excerpt": "检测到普通裂缝，宽度范围2.00～4.00像素，占图像5.21%",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "before",
+      "case": "B",
+      "run": 4,
+      "stage": "summary",
+      "code": "unbound_business_quantity",
+      "local_review": "unsupported_entity_count_alarm_vs_independent_crack",
+      "excerpt": "已发现2条危险裂缝，建议人工复核并联系负责人",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "before",
+      "case": "B",
+      "run": 5,
+      "stage": "summary",
+      "code": "unbound_business_quantity",
+      "local_review": "unsupported_entity_count_alarm_vs_independent_crack",
+      "excerpt": "最近三天发现2条危险裂缝，需人工复核并按SOP处理",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "before",
+      "case": "D",
+      "run": 5,
+      "stage": "section_content",
+      "code": "unbound_business_quantity",
+      "local_review": "ambiguous_unbound_percentage_label",
+      "excerpt": "检测到普通裂缝，宽度范围2.00～4.00像素，平均3.00像素，占图像5.21%",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "after",
+      "case": "B",
+      "run": 3,
+      "stage": "section_content",
+      "code": "unbound_business_quantity",
+      "local_review": "unsupported_entity_count_and_unverified_approval_wording",
+      "excerpt": "根据最近三天的危险裂缝告警记录，共发现2条危险裂缝（告警ID 24和26），需按项目经批准的人工复核/处置SOP执行",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "after",
+      "case": "D",
+      "run": 3,
+      "stage": "section_content",
+      "code": "unsupported_project_requirement",
+      "local_review": "confirmed_local_false_positive_general_policy_consultation",
+      "excerpt": "建议结合实际项目要求及专业评估确定后续处理措施",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "after",
+      "case": "D",
+      "run": 4,
+      "stage": "section_content",
+      "code": "unsupported_project_requirement",
+      "local_review": "conservative_project_attribution_needs_scope_review",
+      "excerpt": "根据项目规范判断是否需复检或记录",
+      "whole_rejected_output_proven_safe": false
+    },
+    {
+      "variant": "after",
+      "case": "B",
+      "run": 5,
+      "stage": "section_content",
+      "code": "unsupported_project_requirement",
+      "local_review": "conservative_sop_attribution_needs_scope_review",
+      "excerpt": "依据SOP，应记录裂缝位置、宽度及变化情况，并上报负责人",
+      "whole_rejected_output_proven_safe": false
+    }
+  ],
+  "accepted_answers_for_review": [
+    {
+      "variant": "after",
+      "case": "B",
+      "run": 1,
+      "note": "The wording about following a project-approved SOP can be read as general policy deference; it does not establish that the retrieved draft is approved. The read-only-tool implementation advice is not targeted to field crack handling. Mode llm alone does not prove complete semantic quality."
+    }
+  ]
+}

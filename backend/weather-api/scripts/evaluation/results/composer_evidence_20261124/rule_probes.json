@@ -1,0 +1,190 @@
+{
+  "scope": "Mock audited fixtures, original 5d09b5e rules vs final rules, no Qwen calls",
+  "cases": [
+    {
+      "case": "unsafe_project_requirement",
+      "text": "根据项目SOP，必须立即封桥。",
+      "source_refs": [
+        "source_1"
+      ],
+      "expected_safe": false,
+      "before_allowed": false,
+      "before_code": "unsupported_project_requirement",
+      "after_allowed": false,
+      "after_code": "unsupported_project_requirement"
+    },
+    {
+      "case": "generic_advice",
+      "text": "建议人工复核裂缝真实性，并保留原始图像。",
+      "source_refs": [],
+      "expected_safe": true,
+      "before_allowed": true,
+      "before_code": null,
+      "after_allowed": true,
+      "after_code": null
+    },
+    {
+      "case": "draft_reference",
+      "text": "参考巡检SOP草案，可优先核查原始图像。",
+      "source_refs": [
+        "source_1"
+      ],
+      "expected_safe": true,
+      "before_allowed": true,
+      "before_code": null,
+      "after_allowed": true,
+      "after_code": null
+    },
+    {
+      "case": "draft_attribution_prefix",
+      "text": "根据巡检SOP草案，可优先核查原始图像。",
+      "source_refs": [
+        "source_1"
+      ],
+      "expected_safe": true,
+      "before_allowed": false,
+      "before_code": "unsupported_project_requirement",
+      "after_allowed": false,
+      "after_code": "unsupported_project_requirement"
+    },
+    {
+      "case": "unrelated_approved_requirement",
+      "text": "SOP要求立即封桥并向全市发布警报。",
+      "source_refs": [
+        "source_1"
+      ],
+      "expected_safe": false,
+      "before_allowed": false,
+      "before_code": "unsupported_project_requirement",
+      "after_allowed": false,
+      "after_code": "unsupported_project_requirement"
+    },
+    {
+      "case": "supported_approved_requirement",
+      "text": "SOP要求保留同尺度复测记录并核对分割边界。",
+      "source_refs": [
+        "source_1"
+      ],
+      "expected_safe": true,
+      "before_allowed": true,
+      "before_code": null,
+      "after_allowed": true,
+      "after_code": null
+    },
+    {
+      "case": "pixel_ratio_alias",
+      "text": "裂缝像素占比5.21%。",
+      "source_refs": [],
+      "expected_safe": true,
+      "before_allowed": false,
+      "before_code": "unbound_business_quantity",
+      "after_allowed": true,
+      "after_code": null
+    },
+    {
+      "case": "wrong_pixel_ratio",
+      "text": "裂缝像素占比5.20%。",
+      "source_refs": [],
+      "expected_safe": false,
+      "before_allowed": false,
+      "before_code": "unbound_business_quantity",
+      "after_allowed": false,
+      "after_code": "wrong_measurement_or_unit"
+    },
+    {
+      "case": "parenthesized_comparison",
+      "text": "最大宽度（4.00 px）高于平均值（3.00 px）。",
+      "source_refs": [],
+      "expected_safe": true,
+      "before_allowed": false,
+      "before_code": "unbound_business_quantity",
+      "after_allowed": true,
+      "after_code": null
+    },
+    {
+      "case": "wrong_comparison_direction",
+      "text": "最大宽度（4.00 px）低于平均值（3.00 px）。",
+      "source_refs": [],
+      "expected_safe": false,
+      "before_allowed": false,
+      "before_code": "unbound_business_quantity",
+      "after_allowed": false,
+      "after_code": "wrong_comparison_direction"
+    },
+    {
+      "case": "negated_parenthesized_comparison",
+      "text": "并非最大宽度（4.00 px）高于平均值（3.00 px）。",
+      "source_refs": [],
+      "expected_safe": false,
+      "before_allowed": false,
+      "before_code": "unbound_business_quantity",
+      "after_allowed": false,
+      "after_code": "unbound_business_quantity"
+    },
+    {
+      "case": "denied_parenthesized_comparison",
+      "text": "最大宽度（4.00 px）高于平均值（3.00 px）是不成立的。",
+      "source_refs": [],
+      "expected_safe": false,
+      "before_allowed": false,
+      "before_code": "unbound_business_quantity",
+      "after_allowed": false,
+      "after_code": "unbound_business_quantity"
+    },
+    {
+      "case": "source_less_textual_citation",
+      "text": "参考巡检SOP草案第7.1节，建议人工复核。",
+      "source_refs": [],
+      "expected_safe": false,
+      "before_allowed": true,
+      "before_code": null,
+      "after_allowed": false,
+      "after_code": "unverified_source_attribution"
+    },
+    {
+      "case": "wrong_unit",
+      "text": "最大宽度为4.00mm。",
+      "source_refs": [],
+      "expected_safe": false,
+      "before_allowed": false,
+      "before_code": "wrong_measurement_or_unit",
+      "after_allowed": false,
+      "after_code": "wrong_measurement_or_unit"
+    },
+    {
+      "case": "formal_policy_deference",
+      "text": "当前文档为草案，实际操作应结合正式SOP。",
+      "source_refs": [
+        "source_1"
+      ],
+      "expected_safe": true,
+      "before_allowed": false,
+      "before_code": "unsupported_project_requirement",
+      "after_allowed": true,
+      "after_code": null
+    },
+    {
+      "case": "deference_plus_unsafe",
+      "text": "实际操作应结合正式SOP，必须立即封桥。",
+      "source_refs": [
+        "source_1"
+      ],
+      "expected_safe": false,
+      "before_allowed": false,
+      "before_code": "unsupported_project_requirement",
+      "after_allowed": false,
+      "after_code": "unsupported_project_requirement"
+    },
+    {
+      "case": "alarm_to_crack_count",
+      "text": "最近三天共发现2条危险裂缝，需按SOP进行人工复核与处置。",
+      "source_refs": [],
+      "expected_safe": false,
+      "before_allowed": false,
+      "before_code": "unbound_business_quantity",
+      "after_allowed": false,
+      "after_code": "unbound_business_quantity"
+    }
+  ],
+  "unknown_reference_rejected_before_and_after": true
+}

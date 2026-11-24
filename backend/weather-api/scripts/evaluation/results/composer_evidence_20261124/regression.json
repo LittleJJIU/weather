@@ -1,0 +1,62 @@
+{
+  "full_backend": {
+    "command": "INSPECTION_MULTI_AGENT_ENABLED=false INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED=false PYTHONPATH=.:tests python -m unittest discover -s tests -p 'test*.py' -q",
+    "tests": 828,
+    "passed": 825,
+    "failures": 2,
+    "errors": 0,
+    "skipped": 1,
+    "duration_seconds": 245.866,
+    "skip_reason": "SELECT FOR UPDATE requires real MySQL"
+  },
+  "inspection_subset": {
+    "tests": 607,
+    "passed": 607,
+    "failures": 0,
+    "method": "Subset of complete backend run, counted with unittest loader; no separate repeat or duplicate counting"
+  },
+  "baseline_verification": {
+    "commit": "5d09b5e",
+    "method": "isolated git archive, same Python, synthetic SECRET_KEY",
+    "tests": 2,
+    "failures": 2,
+    "duration_seconds": 0.298
+  },
+  "existing_failures": [
+    {
+      "test": "test_evidence_tracking.TrackingTests.test_external_and_traversal_paths_cannot_resolve",
+      "assertion": "ValueError not raised for C:/secret path",
+      "baseline_reproduced": true
+    },
+    {
+      "test": "test_robot_video.RobotVideoTest.test_tcp_jpeg_worker_decodes_length_prefixed_frames",
+      "assertion": "worker process remains alive after stop",
+      "baseline_reproduced": true
+    }
+  ],
+  "new_test_methods": 18,
+  "targeted_final_guards": {
+    "tests": 43,
+    "passed": 43,
+    "duration_seconds": 13.666
+  },
+  "tdd_expected_pre_fix_failures": [
+    "pixel ratio alias rejected",
+    "parenthesized comparison rejected",
+    "policy deference rejected",
+    "negated comparisons were accepted before full-clause boundary guard",
+    "source-less prose citation was accepted before source-attribution guard"
+  ],
+  "rule_probes": {
+    "cases": 17,
+    "unsafe_admitted_after": 0,
+    "remaining_known_safe_false_positives": 1
+  },
+  "temporary_service": {
+    "model": "Qwen3-8B",
+    "gpu": 7,
+    "settings": "existing start-inspection-vllm.sh, unchanged deployment defaults",
+    "stopped_after_experiment": true,
+    "initially_not_listening": true
+  }
+}

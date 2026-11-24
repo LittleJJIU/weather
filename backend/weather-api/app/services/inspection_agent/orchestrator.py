@@ -54,6 +54,7 @@ class OrchestrationResult:
     composer_fallback_reason: str = ''
     completion_diagnostics: dict = field(default_factory=dict)
     timing: dict = field(default_factory=dict)
+    composer_diagnostics: dict = field(default_factory=dict)
 
 
 # Private bounded diagnostics only. There is deliberately no user-facing API.
@@ -345,6 +346,7 @@ class AgentOrchestrator:
             _RECENT_TRACES.append(safe_trace)
         from .task_context import execution_state
         return replace(outcome, trace=safe_trace, query_resolution=resolution, task_state=execution_state(outcome, intent, message),
+            composer_diagnostics=control.timing.composer_snapshot(failed=outcome.composer_mode == 'fallback', reason=outcome.composer_fallback_reason),
             timing=control.timing.snapshot(total_ms=events[-1]['duration_ms'], budget_calls=control.model_calls,
                                            request_started=started, agent_times=execution_times))
 

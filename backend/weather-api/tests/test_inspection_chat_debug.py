@@ -180,6 +180,27 @@ class DebugApiTest(unittest.TestCase):
         self.assertNotIn('PRIVATE_PROMPT',bad.text)
         self.assertNotIn('debug',bad.json())
 
+    def test_composer_diagnostics_are_http_only_and_admin_only(self):
+        diagnostics = {'failure_stage':'section_content', 'validation_code':'unsupported_project_requirement',
+            'section_index':0, 'source_ref_count':2, 'fact_ref_count':1,
+            'model_called':True, 'input_chars':4000, 'output_chars':200, 'source_scope':'reference_only'}
+        self.result = replace(self.result, composer_mode='fallback',
+            composer_fallback_reason='composer_inconsistent_unsupported_project_requirement',
+            composer_diagnostics=diagnostics)
+        response = self.env.chat(user='admin', request_id='composer-stage')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['debug']['composer_diagnostics'], diagnostics)
+        self.assertNotIn('debug', self.env.chat(user='a').json())
+        with self.env.sessions() as db:
+            turn = db.query(InspectionTurn).filter_by(client_request_id='composer-stage').one()
+            self.assertNotIn('composer_diagnostics', json.dumps(turn.response))
+        cached = self.env.memory_store.client.hget(memory_keys(3,response.json()['conversationId'])['receipts'],digest('composer-stage'))
+        self.assertNotIn('composer_diagnostics', json.dumps(json.loads(cached)['response']))
+        self.result = replace(self.result, composer_diagnostics={**diagnostics, 'model_output':'PRIVATE'})
+        rejected = self.env.chat(user='admin', request_id='unsafe-composer-stage')
+        self.assertNotIn('debug', rejected.json())
+        self.assertNotIn('PRIVATE', rejected.text)
+
     def test_switch_defaults_off_and_requires_explicit_true(self):
         for value in (None, 'false', '1', 'yes', ''):
             with self.subTest(value=value), patch.dict(os.environ):

@@ -7,7 +7,7 @@ from pydantic import BaseModel, StrictBool, confloat, conint, validator
 from .orchestrator import OrchestrationResult
 from .intent_schemas import IntentType, RecognitionSource
 from .request_timing import DURATIONS
-from .response_composer import safe_composer_reason
+from .response_composer import safe_composer_reason, SAFE_COMPOSER_REASONS, _INCONSISTENCY_CODES
 
 AgentName = Literal['general_agent', 'inspection_agent', 'knowledge_agent', 'perception_agent']
 AgentStatus = Literal['success', 'degraded', 'clarification', 'unsupported', 'failed', 'skipped']
@@ -84,6 +84,25 @@ class TimingDebugSummary(DiagnosticModel):
         return value
 
 
+class ComposerDebugSummary(DiagnosticModel):
+    failure_stage: Optional[Literal['model_request','model_response','json_parse','schema','references',
+        'summary','section_title','section_content','missing_parts','result_construction']]
+    validation_code: Optional[str]
+    section_index: Optional[conint(strict=True, ge=0, le=7)]
+    fact_ref_count: Optional[conint(strict=True, ge=0)]
+    source_ref_count: Optional[conint(strict=True, ge=0)]
+    source_scope: Optional[Literal['no_sources','reference_only','approved_available']] = None
+    model_called: StrictBool
+    input_chars: Optional[conint(strict=True, ge=0)]
+    output_chars: Optional[conint(strict=True, ge=0)]
+
+    @validator('validation_code')
+    def safe_code(cls, value):
+        if value is not None and value not in SAFE_COMPOSER_REASONS and value not in _INCONSISTENCY_CODES:
+            raise ValueError('unknown composer validation code')
+        return value
+
+
 class ChatDebugSummary(DiagnosticModel):
     primary_agent: Optional[AgentName]
     supporting_agents: List[AgentName]
@@ -97,6 +116,7 @@ class ChatDebugSummary(DiagnosticModel):
     intent: Optional[IntentDebugSummary] = None
     routing: RoutingDebugSummary
     timing: Optional[TimingDebugSummary] = None
+    composer_diagnostics: Optional[ComposerDebugSummary] = None
 
 
 def build_debug_summary(outcome: OrchestrationResult) -> ChatDebugSummary:
@@ -133,6 +153,7 @@ def build_debug_summary(outcome: OrchestrationResult) -> ChatDebugSummary:
         recognition_source=recognized['recognition_source'], confidence=recognized['confidence']) if recognized else None)
     return ChatDebugSummary(
         timing=TimingDebugSummary(**outcome.timing) if outcome.timing else None,
+        composer_diagnostics=ComposerDebugSummary(**outcome.composer_diagnostics) if outcome.composer_diagnostics else None,
         intent=intent, routing=RoutingDebugSummary(primary_agent=outcome.routing.primary_agent,
             supporting_agents=list(outcome.routing.supporting_agents),
             supporting_origins=dict(outcome.routing.supporting_origins)),

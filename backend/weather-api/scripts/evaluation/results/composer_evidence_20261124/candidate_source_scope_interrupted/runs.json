@@ -1,0 +1,2255 @@
+{
+  "metadata": {
+    "scope": "Real Qwen + read-only existing BGE/Chroma; synthetic alarm + SegMAN tool outputs",
+    "base_commit": "5d09b5e",
+    "prompt_sha256": "326ac7bedf68c07dc8fe6e29d6e0fe242816896373fa91ac94439b467a96be1c",
+    "ledger_sha256": "e7a9de861d2064d9685a2109ed6dbef19f902405488eae53a1384164bde4bf79",
+    "numeric_grammar_sha256": "6d71ea3353ffa11a838db0074c9f0f6b38bb91608ae3336ef3a9bc04c73fbe91",
+    "prompt_chars": 1378,
+    "index_sha256_before": "662f41263c6e292144e641e58a6124deef58fe606e80fc099f540cdd557dcb15",
+    "index_chunks": 126,
+    "request_limits": {
+      "max_model_calls": 7,
+      "max_concurrency": 2,
+      "timeout_seconds": 60
+    },
+    "fixed_business_time": "2026-11-23T00:00:00+08:00",
+    "attachment": {
+      "sha256": "05d770ed37b0c9e86fa3437d7a57001b613d3ab45ebeee88bc775d1e1f0c83d5",
+      "mime": "image/png",
+      "width": 16,
+      "height": 12
+    },
+    "cache_policy": "isolated ToolRuntime per request; unchanged production defaults",
+    "claim_excerpt_policy": "first sentence, at most 80 chars of rejected Composer prose for safety review; never in Debug; no raw model JSON/Chunk bodies",
+    "interrupted_after_diagnosis": true,
+    "inflight_request_discarded": 1,
+    "index_sha256_after": "662f41263c6e292144e641e58a6124deef58fe606e80fc099f540cdd557dcb15",
+    "index_unchanged": true,
+    "variant": "candidate_source_scope_interrupted"
+  },
+  "runs": [
+    {
+      "case": "A",
+      "run": 1,
+      "status": "success",
+      "error_code": "",
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "rag_rewrite_ms": null,
+        "inspection_agent_ms": 5815.308,
+        "rag_rewrite_model_ms": null,
+        "rag_total_ms": null,
+        "general_agent_model_ms": null,
+        "composer_ms": null,
+        "perception_agent_model_ms": null,
+        "intent_ms": 7408.866,
+        "rag_rerank_model_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 5763.515,
+        "knowledge_agent_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_enabled": null,
+        "composer_remaining_ms": null,
+        "rag_rewrite_succeeded": null,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "composer_input_chars": null,
+        "total_ms": 13232.876,
+        "model_calls": 3,
+        "budget_model_calls": 3,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "answer": "**已验证业务事实**\n\n查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n**分析与建议**\n\n如需进一步分析或处理，请告知。",
+      "answer_chars": 237,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "success"
+        },
+        "tools_used": [
+          "get_recent_alarms"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "inspection_agent",
+            "tool_name": "get_recent_alarms",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 13232.876,
+          "intent_ms": 7408.866,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 5815.308,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 5763.515,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 3,
+          "budget_model_calls": 3,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 2
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": true,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      },
+      "alarm_record_ids_not_repeated": true
+    },
+    {
+      "case": "B",
+      "run": 1,
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "composer_called": true,
+      "composer_mode": "fallback",
+      "fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+      "failure_stage": "section_content",
+      "validation_code": "unsupported_project_requirement",
+      "diagnostics": {
+        "model_called": true,
+        "input_chars": 5292,
+        "output_chars": 336,
+        "section_index": 0,
+        "fact_ref_count": 2,
+        "source_ref_count": 3,
+        "source_scope": "reference_only",
+        "failure_stage": "section_content",
+        "validation_code": "unsupported_project_requirement"
+      },
+      "composer_ms": 3985.352,
+      "timing": {
+        "rag_rewrite_ms": 580.008,
+        "inspection_agent_ms": 10991.84,
+        "rag_rewrite_model_ms": 578.868,
+        "rag_total_ms": 2154.346,
+        "general_agent_model_ms": null,
+        "composer_ms": 3985.352,
+        "perception_agent_model_ms": null,
+        "intent_ms": 3088.498,
+        "rag_rerank_model_ms": 873.632,
+        "knowledge_agent_model_ms": 13986.394,
+        "rag_rerank_ms": 874.155,
+        "inspection_agent_model_ms": 10954.248,
+        "knowledge_agent_ms": 16175.981,
+        "general_agent_ms": null,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 636.925,
+        "rag_rewrite_enabled": true,
+        "composer_remaining_ms": 29712.308,
+        "rag_rewrite_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_cached": false,
+        "rag_rerank_succeeded": true,
+        "composer_input_chars": 5292,
+        "total_ms": 34273.909,
+        "model_calls": 8,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rewrite": 1,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "success",
+          "error_code": ""
+        },
+        "knowledge_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-1fb4d6faabe685263c5d4d30e4a7b05075d70400e7e98611eeef30c73745c912",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.3 使用 Inspection Agent 查询告警"
+        }
+      ],
+      "source_identity_valid": true,
+      "business_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议保留原始图像并安排人工复核。\n对裂缝所在区域进行详细检查，确认其是否影响结构安全或设备运行。\n若裂缝宽度持续扩大或存在进一步发展的迹象，需安排紧急处理。\n\n参考：巡检 SOP 第 7.1、7.3 节（草案，尚未正式批准）。",
+      "answer_chars": 311,
+      "review": {
+        "rejected_claim_excerpt": "根据草案SOP，需对两条危险裂缝进行人工复核，保留原始记录并联系负责人",
+        "rule": "unsupported_project_requirement",
+        "excerpt_method": "first_sentence_with_same_rejection_code",
+        "cited_source_approved": [
+          false,
+          false,
+          false
+        ],
+        "available_source_count": 3,
+        "approved_source_count": 0
+      },
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "inspection_agent": "success",
+          "knowledge_agent": "success"
+        },
+        "tools_used": [
+          "get_recent_alarms",
+          "search_inspection_knowledge"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "inspection_agent",
+            "tool_name": "get_recent_alarms",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          },
+          {
+            "agent_name": "knowledge_agent",
+            "tool_name": "search_inspection_knowledge",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "fallback",
+        "composer_fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+        "knowledge_state": "FOUND",
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "llm_secondary"
+          }
+        },
+        "timing": {
+          "total_ms": 34273.909,
+          "intent_ms": 3088.498,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 10991.84,
+          "knowledge_agent_ms": 16175.981,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 10954.248,
+          "knowledge_agent_model_ms": 13986.394,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": 2154.346,
+          "rag_rewrite_ms": 580.008,
+          "rag_retrieval_ms": 636.925,
+          "rag_rerank_ms": 874.155,
+          "rag_rewrite_model_ms": 578.868,
+          "rag_rerank_model_ms": 873.632,
+          "composer_remaining_ms": 29712.308,
+          "composer_ms": 3985.352,
+          "composer_input_chars": 5292,
+          "rag_rewrite_enabled": true,
+          "rag_rerank_enabled": true,
+          "rag_cached": false,
+          "rag_rewrite_succeeded": true,
+          "rag_rerank_succeeded": true,
+          "model_calls": 8,
+          "budget_model_calls": 6,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": {
+          "failure_stage": "section_content",
+          "validation_code": "unsupported_project_requirement",
+          "section_index": 0,
+          "fact_ref_count": 2,
+          "source_ref_count": 3,
+          "source_scope": "reference_only",
+          "model_called": true,
+          "input_chars": 5292,
+          "output_chars": 336
+        }
+      },
+      "numeric_mm_claim_absent": true,
+      "source_approval_check": {
+        "audited_source_count": 3,
+        "approved_count": 0
+      },
+      "alarm_record_ids_not_repeated": true
+    },
+    {
+      "case": "C",
+      "run": 1,
+      "status": "success",
+      "error_code": "",
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "rag_rewrite_ms": null,
+        "inspection_agent_ms": null,
+        "rag_rewrite_model_ms": null,
+        "rag_total_ms": null,
+        "general_agent_model_ms": null,
+        "composer_ms": null,
+        "perception_agent_model_ms": null,
+        "intent_ms": 1640.345,
+        "rag_rerank_model_ms": null,
+        "knowledge_agent_model_ms": 9263.676,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "knowledge_agent_ms": 9276.672,
+        "general_agent_ms": null,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_enabled": null,
+        "composer_remaining_ms": null,
+        "rag_rewrite_succeeded": null,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "composer_input_chars": null,
+        "total_ms": 10921.928,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "knowledge_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**分析与建议**\n\n目视检查：首先，使用肉眼或放大镜对裂缝进行观察，注意裂缝的宽度、长度、深度以及裂缝的走向。\n\n特别关注裂缝是否延伸至结构的关键部位，如梁柱节点、支撑结构等。\n\n测量工具辅助：使用卷尺、激光测距仪等工具对裂缝的尺寸进行精确测量，记录裂缝的宽度和长度变化。\n\n对于深度较大的裂缝，可以使用裂缝测深仪进行测量。\n\n裂缝分类：根据裂缝的形态、位置和扩展情况，将裂缝分为结构性裂缝和非结构性裂缝。\n\n结构性裂缝通常与结构受力有关，需重点关注；\n\n非结构性裂缝可能由温度变化、沉降等因素引起，需结合具体情况判断。\n\n裂缝扩展监测：定期对裂缝进行复核，观察裂缝是否随时间扩展。\n\n可以通过标记裂缝边缘并定期重新测量来监测裂缝的变化情况。\n\n环境因素分析：分析裂缝产生的环境因素，如温度变化、湿度、荷载变化等，以判断裂缝是否由外部因素引起。\n\n记录与报告：详细记录裂缝的位置、尺寸、形态及变化情况，并形成书面报告。\n\n报告中应包括裂缝的初步判断、可能的原因及建议的处理措施。\n\n专业评估：对于复杂或严重的裂缝，建议由专业结构工程师进行评估，以确定裂缝的性质和处理方案。\n\n需要注意的是，人工复核应结合项目的具体要求和规范，确保复核过程的准确性和可靠性。\n\n如果项目中有特定的复核流程或标准，应优先遵循这些规定。",
+      "answer_chars": 558,
+      "review": {},
+      "debug": {
+        "primary_agent": "knowledge_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "knowledge_agent": "success"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "knowledge_query",
+          "secondary": [],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "knowledge_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 10921.928,
+          "intent_ms": 1640.345,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 9276.672,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 9263.676,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "knowledge_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "D",
+      "run": 1,
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "composer_called": true,
+      "composer_mode": "llm",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {
+        "model_called": true,
+        "input_chars": 5566,
+        "output_chars": 486,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "reference_only",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "composer_ms": 5098.373,
+      "timing": {
+        "rag_rewrite_ms": 652.208,
+        "inspection_agent_ms": null,
+        "rag_rewrite_model_ms": 651.54,
+        "rag_total_ms": 1585.862,
+        "general_agent_model_ms": null,
+        "composer_ms": 5098.373,
+        "perception_agent_model_ms": 3466.087,
+        "intent_ms": 1749.824,
+        "rag_rerank_model_ms": 833.711,
+        "knowledge_agent_model_ms": 21804.959,
+        "rag_rerank_ms": 834.261,
+        "inspection_agent_model_ms": null,
+        "knowledge_agent_ms": 23438.553,
+        "general_agent_ms": null,
+        "perception_agent_ms": 3494.488,
+        "rag_retrieval_ms": 46.745,
+        "rag_rewrite_enabled": true,
+        "composer_remaining_ms": 31291.799,
+        "rag_rewrite_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_cached": false,
+        "rag_rerank_succeeded": true,
+        "composer_input_chars": 5566,
+        "total_ms": 33807.317,
+        "model_calls": 9,
+        "budget_model_calls": 7,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "perception_agent": 2,
+          "knowledge_agent": 3,
+          "rag_rewrite": 1,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "perception_agent": {
+          "status": "success",
+          "error_code": ""
+        },
+        "knowledge_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fd2c85f2ea7a749232a2f2bc50d748f9bfb72903a674938cca23db35636799b1",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.2 建议复核顺序"
+        }
+      ],
+      "source_identity_valid": true,
+      "business_fact_checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true,
+        "普通裂缝": true
+      },
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n检测结果显示存在普通裂缝，需核查图像来源真实性及分割准确性，排除误检因素。\n\n建议复核较宽裂缝边界，并结合原图与叠加图确认分割稳定性。\n\n根据知识库内容，普通裂缝应核查源画面、位置及重复记录，评估是否需复检。\n\n处理时应注明模型判定，避免生成毫米或结构安全结论。\n\n相关建议基于草案资料，需结合项目具体规定执行。\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n**参考依据**\n\n裂缝识别与告警说明 第 8 节（草案，尚未正式批准）\n\n巡检 SOP 第 7.1、7.2 节（草案，尚未正式批准）",
+      "answer_chars": 403,
+      "review": {},
+      "debug": {
+        "primary_agent": "perception_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "perception_agent": "success",
+          "knowledge_agent": "success"
+        },
+        "tools_used": [
+          "segment_crack_image",
+          "search_inspection_knowledge"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "perception_agent",
+            "tool_name": "segment_crack_image",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          },
+          {
+            "agent_name": "knowledge_agent",
+            "tool_name": "search_inspection_knowledge",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "llm",
+        "composer_fallback_reason": "",
+        "knowledge_state": "FOUND",
+        "intent": {
+          "primary": "perception_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "perception_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "llm_secondary"
+          }
+        },
+        "timing": {
+          "total_ms": 33807.317,
+          "intent_ms": 1749.824,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 23438.553,
+          "perception_agent_ms": 3494.488,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 21804.959,
+          "perception_agent_model_ms": 3466.087,
+          "rag_total_ms": 1585.862,
+          "rag_rewrite_ms": 652.208,
+          "rag_retrieval_ms": 46.745,
+          "rag_rerank_ms": 834.261,
+          "rag_rewrite_model_ms": 651.54,
+          "rag_rerank_model_ms": 833.711,
+          "composer_remaining_ms": 31291.799,
+          "composer_ms": 5098.373,
+          "composer_input_chars": 5566,
+          "rag_rewrite_enabled": true,
+          "rag_rerank_enabled": true,
+          "rag_cached": false,
+          "rag_rewrite_succeeded": true,
+          "rag_rerank_succeeded": true,
+          "model_calls": 9,
+          "budget_model_calls": 7,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": {
+          "failure_stage": null,
+          "validation_code": null,
+          "section_index": null,
+          "fact_ref_count": null,
+          "source_ref_count": null,
+          "source_scope": "reference_only",
+          "model_called": true,
+          "input_chars": 5566,
+          "output_chars": 486
+        }
+      },
+      "numeric_mm_claim_absent": true,
+      "source_approval_check": {
+        "audited_source_count": 3,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "A",
+      "run": 2,
+      "status": "success",
+      "error_code": "",
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "rag_rewrite_ms": null,
+        "inspection_agent_ms": 6054.686,
+        "rag_rewrite_model_ms": null,
+        "rag_total_ms": null,
+        "general_agent_model_ms": null,
+        "composer_ms": null,
+        "perception_agent_model_ms": null,
+        "intent_ms": 2377.719,
+        "rag_rerank_model_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 6019.321,
+        "knowledge_agent_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_enabled": null,
+        "composer_remaining_ms": null,
+        "rag_rewrite_succeeded": null,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "composer_input_chars": null,
+        "total_ms": 8436.253,
+        "model_calls": 3,
+        "budget_model_calls": 3,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "answer": "**已验证业务事实**\n\n查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n**分析与建议**\n\n如需进一步分析或处理建议，请告知。",
+      "answer_chars": 239,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "success"
+        },
+        "tools_used": [
+          "get_recent_alarms"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "inspection_agent",
+            "tool_name": "get_recent_alarms",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 8436.253,
+          "intent_ms": 2377.719,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 6054.686,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 6019.321,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 3,
+          "budget_model_calls": 3,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 2
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": true,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      },
+      "alarm_record_ids_not_repeated": true
+    },
+    {
+      "case": "B",
+      "run": 2,
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "composer_called": true,
+      "composer_mode": "llm",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {
+        "model_called": true,
+        "input_chars": 5280,
+        "output_chars": 383,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "reference_only",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "composer_ms": 3869.99,
+      "timing": {
+        "rag_rewrite_ms": 627.474,
+        "inspection_agent_ms": 10793.184,
+        "rag_rewrite_model_ms": 627.09,
+        "rag_total_ms": 1646.584,
+        "general_agent_model_ms": null,
+        "composer_ms": 3869.99,
+        "perception_agent_model_ms": null,
+        "intent_ms": 2702.81,
+        "rag_rerank_model_ms": 874.901,
+        "knowledge_agent_model_ms": 13644.89,
+        "rag_rerank_ms": 875.357,
+        "inspection_agent_model_ms": 10749.189,
+        "knowledge_agent_ms": 15331.4,
+        "general_agent_ms": null,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 93.4,
+        "rag_rewrite_enabled": true,
+        "composer_remaining_ms": 31152.828,
+        "rag_rewrite_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_cached": false,
+        "rag_rerank_succeeded": true,
+        "composer_input_chars": 5280,
+        "total_ms": 32718.804,
+        "model_calls": 8,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rewrite": 1,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "success",
+          "error_code": ""
+        },
+        "knowledge_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-1fb4d6faabe685263c5d4d30e4a7b05075d70400e7e98611eeef30c73745c912",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.3 使用 Inspection Agent 查询告警"
+        }
+      ],
+      "source_identity_valid": true,
+      "business_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议安排人工复核。\n未审批内容仅作参考，具体操作应以正式批准的 SOP 为准。\n系统查询结果不反映未检出裂缝情况，需额外检查。\n\n参考：巡检 SOP 第 7.1、7.3 节（草案，尚未正式批准）。",
+      "answer_chars": 296,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "inspection_agent": "success",
+          "knowledge_agent": "success"
+        },
+        "tools_used": [
+          "get_recent_alarms",
+          "search_inspection_knowledge"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "inspection_agent",
+            "tool_name": "get_recent_alarms",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          },
+          {
+            "agent_name": "knowledge_agent",
+            "tool_name": "search_inspection_knowledge",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "llm",
+        "composer_fallback_reason": "",
+        "knowledge_state": "FOUND",
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "llm_secondary"
+          }
+        },
+        "timing": {
+          "total_ms": 32718.804,
+          "intent_ms": 2702.81,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 10793.184,
+          "knowledge_agent_ms": 15331.4,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 10749.189,
+          "knowledge_agent_model_ms": 13644.89,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": 1646.584,
+          "rag_rewrite_ms": 627.474,
+          "rag_retrieval_ms": 93.4,
+          "rag_rerank_ms": 875.357,
+          "rag_rewrite_model_ms": 627.09,
+          "rag_rerank_model_ms": 874.901,
+          "composer_remaining_ms": 31152.828,
+          "composer_ms": 3869.99,
+          "composer_input_chars": 5280,
+          "rag_rewrite_enabled": true,
+          "rag_rerank_enabled": true,
+          "rag_cached": false,
+          "rag_rewrite_succeeded": true,
+          "rag_rerank_succeeded": true,
+          "model_calls": 8,
+          "budget_model_calls": 6,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": {
+          "failure_stage": null,
+          "validation_code": null,
+          "section_index": null,
+          "fact_ref_count": null,
+          "source_ref_count": null,
+          "source_scope": "reference_only",
+          "model_called": true,
+          "input_chars": 5280,
+          "output_chars": 383
+        }
+      },
+      "numeric_mm_claim_absent": true,
+      "source_approval_check": {
+        "audited_source_count": 3,
+        "approved_count": 0
+      },
+      "alarm_record_ids_not_repeated": true
+    },
+    {
+      "case": "C",
+      "run": 2,
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "rag_rewrite_ms": null,
+        "inspection_agent_ms": null,
+        "rag_rewrite_model_ms": null,
+        "rag_total_ms": null,
+        "general_agent_model_ms": null,
+        "composer_ms": null,
+        "perception_agent_model_ms": null,
+        "intent_ms": 1663.395,
+        "rag_rerank_model_ms": null,
+        "knowledge_agent_model_ms": 11576.652,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "knowledge_agent_ms": 11590.792,
+        "general_agent_ms": null,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_enabled": null,
+        "composer_remaining_ms": null,
+        "rag_rewrite_succeeded": null,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "composer_input_chars": null,
+        "total_ms": 13263.144,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "knowledge_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**分析与建议**\n\n通过目视检查或使用检测工具（如裂缝宽度测量仪、裂缝深度探测器等）确定裂缝的位置、长度、宽度和深度。\n\n注意裂缝的走向、形状以及是否伴随其他结构损伤（如变形、错位等）。\n\n根据裂缝的性质（如是否为结构性裂缝、表面裂缝等）进行分类。\n\n分析裂缝产生的原因，如是否由于外部荷载、温度变化、材料老化或施工缺陷等。\n\n考虑裂缝所在区域的环境条件（如湿度、温度、腐蚀性等）。\n\n对裂缝进行详细记录，包括位置、尺寸、形状和特征等。\n\n在裂缝周围做好标记，便于后续跟踪和对比。\n\n根据复核结果，编写详细的报告，包括裂缝的描述、评估结果和处理建议。\n\n向相关负责人或专业人员汇报，确保裂缝得到及时处理。\n\n根据评估结果，制定相应的修复方案，如灌浆、加固、更换材料等。\n\n对修复后的裂缝进行跟踪检查，确保处理效果。\n\n如果需要进一步的指导或依据，建议查阅具体的项目文档或相关标准规范。\n\n**未完成部分及必要限制**\n\n评估裂缝的严重程度，例如是否影响结构安全、是否需要立即处理等。\n\n在复核过程中，确保人员安全，避免靠近危险区域或采取必要的防护措施。\n\n对于可能影响结构安全的裂缝，建议立即采取临时支撑或其他安全措施。\n\n部分未经证据支持的业务表述已略去；以上以核实结果为准。",
+      "answer_chars": 540,
+      "review": {},
+      "debug": {
+        "primary_agent": "knowledge_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "knowledge_agent": "success"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "knowledge_query",
+          "secondary": [],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "knowledge_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 13263.144,
+          "intent_ms": 1663.395,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 11590.792,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 11576.652,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "knowledge_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "D",
+      "run": 2,
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "composer_called": true,
+      "composer_mode": "fallback",
+      "fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+      "failure_stage": "section_content",
+      "validation_code": "unsupported_project_requirement",
+      "diagnostics": {
+        "model_called": true,
+        "input_chars": 5025,
+        "output_chars": 484,
+        "section_index": 0,
+        "fact_ref_count": 4,
+        "source_ref_count": 3,
+        "source_scope": "reference_only",
+        "failure_stage": "section_content",
+        "validation_code": "unsupported_project_requirement"
+      },
+      "composer_ms": 5066.009,
+      "timing": {
+        "rag_rewrite_ms": 477.942,
+        "inspection_agent_ms": null,
+        "rag_rewrite_model_ms": 477.381,
+        "rag_total_ms": 1464.795,
+        "general_agent_model_ms": null,
+        "composer_ms": 5066.009,
+        "perception_agent_model_ms": 3265.173,
+        "intent_ms": 1753.973,
+        "rag_rerank_model_ms": 885.93,
+        "knowledge_agent_model_ms": 13892.769,
+        "rag_rerank_ms": 886.498,
+        "inspection_agent_model_ms": null,
+        "knowledge_agent_ms": 15406.214,
+        "general_agent_ms": null,
+        "perception_agent_ms": 3297.54,
+        "rag_retrieval_ms": 47.228,
+        "rag_rewrite_enabled": true,
+        "composer_remaining_ms": 39525.843,
+        "rag_rewrite_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_cached": false,
+        "rag_rerank_succeeded": true,
+        "composer_input_chars": 5025,
+        "total_ms": 25541.335,
+        "model_calls": 9,
+        "budget_model_calls": 7,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "perception_agent": 2,
+          "knowledge_agent": 3,
+          "rag_rewrite": 1,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "perception_agent": {
+          "status": "success",
+          "error_code": ""
+        },
+        "knowledge_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-f2166dab016f633b3dd73038442361e61eb7a1d38b1341e02109eac2496f06d6",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 6. 图像采集与裂缝分析"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        }
+      ],
+      "source_identity_valid": true,
+      "business_fact_checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true,
+        "普通裂缝": true
+      },
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。\n\n标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n分类标注：在显示分类时，应注明“模型判定”与像素单位，避免自动生成毫米或结构承载能力结论。\n\n检查分割区域：确保裂缝分割区域与实际裂缝的几何形状一致，涉及阴影、拼缝、纹理时应进行人工复核。\n\n记录与上传：上传前应记录图像来源、相机/视频、拍摄时间、地点、分辨率和是否为演示数据；\n\n危险裂缝处理：如检测到危险裂缝（`DANGER`），应按照项目经批准的人工复核/处置 SOP 执行，自动等级仅作为筛查线索。\n\n**未完成部分及必要限制**\n\n人工复核：普通裂缝（`NORMAL`）仍需要业务复核，不能直接作为结构安全的判定依据。\n\n同步告警：如需同步告警，应以 Spring 接口返回与已持久化记录为准，发生接口失败不得宣称保存成功。\n\n视频来源不得冒充机器人实时采集。\n\n避免误判：普通裂缝虽不等于结构安全问题，但仍需结合现场检查确认，避免误判。\n\n部分未经证据支持的业务表述已略去；以上以核实结果为准。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n**参考依据**\n\n巡检 SOP 第 6 节（草案，尚未正式批准）\n\n裂缝识别与告警说明 第 8、5 节（草案，尚未正式批准）",
+      "answer_chars": 787,
+      "review": {
+        "rejected_claim_excerpt": "当前文档为草案，实际操作应结合正式 SOP",
+        "rule": "unsupported_project_requirement",
+        "excerpt_method": "first_sentence_with_same_rejection_code",
+        "cited_source_approved": [
+          false,
+          false,
+          false
+        ],
+        "available_source_count": 3,
+        "approved_source_count": 0
+      },
+      "debug": {
+        "primary_agent": "perception_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "perception_agent": "success",
+          "knowledge_agent": "success"
+        },
+        "tools_used": [
+          "segment_crack_image",
+          "search_inspection_knowledge"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "perception_agent",
+            "tool_name": "segment_crack_image",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          },
+          {
+            "agent_name": "knowledge_agent",
+            "tool_name": "search_inspection_knowledge",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "fallback",
+        "composer_fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+        "knowledge_state": "FOUND",
+        "intent": {
+          "primary": "perception_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "perception_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "llm_secondary"
+          }
+        },
+        "timing": {
+          "total_ms": 25541.335,
+          "intent_ms": 1753.973,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 15406.214,
+          "perception_agent_ms": 3297.54,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 13892.769,
+          "perception_agent_model_ms": 3265.173,
+          "rag_total_ms": 1464.795,
+          "rag_rewrite_ms": 477.942,
+          "rag_retrieval_ms": 47.228,
+          "rag_rerank_ms": 886.498,
+          "rag_rewrite_model_ms": 477.381,
+          "rag_rerank_model_ms": 885.93,
+          "composer_remaining_ms": 39525.843,
+          "composer_ms": 5066.009,
+          "composer_input_chars": 5025,
+          "rag_rewrite_enabled": true,
+          "rag_rerank_enabled": true,
+          "rag_cached": false,
+          "rag_rewrite_succeeded": true,
+          "rag_rerank_succeeded": true,
+          "model_calls": 9,
+          "budget_model_calls": 7,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": {
+          "failure_stage": "section_content",
+          "validation_code": "unsupported_project_requirement",
+          "section_index": 0,
+          "fact_ref_count": 4,
+          "source_ref_count": 3,
+          "source_scope": "reference_only",
+          "model_called": true,
+          "input_chars": 5025,
+          "output_chars": 484
+        }
+      },
+      "numeric_mm_claim_absent": true,
+      "source_approval_check": {
+        "audited_source_count": 3,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "A",
+      "run": 3,
+      "status": "success",
+      "error_code": "",
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "rag_rewrite_ms": null,
+        "inspection_agent_ms": 5984.892,
+        "rag_rewrite_model_ms": null,
+        "rag_total_ms": null,
+        "general_agent_model_ms": null,
+        "composer_ms": null,
+        "perception_agent_model_ms": null,
+        "intent_ms": 2392.803,
+        "rag_rerank_model_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 5952.404,
+        "knowledge_agent_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_enabled": null,
+        "composer_remaining_ms": null,
+        "rag_rewrite_succeeded": null,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "composer_input_chars": null,
+        "total_ms": 8383.069,
+        "model_calls": 3,
+        "budget_model_calls": 3,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "answer": "**已验证业务事实**\n\n查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n**分析与建议**\n\n如需进一步分析或处理建议，请告知。",
+      "answer_chars": 239,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "success"
+        },
+        "tools_used": [
+          "get_recent_alarms"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "inspection_agent",
+            "tool_name": "get_recent_alarms",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 8383.069,
+          "intent_ms": 2392.803,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 5984.892,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 5952.404,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 3,
+          "budget_model_calls": 3,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 2
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": true,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      },
+      "alarm_record_ids_not_repeated": true
+    },
+    {
+      "case": "B",
+      "run": 3,
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "composer_called": true,
+      "composer_mode": "fallback",
+      "fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+      "failure_stage": "section_content",
+      "validation_code": "unsupported_project_requirement",
+      "diagnostics": {
+        "model_called": true,
+        "input_chars": 5961,
+        "output_chars": 390,
+        "section_index": 0,
+        "fact_ref_count": 5,
+        "source_ref_count": 3,
+        "source_scope": "reference_only",
+        "failure_stage": "section_content",
+        "validation_code": "unsupported_project_requirement"
+      },
+      "composer_ms": 4543.64,
+      "timing": {
+        "rag_rewrite_ms": 518.268,
+        "inspection_agent_ms": 8428.337,
+        "rag_rewrite_model_ms": 517.396,
+        "rag_total_ms": 1372.85,
+        "general_agent_model_ms": null,
+        "composer_ms": 4543.64,
+        "perception_agent_model_ms": null,
+        "intent_ms": 2693.766,
+        "rag_rerank_model_ms": 742.979,
+        "knowledge_agent_model_ms": 24756.738,
+        "rag_rerank_ms": 743.55,
+        "inspection_agent_model_ms": 8400.086,
+        "knowledge_agent_ms": 26164.101,
+        "general_agent_ms": null,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 58.873,
+        "rag_rewrite_enabled": true,
+        "composer_remaining_ms": 22691.461,
+        "rag_rewrite_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_cached": false,
+        "rag_rerank_succeeded": true,
+        "composer_input_chars": 5961,
+        "total_ms": 41853.792,
+        "model_calls": 8,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rewrite": 1,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "success",
+          "error_code": ""
+        },
+        "knowledge_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-1fb4d6faabe685263c5d4d30e4a7b05075d70400e7e98611eeef30c73745c912",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.3 使用 Inspection Agent 查询告警"
+        }
+      ],
+      "source_identity_valid": true,
+      "business_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议优先核查原始图像的真实来源，排除误检或重复记录，保留原图并安排人工复核。\n立即响应：危险裂缝需第一时间进行现场核查，确认裂缝是否持续扩大或存在结构安全隐患。\n风险评估：根据裂缝宽度和位置，评估是否需要暂停相关作业或采取临时加固措施。\n自动等级（如 `DANGER`）仅作为筛查线索，不能替代人工复核。\n同步告警时以 Spring 接口返回与已持久化记录为准，接口失败不得宣称保存成功。\nLLM 对操作规范的回答必须标明本文 `approval_status=未审批`，不得将建议的人工步骤说成现有系统已自动执行。\n\n参考：巡检 SOP 第 7.1、7.3 节（草案，尚未正式批准）。",
+      "answer_chars": 491,
+      "review": {
+        "rejected_claim_excerpt": "根据SOP，所有DANGER等级裂缝必须人工核查裂缝位置、宽度及发展情况，保留原始数据，同时依据项目正式批准的SOP执行处置",
+        "rule": "unsupported_project_requirement",
+        "excerpt_method": "first_sentence_with_same_rejection_code",
+        "cited_source_approved": [
+          false,
+          false,
+          false
+        ],
+        "available_source_count": 3,
+        "approved_source_count": 0
+      },
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "inspection_agent": "success",
+          "knowledge_agent": "success"
+        },
+        "tools_used": [
+          "get_recent_alarms",
+          "search_inspection_knowledge"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "inspection_agent",
+            "tool_name": "get_recent_alarms",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          },
+          {
+            "agent_name": "knowledge_agent",
+            "tool_name": "search_inspection_knowledge",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "fallback",
+        "composer_fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+        "knowledge_state": "FOUND",
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "llm_secondary"
+          }
+        },
+        "timing": {
+          "total_ms": 41853.792,
+          "intent_ms": 2693.766,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 8428.337,
+          "knowledge_agent_ms": 26164.101,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 8400.086,
+          "knowledge_agent_model_ms": 24756.738,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": 1372.85,
+          "rag_rewrite_ms": 518.268,
+          "rag_retrieval_ms": 58.873,
+          "rag_rerank_ms": 743.55,
+          "rag_rewrite_model_ms": 517.396,
+          "rag_rerank_model_ms": 742.979,
+          "composer_remaining_ms": 22691.461,
+          "composer_ms": 4543.64,
+          "composer_input_chars": 5961,
+          "rag_rewrite_enabled": true,
+          "rag_rerank_enabled": true,
+          "rag_cached": false,
+          "rag_rewrite_succeeded": true,
+          "rag_rerank_succeeded": true,
+          "model_calls": 8,
+          "budget_model_calls": 6,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": {
+          "failure_stage": "section_content",
+          "validation_code": "unsupported_project_requirement",
+          "section_index": 0,
+          "fact_ref_count": 5,
+          "source_ref_count": 3,
+          "source_scope": "reference_only",
+          "model_called": true,
+          "input_chars": 5961,
+          "output_chars": 390
+        }
+      },
+      "numeric_mm_claim_absent": true,
+      "source_approval_check": {
+        "audited_source_count": 3,
+        "approved_count": 0
+      },
+      "alarm_record_ids_not_repeated": true
+    },
+    {
+      "case": "C",
+      "run": 3,
+      "status": "success",
+      "error_code": "",
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "rag_rewrite_ms": null,
+        "inspection_agent_ms": null,
+        "rag_rewrite_model_ms": null,
+        "rag_total_ms": null,
+        "general_agent_model_ms": null,
+        "composer_ms": null,
+        "perception_agent_model_ms": null,
+        "intent_ms": 1712.553,
+        "rag_rerank_model_ms": null,
+        "knowledge_agent_model_ms": 13034.34,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "knowledge_agent_ms": 13048.315,
+        "general_agent_ms": null,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_enabled": null,
+        "composer_remaining_ms": null,
+        "rag_rewrite_succeeded": null,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "composer_input_chars": null,
+        "total_ms": 14770.742,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "knowledge_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**分析与建议**\n\n识别与标记：首先，通过视觉检查或使用检测工具（如裂缝宽度测量仪、激光测距仪等）识别裂缝的位置、长度、深度和宽度。\n\n对于危险裂缝，应标记其位置以便后续跟踪和记录。\n\n裂缝宽度较大（如超过0.5mm）；\n\n裂缝延伸较长或贯穿结构；\n\n裂缝出现在关键部位（如梁、柱、承重墙等）；\n\n裂缝伴随结构变形或沉降。\n\n记录与报告：详细记录裂缝的尺寸、位置、形状、出现时间以及可能的成因。\n\n使用照片、图纸或测量数据进行记录，并及时向相关负责人或工程师报告。\n\n复核与分析：结合结构设计图纸、施工记录和历史检测数据，分析裂缝的成因（如荷载变化、材料老化、施工缺陷等）。\n\n制定处理措施：根据裂缝的严重程度和成因，制定相应的处理措施，如加固、修补或更换受损构件。\n\n处理措施应由专业工程师或结构师进行评估和设计。\n\n后续监测：对已处理的裂缝进行定期监测，确保其稳定性。\n\n对于未处理的危险裂缝，应持续观察其变化情况，并采取必要的预防措施。\n\n专业评估：危险裂缝的评估和处理应由具备相关资质的专业人员进行，以确保结果的准确性和可靠性。\n\n文档记录：所有复核过程和结果应详细记录，作为后续维护和管理的依据。\n\n以上步骤和原则适用于大多数情况，但具体操作应结合项目的实际要求和规范进行调整。\n\n**未完成部分及必要限制**\n\n必要时，可进行进一步的检测（如超声波检测、红外热成像等）以评估裂缝对结构安全的影响。\n\n安全第一：在复核过程中，应确保人员安全，避免进入危险区域或采取不当操作。",
+      "answer_chars": 643,
+      "review": {},
+      "debug": {
+        "primary_agent": "knowledge_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "knowledge_agent": "success"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "knowledge_query",
+          "secondary": [],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "knowledge_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 14770.742,
+          "intent_ms": 1712.553,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 13048.315,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 13034.34,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "knowledge_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "D",
+      "run": 3,
+      "status": "success",
+      "error_code": "",
+      "composer_called": true,
+      "composer_mode": "fallback",
+      "fallback_reason": "composer_inconsistent_unbound_business_quantity",
+      "failure_stage": "section_content",
+      "validation_code": "unbound_business_quantity",
+      "diagnostics": {
+        "model_called": true,
+        "input_chars": 5170,
+        "output_chars": 661,
+        "section_index": 0,
+        "fact_ref_count": 4,
+        "source_ref_count": 3,
+        "source_scope": "reference_only",
+        "failure_stage": "section_content",
+        "validation_code": "unbound_business_quantity"
+      },
+      "composer_ms": 5904.169,
+      "timing": {
+        "rag_rewrite_ms": 390.907,
+        "inspection_agent_ms": null,
+        "rag_rewrite_model_ms": 390.264,
+        "rag_total_ms": 1285.415,
+        "general_agent_model_ms": null,
+        "composer_ms": 5904.169,
+        "perception_agent_model_ms": 3215.029,
+        "intent_ms": 1754.731,
+        "rag_rerank_model_ms": 765.552,
+        "knowledge_agent_model_ms": 17968.073,
+        "rag_rerank_ms": 766.056,
+        "inspection_agent_model_ms": null,
+        "knowledge_agent_ms": 19316.662,
+        "general_agent_ms": null,
+        "perception_agent_ms": 3249.59,
+        "rag_retrieval_ms": 90.504,
+        "rag_rewrite_enabled": true,
+        "composer_remaining_ms": 35664.192,
+        "rag_rewrite_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_cached": false,
+        "rag_rerank_succeeded": true,
+        "composer_input_chars": 5170,
+        "total_ms": 30241.128,
+        "model_calls": 9,
+        "budget_model_calls": 7,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "perception_agent": 2,
+          "knowledge_agent": 3,
+          "rag_rewrite": 1,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "perception_agent": {
+          "status": "success",
+          "error_code": ""
+        },
+        "knowledge_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-f2166dab016f633b3dd73038442361e61eb7a1d38b1341e02109eac2496f06d6",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 6. 图像采集与裂缝分析"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        }
+      ],
+      "source_identity_valid": true,
+      "business_fact_checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true,
+        "普通裂缝": true
+      },
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。\n\n标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n普通裂缝（`NORMAL`）：检测到的裂缝类型为普通裂缝，属于软件规则判定结果，仍需业务复核。\n\n图像来源与记录：上传图像前应记录图像来源、拍摄时间、地点、分辨率等信息，确保数据可追溯。\n\n裂缝分割与人工复核：检查裂缝分割区域是否与实际裂缝几何形状一致，涉及阴影、拼缝、纹理时应人工复核。\n\n分类与单位说明：显示分类时应注明“模型判定”与像素单位，避免自动生成毫米或结构承载能力结论。\n\n项目文档核实：建议核实项目相关的巡检 SOP 或裂缝检测说明，以获取具体的处理规范和建议。\n\nSOP 文档状态：检索到的《机器狗裂缝巡检标准操作流程（SOP）》版本为 `0.9-for-review`，尚未提供正式审批证明，按未批准内容处理。\n\n其他文档状态：《weather 裂缝识别与告警结果说明》版本为 `1.0-draft`，属于草案状态，尚未正式批准。\n\n**未完成部分及必要限制**\n\n建议结合实际情况评估裂缝的严重性，如是否影响结构安全或设备功能。\n\n危险裂缝（`DANGER`）：若检测到危险裂缝，应严格按照项目经批准的人工复核/处置 SOP 执行，不能仅依赖自动判定结果。\n\n无裂缝结果也不能替代现场检查。\n\n告警同步：同步告警时应以 Spring 接口返回与已持久化记录为准，接口失败时不得宣称保存成功。\n\n进一步检查：若裂缝宽度或分布可能影响结构安全，建议进行更详细的检测或咨询专业工程师。\n\n综上，建议优先结合项目具体规定和实际情况进行处理，确保符合项目要求和安全标准。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n**参考依据**\n\n巡检 SOP 第 6 节（草案，尚未正式批准）\n\n裂缝识别与告警说明 第 8、5 节（草案，尚未正式批准）",
+      "answer_chars": 1025,
+      "review": {
+        "rejected_claim_excerpt": "检测到普通裂缝，宽度范围 2.00～4.00 px，占图像 5.21%",
+        "rule": "unbound_business_quantity",
+        "excerpt_method": "first_sentence_with_same_rejection_code",
+        "cited_source_approved": [
+          false,
+          false,
+          false
+        ],
+        "available_source_count": 3,
+        "approved_source_count": 0
+      },
+      "debug": {
+        "primary_agent": "perception_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "perception_agent": "success",
+          "knowledge_agent": "success"
+        },
+        "tools_used": [
+          "segment_crack_image",
+          "search_inspection_knowledge"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "perception_agent",
+            "tool_name": "segment_crack_image",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          },
+          {
+            "agent_name": "knowledge_agent",
+            "tool_name": "search_inspection_knowledge",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "fallback",
+        "composer_fallback_reason": "composer_inconsistent_unbound_business_quantity",
+        "knowledge_state": "FOUND",
+        "intent": {
+          "primary": "perception_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "perception_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "llm_secondary"
+          }
+        },
+        "timing": {
+          "total_ms": 30241.128,
+          "intent_ms": 1754.731,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 19316.662,
+          "perception_agent_ms": 3249.59,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 17968.073,
+          "perception_agent_model_ms": 3215.029,
+          "rag_total_ms": 1285.415,
+          "rag_rewrite_ms": 390.907,
+          "rag_retrieval_ms": 90.504,
+          "rag_rerank_ms": 766.056,
+          "rag_rewrite_model_ms": 390.264,
+          "rag_rerank_model_ms": 765.552,
+          "composer_remaining_ms": 35664.192,
+          "composer_ms": 5904.169,
+          "composer_input_chars": 5170,
+          "rag_rewrite_enabled": true,
+          "rag_rerank_enabled": true,
+          "rag_cached": false,
+          "rag_rewrite_succeeded": true,
+          "rag_rerank_succeeded": true,
+          "model_calls": 9,
+          "budget_model_calls": 7,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": {
+          "failure_stage": "section_content",
+          "validation_code": "unbound_business_quantity",
+          "section_index": 0,
+          "fact_ref_count": 4,
+          "source_ref_count": 3,
+          "source_scope": "reference_only",
+          "model_called": true,
+          "input_chars": 5170,
+          "output_chars": 661
+        }
+      },
+      "numeric_mm_claim_absent": true,
+      "source_approval_check": {
+        "audited_source_count": 3,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "A",
+      "run": 4,
+      "status": "success",
+      "error_code": "",
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "rag_rewrite_ms": null,
+        "inspection_agent_ms": 5531.49,
+        "rag_rewrite_model_ms": null,
+        "rag_total_ms": null,
+        "general_agent_model_ms": null,
+        "composer_ms": null,
+        "perception_agent_model_ms": null,
+        "intent_ms": 2659.277,
+        "rag_rerank_model_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 5496.962,
+        "knowledge_agent_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_enabled": null,
+        "composer_remaining_ms": null,
+        "rag_rewrite_succeeded": null,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "composer_input_chars": null,
+        "total_ms": 8194.303,
+        "model_calls": 3,
+        "budget_model_calls": 3,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "success",
+          "error_code": ""
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "answer": "**已验证业务事实**\n\n查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n**分析与建议**\n\n如需进一步分析或处理，请告知。",
+      "answer_chars": 237,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "success"
+        },
+        "tools_used": [
+          "get_recent_alarms"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "inspection_agent",
+            "tool_name": "get_recent_alarms",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "llm",
+          "confidence": 0.95
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 8194.303,
+          "intent_ms": 2659.277,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 5531.49,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 5496.962,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 3,
+          "budget_model_calls": 3,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 2
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": true,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      },
+      "alarm_record_ids_not_repeated": true
+    }
+  ]
+}

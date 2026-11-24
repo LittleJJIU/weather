@@ -14,7 +14,8 @@ QUALIFIER = r'\s*(?:(?:大约|约)(?:为)?|为|是|等于|[:：])?\s*'
 FIELD = r'(最小|最大|平均)(?:宽度|值)?'
 COMPARISON = FIELD + r'\s*(比|与|和)\s*' + FIELD + r'\s*(高|大|多|低|小|少|相差|的差值为|的差为)'
 SCALAR = r'(最小宽度|最大宽度|平均宽度|平均)'
-RATIO = r'((?:裂缝像素|标记区域像素)(?:数量)?\s*占(?:输入)?(?:图像|图片)(?:总)?像素(?:总数)?(?:的)?)'
+# The named alias is the same pixel-count/image-pixel ratio, verified below.
+RATIO = r'(裂缝像素占比|(?:裂缝像素|标记区域像素)(?:数量)?\s*占(?:输入)?(?:图像|图片)(?:总)?像素(?:总数)?(?:的)?)'
 WIDTHS = {'最小': 'min_width_px', '最大': 'max_width_px', '平均': 'avg_width_px'}
 
 
@@ -174,6 +175,25 @@ class SegmentationFacts:
         text = re.sub(pattern, difference, text, flags=re.I)
 
         text = self.ground_ranges(text, protect)
+
+        # A Composer may put both named widths in parentheses instead of
+        # expressing their difference. Ground both operands AND the relation;
+        # neither matching endpoint alone licenses the comparison. Restrict this
+        # form to a complete clause so negating prefixes/suffixes cannot change it.
+        pattern = (r'(^|[。！？；;，,\n])\s*(最小|最大|平均)宽度\s*[（(]\s*(' + NUMBER + r')\s*(' + UNIT + r')\s*[）)]\s*'
+                   r'(高于|低于|等于)\s*(最小|最大|平均)(?:宽度|值)\s*[（(]\s*('
+                   + NUMBER + r')\s*(' + UNIT + r')\s*[）)](?=\s*(?:[。！？；;，,\n]|$))')
+        def parenthesized(match):
+            boundary, left, first, first_unit, relation, right, second, second_unit = match.groups()
+            if left not in self.widths or right not in self.widths:
+                raise InvalidMeasurement('missing width evidence')
+            a, b = self.widths[left], self.widths[right]
+            first_display, second_display = a.verify(first, first_unit), b.verify(second, second_unit)
+            compare = {'高于': lambda x, y: x > y, '低于': lambda x, y: x < y, '等于': lambda x, y: x == y}[relation]
+            if not compare(a.value, b.value) or not compare(round(a.value, 2), round(b.value, 2)):
+                raise InvalidMeasurement('wrong comparison direction')
+            return boundary + left + '宽度（' + protect(first_display) + '）' + relation + right + '宽度（' + protect(second_display) + '）'
+        text = re.sub(pattern, parenthesized, text, flags=re.I)
 
         pattern = SCALAR + QUALIFIER + '(' + NUMBER + r')\s*(' + UNIT + ')'
         def scalar(match):
