@@ -1,10 +1,12 @@
 """Deterministic knowledge attribution, separate from business fact validation.
 
 Classification never grants permission: draft/formal claims still need audited
-references and literal proposition support. Uncertain paraphrases fail closed.
+references and proposition support. Only bounded low-risk draft equivalence
+is permitted; formal requirements retain literal support.
 """
 import re
 import unicodedata
+from .draft_advice import draft_supports
 from enum import Enum
 
 
@@ -49,8 +51,8 @@ def _consultation(text):
         return False
     object_part = r'(?:(?:实际|具体)?项目要求|项目规范|专业评估|现场情况|实际情况)'
     objects = object_part + r'(?:(?:及|与|和|、)' + object_part + r')*'
-    evaluation = r'(?:(?:进行|开展)?(?:专业)?评估|确定后续处理措施|判断是否需(?:要)?(?:复检|记录)|核实适用要求)'
-    if re.fullmatch(r'(?:建议|可|可以)?(?:结合|参考|参照)' + objects + evaluation, value):
+    evaluation = r'(?:(?:进行|开展)?(?:专业)?评估|确定后续(?:处理)?措施|判断是否需(?:要)?(?:复检|记录)|核实适用要求)'
+    if re.fullmatch(r'(?:一般)?(?:建议|可|可以)?(?:结合|参考|参照)' + objects + evaluation, value):
         return True
     policy = r'(?:未来核实的|经核实的|核实后的|已核实的|经批准的|正式批准的|正式审批的|正式的|正式)?(?:正式)?(?:SOP|项目规范)'
     return bool(re.fullmatch(
@@ -240,7 +242,8 @@ def validate_policy_claim(text, source_refs, verified_sources, *, claim_type=Non
 
     GENERAL_ADVICE does not assert a document's substantive content. Explicit
     draft/formal attribution always requires support; a reference alone grants
-    nothing. There is no fuzzy semantic or LLM entailment check.
+    nothing. Draft equivalence is bounded action/object matching, not general
+    semantic entailment; formal requirements never use that route.
     """
     level = classify_policy_claim(text)
     if claim_type is not None and claim_type != level:
@@ -257,11 +260,20 @@ def validate_policy_claim(text, source_refs, verified_sources, *, claim_type=Non
     selected = [verified_sources[ref] for ref in source_refs]
     # A field may contain separate draft and formal statements; approval for
     # one does not license another. Validate each statement at its own level.
+    draft_scope = None
     for unit in _sentences(text):
         unit_level = classify_policy_claim(unit)
         if unit_level == PolicyClaimType.GENERAL_ADVICE:
-            continue
+            if (draft_scope and not re.match(r'^一般(?:性)?建议[：:,，]?', unit)
+                    and not (_consultation(unit) or _uncertainty_clause(unit) or _authority_disclaimer(unit))):
+                unit = draft_scope + '，' + unit
+                unit_level = PolicyClaimType.DRAFT_REFERENCE
+            else:
+                continue
         if unit_level == PolicyClaimType.DRAFT_REFERENCE:
+            attribution = _ATTRIBUTION.match(_normal(unit))
+            if attribution:
+                draft_scope = attribution.group(0).rstrip('，,:：')
             eligible = [s for s in selected if not approved(s)]
             if not eligible:
                 raise PolicyValidationError('draft_status_mismatch', level)
@@ -274,6 +286,7 @@ def validate_policy_claim(text, source_refs, verified_sources, *, claim_type=Non
             if not eligible:
                 raise PolicyValidationError('approved_source_required', level)
         payload = _payload(unit)
-        if not any(_document_matches(unit, s) and _section_matches(unit, s) and _supported(payload, s) for s in eligible):
+        if not any(_document_matches(unit, s) and _section_matches(unit, s) and (_supported(payload, s) or (unit_level == PolicyClaimType.DRAFT_REFERENCE
+                    and draft_supports(payload, s.get('content', '')))) for s in eligible):
             raise PolicyValidationError('content_not_supported', level)
     return level

@@ -1,0 +1,13 @@
+{
+  "answer_evidence.py": true,
+  "numeric_facts.py": true,
+  "orchestrator.py": true,
+  "intent_recognizer.py": true,
+  "collaboration_resolver.py": true,
+  "chat_debug.py": true,
+  "request_control.py": true,
+  "execution.py": true,
+  "tool_results.py": true,
+  "rag/retrieval.py": true,
+  "formal_literal_support_function_unchanged": true
+}
