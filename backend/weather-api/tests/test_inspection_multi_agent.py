@@ -111,6 +111,9 @@ class MultiAgentTest(unittest.TestCase):
         self.assertEqual(self.alarm.call_count, 3)
 
     def test_parallel_tasks_share_one_context_and_real_sources(self):
+        raw = knowledge_result()
+        raw['chunks'][0]['content'] = '可提供人工复核建议。'
+        self.knowledge.return_value = raw
         barrier = threading.Barrier(2)
         seen_contexts = []
 
@@ -180,6 +183,9 @@ class MultiAgentTest(unittest.TestCase):
         self.knowledge.assert_not_called()
 
     def test_parallel_alarm_failure_preserves_successful_rag_without_faking_alarm(self):
+        raw = knowledge_result()
+        raw['chunks'][0]['content'] = '先人工复核。'
+        self.knowledge.return_value = raw
         self.alarm.side_effect = None
         self.alarm.return_value = {'success': False, 'code': 'alarm_timeout'}
         result = self.run_chain(COMPOUND, {

@@ -110,7 +110,7 @@ class SourceEntailmentTest(unittest.TestCase):
     def inputs(self, approved=True):
         data, base = phase5.ComposerContractTest().inputs()
         source = knowledge_result()['chunks'][0]
-        source.update(content='复核人员应保留同尺度复测记录并核对分割边界。', approval_status='已批准' if approved else '待审批草案',
+        source.update(title='巡检SOP（合成测试资料）', doc_type='sop', content='复核人员应保留同尺度复测记录并核对分割边界。', approval_status='已批准' if approved else '待审批草案',
                       knowledge_status='verified' if approved else 'experimental')
         public = {key: source[key] for key in ('document_id', 'chunk_id', 'title', 'section')}
         knowledge = AgentResult('knowledge_agent', 'success', '一般建议保留复测记录。', sources=[public], evidence={

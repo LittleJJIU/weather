@@ -1,0 +1,13 @@
+{
+  "base_commit": "5914a8d",
+  "unchanged": {
+    "numeric_facts.py": true,
+    "orchestrator.py": true,
+    "chat_debug.py": true,
+    "intent_recognizer.py": true,
+    "collaboration_resolver.py": true,
+    "request_control.py": true,
+    "execution.py": true,
+    "tool_results.py": true
+  }
+}

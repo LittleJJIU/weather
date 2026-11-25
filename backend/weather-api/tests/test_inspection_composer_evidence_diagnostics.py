@@ -62,13 +62,18 @@ class ComposerEvidenceDiagnosticsTest(unittest.TestCase):
         self.assertEqual(r.composer_diagnostics['source_ref_count'],2)
         self.assertEqual(r.composer_mode,'fallback')
 
-    def test_generic_advice_and_explicit_draft_reference_already_allowed(self):
-        for text in ('建议人工复核裂缝真实性，并保留原始图像。','参考巡检SOP草案，可优先核查原始图像。'):
+    def test_generic_advice_remains_allowed_without_project_authority(self):
+        for text in ('建议人工复核裂缝真实性，并保留原始图像。',):
             r=self.compose(packet(sections=[{'title':'处理建议','content':text,'fact_refs':[],'source_refs':['source_1']}]))
             self.assertEqual(r.composer_mode,'llm')
             self.assertIsNone(r.composer_diagnostics['failure_stage'])
             self.assertIn('尚未正式批准',r.content)
             self.assertEqual(r.content.count('ID=24'),1)
+
+    def test_free_draft_paraphrase_needs_actual_content_support(self):
+        result=self.compose(packet(sections=[{'title':'建议','content':'参考巡检SOP草案，可优先核查原始图像。',
+            'fact_refs':[],'source_refs':['source_1']}]))
+        self.assertEqual(result.composer_fallback_reason,'composer_inconsistent_unsupported_project_requirement')
 
     def test_safety_rules_remain_independent_of_source_identity(self):
         data,_=inputs();ledger=EvidenceLedger.build(data)

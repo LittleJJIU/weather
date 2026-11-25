@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field
 from .alarm_contract import TYPE_NAMES
 from .numeric_facts import SegmentationFacts, InvalidMeasurement, QUALIFIER
+from .policy_claims import PolicyClaimType, PolicyValidationError, classify_policy_claim, validate_policy_claim
 
 
 PAGE_COUNT_PREFIX = r'(?:返回|(?:当前页|本页).{0,6}显示|[仅只]显示)(?:了)?\s*$'
@@ -39,14 +40,6 @@ def approved(source):
     status = source.get('approval_status', '').strip().lower()
     return source.get('knowledge_status') == 'verified' and status in {
         'approved', '已批准', '已审批', '已审核', '生效'}
-
-
-def _policy_deference(sentence):
-    # A complete prospective instruction to consult formal rules is not a
-    # claim that this request retrieved an approved rule. Fullmatch prevents
-    # this caveat from licensing an appended substantive project requirement.
-    return bool(re.fullmatch(r'(?:实际|具体)操作(?:应|需)结合正式(?:批准|审批)?的?SOP',
-                             re.sub(r'\s+', '', sentence).strip(), re.I))
 
 
 @dataclass
@@ -189,12 +182,6 @@ class EvidenceLedger:
         for sentence in re.split(r'[。！？；;，,\n]|但是|然而|不过|但', text):
             if not sentence.strip(): continue
             negative = _negative(sentence)
-            document_citation = re.search(
-                r'(?:参考|参照|来源[为是:：]).{0,24}(?:SOP|项目(?:文档|规范|资料)|巡检规程)'
-                r'|(?:SOP|项目规范|巡检规程).{0,8}第\s*\d+(?:\.\d+)*\s*(?:节|条|章)', sentence, re.I)
-            if (document_citation and not source_refs
-                    and not re.search(r'(?:未|没有|尚未)(?:能)?(?:参考|参照)', sentence)):
-                raise InconsistentAnswer('unverified source attribution')
             if re.search(r'(?:没有|未发现|未检索到|无).{0,10}告警(?:记录)?', sentence) and not re.search(r'不能(?:判断|说明)|无法(?:判断|确定)', sentence):
                 if not alarm or alarm['total'] != 0: raise InconsistentAnswer('unsupported empty alarm claim')
             if re.search(r'(?:未找到|未检索到|没有找到).{0,12}(?:SOP|项目资料|知识库)', sentence, re.I) and self.retrieval_state in {'NOT_SEARCHED', 'FAILED'}:
@@ -224,13 +211,6 @@ class EvidenceLedger:
             if not negative and re.search(r'(?:(?:本次|当前|该图|检测结果).{0,15}|(?:裂缝类型|裂缝类别|裂缝分类|分类结果|分级结果)\s*(?:为|是|[:：])\s*)(?:普通裂缝|危险裂缝|无裂缝)', sentence):
                 types = re.findall(r'普通裂缝|危险裂缝|无裂缝', sentence)
                 if not segment or any(value != segment.get('type') for value in types): raise InconsistentAnswer('wrong category')
-            directive = self.requires_business_evidence and re.search(r'(?:必须|应当|应立即|需立即|需要立即).{0,4}(?:维修|修复|加固|封桥|停用)|(?:因此|所以|据此).{0,5}(?:应|需|需要).{0,4}(?:维修|修复|加固|封桥|停用)', sentence)
-            if (directive or re.search(r'(?:SOP|项目(?:规范|规定|要求)|规程).*(?:规定|要求|必须|正式|生效|批准)|(?:根据|依据|按照|结合).{0,10}(?:SOP|项目(?:规范|规定|要求))', sentence, re.I)) and not re.search(r'不能(?:根据|依据)|(?:SOP|项目规范).{0,8}(?:尚未核实|未能核实|无法确认|未批准|未正式批准)', sentence) and not _policy_deference(sentence):
-                # Exact support for the substantive requirement, not just a valid ID.
-                tail = re.split(r'规定|要求|必须|[，,：:]', sentence)[-1].strip().strip('“”\"')
-                compact = lambda value: re.sub(r'[\s，,。；;：:]', '', value)
-                if len(compact(tail)) < 6 or not any(approved(self.sources[ref]) and compact(tail) in compact(self.sources[ref]['content']) for ref in source_refs):
-                    raise InconsistentAnswer('unsupported project requirement')
             if not negative and re.search(r'(?:已|已经)(?:查阅|检索|找到|核实).{0,12}(?:SOP|项目资料|知识库)', sentence) and not source_refs:
                 raise InconsistentAnswer('unverified retrieval')
         # Quantities left outside named fields are not licensed by the mere
@@ -242,6 +222,15 @@ class EvidenceLedger:
         if re.search(r'(?:裂缝像素数量|宽度|告警总数).{0,3}(?:为|是|达)\s*' + num, text):
             raise InconsistentAnswer('unbound business field')
         for token, value in held.items(): text = text.replace(token, value)
+        # Policy classification never bypasses any numeric, execution or safety
+        # checks above. Keep the public fallback code stable; details are internal.
+        try:
+            validate_policy_claim(text, source_refs, self.sources)
+        except PolicyValidationError as error:
+            failure = InconsistentAnswer('unsupported project requirement')
+            failure.policy_reason = error.policy_reason
+            failure.claim_type = error.claim_type
+            raise failure from error
         return text.strip()
 
     def _total(self, match, protect):
