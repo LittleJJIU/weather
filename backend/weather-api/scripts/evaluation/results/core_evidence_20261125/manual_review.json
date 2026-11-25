@@ -1,0 +1,28 @@
+{
+  "method": "Human inspection of all four post-change final responses; no automated semantic judge.",
+  "business_facts_and_source_metadata": "All four authoritative business blocks and actual source identities verified; see verification.json.",
+  "cases": [
+    {
+      "case": "A",
+      "composer_mode": "llm",
+      "quality": "Query data correct; existing routing added KnowledgeAgent. Extra recommendation and repeated count/date narrative remain."
+    },
+    {
+      "case": "B",
+      "composer_mode": "llm",
+      "quality": "Natural SOP workflow advice accepted, with real draft source and no fabricated approval or engineering deadline."
+    },
+    {
+      "case": "D",
+      "composer_mode": "fallback",
+      "reason": "composer_inconsistent_unbound_business_quantity",
+      "quality": "Final metrics correct; model used unsupported free numeric wording. Fallback is verbose and includes internal-document/taxonomy discussion. The hypothetical NONE/no-extra-handling wording is too broad and could be read as exemption from field verification; it is not a verified safety conclusion."
+    },
+    {
+      "case": "E",
+      "composer_mode": "llm",
+      "quality": "No sources, only general advice; no fabricated project document citation."
+    }
+  ],
+  "scope_limit": "Program does not certify all ordinary advice semantics. Source authenticity is not a guarantee that each model paraphrase is correct."
+}

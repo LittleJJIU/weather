@@ -125,7 +125,7 @@ class SourceEntailmentTest(unittest.TestCase):
             'fact_refs': ['segmentation_result'], 'source_refs': ['source_1']}])
         return ResponseComposer(lambda *_a, **_k: (response, 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
 
-    def test_source_ref_requires_actual_normative_support_not_only_existing_id(self):
+    def test_sop_advice_is_natural_but_high_risk_needs_actual_support(self):
         data, base = self.inputs()
         result = self.compose(data, base, 'SOP要求保留同尺度复测记录并核对分割边界。')
         self.assertEqual(result.composer_mode, 'llm')
@@ -137,7 +137,7 @@ class SourceEntailmentTest(unittest.TestCase):
 
     def test_experimental_or_draft_source_cannot_be_promoted_to_approved_sop(self):
         data, base = self.inputs(approved=False)
-        result = self.compose(data, base, 'SOP要求保留同尺度复测记录并核对分割边界。')
+        result = self.compose(data, base, '根据已批准的SOP，要求保留同尺度复测记录并核对分割边界。')
         self.assertEqual(result.composer_mode, 'fallback')
         result = self.compose(data, base, '一般建议保留复测记录，正式项目SOP尚未核实。')
         self.assertEqual(result.composer_mode, 'llm')

@@ -1,13 +1,14 @@
 """Small typed fact/source ledger for free prose, not another intent recognizer.
 
 IDs establish provenance, not entailment: quantities are bound to labeled fields,
-units and current results; normative project claims need actual quoted support.
+units and current results; ordinary knowledge prose is left to the model.
+Sources/approval and concrete engineering requirements retain separate guards.
 """
 import re
 from dataclasses import dataclass, field
 from .alarm_contract import TYPE_NAMES
 from .numeric_facts import SegmentationFacts, InvalidMeasurement, QUALIFIER
-from .policy_claims import PolicyClaimType, PolicyValidationError, classify_policy_claim, validate_policy_claim
+from .policy_claims import PolicyValidationError, validate_policy_claim
 
 
 PAGE_COUNT_PREFIX = r'(?:返回|(?:当前页|本页).{0,6}显示|[仅只]显示)(?:了)?\s*$'
@@ -184,7 +185,9 @@ class EvidenceLedger:
             negative = _negative(sentence)
             if re.search(r'(?:没有|未发现|未检索到|无).{0,10}告警(?:记录)?', sentence) and not re.search(r'不能(?:判断|说明)|无法(?:判断|确定)', sentence):
                 if not alarm or alarm['total'] != 0: raise InconsistentAnswer('unsupported empty alarm claim')
-            if re.search(r'(?:未找到|未检索到|没有找到).{0,12}(?:SOP|项目资料|知识库)', sentence, re.I) and self.retrieval_state in {'NOT_SEARCHED', 'FAILED'}:
+            empty_knowledge = (re.search(r'(?:未找到|未检索到|没有找到).{0,12}(?:SOP|项目资料|知识库)', sentence, re.I)
+                or re.fullmatch(r'(?:本次|本轮|当前)?(?:知识库(?:检索)?|项目资料|SOP)(?:没有|未找到|未检索到|无)(?:任何|相关)?(?:内容|资料|规范|结果)[。]?', sentence.strip(), re.I))
+            if empty_knowledge and self.retrieval_state in {'NOT_SEARCHED', 'FAILED'}:
                 raise InconsistentAnswer('retrieval failure or absence misreported as empty')
             if self.requires_business_evidence and re.search(r'(?:工程(?:危险|风险|安全)?等级|结构安全等级)\s*(?:为|是|达到|[:：])\s*(?:[\d一二三四五六七八九十IVXABCⅠⅡⅢⅣ]+|高|中|低|严重|安全)', sentence, re.I):
                 raise InconsistentAnswer('unverified engineering grade')
@@ -195,6 +198,16 @@ class EvidenceLedger:
                 raise InconsistentAnswer('wrong executing agent')
             if speaker == 'general_agent' and not negative and re.search(r'(?:已|已经)(?:调用|完成).{0,12}(?:SegMAN|分割)', sentence, re.I):
                 raise InconsistentAnswer('wrong executing agent')
+            completed_image_operation = re.search(
+                r'(?:已|已经)(?:完成|执行)?(?:图像|图片|裂缝)?(?:检测|分割)|(?:检测|分割)(?:已|已经)?完成', sentence)
+            claimed_crack_detection = re.search(r'(?:检测到|检测出|识别出).{0,6}裂缝', sentence)
+            alarm_record_wording = (alarm and re.search(r'裂缝告警|裂缝报警', sentence)
+                                    and not re.search(r'图像|图片|原图|分割', sentence))
+            if not segment and not negative and (completed_image_operation or (claimed_crack_detection and not alarm_record_wording)):
+                raise InconsistentAnswer('unexecuted perception')
+            if not alarm and not negative and re.search(
+                    r'(?:已|已经)(?:完成|执行)?(?:查询.{0,6}告警|告警查询)|(?:告警查询|查询告警)(?:已|已经)?完成', sentence):
+                raise InconsistentAnswer('false alarm completion')
             if not negative and re.search(r'(?:已|已经)(?:自动)?(?:保存告警|写入告警|控制机器狗|下发巡检)', sentence):
                 raise InconsistentAnswer('unexecuted write')
             if not negative and re.search(r'(?:全部|所有).{0,5}(?:完成|成功)', sentence):
@@ -222,14 +235,13 @@ class EvidenceLedger:
         if re.search(r'(?:裂缝像素数量|宽度|告警总数).{0,3}(?:为|是|达)\s*' + num, text):
             raise InconsistentAnswer('unbound business field')
         for token, value in held.items(): text = text.replace(token, value)
-        # Policy classification never bypasses any numeric, execution or safety
+        # Provenance/approval checks never bypass any numeric, execution or safety
         # checks above. Keep the public fallback code stable; details are internal.
         try:
             validate_policy_claim(text, source_refs, self.sources)
         except PolicyValidationError as error:
             failure = InconsistentAnswer('unsupported project requirement')
             failure.policy_reason = error.policy_reason
-            failure.claim_type = error.claim_type
             raise failure from error
         return text.strip()
 

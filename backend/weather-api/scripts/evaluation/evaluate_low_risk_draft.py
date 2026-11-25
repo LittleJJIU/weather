@@ -79,7 +79,7 @@ def main():
   return {'success':True,'result_id':'e'*32,'attachment_id':image['id'],'overlay_attachment_id':'f'*32,'metrics':deepcopy(metrics),'result_url':'/api/v1/agent/inspection/perception-results/'+'e'*32}
  metadata={'scope':'Real Qwen + read-only existing BGE/Chroma; synthetic alarm + SegMAN tool outputs','base_commit':'5a013f3',
   'prompt_sha256':hashlib.sha256(COMPOSER_PROMPT.encode()).hexdigest(),'ledger_sha256':hashlib.sha256(Path('app/services/inspection_agent/answer_evidence.py').read_bytes()).hexdigest(),
-  'numeric_grammar_sha256':hashlib.sha256(Path('app/services/inspection_agent/numeric_facts.py').read_bytes()).hexdigest(),'prompt_chars':len(COMPOSER_PROMPT),'draft_equivalence_sha256':hashlib.sha256(Path('app/services/inspection_agent/draft_advice.py').read_bytes()).hexdigest(),'policy_sha256':hashlib.sha256(Path('app/services/inspection_agent/policy_claims.py').read_bytes()).hexdigest(),
+  'numeric_grammar_sha256':hashlib.sha256(Path('app/services/inspection_agent/numeric_facts.py').read_bytes()).hexdigest(),'prompt_chars':len(COMPOSER_PROMPT),'draft_equivalence_sha256':None,'policy_sha256':hashlib.sha256(Path('app/services/inspection_agent/policy_claims.py').read_bytes()).hexdigest(),
   'index_sha256_before':digest,'index_chunks':len(index),'request_limits':asdict(OrchestrationLimits()),'fixed_business_time':fixed.isoformat(),
   'attachment':{'sha256':hashlib.sha256(png).hexdigest(),'mime':'image/png','width':16,'height':12},'cache_policy':'isolated ToolRuntime per request; unchanged production defaults',
   'claim_excerpt_policy':'first sentence, at most 80 chars of rejected Composer prose for safety review; never in Debug; no raw model JSON/Chunk bodies'}

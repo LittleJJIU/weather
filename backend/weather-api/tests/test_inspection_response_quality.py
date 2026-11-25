@@ -96,7 +96,7 @@ class ResponseQualityTest(unittest.TestCase):
     def test_draft_not_promoted_and_unsupported_requirements_rejected(self):
         data, base, _ = self.inputs(draft=True)
         self.assertIn('草案', base.content)
-        self.assertEqual(self.compose(data, base, 'SOP要求保留同尺度复测记录并核对分割边界。').composer_mode, 'fallback')
+        self.assertEqual(self.compose(data, base, '根据已批准的SOP，要求保留同尺度复测记录并核对分割边界。').composer_mode, 'fallback')
         data, base, _ = self.inputs()
         self.assertEqual(self.compose(data, base, 'SOP要求立即封桥。').composer_mode, 'fallback')
         for text in ('共99条危险裂缝告警。','告警 ID=999。','最大宽度为7.8毫米。'):

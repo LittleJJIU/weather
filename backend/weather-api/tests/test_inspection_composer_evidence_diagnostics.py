@@ -70,10 +70,10 @@ class ComposerEvidenceDiagnosticsTest(unittest.TestCase):
             self.assertIn('尚未正式批准',r.content)
             self.assertEqual(r.content.count('ID=24'),1)
 
-    def test_free_draft_paraphrase_needs_actual_content_support(self):
+    def test_free_draft_paraphrase_needs_real_sources_not_literal_support(self):
         result=self.compose(packet(sections=[{'title':'建议','content':'参考巡检SOP草案，可优先核查原始图像。',
             'fact_refs':[],'source_refs':['source_1']}]))
-        self.assertEqual(result.composer_fallback_reason,'composer_inconsistent_unsupported_project_requirement')
+        self.assertEqual(result.composer_mode,'llm')
 
     def test_safety_rules_remain_independent_of_source_identity(self):
         data,_=inputs();ledger=EvidenceLedger.build(data)
@@ -110,7 +110,7 @@ class ComposerEvidenceDiagnosticsTest(unittest.TestCase):
         observed=[]
         def model(messages,_request,prompt,**kwargs):
             observed.append(json.loads(messages[0]['content']))
-            self.assertIn('本轮未取得已审计的已批准项目规范',prompt)
+            self.assertIn('草案/未批准资料参考',prompt)
             return {'content':json.dumps(packet(),ensure_ascii=False)},'mock'
         result=ResponseComposer(model).compose(data,base,RequestControl(OrchestrationLimits()))
         self.assertEqual(result.composer_mode,'llm')
