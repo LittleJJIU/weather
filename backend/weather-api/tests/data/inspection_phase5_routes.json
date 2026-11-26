@@ -70,7 +70,7 @@
     "message": "查询最近三天告警",
     "primary_intent": "alarm_query",
     "secondary_intents": [],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -81,7 +81,7 @@
     "message": "最近一周危险告警有多少",
     "primary_intent": "alarm_query",
     "secondary_intents": [],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -92,7 +92,7 @@
     "message": "查询昨天普通告警",
     "primary_intent": "alarm_query",
     "secondary_intents": [],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -103,7 +103,7 @@
     "message": "列出最近五天告警明细",
     "primary_intent": "alarm_query",
     "secondary_intents": [],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -114,7 +114,7 @@
     "message": "最近一天的告警",
     "primary_intent": "alarm_query",
     "secondary_intents": [],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -125,7 +125,7 @@
     "message": "查询普通裂缝告警",
     "primary_intent": "alarm_query",
     "secondary_intents": [],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -136,7 +136,7 @@
     "message": "检测这张图片的裂缝",
     "primary_intent": "perception_query",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -148,7 +148,7 @@
     "message": "分割当前图片",
     "primary_intent": "perception_query",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -160,7 +160,7 @@
     "message": "检查图片中是否有裂缝",
     "primary_intent": "perception_query",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -172,7 +172,7 @@
     "message": "分析这张照片",
     "primary_intent": "perception_query",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -184,7 +184,7 @@
     "message": "这张也请检测",
     "primary_intent": "perception_query",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -196,7 +196,7 @@
     "message": "给这张图做裂缝检测",
     "primary_intent": "perception_query",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -258,7 +258,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -273,7 +273,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -288,7 +288,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -303,7 +303,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -318,14 +318,14 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "inspection_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
@@ -339,14 +339,14 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "inspection_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
@@ -360,14 +360,14 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "inspection_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
@@ -380,14 +380,14 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "inspection_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
@@ -401,14 +401,14 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "perception_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
@@ -423,14 +423,14 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "perception_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
@@ -444,14 +444,14 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "perception_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
@@ -466,14 +466,14 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "perception_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
@@ -487,7 +487,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -503,7 +503,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -519,14 +519,16 @@
     "secondary_intents": [
       "alarm_query"
     ],
-    "expected_primary": "inspection_agent",
-    "expected_supporting": [
-      "perception_agent"
-    ],
+    "expected_primary": "technical_agent",
+    "expected_supporting": [],
     "expected_mode": "parallel",
     "expected_dependencies": [],
     "expected_status": "success",
-    "attachments": "image"
+    "attachments": "image",
+    "expected_task_types": [
+      "alarm_query",
+      "perception_query"
+    ]
   },
   {
     "case_id": "route-038",
@@ -535,14 +537,16 @@
     "secondary_intents": [
       "alarm_query"
     ],
-    "expected_primary": "inspection_agent",
-    "expected_supporting": [
-      "perception_agent"
-    ],
+    "expected_primary": "technical_agent",
+    "expected_supporting": [],
     "expected_mode": "parallel",
     "expected_dependencies": [],
     "expected_status": "success",
-    "attachments": "image"
+    "attachments": "image",
+    "expected_task_types": [
+      "alarm_query",
+      "perception_query"
+    ]
   },
   {
     "case_id": "route-039",
@@ -552,32 +556,32 @@
       "perception_query",
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
-      "perception_agent",
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "inspection_agent",
-        "knowledge_agent"
-      ],
-      [
-        "perception_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
     "expected_status": "degraded",
     "attachments": "image",
-    "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed."
+    "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed.",
+    "expected_task_types": [
+      "alarm_query",
+      "perception_query",
+      "knowledge_query"
+    ]
   },
   {
     "case_id": "route-040",
     "message": "还有这张",
     "primary_intent": "unknown",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -593,7 +597,7 @@
     "message": "这张呢",
     "primary_intent": "unknown",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -609,7 +613,7 @@
     "message": "这个也一样",
     "primary_intent": "unknown",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -625,7 +629,7 @@
     "message": "还有这张",
     "primary_intent": "perception_query",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -642,7 +646,7 @@
     "message": "这张呢",
     "primary_intent": "unknown",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -903,7 +907,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -919,14 +923,14 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "perception_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
@@ -941,7 +945,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -957,7 +961,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -973,7 +977,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -989,7 +993,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -1005,7 +1009,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -1021,7 +1025,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -1035,7 +1039,7 @@
     "message": "查询告警",
     "primary_intent": "alarm_query",
     "secondary_intents": [],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [],
     "expected_mode": "single",
     "expected_dependencies": [],
@@ -1061,7 +1065,7 @@
     "secondary_intents": [
       "knowledge_query"
     ],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
@@ -1077,12 +1081,12 @@
     "secondary_intents": [],
     "expected_primary": "knowledge_agent",
     "expected_supporting": [
-      "inspection_agent"
+      "technical_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "inspection_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
@@ -1095,35 +1099,33 @@
     "message": "查询告警，同时解释分割原理",
     "primary_intent": "alarm_query",
     "secondary_intents": [],
-    "expected_primary": "inspection_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "parallel",
     "expected_dependencies": [],
     "expected_status": "success",
-    "attachments": "none",
-    "known_limitation": "LLM omitted an independent secondary intent; no fabricated completion"
+    "attachments": "none"
   },
   {
     "case_id": "route-076",
     "message": "检测图片并结合SOP建议",
     "primary_intent": "perception_query",
     "secondary_intents": [],
-    "expected_primary": "perception_agent",
+    "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
     ],
     "expected_mode": "sequential",
     "expected_dependencies": [
       [
-        "perception_agent",
+        "technical_agent",
         "knowledge_agent"
       ]
     ],
     "expected_status": "degraded",
     "attachments": "image",
-    "known_limitation": "LLM omitted an independent secondary intent; no fabricated completion",
     "expectation_note": "Explicit SOP request without actual approved source must disclose missing project evidence, even when tools succeed."
   },
   {

@@ -11,13 +11,13 @@ from unittest.mock import MagicMock, patch
 
 from app.services.inspection_agent import execution, orchestrator
 from app.services.inspection_agent.agent_schemas import AgentResult
-from app.services.inspection_agent.business_agents import InspectionAgent, KnowledgeAgent
+from app.services.inspection_agent.business_agents import TechnicalAgent as InspectionAgent, KnowledgeAgent
 from app.services.inspection_agent.intent_recognizer import IntentRecognizer
 from app.services.inspection_agent.prompts import GENERAL_SYSTEM_PROMPT, INSPECTION_SYSTEM_PROMPT
 from app.services.inspection_agent.request_control import (
     OrchestrationLimits, RequestControl, request_scope, reserve_model_call, bounded_timeout,
 )
-from app.services.inspection_agent.routing import GENERAL, KNOWLEDGE, INSPECTION
+from app.services.inspection_agent.routing import GENERAL, KNOWLEDGE, TECHNICAL as INSPECTION
 from app.services.inspection_agent.scheduling import OrchestrationScheduler
 from app.services.inspection_agent.tool_registry import ALARM_TOOL, KNOWLEDGE_TOOL
 from app.services.inspection_agent.tools.knowledge import KnowledgeToolError
@@ -53,8 +53,8 @@ class MultiAgentTest(unittest.TestCase):
             self.addCleanup(mock.stop)
         self.requests = []
         self.context_ids = []
-        composer = MagicMock()
-        composer.compose.side_effect = lambda _data, base, _control: replace(base, composer_mode='fallback', composer_fallback_reason='fixture_disabled')
+        from app.services.inspection_agent.response_composer import ResponseComposer
+        composer = ResponseComposer(lambda *a, **k: (_ for _ in ()).throw(AssertionError('unexpected synthesis')))
         mock = patch.object(orchestrator, 'ResponseComposer', return_value=composer)
         mock.start(); self.addCleanup(mock.stop)
 
@@ -107,7 +107,7 @@ class MultiAgentTest(unittest.TestCase):
                 {INSPECTION: [call(), final(ALARM_ANSWER)]}, intent(primary))
             self.assertEqual(result.status, 'success')
             self.assertEqual(result.routing.agent_names, (INSPECTION,))
-            self.assertTrue(result.agent_results[0].evidence['alarm_query_succeeded'])
+            self.assertTrue(result.agent_results[0].evidence['verified_facts'])
         self.assertEqual(self.alarm.call_count, 3)
 
     def test_parallel_tasks_share_one_context_and_real_sources(self):
@@ -127,6 +127,12 @@ class MultiAgentTest(unittest.TestCase):
                 seen_contexts.append(id(context))
                 return super().run(context, *args, **kwargs)
 
+        original_alarm = self.alarm.side_effect
+        def synchronized_alarm(context, args):
+            barrier.wait(timeout=2)
+            return original_alarm(context,args)
+        self.alarm.side_effect = synchronized_alarm
+
         def rendezvous(name, messages):
             if not any(item.get('role') == 'tool' for item in messages):
                 barrier.wait(timeout=2)
@@ -144,9 +150,9 @@ class MultiAgentTest(unittest.TestCase):
         self.assertEqual(context, original)
         self.assertEqual(len(result.sources), 1)
         self.assertIn('4条危险裂缝告警', result.content)
-        self.assertEqual(result.trace[-1]['model_calls'], 5)
+        self.assertEqual(result.trace[-1]['model_calls'], 3)
         self.assertEqual({item['event'] for item in result.trace}, {
-            'intent', 'routing', 'agent_execution', 'tool_execution', 'composer', 'collaboration', 'final_result', 'knowledge_tool_selection'})
+            'intent', 'routing', 'execution_plan', 'task_execution', 'agent_execution', 'tool_execution', 'composer', 'collaboration', 'final_result', 'knowledge_tool_selection'})
 
     def test_dependent_task_waits_and_receives_only_fresh_audited_evidence(self):
         alarm_finished = threading.Event()
@@ -154,8 +160,7 @@ class MultiAgentTest(unittest.TestCase):
         question = '先查询最近三天危险告警，再根据查询结果逐条说明 SOP 处置建议'
 
         def hook(name, messages):
-            if name == INSPECTION and any(item.get('role') == 'tool' for item in messages):
-                alarm_finished.set()
+            if self.alarm.called: alarm_finished.set()
             if name == KNOWLEDGE:
                 self.assertTrue(alarm_finished.is_set())
                 tasks = [item['content'] for item in messages if getattr(item, 'kind', '') == 'agent_task']
@@ -169,7 +174,7 @@ class MultiAgentTest(unittest.TestCase):
         self.assertIn('"total": 4', captured[0])
         self.assertNotIn('synthetic-not-production', captured[0])
         self.assertIn('verified_dependency_results', captured[0])
-        self.assertEqual([name for name, _ in self.requests], [INSPECTION, INSPECTION, KNOWLEDGE])
+        self.assertEqual([name for name, _ in self.requests], [KNOWLEDGE])
 
     def test_dependent_task_is_skipped_when_alarm_fails(self):
         self.alarm.side_effect = None
@@ -177,7 +182,7 @@ class MultiAgentTest(unittest.TestCase):
         result = self.run_chain('先查询最近三天告警，再根据查询结果逐条说明 SOP', {
             INSPECTION: [call(), final('历史有9999条'), final('没有告警')], KNOWLEDGE: []})
         self.assertEqual(result.status, 'failed')
-        self.assertEqual(result.error_code, 'alarm_query_incomplete')
+        self.assertEqual(result.error_code, 'alarm_forbidden')
         self.assertEqual(result.agent_results[-1].error_code, 'dependency_failed')
         self.assertNotIn('9999', result.content)
         self.knowledge.assert_not_called()
@@ -192,7 +197,7 @@ class MultiAgentTest(unittest.TestCase):
             INSPECTION: [call(), final('有9999条'), final('没有告警')],
             KNOWLEDGE: [self.knowledge_call(), final('根据资料先人工复核。')]})
         self.assertEqual(result.status, 'degraded')
-        self.assertEqual(result.error_code, 'alarm_query_incomplete')
+        self.assertEqual(result.error_code, 'alarm_timeout')
         self.assertNotIn('9999', result.content)
         self.assertEqual(len(result.sources), 1)
         self.assertIn('根据资料先人工复核', result.content)
@@ -203,7 +208,7 @@ class MultiAgentTest(unittest.TestCase):
             INSPECTION: [call(), final(ALARM_ANSWER)],
             KNOWLEDGE: [self.knowledge_call(), final('知识库不可用，未能核实项目资料。一般建议人工复核。')]})
         self.assertEqual(result.status, 'degraded')
-        self.assertEqual(result.error_code, 'partial_failure')
+        self.assertEqual(result.error_code, 'knowledge_unavailable')
         self.assertIn('4条危险裂缝告警', result.content)
         self.assertIn('未能核实', result.content)
         self.assertEqual(result.sources, [])
@@ -226,12 +231,12 @@ class MultiAgentTest(unittest.TestCase):
         self.assertNotIn('9999', result.content)
         self.assertNotIn('系统运行正常', result.content)
         self.assertNotIn('秘密流程', result.content)
-        self.assertEqual(result.agent_results[-1].status, 'success')  # execution passed; final factual guard removed false claims
+        self.assertEqual(result.agent_results[-1].status, 'failed')  # deterministic Composer rejects the entire unsafe proposal
 
     def test_fabricated_success_and_sources_without_actual_tool_trace_are_rejected(self):
         forged = MagicMock()
         forged.run.return_value = AgentResult(INSPECTION, 'success', '有9999条告警',
-            evidence={'alarm_query_succeeded': True})
+            evidence={'verified_facts': True})
         result = self.run_chain('查询告警', {}, intent('alarm_query'), agents={INSPECTION: forged})
         self.assertEqual(result.status, 'failed')
         self.assertNotIn('9999', result.content)
@@ -272,21 +277,21 @@ class MultiAgentTest(unittest.TestCase):
     def test_total_model_budget_includes_intent_and_both_agents(self):
         result = self.run_chain(COMPOUND, {
             INSPECTION: [call(), final(ALARM_ANSWER)], KNOWLEDGE: [self.knowledge_call(), final(GENERAL_ADVICE)]},
-            limits=OrchestrationLimits(max_model_calls=3, max_concurrency=1))
-        self.assertEqual(result.trace[-1]['model_calls'], 3)
-        self.assertEqual(len(self.requests), 2)
+            limits=OrchestrationLimits(max_model_calls=2, max_concurrency=1))
+        self.assertEqual(result.trace[-1]['model_calls'], 2)
+        self.assertEqual(len(self.requests), 1)
         self.assertEqual(result.status, 'degraded')
         self.assertEqual(result.agent_results[1].error_code, 'orchestration_model_limit')
-        self.knowledge.assert_not_called()
+        self.knowledge.assert_called_once()
 
     def test_per_agent_maximum_and_global_maximum_are_both_bounded(self):
         result = self.run_chain(COMPOUND, {
             INSPECTION: [call(ident='a1'), call(ident='a2'), call(ident='a3')],
             KNOWLEDGE: [self.knowledge_call('k1'), self.knowledge_call('k2'), self.knowledge_call('k3')]})
-        self.assertEqual(result.trace[-1]['model_calls'], 7)
-        self.assertEqual(self.alarm.call_count, 2)
+        self.assertEqual(result.trace[-1]['model_calls'], 4)
+        self.assertEqual(self.alarm.call_count, 1)
         self.assertEqual(self.knowledge.call_count, 2)
-        self.assertEqual(result.status, 'failed')
+        self.assertEqual(result.status, 'degraded')
 
     def test_timeout_returns_without_waiting_for_stuck_worker_and_stops_further_tools(self):
         started, release = threading.Event(), threading.Event()
@@ -294,6 +299,7 @@ class MultiAgentTest(unittest.TestCase):
         def block(name, messages):
             started.set()
             release.wait(timeout=2)
+        self.alarm.side_effect = lambda *args: (block(None,None), alarm_result(args[1]))[1]
         before = time.monotonic()
         try:
             result = self.run_chain('查询告警', {INSPECTION: [call(), final(ALARM_ANSWER)]}, intent('alarm_query'),
@@ -306,7 +312,7 @@ class MultiAgentTest(unittest.TestCase):
             release.set()
         # Drain the bounded scheduler with a following request, rather than a sleep.
         self.run_chain('你好', {GENERAL: [final('你好')]}, intent('general_chat'))
-        self.alarm.assert_not_called()
+        self.alarm.assert_called_once()
 
     def test_no_agent_success_yields_failed_not_degraded(self):
         result = self.run_chain('你好', {GENERAL: [RuntimeError('secret')]}, intent('general_chat'))
@@ -363,7 +369,7 @@ class RoutingPersistenceTest(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
 
-    def run_api(self, *, question='你好', recognized=None, queues=None, request_id='route-id', ident=None, extra=None):
+    def run_api(self, *, alarm_failure=False, question='你好', recognized=None, queues=None, request_id='route-id', ident=None, extra=None):
         from app.api.v1 import inspection_agent as api
         original = api.InspectionMemoryManager.get_context
         recognizer = MagicMock()
@@ -376,7 +382,7 @@ class RoutingPersistenceTest(unittest.TestCase):
                     GENERAL if kwargs['system_prompt'] == GENERAL_SYSTEM_PROMPT else KNOWLEDGE)
             return scripts[name].popleft(), 'fixture-qwen'
 
-        alarm = MagicMock(side_effect=lambda _context, args: alarm_result(args))
+        alarm = MagicMock(side_effect=lambda _context, args: {'success':False,'code':'alarm_forbidden'} if alarm_failure else alarm_result(args))
         registry = {ALARM_TOOL.name: replace(ALARM_TOOL, handler=alarm), KNOWLEDGE_TOOL.name: KNOWLEDGE_TOOL}
         with patch.object(api, 'routing_enabled', return_value=True), \
                 patch.object(api, 'AgentOrchestrator', return_value=coordinator), \
@@ -454,12 +460,12 @@ class RoutingPersistenceTest(unittest.TestCase):
         from app.models.inspection import InspectionMessage, InspectionTurn
         ident = self.fixture.create()
         response, _, loader, _, alarm = self.run_api(ident=ident, question='最近三天告警有多少',
-            recognized=intent('general_chat'), queues={INSPECTION: [final('有9999条')] * 3})
+            recognized=intent('general_chat'), alarm_failure=True, queues={INSPECTION: [final('有9999条')] * 3})
         self.assertEqual(response.status_code, 502)
-        self.assertEqual(response.json()['detail']['code'], 'alarm_query_incomplete')
+        self.assertEqual(response.json()['detail']['code'], 'alarm_forbidden')
         self.assertNotIn('9999', response.text)
         loader.assert_called_once()
-        alarm.assert_not_called()
+        alarm.assert_called_once()
         with self.fixture.sessions() as db:
             self.assertEqual(db.query(InspectionMessage).count(), 0)
             self.assertEqual(db.query(InspectionTurn).one().status, 'failed')

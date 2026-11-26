@@ -54,12 +54,14 @@ class InspectionMemoryTest(unittest.TestCase):
 
     def query(self, ident, question, raw, request_id='follow-up'):
         http = fixtures.http_session(fixtures.page(0, []))
-        with patch.object(orchestrator, 'complete_turn', side_effect=[
+        from test_inspection_routing import intent
+        with patch.object(orchestrator.IntentRecognizer,'recognize',return_value=intent('alarm_query')), \
+                patch.object(orchestrator, 'complete_turn', side_effect=[
                 (fixtures.call(raw), 'mock-qwen'), (fixtures.final('实时查询无告警'), 'mock-qwen')]) as model, \
                 patch.object(alarms.requests, 'Session', return_value=http):
             result = self.chat(ident, question, request_id)
         self.assertEqual(result.status_code, 200, result.text)
-        self.assertEqual(model.call_count, 2)
+        self.assertEqual(model.call_count, 0)
         http.get.assert_called_once()
         return result, http.get.call_args.kwargs['params']
 
@@ -143,7 +145,9 @@ class InspectionMemoryTest(unittest.TestCase):
         self.seed(ident, ['最近一周的普通裂缝告警'])
         self.expire(memory_keys(1, ident))
         http = fixtures.http_session(fixtures.page(0, []))
-        with patch.object(orchestrator, 'complete_turn', side_effect=[
+        from test_inspection_routing import intent
+        with patch.object(orchestrator.IntentRecognizer,'recognize',return_value=intent('alarm_query')), \
+                patch.object(orchestrator, 'complete_turn', side_effect=[
                 (fixtures.call('{"days":7,"type":"DANGER"}'), 'qwen'),
                 (fixtures.final('最近三天查询完成'), 'qwen')]) as model, \
                 patch.object(orchestrator, 'now_shanghai', return_value=fixtures.NOW), \
@@ -151,7 +155,7 @@ class InspectionMemoryTest(unittest.TestCase):
                 patch.object(alarms.requests, 'Session', return_value=http):
             response = self.chat(ident, '那最近三天危险的呢')
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(model.call_count, 2)
+        self.assertEqual(model.call_count, 0)
         http.get.assert_called_once()
         params = http.get.call_args.kwargs['params']
         self.assertEqual(params['startTime'], '2026-10-27 12:30:00')

@@ -8,6 +8,7 @@ from .task_context import visual_cancelled
 from .query_context import QueryResolution, requires_alarm_query, resolve_query_context
 from .intent_recognizer import _classification_resolution, _NON_REQUEST, _DOCUMENT, _PERCEPTION
 
+TECHNICAL = 'technical_agent'
 GENERAL = 'general_agent'
 KNOWLEDGE = 'knowledge_agent'
 INSPECTION = 'inspection_agent'

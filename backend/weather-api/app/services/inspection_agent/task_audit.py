@@ -1,5 +1,6 @@
 """Typed, task-scoped audit of real tool receipts. No model final event is needed."""
 from copy import deepcopy
+from dataclasses import replace
 from .execution_plan import TECHNICAL_TOOL_MAP, TOOL_FACT_TYPES, thaw
 from .agent_schemas import AgentResult, TaskResult
 from .tool_results import validate_result, _collect_knowledge_sources
@@ -12,7 +13,7 @@ class TechnicalReceipt:
     __slots__ = ('task_id', 'tool_name', 'arguments', 'execution', '_seal')
     def __init__(self, task_id, tool_name, arguments, execution, *, _seal=None):
         self.task_id, self.tool_name = task_id, tool_name
-        self.arguments, self.execution, self._seal = deepcopy(arguments), execution, _seal
+        self.arguments, self.execution, self._seal = deepcopy(arguments), replace(execution, result=deepcopy(execution.result)), _seal
 
 
 def runtime_receipt(task, arguments, execution):

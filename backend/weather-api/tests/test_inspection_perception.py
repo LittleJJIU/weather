@@ -16,7 +16,7 @@ from app.api.v1 import inspection_agent as api
 from app.models.inspection import InspectionPerceptionResult, InspectionAlarmWrite, InspectionMessage
 from app.services.inspection_agent import execution, orchestrator
 from app.services.inspection_agent.business_agents import PerceptionAgent
-from app.services.inspection_agent.routing import decide_routing, resolve_routing_query, GENERAL, PERCEPTION, INSPECTION, KNOWLEDGE
+from app.services.inspection_agent.routing import decide_routing, resolve_routing_query, GENERAL, TECHNICAL as PERCEPTION, TECHNICAL as INSPECTION, KNOWLEDGE
 from app.services.inspection_agent.segmentation_client import SegmentationClient, SegmentationError, segman_origin
 from app.services.inspection_agent.tool_registry import SEGMENT_TOOL, TOOLS, ALARM_TOOL, validate_arguments
 from app.services.inspection_agent.prompts import INSPECTION_SYSTEM_PROMPT, KNOWLEDGE_SYSTEM_PROMPT
@@ -68,7 +68,7 @@ class SegmentationContractTest(unittest.TestCase):
         for question, result, expected in [
             ('检测这张图片的裂缝', intent('perception_query'), (PERCEPTION,)),
             ('检测图片裂缝，按照SOP怎么处理', intent('perception_query', ['knowledge_query']), (PERCEPTION, KNOWLEDGE)),
-            ('检测图片裂缝，查询最近三天告警有多少', intent('perception_query', ['alarm_query']), (INSPECTION, PERCEPTION))]:
+            ('检测图片裂缝，查询最近三天告警有多少', intent('perception_query', ['alarm_query']), (INSPECTION,))]:
             context = context_for(question)
             decision = decide_routing(result, question, resolve_routing_query(context, question, NOW), [image])
             self.assertEqual(decision.agent_names, expected)
@@ -120,8 +120,14 @@ class PerceptionApiTest(unittest.TestCase):
         self.model_messages = []
         def model(messages, *args, **kwargs):
             self.model_messages.append(copy.deepcopy(list(messages)))
-            if kwargs.get('system_prompt') == KNOWLEDGE_SYSTEM_PROMPT:
-                return final('一般建议人工复核。项目SOP尚未核实。'), 'mock-qwen'
+            if any(t['function']['name']=='search_inspection_knowledge' for t in kwargs.get('tools', [])):
+                body = explanation_content or '一般建议人工复核。项目SOP尚未核实。'
+                if explanation_content:
+                    try:
+                        parts=json.loads(explanation_content);body='\n'.join(parts.values())
+                        body=body.replace('{{width_comparison}}，','').replace('{{area_summary}}，','')
+                    except ValueError: pass
+                return final(body), 'mock-qwen'
             if kwargs.get('system_prompt') == INSPECTION_SYSTEM_PROMPT:
                 return (final('告警数量0。') if any(item.get('role') == 'tool' for item in messages) else call()), 'mock-qwen'
             return scripts.popleft(), 'mock-qwen'
@@ -183,7 +189,7 @@ class PerceptionApiTest(unittest.TestCase):
     def test_valid_qwen_commentary_survives_full_audited_api_chain(self):
         from test_inspection_perception_report import ANALYSIS, ADVICE
         selected = {'analysis': ANALYSIS, 'recommendations': ADVICE}
-        response, _ = self.detect(explanation_content=json.dumps(selected, ensure_ascii=False))
+        response, _ = self.detect(message='检测图片并解释结果', explanation_content=json.dumps(selected, ensure_ascii=False))
         self.assertEqual(response.status_code, 200, response.text)
         text = response.json()['message']
         self.assertIn('以排除局部误分割对宽度统计的影响', text)
@@ -243,17 +249,20 @@ class PerceptionApiTest(unittest.TestCase):
             headers=self.fixture.headers['admin'], json={'clientRequestId': 'no-crack'})
         self.assertEqual(prepared.status_code, 422)
 
-    def test_unattached_image_id_is_rejected_before_network(self):
+    def test_model_suggested_image_id_is_ignored_and_current_authorized_image_is_used(self):
         response, session = self.detect(forged_id='b' * 32)
-        self.assertEqual(response.status_code, 502)
-        session.post.assert_not_called()
+        self.assertEqual(response.status_code, 200, response.text)
+        session.post.assert_called_once()
+        self.assertEqual(self.model_messages, [])
+        with self.fixture.sessions() as db:
+            self.assertEqual(db.query(InspectionPerceptionResult).one().attachment_id, self.attachment)
 
     def test_segmentation_replay_never_runs_inference_twice(self):
         response, session = self.detect()
         with patch('app.services.inspection_agent.segmentation_client.requests.Session') as upstream:
             replay = self.fixture.chat(self.cid, user='admin', message='检测这张图片的裂缝',
                 request_id='perception-id', attachmentIds=[self.attachment])
-        self.assertEqual(replay.json(), response.json())
+        self.assertEqual(replay.json(), {key:value for key,value in response.json().items() if key!='debug'})
         upstream.assert_not_called()
 
     def test_confirmed_alarm_write_permissions_confirmation_and_idempotency(self):

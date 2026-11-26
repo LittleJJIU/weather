@@ -308,7 +308,13 @@ def _run_loop(messages, request_id, user, token, policy, dependencies, trace, so
         system_prompt += '{"summary":"","sections":[{"title":"分析与建议","content":"知识解释和建议",'
         system_prompt += '"fact_refs":[],"source_refs":[],"facts_to_show":[],"comparisons":[]}],"missing_parts":[]}。'
         system_prompt += 'facts_to_show仅选择presentation_facts已有键；comparisons仅用width_difference和两个不同的已存在宽度键left/right。'
-        system_prompt += '来源引用使用本轮verified_source_refs的source_N。没有补充选择时可直接输出自然语言。/no_think'
+        system_prompt += '来源引用使用本轮verified_source_refs的source_N。没有补充选择时可直接输出自然语言。'
+        if task.required_evidence:
+            system_prompt += '\n最终回答优先采用上述JSON。content只解释含义、复核重点和建议，不写检测报表，不输出业务数字或分级。'
+            system_prompt += '例如可解释“最大宽度描述局部较宽部位，平均宽度概括标记区域的整体测量水平，建议结合原图复核边界”；'
+            system_prompt += '需要展示差值或比例时只填写facts_to_show，禁止自己计算。不得据像素分级推断中等宽度、结构成因或安全等级。'
+            system_prompt += '检索到一般建议只能称为资料建议；即使元数据已批准，也不能将正文没有的要求说成正式项目SOP。'
+        system_prompt += '\n/no_think'
 
     # Trace is opt-in for local tests/reporting, never returned by the API or logged.
     trace = trace if trace is not None else []

@@ -81,10 +81,11 @@ class ModelIntent(StrictSchema):
             raise ValueError('confidence must be a finite number')
         return value
 
-    @validator('secondary_intents', pre=True)
+    @validator('secondary_intents', 'knowledge_dependencies', 'requested_calculations', pre=True)
     def array_only(cls, value):
         if not isinstance(value, list):
             raise ValueError('secondary_intents must be an array')
+        if len(set(value)) != len(value): raise ValueError('duplicate semantic values')
         return value
 
     @root_validator

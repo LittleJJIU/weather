@@ -42,6 +42,10 @@ def validated_state(value):
                 or not isinstance(task['tools'], list) or len(task['tools']) > 1
                 or any(not isinstance(tool, str) or tool not in agent_tools[task['agent_name']] for tool in task['tools'])):
             return None
+        if task['agent_name']=='technical_agent':
+            from .execution_plan import TECHNICAL_TOOL_MAP
+            tool = TECHNICAL_TOOL_MAP.get(task['task_type'])
+            if tool is None or any(item != tool for item in task['tools']): return None
     return deepcopy(value)
 
 

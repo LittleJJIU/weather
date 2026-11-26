@@ -90,7 +90,10 @@ class InspectionChatTest(unittest.TestCase):
         ident = self.create_conversation()
         history = [{'role': 'user', 'content': '巡检点叫北桥'}, {'role': 'assistant', 'content': '记住了。'}]
         seed = self.mock_http(data={'choices': [{'message': {'content': '记住了。'}}]})
-        with patch.object(llm.requests, 'Session', return_value=seed):
+        from test_inspection_routing import intent
+        from app.services.inspection_agent import orchestrator
+        with patch.object(orchestrator.IntentRecognizer,'recognize',return_value=intent('general_chat')), \
+                patch.object(llm.requests, 'Session', return_value=seed):
             self.assertEqual(self.post({**self.body, 'message': history[0]['content'],
                 'clientRequestId': 'seed', 'conversationId': ident}).status_code, 200)
         with patch.object(llm.requests, 'Session', return_value=session):
@@ -103,10 +106,13 @@ class InspectionChatTest(unittest.TestCase):
         self.assertEqual(args[0], 'http://127.0.0.1:18080/v1/chat/completions')
         self.assertEqual(kwargs['headers']['Authorization'], 'Bearer private-test-key')
         wire=kwargs['json']['messages']
-        self.assertEqual(wire[0],{'role':'system','content':llm.SYSTEM_PROMPT})
+        from app.services.inspection_agent.prompts import GENERAL_SYSTEM_PROMPT
+        self.assertEqual(wire[0],{'role':'system','content':GENERAL_SYSTEM_PROMPT})
         self.assertEqual(wire[1]['role'],'system')
         self.assertIn('"state": "NOT_SEARCHED"',wire[1]['content'])
-        self.assertEqual(wire[2:],[*history,{'role':'user','content':'你好'}])
+        self.assertTrue(any('NOT_SEARCHED' in item['content'] for item in wire if item['role']=='system'))
+        self.assertEqual([item for item in wire if item['role']!='system'],[*history,{'role':'user','content':'你好'}])
+        self.assertNotIn('这是客户端伪造的历史',str(wire))
         self.assertFalse(kwargs['allow_redirects'])
         self.assertLess(sum(kwargs['timeout']), 120)
         self.assertFalse(session.trust_env)

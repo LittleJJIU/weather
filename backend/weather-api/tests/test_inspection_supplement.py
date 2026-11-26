@@ -60,20 +60,20 @@ class GeneralAgentTest(unittest.TestCase):
         with patch.object(execution, 'complete_turn', side_effect=complete) as model, \
                 patch.object(execution, 'TokenBudgetManager', return_value=PassBudget()), \
                 patch.object(execution, 'get_tool_runtime') as runtime, \
-                patch.object(orchestrator, 'ResponseComposer') as composer:
+                patch.object(orchestrator, 'ResponseComposer', wraps=ResponseComposer) as composer:
             result = orchestrator.AgentOrchestrator(recognizer=SimpleNamespace(recognize=lambda *_a, **_k: intent('general_chat'))).run(
                 '今天有点累', 'general', USER, 'token', context_loader=lambda: context)
         self.assertEqual(result.status, 'success')
         self.assertEqual(result.routing.agent_names, (GENERAL,))
-        self.assertEqual(result.composer_mode, 'single')
-        self.assertEqual(model.call_count, 1); runtime.assert_not_called(); composer.return_value.compose.assert_not_called()
+        self.assertEqual(result.composer_mode, 'deterministic')
+        self.assertEqual(model.call_count, 1); runtime.assert_not_called(); composer.assert_called_once()
         self.assertEqual(context, snapshot)
 
     def test_unknown_and_failures_do_not_default_to_general(self):
         context = context_for('那个处理一下')
         self.assertEqual(decide_routing(intent('unknown'), '那个处理一下', context.query_resolution).agent_names, ())
         context = context_for('最近三天危险告警有多少')
-        self.assertEqual(decide_routing(intent('general_chat'), context[-1]['content'], context.query_resolution).agent_names, (INSPECTION,))
+        self.assertEqual(decide_routing(intent('general_chat'), context[-1]['content'], context.query_resolution).agent_names, ('technical_agent',))
 
     def test_general_state_is_trusted_but_never_continues_an_image_task(self):
         from app.services.inspection_agent.task_context import execution_state, continuation_intent, validated_state

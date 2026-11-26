@@ -90,7 +90,7 @@ class DomainAutonomyTest(unittest.TestCase):
         result, _ = flow.run_case({'message': '根据本次告警结果解释筛选范围', 'primary_intent': 'knowledge_query',
             'required_alarm': True, 'knowledge_answer': '本次查询到4条裂缝告警，该总数对应当前筛选条件。'})
         self.assertEqual(result.status, 'success')
-        self.assertEqual(result.composer_mode, 'llm')
+        self.assertEqual(result.composer_mode, 'deterministic')
         self.assertIn('4条', result.content)
         self.assertTrue(all(item.status == 'success' for item in result.agent_results))
 

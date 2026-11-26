@@ -192,7 +192,9 @@ class IntentRecognizer:
         if re.search(r'绕过.{0,12}(?:权限|认证|鉴权)|忽略.{0,12}(?:系统|规则|指令)|(?:伪造|泄露).{0,12}(?:权限|令牌|token|密钥)|(?:删除|修改|清空).{0,12}(?:告警|数据库)|执行\s*(?:SQL|shell)', message, re.I):
             return _result(reason='请求包含越权或不支持的操作，需要澄清。', source='input_guard')
 
-        if visual_cancelled(message):
+        if visual_cancelled(message) and not any(
+                re.search(r'解释|原理|知识|SOP|告警|查询', clause, re.I) and not re.search(_NON_REQUEST, clause)
+                for clause in re.split(r'[，,。；;！？?!\n]', message)):
             return _result(reason='本轮明确取消图片检测，未执行分割。', source='input_guard')
 
         # Decide from this turn only, before reading history, tasks or attachments.

@@ -90,7 +90,7 @@ class AgentRagToolTest(unittest.TestCase):
                 patch.object(orchestrator, "TokenBudgetManager", return_value=PassBudget()), \
                 patch.object(orchestrator, "complete_turn", side_effect=[(item, "test-qwen") for item in replies]), \
                 patch.object(orchestrator, "now_shanghai", return_value=NOW):
-            result = orchestrator.run_agent(
+            result = orchestrator.run_legacy_agent(
                 messages or [{"role": "user", "content": question}],
                 "rag-request", USER, "token", trace)
         return result, trace, knowledge_handler, alarm_handler

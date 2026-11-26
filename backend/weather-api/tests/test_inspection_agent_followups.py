@@ -101,7 +101,7 @@ class FollowUpTest(unittest.TestCase):
         with patch.object(agent, 'complete_turn') as model, patch.object(alarms.requests, 'Session') as business:
             for messages in examples:
                 with self.subTest(question=messages[-1]['content']):
-                    answer, source = agent.run_agent(messages, 'clarify', fixtures.USER, 'token')
+                    answer, source = agent.run_legacy_agent(messages, 'clarify', fixtures.USER, 'token')
                     self.assertIn('请', answer)
                     self.assertEqual(source, 'inspection-context-resolver')
             model.assert_not_called()
@@ -171,7 +171,7 @@ class FollowUpTest(unittest.TestCase):
                 patch.object(agent, 'now_shanghai', return_value=fixtures.NOW), \
                 patch.object(alarms.requests, 'Session', return_value=session), \
                 patch.dict(os.environ, {'INSPECTION_ALARM_ALLOWED_ROLES': 'admin'}):
-            result = agent.run_agent(messages, 'follow-up', fixtures.USER, 'real-user-token')
+            result = agent.run_legacy_agent(messages, 'follow-up', fixtures.USER, 'real-user-token')
         self.assertEqual(result[0], '实际筛选后的回答。')
         self.assertEqual(messages, original)
         self.assertEqual(model.call_count, 2)
@@ -189,7 +189,7 @@ class FollowUpTest(unittest.TestCase):
                 patch.object(agent, 'now_shanghai', return_value=fixtures.NOW), \
                 patch.object(alarms.requests, 'Session', return_value=session), \
                 patch.dict(os.environ, {'INSPECTION_ALARM_ALLOWED_ROLES': 'admin'}):
-            answer, _ = agent.run_agent(conversation('最近一周的普通裂缝告警', '那最近三天危险的呢'),
+            answer, _ = agent.run_legacy_agent(conversation('最近一周的普通裂缝告警', '那最近三天危险的呢'),
                                         'explicit-first', fixtures.USER, 'real-user-token', trace)
         self.assertEqual(answer, '最近三天的危险裂缝筛选结果。')
         session.get.assert_called_once()
@@ -226,7 +226,9 @@ class PersistedFollowUpTest(unittest.TestCase):
 
     def test_api_resolves_from_sql_history_without_browser_history(self):
         ident = self.create_conversation()
-        with patch.object(agent, 'complete_turn', side_effect=[
+        from test_inspection_routing import intent
+        with patch.object(agent.IntentRecognizer,'recognize',return_value=intent('alarm_query')), \
+                patch.object(agent, 'complete_turn', side_effect=[
                 (fixtures.call('{"days":7}'), 'test'), (fixtures.final('上一轮告警查询已完成。'), 'test'),
                 (fixtures.call('{"days":7,"type":"DANGER"}'), 'test'), (fixtures.final('危险裂缝筛选结果。'), 'test')]), \
                 patch.object(agent, 'now_shanghai', return_value=fixtures.NOW), \
@@ -236,7 +238,7 @@ class PersistedFollowUpTest(unittest.TestCase):
             second = self.post({'conversationId': ident, 'message': '危险的呢', 'clientRequestId': 'follow-up'})
         self.assertEqual(first.status_code, 200, first.text)
         self.assertEqual(second.status_code, 200, second.text)
-        self.assertEqual(second.json()['message'], '危险裂缝筛选结果。')
+        self.assertIn('0条危险裂缝告警',second.json()['message'])
         self.assertEqual(business.return_value.get.call_count, 2)
         self.assertEqual(business.return_value.get.call_args.kwargs['params']['type'], 'DANGER')
         detail = self.client.get('/api/v1/agent/inspection/conversations/' + ident, headers=self.headers).json()

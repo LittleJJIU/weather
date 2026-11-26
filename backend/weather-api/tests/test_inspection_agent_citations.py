@@ -59,7 +59,7 @@ class CitationOrchestratorTest(unittest.TestCase):
                 patch.object(orchestrator, "complete_turn",
                              side_effect=[(reply, "qwen-test") for reply in replies]), \
                 patch.object(orchestrator, "now_shanghai", return_value=alarm_fixtures.NOW):
-            answer, model = orchestrator.run_agent(
+            answer, model = orchestrator.run_legacy_agent(
                 [{"role": "user", "content": question}], "citation-request",
                 USER, "token", trace, sources)
         return answer, sources, trace, handler, alarm

@@ -310,7 +310,7 @@ class DebugRealOrchestrationTest(unittest.TestCase):
         self.assertEqual(summary['primary_agent'], GENERAL)
         self.assertEqual(summary['supporting_agents'], [])
         self.assertEqual(summary['tools_used'], [])
-        self.assertEqual(summary['composer_mode'], 'single')
+        self.assertEqual(summary['composer_mode'], 'deterministic')
         SAMPLES['A_general'] = summary
 
     def test_b_knowledge_without_rag(self):
@@ -323,9 +323,9 @@ class DebugRealOrchestrationTest(unittest.TestCase):
 
     def test_c_live_alarm(self):
         result = self.chain.run_chain('最近三天有多少条危险裂缝告警？',
-            {INSPECTION: [call(), final(chain_fixtures.ALARM_ANSWER)]}, intent('alarm_query'))
+            {'technical_agent': [call(), final(chain_fixtures.ALARM_ANSWER)]}, intent('alarm_query'))
         summary = build_debug_summary(result).dict()
-        self.assertEqual(summary['primary_agent'], INSPECTION)
+        self.assertEqual(summary['primary_agent'], 'technical_agent')
         self.assertEqual(summary['tools_used'], ['get_recent_alarms'])
         self.assertTrue(summary['tool_executions'][0]['success'])
         SAMPLES['C_alarm'] = summary
@@ -336,12 +336,12 @@ class DebugRealOrchestrationTest(unittest.TestCase):
             with self.subTest(with_rag=with_rag):
                 knowledge = ([self.chain.knowledge_call()] if with_rag else []) + [final(chain_fixtures.GENERAL_ADVICE)]
                 result = self.chain.run_chain(question,
-                    {INSPECTION: [call(), final(chain_fixtures.ALARM_ANSWER)], KNOWLEDGE: knowledge})
+                    {'technical_agent': [call(), final(chain_fixtures.ALARM_ANSWER)], KNOWLEDGE: knowledge})
                 summary = build_debug_summary(result).dict()
-                self.assertEqual(summary['primary_agent'], INSPECTION)
+                self.assertEqual(summary['primary_agent'], 'technical_agent')
                 self.assertEqual(summary['supporting_agents'], [KNOWLEDGE])
                 self.assertEqual(summary['execution_mode'], 'sequential')
-                self.assertEqual(summary['agent_statuses'], {INSPECTION: 'success', KNOWLEDGE: 'success'})
+                self.assertEqual(summary['agent_statuses'], {'technical_agent': 'success', KNOWLEDGE: 'success'})
                 self.assertEqual(summary['knowledge_state'], 'FOUND' if with_rag else 'NOT_SEARCHED')
                 self.assertEqual('search_inspection_knowledge' in summary['tools_used'], with_rag)
                 self.assertEqual(summary['composer_mode'], result.composer_mode)
@@ -351,10 +351,10 @@ class DebugRealOrchestrationTest(unittest.TestCase):
         self.chain.alarm.side_effect = None
         self.chain.alarm.return_value = {'success': False, 'code': 'alarm_timeout'}
         result = self.chain.run_chain(chain_fixtures.COMPOUND, {
-            INSPECTION: [call(), final('有9999条'), final('没有告警')],
+            'technical_agent': [call(), final('有9999条'), final('没有告警')],
             KNOWLEDGE: [self.chain.knowledge_call(), final('根据资料先人工复核。')]})
         summary = build_debug_summary(result).dict()
-        self.assertEqual(summary['agent_statuses'][INSPECTION], 'failed')
+        self.assertEqual(summary['agent_statuses']['technical_agent'], 'failed')
         alarms = [item for item in summary['tool_executions'] if item['tool_name'] == 'get_recent_alarms']
         self.assertTrue(alarms)
         self.assertFalse(alarms[0]['success'])

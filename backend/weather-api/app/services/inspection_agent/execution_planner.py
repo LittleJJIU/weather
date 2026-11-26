@@ -1,7 +1,7 @@
 """Deterministic capability planning over bounded semantic intent fields."""
 from dataclasses import replace
 import re
-from .execution_plan import ExecutionTask, ExecutionPlan, TECHNICAL_TOOL_MAP, TOOL_FACT_TYPES
+from .execution_plan import ExecutionTask, ExecutionPlan, TECHNICAL_TOOL_MAP, TOOL_FACT_TYPES, thaw
 from .intent_recognizer import _NON_REQUEST
 from .query_context import _fragment
 from .task_context import visual_cancelled
@@ -14,39 +14,51 @@ CALCULATIONS = {'max_avg_difference': 'segmentation_result.max_avg_difference_px
 class ExecutionPlanner:
     def __init__(self, registry, tools=None):
         from .tool_registry import TOOLS
-        self.registry, self.tools = registry, TOOLS if tools is None else tools
+        self.registry, self._tools = registry, tools
+
+    @property
+    def tools(self):
+        if self._tools is not None: return self._tools
+        from .execution import default_dependencies
+        return default_dependencies().tools
 
     def plan(self, intent, message, resolution, attachments=()):
         if intent.recognition_source == 'input_guard': return ExecutionPlan(unsupported_intents=('unknown',), clarification='当前请求不支持执行。')
         if resolution.clarification: return ExecutionPlan(clarification=resolution.clarification)
         kinds = list(dict.fromkeys([intent.primary_intent.value, *(item.value for item in intent.secondary_intents)]))
+        origins = {kind: ('llm_primary' if index==0 else 'llm_secondary') if intent.recognition_source=='llm' else 'context_inheritance' if intent.recognition_source=='context' else 'rule_fastpath' if intent.recognition_source=='rule_fastpath' else 'rule_fallback' for index,kind in enumerate(kinds)}
         if resolution.is_query and 'alarm_query' not in kinds:
-            kinds.insert(0, 'alarm_query')
+            kinds.insert(0, 'alarm_query');origins['alarm_query']='server_realtime_guard'
         if any(item.get('kind')=='text' and item.get('available') is not False for item in attachments) and not resolution.is_query and re.search(r'附件|文件|文档|CSV|PDF|表格|上传|这份',message,re.I):
             kinds = ['document_analysis' if kind=='alarm_query' else kind for kind in kinds]
         clauses = re.split(r'[，,。；;！？?!\n]|同时|并且', message)
         requested_knowledge = any(not re.search(_NON_REQUEST, clause) and re.search(
-            r'建议|解释|原理|定义|区别|SOP|知识库|手册|规范|如何|怎么|为什么|解读|注意|方案', clause, re.I) for clause in clauses)
+            r'建议|解释|原理|定义|区别|SOP|知识库|手册|规范|如何|怎么|为什么|解读|注意|方案|分析报告|处置|讲解', clause, re.I) for clause in clauses)
         # Existing server query grammar recognizes a pure filter/query request;
         # domain nouns alone must never manufacture a knowledge task.
         query_text = re.sub(r'(?:前|返回|显示|最多|列出)\s*[\d一二两三四五六七八九十百]+\s*条', '', message)
         pure_business = resolution.is_query and (_fragment(query_text) or not (requested_knowledge or getattr(intent, 'analysis_required', False)))
+        if 'perception_query' in kinds and (getattr(intent,'requested_calculations',()) or re.search(r'最大.*平均.*(?:差|相差)|最大.*(?:差|相差).*平均',message)) and not requested_knowledge:
+            kinds = [kind for kind in kinds if kind not in {'knowledge_query','general_chat'}]
         if pure_business: kinds = [kind for kind in kinds if kind not in {'knowledge_query', 'general_chat'}]
         if any(kind in TECHNICAL_TOOL_MAP for kind in kinds) and requested_knowledge and 'knowledge_query' not in kinds:
             kinds.append('knowledge_query')
         if visual_cancelled(message): kinds = [kind for kind in kinds if kind != 'perception_query']
         if re.search(r'(?:不要|不用|别|不需要)(?:查询|查|统计).{0,6}(?:告警|报警)', message):
             kinds = [kind for kind in kinds if kind != 'alarm_query']
-        if re.search(r'(?:不要|不用|不需要).{0,4}(?:建议|解释|知识|SOP)', message, re.I):
+        if re.search(r'(?:不要|不用|不需要)[^，,。；;！？?!\n]{0,4}(?:建议|解释|知识|SOP)', message, re.I):
             kinds = [kind for kind in kinds if kind not in {'knowledge_query', 'document_analysis'}]
         if 'unknown' in kinds: kinds.remove('unknown')
+        if 'alarm_query' in kinds and not resolution.is_query:
+            kinds.remove('alarm_query')
+            if not kinds: return ExecutionPlan(clarification='无法确认告警查询条件，请明确时间和类型。')
         if re.search(r'分别|各自', message) and ('alarm_query' in kinds) and (
                 len(re.findall(r'(?:最近|过去|近)\s*[\d一二两三四五六七八九十]+\s*天', message)) > 1
                 or ('危险' in message and '普通' in message)):
             return ExecutionPlan(clarification='当前每轮只支持一组告警查询条件，请分开查询不同时间或类型。')
         if 'patrol_command' in kinds and 'perception_query' in kinds:
             return ExecutionPlan(clarification='图像任务与未授权巡检控制存在冲突。')
-        if not kinds: return ExecutionPlan(clarification='本轮未执行业务操作，请明确需要的任务。')
+        if not kinds: return ExecutionPlan(clarification='意图不明确，本轮未执行业务操作，请明确需要的任务。')
         # Required capabilities are expanded by trusted profile contracts only.
         visiting = set()
         def expand(kind):
@@ -91,7 +103,7 @@ class ExecutionPlanner:
                         args['limit'] = int(value)
                     except ValueError:
                         return ExecutionPlan(clarification='请求的告警明细条数无效，请使用允许范围内的整数。')
-            tasks.append(ExecutionTask(name, kind, tool, args))
+            tasks.append(ExecutionTask(name, kind, tool, args, origin=origins.get(kind,'contract_prerequisite')))
         by_kind = {task.task_type: task for task in tasks}
         business = {TOOL_FACT_TYPES[task.tool_name]: task for task in tasks if task.tool_name in TECHNICAL_TOOL_MAP.values()}
         explicit_result = bool(re.search(r'根据.{0,30}(?:结果|告警)|依据.{0,24}(?:结果|告警)|两项结果|检测.{0,10}后|复核建议|处置建议', message))
@@ -103,7 +115,7 @@ class ExecutionPlanner:
             profile = self.registry.profiles[task.agent_name]
             required_kinds = profile.input_contract.prerequisites
             if any(kind not in by_kind for kind in required_kinds):
-                return ExecutionPlan(unsupported_intents=tuple(unsupported), clarification='所需的前置业务能力不可用，未执行依赖分析。')
+                return ExecutionPlan(unsupported_intents=tuple(dict.fromkeys([*unsupported,*required_kinds])), clarification='所需的前置业务能力不可用，未执行依赖分析。')
             deps = [by_kind[kind].task_id for kind in required_kinds]
             facts = []
             if task.task_type in {'knowledge_query', 'document_analysis'}:
@@ -128,7 +140,7 @@ class ExecutionPlanner:
             return ExecutionPlan(clarification='该计算需要本轮图片检测结果，请提供当前图片并执行检测。')
         try:
             return ExecutionPlan(tuple(final), final[0].task_id if final else None, tuple(unsupported),
-                'synthesis' if getattr(intent, 'synthesis_required', False) else 'deterministic', requested_facts=requested_facts, knowledge_requirement=('project_sop' if re.search(r'SOP', message, re.I) and (business or re.search(r'项目|正式|巡检|根据',message)) else getattr(intent,'knowledge_requirement','none')))
+                'synthesis' if getattr(intent, 'synthesis_required', False) else 'deterministic', requested_facts=requested_facts, attachment_metadata=tuple({'id':item['id'],'kind':item['kind'],'mime':item['mime'],'size':item['size'],'metadata':item.get('metadata',{})} for item in attachments), knowledge_requirement=('project_sop' if re.search(r'SOP', message, re.I) and (business or re.search(r'项目|正式|巡检|根据',message)) else getattr(intent,'knowledge_requirement','none')))
         except ValueError:
             return ExecutionPlan(clarification='任务依赖或业务查询范围不明确，请拆分需求。')
 
@@ -141,10 +153,11 @@ class ExecutionPlanner:
         edges = tuple(dict.fromkeys((by_id[ref].agent_name, task.agent_name) for task in plan.tasks for ref in task.depends_on
                                     if by_id[ref].agent_name != task.agent_name))
         return RoutingDecision(primary, tuple(names[1:]),
-            'clarify' if plan.clarification else 'unsupported' if not names else 'sequential' if any(t.depends_on for t in plan.tasks)
+            'unsupported' if not names and plan.unsupported_intents else 'clarify' if plan.clarification else 'unsupported' if not names else 'sequential' if any(t.depends_on for t in plan.tasks)
             else 'parallel' if len(plan.tasks)>1 else 'single',
             requires_alarm=any(t.task_type=='alarm_query' for t in plan.tasks),
             requires_perception=any(t.task_type=='perception_query' for t in plan.tasks), dependencies=edges,
             unsupported_intents=plan.unsupported_intents, reason=plan.clarification or '按已验证任务计划执行。',
-            confidence=intent.confidence if intent else 0, task_intents=tuple((t.agent_name,t.task_type) for t in plan.tasks),
+            confidence=intent.confidence if intent else 0, attachment_metadata=tuple(thaw(item) for item in plan.attachment_metadata),
+            task_origins=tuple((t.agent_name,t.origin) for t in plan.tasks), supporting_origins=tuple((t.agent_name,t.origin) for t in plan.tasks if t.agent_name!=primary), task_intents=tuple((t.agent_name,t.task_type) for t in plan.tasks),
             collaboration_reason='task_dependencies' if any(t.depends_on for t in plan.tasks) else 'independent_tasks')

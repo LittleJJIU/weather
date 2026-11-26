@@ -70,13 +70,13 @@ class AgentToolTest(unittest.TestCase):
                 patch.object(alarms.requests, 'Session', return_value=session):
             if expect_incomplete:
                 with self.assertRaises(HTTPException) as error:
-                    agent.run_agent([{'role': 'user', 'content': text}], 'r1', user, 'user-token', trace)
+                    agent.run_legacy_agent([{'role': 'user', 'content': text}], 'r1', user, 'user-token', trace)
                 result = error.exception
                 self.assertEqual(result.status_code, 502)
                 self.assertEqual(result.detail['code'], 'alarm_query_incomplete')
                 self.assertEqual(result.detail['requestId'], 'r1')
             else:
-                result = agent.run_agent([{'role': 'user', 'content': text}], 'r1', user, 'user-token', trace)
+                result = agent.run_legacy_agent([{'role': 'user', 'content': text}], 'r1', user, 'user-token', trace)
         return result, trace, wire, session, model_mock
 
     def test_plain_chat_does_not_execute_tool(self):
@@ -136,7 +136,7 @@ class AgentToolTest(unittest.TestCase):
                 patch.object(agent, 'now_shanghai', return_value=NOW), \
                 patch.object(alarms.requests, 'Session', return_value=http_session()) as http:
             with self.assertRaises(HTTPException) as failure:
-                agent.run_agent([{'role': 'user', 'content': '最近一周的裂缝告警'}], 'progress', USER, 'token')
+                agent.run_legacy_agent([{'role': 'user', 'content': '最近一周的裂缝告警'}], 'progress', USER, 'token')
         self.assertEqual(failure.exception.detail['code'], 'alarm_answer_incomplete')
         http.return_value.get.assert_called_once()
 
@@ -402,7 +402,7 @@ class AgentToolTest(unittest.TestCase):
                 patch.object(agent, 'now_shanghai', return_value=NOW), \
                 patch.object(alarms.requests, 'Session', return_value=http_session()) as session:
             with self.assertRaises(HTTPException) as error:
-                agent.run_agent([{'role':'user','content':'查询裂缝告警'}], 'r', USER, 't')
+                agent.run_legacy_agent([{'role':'user','content':'查询裂缝告警'}], 'r', USER, 't')
         self.assertEqual(error.exception.detail['code'], 'agent_round_limit')
         self.assertEqual(model.call_count, 3)
         self.assertEqual(session.call_count, 2)
@@ -426,7 +426,13 @@ class AgentToolTest(unittest.TestCase):
 
 
 class ToolWireAPITest(unittest.TestCase):
-    setUp = chat_tests.InspectionChatTest.setUp
+    """Explicit legacy model-tool protocol adapter; normal API task tests live separately."""
+    def setUp(self):
+        chat_tests.InspectionChatTest.setUp(self)
+        from app.api.v1 import inspection_agent as api
+        for setting in (patch.object(api,'routing_enabled',return_value=False),
+                        patch.object(api,'run_agent',side_effect=agent.run_legacy_agent)):
+            setting.start();self.addCleanup(setting.stop)
     post = chat_tests.InspectionChatTest.post
     mock_http = chat_tests.InspectionChatTest.mock_http
     create_conversation = chat_tests.InspectionChatTest.create_conversation

@@ -23,7 +23,9 @@ def install_runtime(test):
     runtime = ToolRuntime(fakeredis.FakeRedis(decode_responses=True), revision_store(test),
                           config_version=lambda: 'fixture-v1')
     test.addCleanup(runtime.close)
-    mock = patch('app.services.inspection_agent.orchestrator.get_tool_runtime', return_value=runtime)
-    mock.start()
-    test.addCleanup(mock.stop)
+    for target in ('app.services.inspection_agent.orchestrator.get_tool_runtime',
+                   'app.services.inspection_agent.execution.get_tool_runtime'):
+        mock = patch(target, return_value=runtime)
+        mock.start()
+        test.addCleanup(mock.stop)
     return runtime

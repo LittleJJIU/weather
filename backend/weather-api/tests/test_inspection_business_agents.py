@@ -58,7 +58,7 @@ class BusinessAgentsTest(unittest.TestCase):
                 patch.object(execution, 'complete_turn', side_effect=complete) as model, \
                 patch.object(orchestrator, 'complete_turn', side_effect=complete):
             if agent is None:
-                result = orchestrator.run_agent(messages or [{'role': 'user', 'content': question}],
+                result = orchestrator.run_legacy_agent(messages or [{'role': 'user', 'content': question}],
                     'business-test', user, 'synthetic-token', self.trace, self.sources)
             else:
                 result = agent.run(messages or [{'role': 'user', 'content': question}],

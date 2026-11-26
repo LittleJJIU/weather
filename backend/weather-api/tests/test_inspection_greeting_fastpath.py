@@ -57,9 +57,9 @@ class GreetingFastpathTest(unittest.TestCase):
         wrong=resolver.resolve(intent('general_chat',['alarm_query']),'你好',resolution)
         self.assertEqual(clean.agent_names,('general_agent',))
         self.assertEqual(registry.profiles['general_agent'].input_contract.prerequisites,())
-        self.assertEqual(wrong.agent_names,('general_agent','inspection_agent'))
-        self.assertEqual(dict(wrong.supporting_origins),{'inspection_agent':'llm_secondary'})
-        self.assertEqual(wrong.mode,'parallel')
+        self.assertEqual(wrong.agent_names,('general_agent',))
+        self.assertEqual(dict(wrong.supporting_origins),{})
+        self.assertEqual(wrong.mode,'single')
 
     def test_bypassed_greeting_does_not_consume_or_revive_stale_alarm_resolution(self):
         flow=FlowFixture(); flow.setUp()
@@ -91,8 +91,8 @@ class GreetingFastpathTest(unittest.TestCase):
             context=context_for(question)
             resolution=orchestrator.resolve_routing_query(context,question,NOW)
             decision=coordinator.resolver.resolve(recognizer.recognize.return_value,question,resolution)
-            self.assertEqual(decision.primary_agent,'inspection_agent')
-            self.assertEqual(dict(decision.task_origins)['inspection_agent'],'server_realtime_guard')
+            self.assertEqual(decision.primary_agent,'technical_agent')
+            self.assertEqual(dict(decision.task_origins)['technical_agent'],'server_realtime_guard')
         finally: flow.doCleanups()
 
     def test_injected_legacy_secondary_error_explains_false_failure_notice(self):
@@ -101,24 +101,24 @@ class GreetingFastpathTest(unittest.TestCase):
         chain=fixtures.MultiAgentTest();chain.setUp()
         try:
             result=chain.run_chain('你好',{'general_agent':[final('你好')],
-                'inspection_agent':[final('你好，有什么可以帮您？')]},
+                'technical_agent':[final('你好，有什么可以帮您？')]},
                 intent('general_chat',['alarm_query']),context=context_for('查询最近三天危险告警','你好'))
             self.assertFalse(result.query_resolution.is_query)
             self.assertEqual(result.routing.primary_agent,'general_agent')
-            self.assertEqual(dict(result.routing.supporting_origins),{'inspection_agent':'llm_secondary'})
+            self.assertEqual(dict(result.routing.supporting_origins),{})
             debug=build_debug_summary(result)
-            self.assertEqual(debug.agent_statuses['inspection_agent'],'failed')
+            self.assertNotIn('technical_agent',debug.agent_statuses)
             self.assertEqual(debug.intent.secondary,['alarm_query'])
-            self.assertIn('实时告警查询未完成',result.content)
+            self.assertNotIn('实时告警查询未完成',result.content)
         finally: chain.doCleanups()
 
     def test_six_real_orchestration_cases_and_call_counts(self):
         old='查询最近三天危险告警'
         cases=[('A','你好',[], 'general_chat',[],('general_agent',),1),
                ('B','你好',[old],'general_chat',['alarm_query'],('general_agent',),1),
-               ('C','危险的呢',[old],'alarm_query',[],('inspection_agent',),3),
-               ('D','你好，查询最近三天危险告警',[],'alarm_query',[],('inspection_agent',),3),
-               ('E','查询危险告警并根据 SOP 给建议',[],'alarm_query',['knowledge_query'],('inspection_agent','knowledge_agent'),6),
+               ('C','危险的呢',[old],'alarm_query',[],('technical_agent',),1),
+               ('D','你好，查询最近三天危险告警',[],'alarm_query',[],('technical_agent',),1),
+               ('E','查询危险告警并根据 SOP 给建议',[],'alarm_query',['knowledge_query'],('technical_agent','knowledge_agent'),3),
                ('F','不用查告警，解释危险裂缝如何处理',[],'knowledge_query',[],('knowledge_agent',),2)]
         for ident,message,history,primary,secondary,agents,calls in cases:
             with self.subTest(case=ident):

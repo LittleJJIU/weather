@@ -244,7 +244,7 @@ class RuntimeTest(unittest.TestCase):
                     patch.object(orchestrator, 'TokenBudgetManager', return_value=PassBudget()), \
                     patch.object(orchestrator, 'now_shanghai', return_value=NOW), \
                     patch.object(orchestrator, 'complete_turn', side_effect=[(r, 'qwen') for r in replies]) as model:
-                result = orchestrator.run_agent([{'role': 'user', 'content': 'Go1怎么连接'}], answer,
+                result = orchestrator.run_legacy_agent([{'role': 'user', 'content': 'Go1怎么连接'}], answer,
                                                 USER, 'token', trace, collector)
             self.assertEqual(model.call_count, 2)
             traces.append(trace); sources.append(collector)
@@ -266,7 +266,7 @@ class RuntimeTest(unittest.TestCase):
                     (assistant_calls(tool_call(self.spec.name, json.dumps(self.args), 'k')), 'qwen'),
                     (final('未能核实项目资料；一般知识可用于初步参考。'), 'qwen')]):
             trace = []
-            orchestrator.run_agent([{'role': 'user', 'content': 'Go1怎么连接'}], 'r', USER, 'token', trace)
+            orchestrator.run_legacy_agent([{'role': 'user', 'content': 'Go1怎么连接'}], 'r', USER, 'token', trace)
         self.assertEqual(trace[-1]['knowledge_execution']['state'], 'FAILED')
         handler = MagicMock(side_effect=AlarmToolError('alarm_timeout', '查询超时'))
         spec = replace(ALARM_TOOL, handler=handler)
@@ -279,7 +279,7 @@ class RuntimeTest(unittest.TestCase):
                     (assistant_calls(tool_call(spec.name, '{}', 'a')), 'qwen'),
                     (final('历史统计为9条'), 'qwen'), (final('共9条'), 'qwen')]):
             with self.assertRaises(HTTPException) as error:
-                orchestrator.run_agent([{'role': 'user', 'content': '查询裂缝告警'}], 'a', USER, 'token')
+                orchestrator.run_legacy_agent([{'role': 'user', 'content': '查询裂缝告警'}], 'a', USER, 'token')
         self.assertEqual(error.exception.detail['code'], 'alarm_query_incomplete')
         self.assertEqual(handler.call_count, 5)
 
@@ -290,7 +290,7 @@ class RuntimeTest(unittest.TestCase):
                 patch.object(orchestrator, 'complete_turn', side_effect=[
                     (assistant_calls(tool_call(self.spec.name, '{"query":"x","top_k":99}', 'k')), 'qwen'),
                     (final('未能核实项目资料，可以提供一般性说明。'), 'qwen')]):
-            orchestrator.run_agent([{'role': 'user', 'content': 'Go1连接'}], 'r', USER, 'token')
+            orchestrator.run_legacy_agent([{'role': 'user', 'content': 'Go1连接'}], 'r', USER, 'token')
             runtime.assert_not_called()
         self.assertFalse(list(self.client.scan_iter(BREAKER_NAMESPACE + '*')))
 

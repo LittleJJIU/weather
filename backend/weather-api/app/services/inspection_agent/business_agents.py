@@ -22,9 +22,9 @@ class _BusinessAgent:
 
 
 class TechnicalAgent(_BusinessAgent):
-    def run(self, messages, request_id, user, token, trace=None, *, task=None, receipts=None):
+    def run(self, messages, request_id, user, token, trace=None, *, task=None, receipts=None, dependencies=None):
         from .technical_executor import execute_technical_task
-        return execute_technical_task(messages, request_id, user, token, self.profile, task, trace, receipts)
+        return execute_technical_task(messages, request_id, user, token, self.profile, task, trace, receipts, dependencies)
 
 
 class GeneralAgent(_BusinessAgent):
@@ -107,8 +107,19 @@ TECHNICAL_PROFILE = replace(TECHNICAL_PROFILE, output_contract=OutputContract(re
 TechnicalAgent.profile = TECHNICAL_PROFILE
 from .execution import AgentPolicy
 TechnicalAgent.policy = AgentPolicy.from_profile(TECHNICAL_PROFILE)
-REGISTRY = AgentRegistry(((replace(GENERAL_PROFILE, handoff_conditions=tuple(replace(h, target='technical_agent') if h.target in {'inspection_agent','perception_agent'} else h for h in GENERAL_PROFILE.handoff_conditions)), GeneralAgent),
-    (replace(KNOWLEDGE_PROFILE, handoff_conditions=tuple(replace(h, target='technical_agent') if h.target in {'inspection_agent','perception_agent'} else h for h in KNOWLEDGE_PROFILE.handoff_conditions)), KnowledgeAgent), (TECHNICAL_PROFILE, TechnicalAgent)))
+def _technical_handoffs(profile):
+    return replace(profile, handoff_conditions=tuple(
+        replace(handoff, target='technical_agent') if handoff.target in {'inspection_agent','perception_agent'} else handoff
+        for handoff in profile.handoff_conditions))
+
+
+GENERAL_PROFILE = _technical_handoffs(GENERAL_PROFILE)
+KNOWLEDGE_PROFILE = _technical_handoffs(KNOWLEDGE_PROFILE)
+for agent, profile in ((GeneralAgent, GENERAL_PROFILE), (KnowledgeAgent, KNOWLEDGE_PROFILE)):
+    agent.profile = profile
+    agent.policy = AgentPolicy.from_profile(profile)
+REGISTRY = AgentRegistry(((GENERAL_PROFILE, GeneralAgent), (KNOWLEDGE_PROFILE, KnowledgeAgent),
+                          (TECHNICAL_PROFILE, TechnicalAgent)))
 
 
 def get_agent_registry():

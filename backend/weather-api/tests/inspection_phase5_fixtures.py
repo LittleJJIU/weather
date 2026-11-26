@@ -54,6 +54,7 @@ class FlowFixture(unittest.TestCase):
         model_calls = []
         composer_calls = []
         def alarm(_context, args):
+            if fault == 'timeout': time.sleep(0.04)
             self.handlers.append(('inspection_agent', ALARM_TOOL.name))
             if fault == 'alarm_failed': raise RuntimeError('private-business-error')
             return alarm_result(args)
@@ -110,7 +111,7 @@ class FlowFixture(unittest.TestCase):
         def classify(*_args, **_kwargs):
             if case.get('classifier') == 'failed': raise ValueError('private-intent-error')
             return reply(model_data(case.get('primary_intent', 'knowledge_query'), case.get('secondary_intents', []),
-                                    confidence=case.get('confidence', 0.94)))
+                                    confidence=case.get('confidence', 0.94), **case.get('semantic', {})))
         def load():
             if fault == 'forbidden_context': raise HTTPException(404, 'private-conversation')
             return context

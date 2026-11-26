@@ -34,6 +34,9 @@ ROOT = '/api/v1/agent/inspection'
 
 class InspectionConversationsTest(unittest.TestCase):
     def setUp(self):
+        # Transaction tests exercise the tuple API seam; routing tests explicitly enable the task route.
+        rollout = patch.dict(os.environ, {'INSPECTION_MULTI_AGENT_ENABLED':'false'})
+        rollout.start(); self.addCleanup(rollout.stop)
         from tool_runtime_fixtures import install_runtime
         self.tool_runtime = install_runtime(self)
         # Isolate the independent title call from chat model assertions.
@@ -235,19 +238,21 @@ class InspectionConversationsTest(unittest.TestCase):
     def test_duplicate_alarm_request_does_not_call_model_or_tool_again(self):
         ident = self.create()
         business = tool_fixtures.http_session(tool_fixtures.page(0, []))
-        with patch.dict(os.environ, {'INSPECTION_ALARM_ALLOWED_ROLES': 'admin,user'}), \
+        from test_inspection_routing import intent
+        with patch.object(orchestrator.IntentRecognizer,'recognize',return_value=intent('alarm_query')), \
+                patch.dict(os.environ, {'INSPECTION_ALARM_ALLOWED_ROLES': 'admin,user'}), \
                 patch.object(orchestrator, 'now_shanghai', return_value=tool_fixtures.NOW), \
                 patch.object(orchestrator, 'complete_turn', side_effect=[(tool_fixtures.call(), 'qwen'), (tool_fixtures.final('无告警'), 'qwen')] * 2) as model, \
                 patch.object(alarms.requests, 'Session', return_value=business):
             first = self.chat(ident, message='查询裂缝告警', request_id='alarm')
             second = self.chat(ident, message='查询裂缝告警', request_id='alarm')
-            self.assertEqual(model.call_count, 2)
+            self.assertEqual(model.call_count, 0)
             business.get.assert_called_once()
             third = self.chat(ident, message='查询裂缝告警', request_id='alarm-new')
         self.assertEqual(first.status_code, 200, first.text)
         self.assertEqual(first.json(), second.json())
         self.assertEqual(third.status_code, 200, third.text)
-        self.assertEqual(model.call_count, 4)
+        self.assertEqual(model.call_count, 0)
         self.assertEqual(business.get.call_count, 2)
 
     def test_concurrent_requests_cannot_overlap_or_misalign_turns(self):

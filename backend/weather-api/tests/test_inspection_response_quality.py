@@ -130,7 +130,8 @@ class ResponseQualityTest(unittest.TestCase):
                             result, actual = flow.run_case({'message':'查询最近三天告警并根据SOP建议' if primary=='alarm_query' else '检测图片并根据SOP建议',
                                 'primary_intent':primary,'secondary_intents':['knowledge_query'],
                                 'attachments':'image' if primary=='perception_query' else 'none', 'rag':rag, 'composer':mode})
-                            self.assertEqual(result.composer_mode, 'llm' if mode=='normal' else 'fallback')
+                            self.assertEqual(result.composer_mode, 'deterministic')
+                            self.assertEqual(actual['composer_calls'],0)
                             self.assertEqual(bool(result.sources), rag=='found')
                             self.assertEqual(len(actual['handlers']), 2)
                             if rag=='empty': self.assertNotIn('没有任何相关规范', result.content)

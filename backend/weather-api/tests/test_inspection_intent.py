@@ -75,7 +75,8 @@ class IntentRecognitionTest(unittest.TestCase):
                 self.assertEqual(kwargs['response_format']['type'], 'json_schema')
                 schema = kwargs['response_format']['json_schema']['schema']
                 self.assertEqual(set(schema['properties']),
-                    {'primary_intent', 'secondary_intents', 'confidence', 'entities', 'reason'})
+                    {'primary_intent', 'secondary_intents', 'confidence', 'entities', 'reason', 'analysis_required', 'knowledge_requirement', 'knowledge_dependencies',
+                                 'knowledge_condition', 'requested_calculations', 'synthesis_required'})
                 self.assertNotIn('tools', kwargs)
 
     def test_compound_intent_and_grounded_entities(self):
@@ -254,7 +255,8 @@ class IntentRecognitionTest(unittest.TestCase):
             network.assert_not_called()
         self.assertEqual(result.primary_intent, 'patrol_command')
         self.assertEqual(set(result.dict()), {'primary_intent', 'secondary_intents', 'confidence',
-                                             'entities', 'reason', 'recognition_source'})
+                                             'entities', 'reason', 'recognition_source', 'analysis_required', 'knowledge_requirement',
+                                             'knowledge_dependencies', 'knowledge_condition', 'requested_calculations', 'synthesis_required'})
         self.assertNotIn('authorized', result.entities.dict())
 
     def test_valid_time_schemas(self):

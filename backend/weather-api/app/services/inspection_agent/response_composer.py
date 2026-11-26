@@ -634,7 +634,8 @@ class ResponseComposer:
         """The one normal entry: audited facts + complementary text, no refine."""
         from .execution_plan import thaw
         from .orchestrator import OrchestrationResult
-        decision = decision or __import__(__package__ + '.execution_planner', fromlist=['ExecutionPlanner']).ExecutionPlanner.routing_projection(plan)
+        from .execution_planner import ExecutionPlanner
+        decision = decision or ExecutionPlanner.routing_projection(plan)
         data = ComposerInput.from_audited(message, decision, results)
         ledger = EvidenceLedger.build(data)
         authority = authoritative_content(data)
@@ -687,7 +688,7 @@ class ResponseComposer:
                 plain_body = not result.content.lstrip().startswith('{')
                 proposal = parse_proposal(result.content)
                 body = []
-                if proposal['summary']: body.append(_composer_prose(local_ledger, proposal['summary'], structured=True))
+                if proposal['summary']: body.append(_composer_prose(local_ledger, proposal['summary'], structured=True, speaker=result.agent_name))
                 tentative_seen = set(seen)
                 extra = []
                 for section in proposal['sections']:
@@ -700,13 +701,13 @@ class ResponseComposer:
                         raise InconsistentAnswer('unknown evidence reference')
                     mapped = [local_sources[ref] for ref in refs]
                     local_ledger.validate_references(section['fact_refs'], mapped)
-                    title = _composer_prose(local_ledger, section['title'], structured=True)
+                    title = _composer_prose(local_ledger, section['title'], structured=True, speaker=result.agent_name)
                     if len(title)>80: raise InconsistentAnswer('title limit')
-                    text = _composer_prose(local_ledger, section['content'], mapped, structured=True)
+                    text = _composer_prose(local_ledger, section['content'], mapped, structured=not plain_body, speaker=result.agent_name)
                     if _copied_excerpt(text, local_ledger): raise InconsistentAnswer('copied source excerpt')
-                    if text: body.append(text)
+                    if text: body.append(''.join(_analysis_lines(text,local_ledger,set())) if plain_body else text)
                     extra.extend(local_ledger.render_fact_requests(section.get('facts_to_show',[]), section.get('comparisons',[]), tentative_seen))
-                missing = [_composer_prose(local_ledger, value, structured=True) for value in proposal['missing_parts']]
+                missing = [_composer_prose(local_ledger, value, structured=True, speaker=result.agent_name) for value in proposal['missing_parts']]
                 analysis.extend(body); supplemental.extend(extra); seen = tentative_seen
                 limits.extend('知识部分未完成：'+value for value in missing if value)
                 if missing: final_results[index] = replace(result, status='degraded', error_code='answer_incomplete')
@@ -726,12 +727,13 @@ class ResponseComposer:
         missing_sop = plan.knowledge_requirement == 'project_sop' and not any(approved(source) for source in ledger.sources.values())
         if missing_sop: limits.append(_MISSING_SOP)
         good = any(item.status in {'success','degraded','skipped'} for item in final_results)
-        degraded = bool(limits and any(item.status not in {'success','skipped'} for item in final_results)) or bool(plan.unsupported_intents) or incomplete_calculation or missing_sop
+        degraded = any(item.status not in {'success','skipped'} for item in final_results) or bool(plan.unsupported_intents) or incomplete_calculation or missing_sop
         status = 'failed' if not good else 'degraded' if degraded else 'success'
-        content = _sections([authority] if authority else [], list(dict.fromkeys(analysis)), ledger, limits, supplemental)
+        content = ('\n\n'.join(dict.fromkeys(analysis)) if not authority and not sources and not limits and not supplemental
+                   else _sections([authority] if authority else [], list(dict.fromkeys(analysis)), ledger, limits, supplemental))
         base = OrchestrationResult(status, content or '未取得可用结果，请明确需求后重试。', sources,
             '+'.join(dict.fromkeys(item.model for item in results if item.model)),
-            'partial_failure' if status!='success' else '', decision, tuple(final_results), composer_mode='deterministic',
+            (next((item.error_code for item in final_results if item.error_code), 'partial_failure') if status!='success' else ''), decision, tuple(final_results), composer_mode='deterministic',
             completion_diagnostics={'evidence_gaps':[item.task_type for item in final_results if item.status=='failed'],
                                     'semantic_completeness':'unverified','model_missing_parts_count':0})
         texts = [item for item in final_results if item.content.strip() and item.status in {'success','degraded'}

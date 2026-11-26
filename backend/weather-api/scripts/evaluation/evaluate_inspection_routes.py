@@ -32,6 +32,8 @@ def evaluate(cases):
             primary_match = primary == case['expected_primary']
             dependency_match = mode == case['expected_mode'] and sorted(deps) == sorted(case['expected_dependencies'])
             full_match = primary_match and got == wanted and dependency_match
+            if 'expected_task_types' in case:
+                full_match = full_match and sorted(t.task_type for t in result.execution_plan.tasks)==sorted(case['expected_task_types'])
             primary_correct += primary_match; mode_correct += dependency_match; full_correct += full_match
             tools = [item for item in result.trace if item['event'] == 'tool_execution']
             attempts += len(tools)
@@ -49,7 +51,8 @@ def evaluate(cases):
                 'behavior_pass': result.status == case['expected_status'] and (full_match or bool(case.get('known_limitation'))),
                 'composer_mode': result.composer_mode, 'composer_fallback_reason': result.composer_fallback_reason,
                 'latency_ms': round(actual['latency_ms'], 3), 'model_calls': calls,
-                'agents_status': {item.agent_name: item.status for item in result.agent_results},
+                'execution_plan': result.execution_plan.summary(),
+                'tasks_status': {item.task_id: item.status for item in result.task_results},
                 'known_limitation': case.get('known_limitation', '')})
         finally:
             fixture.doCleanups()

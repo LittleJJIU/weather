@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from fastapi import HTTPException
 
-from app.services.inspection_agent import orchestrator, query_context
+from app.services.inspection_agent import orchestrator, query_context, execution
 from app.services.inspection_agent.tool_registry import ALARM_TOOL, KNOWLEDGE_TOOL
 from app.services.inspection_agent.tools.knowledge import KnowledgeToolError
 from test_inspection_agent_rag_tool import (
@@ -40,7 +40,7 @@ class OptionalRagTest(unittest.TestCase):
              patch.object(orchestrator,'TokenBudgetManager',return_value=PassBudget()), \
              patch.object(orchestrator,'complete_turn',side_effect=complete), \
              patch.object(orchestrator,'now_shanghai',return_value=NOW):
-            return orchestrator.run_agent(messages or [{'role':'user','content':question}],
+            return orchestrator.run_legacy_agent(messages or [{'role':'user','content':question}],
                 'optional-rag',USER,'synthetic-token',self.trace,self.sources)
 
     def test_no_topic_gate_and_direct_general_or_uncertain_answers(self):
@@ -213,9 +213,14 @@ class OptionalRagPersistenceTest(unittest.TestCase):
         handler=MagicMock(side_effect=KnowledgeToolError('knowledge_unavailable','暂不可用'))
         tools={ALARM_TOOL.name:ALARM_TOOL,KNOWLEDGE_TOOL.name:replace(KNOWLEDGE_TOOL,handler=handler)}
         reply='当前无法访问项目知识库，未能核实项目配置。以下仅为一般网络排查建议。'
-        with patch.object(orchestrator,'TOOLS',tools), \
+        from test_inspection_routing import intent
+        with patch.object(orchestrator.IntentRecognizer,'recognize',return_value=intent('knowledge_query')), \
+             patch.object(execution,'TOOLS',tools), \
+             patch.object(execution,'TokenBudgetManager',return_value=PassBudget()), \
+             patch.object(execution,'complete_turn',side_effect=[(call(),'test-qwen'),(final(reply),'test-qwen')]) as model, \
+             patch.object(orchestrator,'TOOLS',tools), \
              patch.object(orchestrator,'TokenBudgetManager',return_value=PassBudget()), \
-             patch.object(orchestrator,'complete_turn',side_effect=[(call(),'test-qwen'),(final(reply),'test-qwen')]) as model:
+             patch.object(orchestrator,'complete_turn',side_effect=[(call(),'test-qwen'),(final(reply),'test-qwen')]):
             first=fixture.chat(cid,message='根据项目手册说明 Go1 连接方式',request_id='optional-rag-replay')
             replay=fixture.chat(cid,message='根据项目手册说明 Go1 连接方式',request_id='optional-rag-replay')
         self.assertEqual(first.status_code,200,first.text)
@@ -230,7 +235,9 @@ class OptionalRagPersistenceTest(unittest.TestCase):
         with fixture.sessions() as db:
             turn=db.query(InspectionTurn).one()
             self.assertEqual(turn.status,'completed')
-            self.assertEqual(turn.response,first.json())
+            from app.services.inspection_agent.task_context import public_receipt
+            self.assertEqual(public_receipt(turn.response),first.json())
+            self.assertNotIn('_inspection_task_state',first.json())
 
 
 if __name__=='__main__':

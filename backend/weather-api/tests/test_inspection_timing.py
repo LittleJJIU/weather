@@ -44,7 +44,7 @@ class RequestTimingTest(unittest.TestCase):
             self.assertIsNotNone(timing.general_agent_ms)
             self.assertIsNotNone(timing.general_agent_model_ms)
             for key in ('inspection_agent_ms','knowledge_agent_ms','rag_total_ms','rag_rewrite_ms',
-                        'rag_retrieval_ms','rag_rerank_ms','composer_remaining_ms','composer_ms'):
+                        'rag_retrieval_ms','rag_rerank_ms'):
                 self.assertIsNone(getattr(timing,key))
             self.assertEqual(timing.model_calls,1)
             self.assertEqual(timing.model_calls_by_stage,{'general_agent':1})
@@ -116,12 +116,12 @@ class RequestTimingTest(unittest.TestCase):
                 result,_=flow.run_case({'message':'查询最近三天危险告警，同时解释分割原理',
                     'primary_intent':'alarm_query','secondary_intents':['knowledge_query']})
             spans={e['agent_name']:e for e in result.trace if e['event']=='agent_execution'}
-            a,b=spans['inspection_agent'],spans['knowledge_agent']
+            a,b=spans['technical_agent'],spans['knowledge_agent']
             self.assertGreater(min(a['finished_ms'],b['finished_ms'])-max(a['started_ms'],b['started_ms']),0)
-            self.assertAlmostEqual(result.timing['inspection_agent_ms'],a['finished_ms']-a['started_ms'],delta=.02)
+            self.assertAlmostEqual(result.timing['technical_agent_ms'],a['finished_ms']-a['started_ms'],delta=.02)
             self.assertAlmostEqual(result.timing['knowledge_agent_ms'],b['finished_ms']-b['started_ms'],delta=.02)
             self.assertEqual(result.timing['total_ms'],result.trace[-1]['duration_ms'])
-            self.assertIsNotNone(result.timing['composer_remaining_ms'])
+            self.assertIsNotNone(result.timing['composer_ms'])
         finally:flow.doCleanups()
 
     def test_timeout_before_composer_keeps_observed_agent_time(self):
@@ -140,8 +140,8 @@ class RequestTimingTest(unittest.TestCase):
         try:
             def timeout(*a,**kw):time.sleep(.003);raise requests.Timeout('PRIVATE')
             with patch('inspection_phase5_fixtures.ResponseComposer',return_value=ResponseComposer(timeout)):
-                result,_=flow.run_case({'message':'查询最近三天危险告警并根据SOP建议',
-                    'primary_intent':'alarm_query','secondary_intents':['knowledge_query']})
+                result,_=flow.run_case({'message':'综合解释语义分割原理和通用系统介绍',
+                    'primary_intent':'knowledge_query','secondary_intents':['general_chat'], 'semantic': {'synthesis_required':True}})
             self.assertEqual(result.composer_fallback_reason,'composer_model_timeout')
             self.assertGreater(result.timing['composer_remaining_ms'],1000)
             self.assertGreaterEqual(result.timing['composer_ms'],3)
@@ -157,8 +157,8 @@ class RequestTimingTest(unittest.TestCase):
                 return {'content':json.dumps({'summary':'建议复核。','sections':[{'title':'','content':'建议保留资料。','fact_refs':[],'source_refs':[]}],'missing_parts':[]})},'mock'
             with patch('inspection_phase5_fixtures.ResponseComposer',return_value=ResponseComposer(slow)), \
                  patch('inspection_phase5_fixtures.OrchestrationLimits',return_value=OrchestrationLimits(timeout_seconds=.3)):
-                result,_=flow.run_case({'message':'查询最近三天危险告警并解释分割原理',
-                    'primary_intent':'alarm_query','secondary_intents':['knowledge_query']})
+                result,_=flow.run_case({'message':'综合解释语义分割原理和通用系统介绍',
+                    'primary_intent':'knowledge_query','secondary_intents':['general_chat'], 'semantic': {'synthesis_required':True}})
             self.assertEqual(result.composer_fallback_reason,'orchestration_timeout')
             self.assertIsNotNone(result.timing['composer_remaining_ms'])
             self.assertIsNotNone(result.timing['composer_ms'])

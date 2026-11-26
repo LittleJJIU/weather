@@ -34,6 +34,13 @@ from .tool_results import _collect_knowledge_sources
 from .alarm_contract import TYPE_NAMES
 
 
+def failure_http_status(code):
+    if code in {'orchestration_timeout','model_timeout'}: return 504
+    if code in {'model_unavailable','model_config_error','model_busy','model_tools_unavailable'}: return 503
+    if code=='model_request_rejected': return 422
+    return 502
+
+
 def routing_enabled():
     return os.getenv('INSPECTION_MULTI_AGENT_ENABLED', 'true').strip().lower() == 'true'
 
@@ -139,7 +146,7 @@ class AgentOrchestrator:
         self.composer = composer or ResponseComposer()
         from .execution_planner import ExecutionPlanner
         from .execution import default_dependencies
-        self.planner = resolver if hasattr(resolver, 'plan') else ExecutionPlanner(self.registry, getattr(resolver, 'tools', default_dependencies().tools))
+        self.planner = resolver if hasattr(resolver, 'plan') else ExecutionPlanner(self.registry, getattr(resolver, 'tools', None))
         self.scheduler = scheduler or get_scheduler()
 
     def run(self, message, request_id, user, token, *, context_loader, trace=None, cancel_event=None):
@@ -153,6 +160,7 @@ class AgentOrchestrator:
         control = RequestControl(self.limits, cancel_event)
         intent, decision, resolution, plan = None, None, None, ExecutionPlan()
         context = None
+        composition_pending = False
         def failed(task, code, status='failed'):
             return TaskResult(task.agent_name, status, '', error_code=code, task_id=task.task_id, task_type=task.task_type)
         def audit(task, raw):
@@ -205,15 +213,26 @@ class AgentOrchestrator:
                 try:
                     with model_stage(task.agent_name):
                         if task.agent_name=='technical_agent':
-                            return self.agents[task.agent_name].run(context, request_id, user, token, local, task=task, receipts=receipt)
+                            return self.agents[task.agent_name].run(context, request_id, user, token, local, task=task, receipts=receipt,
+                                dependencies=ExecutionDependencies(complete_turn, TokenBudgetManager, get_tool_runtime, now_shanghai, self.planner.tools, SYSTEM_PROMPT))
                         return self.agents[task.agent_name].run(context, request_id, user, token, local, task=assignment)
                 finally:
                     task_times[task.task_id]['finished_ms'] = round((time.monotonic()-started)*1000,3)
             return self.scheduler.submit(control, work)
-        def compose():
+        def compose(*, force_deterministic=False):
+            nonlocal composition_pending
+            control.timing.value('composer_remaining_ms', round(control.remaining()*1000,3))
             ordered = tuple(completed[task.task_id] for task in plan.tasks if task.task_id in completed)
-            with request_scope(control), control.timing.phase('composer_ms'), model_stage('composer'):
-                return self.composer.process(plan, ordered, control, message=message, decision=decision)
+            active_plan = replace(plan, composition_mode='deterministic') if force_deterministic else plan
+            def process():
+                with request_scope(control), control.timing.phase('composer_ms'), model_stage('composer'):
+                    return self.composer.process(active_plan, ordered, control, message=message, decision=decision)
+            natural = [result for result in ordered if result.agent_name!='technical_agent'
+                       and result.status in {'success','degraded'} and result.content.strip()]
+            if active_plan.composition_mode=='synthesis' and len(natural)>=2:
+                composition_pending=True
+                return self.scheduler.result(self.scheduler.submit(control,process),control)
+            return process()
         try:
             loaded = context_loader()
             if (not isinstance(loaded, InspectionContext) or not loaded or loaded[-1].get('role')!='user'
@@ -235,11 +254,17 @@ class AgentOrchestrator:
                 'recognition_source':intent.recognition_source})
             plan = self.planner.plan(intent,message,resolution,context.attachments)
             decision = self.planner.routing_projection(plan,intent)
+            diagnostics = dict(getattr(context, 'intent_diagnostics', {}))
+            diagnostics.update(final_intent=intent.primary_intent.value, final_agents=list(decision.agent_names),
+                clarification_reason=(diagnostics.get('clarification_reason') or decision.reason) if decision.mode=='clarify' else None)
+            logging.getLogger(__name__).info('inspection_routing %s', json.dumps(diagnostics, ensure_ascii=False))
+            if decision.mode=='parallel' and self.limits.max_concurrency==1:
+                decision=replace(decision,mode='sequential',reason='独立任务按本轮并发限额顺序执行。')
             events.append({'event':'execution_plan', **plan.summary()})
             route = asdict(decision);route.pop('attachment_metadata',None)
             events.append({'event':'routing',**route})
             if not plan.tasks:
-                outcome=OrchestrationResult('clarification' if plan.clarification else 'unsupported',
+                outcome=OrchestrationResult('clarification' if decision.mode=='clarify' else 'unsupported',
                     plan.clarification or '当前请求没有已接入的能力，未执行相关操作。',routing=decision,composer_mode='deterministic')
             else:
                 while len(completed)<len(plan.tasks):
@@ -272,8 +297,9 @@ class AgentOrchestrator:
             for task in plan.tasks:
                 if task.task_id not in completed: completed[task.task_id]=failed(task,error.code)
             if any(item.status in {'success','degraded'} for item in completed.values()):
-                outcome=compose()
-                outcome=replace(outcome,composer_mode='deterministic_partial',error_code=error.code,
+                outcome=compose(force_deterministic=True)
+                outcome=replace(outcome,composer_mode='fallback' if composition_pending else 'deterministic_partial',
+                    composer_fallback_reason=error.code if composition_pending else '',error_code=error.code,
                     content=('请求已取消；以下仅保留取消前已核实的结果。\n\n' if error.code=='orchestration_cancelled' else '')+outcome.content)
             else:
                 outcome=OrchestrationResult('failed','本次请求已取消，未继续执行业务操作。' if error.code=='orchestration_cancelled'
@@ -311,7 +337,7 @@ class AgentOrchestrator:
             'secondary_intents':[v.value for v in intent.secondary_intents] if intent else [],
             'primary_agent':decision.primary_agent if decision else None,'supporting_agents':list(decision.supporting_agents) if decision else [],
             'collaboration_reason':decision.collaboration_reason if decision else '', 'execution_mode':decision.mode if decision else '',
-            'agents_status':{item.agent_name:item.status for item in results},'composer_mode':outcome.composer_mode,'final_status':outcome.status})
+            'agents_status':{name: ('failed' if any(r.status=='failed' for r in results if r.agent_name==name) else 'degraded' if any(r.status=='degraded' for r in results if r.agent_name==name) else 'success') for name in dict.fromkeys(r.agent_name for r in results)},'composer_mode':outcome.composer_mode,'final_status':outcome.status})
         events.append({'event':'final_result','status':outcome.status,'error_code':outcome.error_code,'model_calls':control.model_calls,
                        'sources_count':len(outcome.sources),'duration_ms':round((time.monotonic()-started)*1000,3)})
         safe_trace=tuple(deepcopy(events))
@@ -330,9 +356,9 @@ class AgentOrchestrator:
         return deterministic_compose(decision, results, message)
 
 
-def run_agent(messages, request_id, user, token, trace=None, source_collector=None):
-    # Preserve the public tuple/error/source collector contract and legacy
-    # dependency seams. All execution now lives in the shared implementation.
+def run_legacy_agent(messages, request_id, user, token, trace=None, source_collector=None):
+    # Explicit deprecated adapter for standalone loop callers and protocol tests.
+    # HTTP chat uses run_agent below, which always invokes the task engine.
     result = execute_agent(
         messages, request_id, user, token,
         AgentPolicy('inspection_compat', tuple(name for name in TOOLS if name in {'get_recent_alarms', 'search_inspection_knowledge'})),
@@ -346,3 +372,21 @@ def run_agent(messages, request_id, user, token, trace=None, source_collector=No
 
 # Coordinator reuses the one recognizer; it has no independent model loop.
 CoordinatorAgent = AgentOrchestrator
+
+
+def run_agent(messages, request_id, user, token, trace=None, source_collector=None):
+    """Non-multi-agent API compatibility; execution still uses the task engine."""
+    context = messages if isinstance(messages, InspectionContext) else InspectionContext(deepcopy(list(messages)), None)
+    message = context[-1]['content'] if context else ''
+    outcome = AgentOrchestrator().run(message, request_id, user, token, context_loader=lambda: context, trace=trace)
+    if outcome.status == 'failed':
+        from app.services.inspection_llm import fail
+        code = outcome.error_code or 'orchestration_error'
+        status = failure_http_status(code)
+        fail(status, code, outcome.content, request_id)
+    context.query_resolution = outcome.query_resolution
+    context.orchestration_outcome = outcome
+    if source_collector is not None and any(item.evidence.get('knowledge_execution',{}).get('executions') for item in outcome.task_results):
+        source_collector[:] = outcome.sources
+    model = outcome.model or ('inspection-context-resolver' if outcome.status=='clarification' else '')
+    return outcome.content, model

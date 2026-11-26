@@ -8,7 +8,7 @@ from app.services.inspection_agent.intent_schemas import IntentType
 from app.services.inspection_agent.memory.manager import InspectionContext
 from app.services.inspection_agent.orchestrator import routing_enabled
 from app.services.inspection_agent.query_context import resolve_query_context
-from app.services.inspection_agent.routing import decide_routing, resolve_routing_query, GENERAL, KNOWLEDGE, INSPECTION
+from app.services.inspection_agent.routing import decide_routing, resolve_routing_query, GENERAL, KNOWLEDGE, TECHNICAL as INSPECTION
 from app.services.inspection_agent.request_control import OrchestrationLimits
 from test_inspection_agent_tools import NOW
 

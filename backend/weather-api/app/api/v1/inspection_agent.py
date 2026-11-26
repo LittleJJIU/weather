@@ -14,7 +14,7 @@ from app.models.schemas import UserResponse
 from app.core.database import get_db
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import sessionmaker
-from app.services.inspection_agent.orchestrator import run_agent, AgentOrchestrator, routing_enabled
+from app.services.inspection_agent.orchestrator import run_agent, AgentOrchestrator, routing_enabled, failure_http_status
 from app.services.inspection_agent.chat_debug import ChatDebugSummary, build_debug_summary
 from app.services.inspection_agent.titles import name_conversation
 from app.services.inspection_agent.attachments import AttachmentManager, normalize_ids
@@ -449,7 +449,7 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                     outcome = AgentOrchestrator().run(
                         body.message, body.clientRequestId, current_user, token, context_loader=load_context)
                     if outcome.status == 'failed':
-                        status = 504 if outcome.error_code == 'orchestration_timeout' else 502
+                        status = failure_http_status(outcome.error_code)
                         raise error(status, outcome.error_code, outcome.content, body.clientRequestId)
                     message, model, sources = outcome.content, outcome.model, outcome.sources
                     task_state = outcome.task_state
@@ -464,6 +464,10 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                             '附件已安全保存；图像检测需要管理员启用 Inspection 多 Agent 路由。当前未执行视觉推理。', body.clientRequestId)
                     message, model = run_agent(
                         messages, body.clientRequestId, current_user, token, None, sources)
+                    outcome = getattr(messages, 'orchestration_outcome', None)
+                    if outcome is not None:
+                        task_state = outcome.task_state
+                        memory.resolution = outcome.query_resolution
             except HTTPException as failure:
                 memory.cache_turn(SimpleNamespace(**repo.failed(ident, turn_id, failure)))
                 failure.headers = {**(failure.headers or {}), 'X-Inspection-Memory': memory.mode}

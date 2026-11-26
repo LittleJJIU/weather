@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 from app.services.inspection_agent.agent_profile import (AgentProfile, AgentRegistry, ContractViolation,
     InputContract, OutputContract)
 from app.services.inspection_agent.agent_schemas import AgentResult, AgentTask
-from app.services.inspection_agent.business_agents import get_agent_registry, GeneralAgent, KnowledgeAgent, InspectionAgent, PerceptionAgent
+from app.services.inspection_agent.business_agents import get_agent_registry, GeneralAgent, KnowledgeAgent, InspectionAgent, PerceptionAgent, TechnicalAgent
 from app.services.inspection_agent.collaboration_resolver import CollaborationResolver
 from app.services.inspection_agent import execution, orchestrator
 from app.services.inspection_agent.request_control import RequestControl, OrchestrationLimits, request_scope
@@ -24,8 +24,8 @@ from test_inspection_agent_rag_tool import PassBudget
 class ProfileContractTest(unittest.TestCase):
     def test_all_profiles_are_complete_immutable_and_enforce_actual_scope(self):
         registry = get_agent_registry()
-        self.assertEqual(set(registry.profiles), {'general_agent', 'knowledge_agent', 'inspection_agent', 'perception_agent'})
-        for agent in (GeneralAgent(), KnowledgeAgent(), InspectionAgent(), PerceptionAgent()):
+        self.assertEqual(set(registry.profiles), {'general_agent', 'knowledge_agent', 'technical_agent'})
+        for agent in (GeneralAgent(), KnowledgeAgent(), TechnicalAgent()):
             profile = agent.profile
             self.assertTrue(profile.role and profile.mission and profile.workflow and profile.handoff_conditions)
             self.assertIs(agent.policy.profile, profile)
@@ -220,14 +220,14 @@ class CollaborationFlowTest(unittest.TestCase):
         case = dict(message='提供SOP建议', primary_intent='knowledge_query', required_alarm=True, rag='found')
         result, _ = self.flow.run_case(case)
         self.assertEqual(result.status, 'success')
-        self.assertEqual(result.routing.supporting_origins, (('inspection_agent', 'contract_prerequisite'),))
-        self.assertEqual(result.routing.dependencies, (('inspection_agent', 'knowledge_agent'),))
+        self.assertEqual(result.routing.supporting_origins, (('technical_agent', 'contract_prerequisite'),))
+        self.assertEqual(result.routing.dependencies, (('technical_agent', 'knowledge_agent'),))
         self.assertEqual(result.agent_results[0].agent_name, 'knowledge_agent')
-        self.assertEqual(result.composer_mode, 'llm')
+        self.assertEqual(result.composer_mode, 'deterministic')
 
     def test_no_keyword_secondary_classifier_and_failed_dependency_is_skipped(self):
         result, _ = self.flow.run_case(dict(message='检测图片并结合SOP建议', primary_intent='perception_query', attachments='image'))
-        self.assertEqual(result.routing.agent_names, ('perception_agent',))
+        self.assertEqual(result.routing.agent_names, ('technical_agent','knowledge_agent'))
         result, actual = self.flow.run_case(dict(message='检测图片后结合SOP', primary_intent='perception_query',
             secondary_intents=['knowledge_query'], attachments='image', fault='segman_failed', rag='found'))
         self.assertEqual(result.status, 'failed')
@@ -239,12 +239,12 @@ class CollaborationFlowTest(unittest.TestCase):
             primary_intent='alarm_query', secondary_intents=['perception_query', 'knowledge_query'], attachments='image', rag='found'))
         self.assertEqual(result.status, 'success')
         self.assertEqual(len(result.agent_results), 3)
-        self.assertEqual(result.trace[-1]['model_calls'], 7)
-        self.assertEqual(result.composer_mode, 'fallback')
-        self.assertEqual(result.composer_fallback_reason, 'orchestration_model_limit')
+        self.assertEqual(result.trace[-1]['model_calls'], 3)
+        self.assertEqual(result.composer_mode, 'deterministic')
+        self.assertEqual(result.composer_fallback_reason, '')
         summary = next(item for item in result.trace if item['event'] == 'collaboration')
         self.assertEqual(summary['final_status'], 'success')
-        self.assertEqual(len(summary['agents_status']), 3)
+        self.assertEqual(len(summary['agents_status']), 2)
         encoded = json.dumps(result.trace)
         for secret in ('private-test-token', 'raw_arguments', 'verified_facts', 'local_chunks'): self.assertNotIn(secret, encoded)
 
@@ -256,7 +256,7 @@ class CollaborationFlowTest(unittest.TestCase):
         report = evaluate(cases)
         self.assertEqual(report['unexpected_failures'], [])
         self.assertEqual(report['denominators']['unsafe_executions'], 0)
-        self.assertEqual(report['unmatched_routes'], ['route-075', 'route-076'])
+        self.assertEqual(report['unmatched_routes'], [])
         self.assertGreater(report['metrics']['supporting_agent_recall'], 0.9)
 
 

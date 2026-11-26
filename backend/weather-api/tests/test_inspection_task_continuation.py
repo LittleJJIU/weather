@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from app.services import inspection_llm
 from app.services.inspection_agent.intent_recognizer import IntentRecognizer, INTENT_PROMPT
 from app.services.inspection_agent.memory.conversations import ConversationRepository
-from app.services.inspection_agent.routing import decide_routing, resolve_routing_query, PERCEPTION, KNOWLEDGE
+from app.services.inspection_agent.routing import decide_routing, resolve_routing_query, TECHNICAL as PERCEPTION, KNOWLEDGE
 from app.services.inspection_agent.task_context import PRIVATE_TASK_STATE
 from app.models.inspection import InspectionPerceptionResult, InspectionTurn
 from test_inspection_intent import server_context, model_data, reply, NOW
@@ -187,17 +187,18 @@ class ContinuationApiTest(unittest.TestCase):
             self.assertNotIn(PRIVATE_TASK_STATE, repo.replay(turn, turn.fingerprint))
         replay = self.env.fixture.chat(self.env.cid, user='admin', message='还有这张',
             request_id='second-image', attachmentIds=[self.env.attachment])
-        self.assertEqual(replay.json(), response.json())
+        self.assertEqual(replay.json(), {k:v for k,v in response.json().items() if k!='debug'})
         self.assertNotIn(PRIVATE_TASK_STATE, replay.text)
 
     def test_previous_id_cannot_be_reused_by_model_on_new_upload(self):
         first, _ = self.env.detect(); self.assertEqual(first.status_code, 200)
         old = self.env.attachment; self.env.attachment = self.upload()
         response, upstream, _ = self.follow(message='还有这张', client_request_id='forged-old-image', forged_id=old)
-        self.assertEqual(response.status_code, 502)
-        upstream.post.assert_not_called()
+        self.assertEqual(response.status_code, 200, response.text)
+        upstream.post.assert_called_once()
         with self.env.fixture.sessions() as db:
-            self.assertEqual(db.query(InspectionPerceptionResult).count(), 1)
+            self.assertEqual(db.query(InspectionPerceptionResult).count(), 2)
+            self.assertEqual({r.attachment_id for r in db.query(InspectionPerceptionResult).all()}, {old,self.env.attachment})
 
     def test_unknown_clarifies_even_with_previous_success_and_current_image(self):
         first, _ = self.env.detect(); self.assertEqual(first.status_code, 200)
@@ -253,7 +254,7 @@ class ContinuationApiTest(unittest.TestCase):
         self.env.attachment = self.upload()
         response, _, payload = self.follow(message='还有这张', client_request_id='old-history')
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(payload['server_task_state'], STATE)
+        self.assertEqual(payload['server_task_state'], {**STATE, 'tasks': [{**STATE['tasks'][0], 'agent_name': 'perception_agent'}]})
 
     def record_clarification(self, request_id='legacy-clarification'):
         from app.models.inspection import InspectionConversation
