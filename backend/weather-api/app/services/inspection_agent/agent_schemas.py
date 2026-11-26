@@ -23,3 +23,27 @@ class AgentTask:
     task_type: str = ''
     required_evidence: tuple = ()
     request_context: object = None
+
+
+@dataclass(frozen=True)
+class TaskResult(AgentResult):
+    """Immutable audited task result; an empty technical body is intentional."""
+    task_id: str = ''
+    task_type: str = ''
+
+    def __post_init__(self):
+        from .execution_plan import freeze
+        if not self.task_id or not self.task_type: raise ValueError('missing task result identity')
+        object.__setattr__(self, 'evidence', freeze(self.evidence))
+        object.__setattr__(self, 'sources', tuple(freeze(item) for item in self.sources))
+
+    @classmethod
+    def from_agent(cls, task, result):
+        from .execution_plan import thaw
+        return cls(result.agent_name, result.status, result.content, thaw(result.sources), thaw(result.evidence),
+                   result.error_code, result.model, task.task_id, task.task_type)
+
+    def as_agent(self):
+        from .execution_plan import thaw
+        return AgentResult(self.agent_name, self.status, self.content, thaw(self.sources), thaw(self.evidence),
+                           self.error_code, self.model)
