@@ -7,7 +7,7 @@ Sources/approval and concrete engineering requirements retain separate guards.
 import re
 from dataclasses import dataclass, field
 from .alarm_contract import TYPE_NAMES
-from .numeric_facts import SegmentationFacts, InvalidMeasurement, QUALIFIER
+from .numeric_facts import SegmentationFacts, InvalidMeasurement, QUALIFIER, FACT_LABELS, WIDTH_REFS
 from .policy_claims import PolicyValidationError, validate_policy_claim
 
 
@@ -91,13 +91,48 @@ class EvidenceLedger:
                 or any(not isinstance(ref, str) or ref not in self.sources for ref in source_refs)):
             raise InconsistentAnswer('unknown evidence reference')
 
-    def render_prose(self, text, source_refs=(), *, speaker=None):
+    def presentation_catalog(self):
+        """IDs and availability from the same current, audited measurement slots."""
+        if self.execution_status.get('perception_agent') not in {'success', 'degraded'}:
+            return {}
+        values = self.values()
+        return {ref: {'label': label, 'rendered_by_server': ref in WIDTH_REFS}
+                for ref, label in FACT_LABELS.items() if ref in values}
+
+    def render_fact_requests(self, facts_to_show, comparisons, seen):
+        if (not isinstance(facts_to_show, list) or len(facts_to_show) > 12
+                or not isinstance(comparisons, list) or len(comparisons) > 6):
+            raise InconsistentAnswer('invalid fact request')
+        metrics = (self.facts.get('segmentation_result', {}).get('metrics')
+                   if self.execution_status.get('perception_agent') in {'success', 'degraded'} else None)
+        typed = SegmentationFacts(metrics)
+        rendered = []
+        try:
+            for ref in facts_to_show:
+                text = typed.render_fact_request(ref)  # Validate even duplicates.
+                key = typed.request_key(ref)
+                if key not in seen:
+                    rendered.append(text)
+                    seen.add(key)
+            for request in comparisons:
+                text = typed.render_comparison(request)
+                key = typed.comparison_key(request)
+                if key not in seen:
+                    rendered.append(text)
+                    seen.add(key)
+        except InvalidMeasurement as error:
+            raise InconsistentAnswer(str(error)) from error
+        return rendered
+
+    def render_prose(self, text, source_refs=(), *, speaker=None, allow_business_values=True):
         if not isinstance(text, str) or len(text) > 6000 or re.search(r'[\ue000-\uf8ff]', text):
             raise InconsistentAnswer('invalid prose')
         values = self.values()
         # Hold typed values until all free-language assertions have been checked.
         held = {}
         def protect(value):
+            if not allow_business_values:
+                raise InconsistentAnswer('free text business value')
             key = '«' + chr(0xE000 + len(held)) + '»'; held[key] = value; return key
         def reference(match):
             key = match.group(1)
@@ -164,6 +199,7 @@ class EvidenceLedger:
         for ident in re.findall(r'(?<![A-Za-z0-9_])ID\s*[:=：]\s*(\d+)', text, re.I):
             if not alarm or str(ident) not in {str(item['id']) for item in alarm['records']}:
                 raise InconsistentAnswer('unknown alarm record')
+            if not allow_business_values: raise InconsistentAnswer('free text business value')
         validate_dates = self.requires_business_evidence or bool(re.search(r'告警|报警', text))
         for date in re.findall(r'\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}:\d{2})?', text):
             if not validate_dates: continue  # Ordinary conversation dates are not realtime query facts.

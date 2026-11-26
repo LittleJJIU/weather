@@ -110,7 +110,8 @@ class ComposerContractTest(unittest.TestCase):
             payload = json.loads(messages[0]['content'])
             self.assertNotIn('blocks', payload)
             perception_text = payload['agent_responses'][0]['content']
-            self.assertIn('最大宽度比平均宽度高', perception_text)
+            self.assertNotIn('最大宽度比平均宽度高', perception_text)
+            self.assertNotIn('px', perception_text)
             self.assertNotIn('{{width_comparison}}', perception_text)
             self.assertNotIn('{{area_summary}}', perception_text)
             self.assertIn('segmentation_result', payload['facts'])

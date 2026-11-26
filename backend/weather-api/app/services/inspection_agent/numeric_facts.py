@@ -1,8 +1,9 @@
-"""Finite measurement grammar bound to typed, server-computed SegMAN facts.
+"""Typed SegMAN facts, structured selection, arithmetic and server rendering.
 
 Precision matches the existing report: Python's finite float ``:.2f`` display.
 A literal must equal the original value or that display value; 'about' adds no
 extra tolerance. All arithmetic and units are selected here, never by the model.
+The legacy finite prose grammar remains a guard for protocol violations.
 """
 import math
 import re
@@ -17,6 +18,16 @@ SCALAR = r'(最小宽度|最大宽度|平均宽度|平均)'
 # The named alias is the same pixel-count/image-pixel ratio, verified below.
 RATIO = r'(裂缝像素占比|(?:裂缝像素|标记区域像素)(?:数量)?\s*占(?:输入)?(?:图像|图片)(?:总)?像素(?:总数)?(?:的)?)'
 WIDTHS = {'最小': 'min_width_px', '最大': 'max_width_px', '平均': 'avg_width_px'}
+# Public request IDs reuse EvidenceLedger's existing fact-value slots.
+WIDTH_REFS = {'segmentation_result.' + name + '_width': label
+              for name, label in (('min', '最小'), ('max', '最大'), ('avg', '平均'))}
+FACT_LABELS = {
+    **{ref: label + '宽度' for ref, label in WIDTH_REFS.items()},
+    'segmentation_result.width_range_px': '宽度范围',
+    'segmentation_result.width_difference_px': '最大与最小宽度差值',
+    'segmentation_result.max_avg_difference_px': '最大与平均宽度差值',
+    'segmentation_result.crack_pixel_ratio': '裂缝像素占比',
+}
 
 
 class InvalidMeasurement(ValueError):
@@ -86,6 +97,49 @@ class SegmentationFacts:
             result['max_avg_difference_px'] = self.difference('最大', '平均').display
         if self.ratio: result['crack_pixel_ratio'] = self.ratio.display
         return result
+
+    def render_fact_request(self, ref):
+        """Select typed server values; no literal supplied by a model is accepted."""
+        if not isinstance(ref, str) or ref not in FACT_LABELS:
+            raise InvalidMeasurement('unknown fact field')
+        if ref in WIDTH_REFS:
+            quantity = self.widths.get(WIDTH_REFS[ref])
+            if quantity is None: raise InvalidMeasurement('missing width evidence')
+            value = quantity.display
+        else:
+            key = ref.removeprefix('segmentation_result.')
+            value = self.slots().get(key)
+            if value is None:
+                raise InvalidMeasurement('missing image dimensions' if key == 'crack_pixel_ratio'
+                                         else 'missing width evidence')
+        return FACT_LABELS[ref] + '：' + value
+
+    def render_comparison(self, request):
+        """The request supplies operands only; direction and difference are ours."""
+        if (not isinstance(request, dict) or set(request) != {'type', 'left', 'right'}
+                or request['type'] != 'width_difference'):
+            raise InvalidMeasurement('invalid comparison request')
+        left, right = request['left'], request['right']
+        if (not isinstance(left, str) or not isinstance(right, str)
+                or left not in WIDTH_REFS or right not in WIDTH_REFS or left == right):
+            raise InvalidMeasurement('invalid comparison request')
+        a, b = WIDTH_REFS[left], WIDTH_REFS[right]
+        difference = self.difference(a, b)
+        # difference() requires both current measurements with the same px unit.
+        if difference.value == 0:
+            return a + '宽度与' + b + '宽度相等。'
+        return (a + '宽度比' + b + '宽度' + ('高 ' if difference.value > 0 else '低 ')
+                + Quantity(abs(difference.value), difference.unit).display + '。')
+
+    @staticmethod
+    def request_key(ref):
+        pairs = {'segmentation_result.width_difference_px': ('最小', '最大'),
+                 'segmentation_result.max_avg_difference_px': ('平均', '最大')}
+        return tuple(sorted(pairs[ref])) if ref in pairs else ref
+
+    @staticmethod
+    def comparison_key(request):
+        return tuple(sorted((WIDTH_REFS[request['left']], WIDTH_REFS[request['right']])))
 
     def _comparison(self, left, relation, right, operator):
         if relation == '比' and operator in {'高', '大', '多'}:

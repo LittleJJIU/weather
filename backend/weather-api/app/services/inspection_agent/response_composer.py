@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from .routing import GENERAL, INSPECTION, KNOWLEDGE, PERCEPTION
 from .alarm_contract import TYPE_NAMES
 from .answer_evidence import EvidenceLedger, InconsistentAnswer, approved
+from .numeric_facts import WIDTH_REFS
 from .perception_report import render_report, NOTICE
 from .request_control import reserve_model_call, request_scope, RequestLimitError, check_request, timing_value
 
@@ -22,6 +23,10 @@ _INCONSISTENCY_CODES = frozenset({
     'fields',
     'free-form_source_or_result_identity',
     'invalid_prose',
+    'invalid_fact_request',
+    'invalid_comparison_request',
+    'internal_implementation_detail',
+    'free_text_business_value',
     'malformed_reference',
     'mislabelled_alarm_total_reference',
     'mislabelled_fact_reference',
@@ -245,7 +250,7 @@ def _compact_advice(analysis, ledger):
     return selected, safety
 
 
-def _sections(facts, analysis, ledger, limitations):
+def _sections(facts, analysis, ledger, limitations, measurements=()):
     if _compact_alarm_answer(ledger):
         unfinished, notes = [], []
         for text in dict.fromkeys(limitations):
@@ -266,6 +271,7 @@ def _sections(facts, analysis, ledger, limitations):
         if analysis or safety or notes:
             parts.append('\n'.join(dict.fromkeys([*analysis, *safety, *notes])))
         if unfinished: parts.append('**未完成部分**\n\n' + '\n'.join(dict.fromkeys(unfinished)))
+        if measurements: parts.append('**数值比较与补充指标**\n\n' + '\n'.join(measurements))
         labels = _sources_content(ledger)
         if labels:
             # A brief primary reference in prose; all audited sources remain in HTTP sources.
@@ -274,6 +280,7 @@ def _sections(facts, analysis, ledger, limitations):
         return '\n\n'.join(parts)
     sections = []
     for title, values in [('已验证业务事实', facts), ('分析与建议', analysis),
+                          ('数值比较与补充指标', measurements),
                           ('未完成部分及必要限制', list(dict.fromkeys(limitations))),
                           ('参考依据', _sources_content(ledger))]:
         if values: sections.append('**' + title + '**\n\n' + '\n\n'.join(values))
@@ -398,8 +405,12 @@ def deterministic_compose(decision, results, message=''):
                 safe_lines.append(line)
         for paragraph in _prose_lines('\n'.join(safe_lines)):
             try:
-                grounded = (paragraph if result.agent_name == PERCEPTION else
-                    ledger.render_prose(paragraph, list(ledger.sources), speaker=result.agent_name))
+                if result.agent_name == PERCEPTION:
+                    grounded = paragraph
+                elif len(results) > 1:
+                    grounded = _composer_prose(ledger, paragraph, list(ledger.sources), speaker=result.agent_name)
+                else:
+                    grounded = ledger.render_prose(paragraph, list(ledger.sources), speaker=result.agent_name)
             except InconsistentAnswer:
                 # A single alarm answer is fully rebuilt from audited data;
                 # an unsafe redundant gloss does not turn that query into failure.
@@ -500,10 +511,18 @@ COMPOSER_PROMPT = """你负责把多个 Agent 的已审计结果整理为用户�
 SOP草案仅供参考，不得称为已批准或生效规范。正式项目要求、具体时限、工程阈值、封桥/加固/停用等工程指令必须有真实已批准来源且得到充分支持，不能只凭来源存在就编造要求。
 没有正式依据可以直接给一般建议；没有真实检索来源不能编造文档或章节。凡使用资料观点，在对应section保留真实source_refs；fact_refs只用facts或fact_values的键，不自造来源身份。
 告警记录数不等于独立裂缝数量；模型分级不等于结构安全结论。禁止未经标定的px/mm换算、编造未知数值或声称观察过原图。未实际执行的查询、检测、写入、设备操作不得声称已完成；部分失败时保留其余有效结果。
-分析通常不需要业务数字。如果确需使用，只能用fact_values现有完整键作为双花括号占位符，并保留fact_refs，禁止从Agent文本复制数字、日期或自行计算。派生指标仅用可信槽位；槽位已有单位不要重复添加，不自造字段或索引。
+你负责生成分析与建议，不负责生成权威业务数值。
+告警数量、ID、发生时间、裂缝宽度、像素数量等均由服务端提供。不要在summary、title、content或missing_parts中自行生成这些业务数值，也不要在自由文本中插入数值占位符。
+需要展示数值时，使用facts_to_show选择presentation_facts中的完整事实键。rendered_by_server为true的指标已经展示，避免重复选择。需要数值比较时，使用comparisons指定type、left、right，不提供结果、差值、比例、单位或高低方向。
+唯一比较类型是width_difference，两个对象必须是不同的、已存在的segmentation_result.min_width、segmentation_result.max_width或segmentation_result.avg_width。差值、方向、比例及单位由服务端计算和渲染，不自行计算或转换单位，不编造字段或运算符。
+比较宽度时优先使用comparisons；裂缝像素比例用facts_to_show选择segmentation_result.crack_pixel_ratio，仅当该键存在时可用。fact_refs和source_refs仍只承担真实证据引用职责。
 不输出Agent名称、工具权限、系统代码、接口、内部实现细节。审批状态、权威事实和来源由服务端集中展示，不在建议中重复。
 严格保留JSON字段summary、sections、missing_parts。summary填空字符串；title只写中性栏目名。missing_parts只写确实未完成的任务，不把已完成查询说成未完成。
-格式：{"summary":"","sections":[{"title":"分析与建议","content":"简洁的分析建议","fact_refs":[],"source_refs":[]}],"missing_parts":[]}。
+格式：{"summary":"","sections":[{"title":"分析与建议","content":"简洁的分析建议","fact_refs":[],"source_refs":[],"facts_to_show":[],"comparisons":[]}],"missing_parts":[]}。
+用户要求解释最大宽度、平均宽度和差值时，正确输出示例（仅在这些字段实际存在时）：
+{"summary":"","sections":[{"title":"分析与建议","content":"最大宽度反映标记区域最宽处，平均宽度概括整体水平。建议优先核对较宽区域的分割边界，并结合原图人工复核。","fact_refs":["segmentation_result"],"source_refs":[],"facts_to_show":[],"comparisons":[{"type":"width_difference","left":"segmentation_result.max_width","right":"segmentation_result.avg_width"}]}],"missing_parts":[]}。
+注意：选了facts_to_show或comparisons以后，不要在content再写测量值或差值，也不要复述检测指标、告警统计、日期或单位说明。content只解释含义和建议；告警明细已由服务端展示。不要建议联系任何Agent或调用工具。
+summary、title、content、missing_parts均使用不含阿拉伯数字和花括号占位符的自然语言；事实数值只能由结构化选择字段交给服务端展示。
 只输出单行JSON，不输出工具调用、代码围栏或JSON外文本。
 /no_think"""
 
@@ -557,6 +576,47 @@ def _json_whitespace(content):
     return ''.join(output)
 
 
+def composer_json_schema(ledger):
+    """Closed protocol, narrowed to measurements available in this request.
+
+    New model requests require the additive fields and placeholder-free prose.
+    Existing Python callers omitting both fields retain the legacy ledger guard.
+    """
+    catalog = ledger.presentation_catalog()
+    widths = [ref for ref in WIDTH_REFS if ref in catalog]
+    def refs(allowed, limit):
+        return {'type': 'array', 'maxItems': limit if allowed else 0,
+                'items': {'type': 'string', **({'enum': list(allowed)} if allowed else {})}}
+    section = {'type': 'object', 'additionalProperties': False,
+        'required': ['title', 'content', 'fact_refs', 'source_refs', 'facts_to_show', 'comparisons'], 'properties': {
+            'title': {'type': 'string', 'maxLength': 80, 'pattern': '^[^{}]*$'},
+            'content': {'type': 'string', 'maxLength': 6000, 'pattern': '^[^{}]*$'},
+            'fact_refs': refs([*ledger.facts, *ledger.values()], 12),
+            'source_refs': refs(ledger.sources, len(ledger.sources)),
+            'facts_to_show': refs(catalog, 12),
+            'comparisons': {'type': 'array', 'maxItems': 6 if len(widths) >= 2 else 0,
+                'items': {'type': 'object', 'additionalProperties': False,
+                    'required': ['type', 'left', 'right'], 'properties': {
+                        'type': {'type': 'string', 'enum': ['width_difference']},
+                        'left': {'type': 'string', 'enum': widths or list(WIDTH_REFS)},
+                        'right': {'type': 'string', 'enum': widths or list(WIDTH_REFS)}}}}}}
+    return {'type': 'object', 'additionalProperties': False,
+        'required': ['summary', 'sections', 'missing_parts'], 'properties': {
+            'summary': {'type': 'string', 'maxLength': 6000, 'pattern': '^[^{}]*$'},
+            'sections': {'type': 'array', 'minItems': 1, 'maxItems': 8, 'items': section},
+            'missing_parts': {'type': 'array', 'maxItems': 8,
+                              'items': {'type': 'string', 'maxLength': 6000, 'pattern': '^[^{}]*$'}}}}
+
+
+def _composer_prose(ledger, text, source_refs=(), *, structured=False, speaker=None):
+    # Use the existing binding guard to reject current business quantities,
+    # including correct ones. Ordinary knowledge/list numbers keep their checks.
+    rendered = ledger.render_prose(text, source_refs, speaker=speaker, allow_business_values=not structured)
+    if re.search(r'\bAgent\b|(?:inspection|perception|knowledge|general)_agent|工具权限', rendered, re.I):
+        raise InconsistentAnswer('internal implementation detail')
+    return rendered
+
+
 class ResponseComposer:
     def __init__(self, complete=None):
         self.complete = complete
@@ -600,7 +660,10 @@ class ResponseComposer:
             advice = []
             for paragraph in _prose_lines(content):
                 try:
-                    paragraph = ledger.render_prose(paragraph, list(ledger.sources), speaker=item.agent_name)
+                    # Model input carries analysis only. Current measurements
+                    # remain available in the Ledger for server rendering.
+                    paragraph = ledger.render_prose(paragraph, list(ledger.sources),
+                                                    speaker=item.agent_name, allow_business_values=False)
                 except InconsistentAnswer:
                     continue
                 if (_advice_key(paragraph) not in authority_keys and not _fact_only(paragraph, ledger)
@@ -613,8 +676,15 @@ class ResponseComposer:
                    'agent_responses': [{'agent': item.agent_name, 'status': item.status, 'content': domain_response(item),
                                         'knowledge_state': item.evidence.get('knowledge_execution', {}).get('state')}
                                        for item in data.agent_results],
-                   'facts': {key: {'rendered_by_server': True} for key in ledger.facts}, 'fact_values': ledger.values(),
-                   'verified_derived_facts': ledger.verified_derived_facts,
+                   'facts': {key: {'rendered_by_server': True} for key in ledger.facts},
+                   # Selection needs IDs, availability and meaning, not literals
+                   # that can be copied back into natural-language analysis.
+                   'fact_values': {key: {'rendered_by_server': True} for key in ledger.values()},
+                   'verified_derived_facts': {key: {name: value for name, value in fact.items()
+                                                   if name in {'unit', 'precision'}}
+                                              for key, fact in ledger.verified_derived_facts.items()},
+                   'presentation_facts': ledger.presentation_catalog(),
+                   'comparison_types': ['width_difference'],
                    'sources': {key: {**source, 'content': source['content'][:5000], 'approved': approved(source)}
                                for key, source in ledger.sources.items()},
                    'execution_status': dict(data.execution_status)}
@@ -626,16 +696,7 @@ class ResponseComposer:
         try:
             from app.services import inspection_llm
             complete = self.complete or inspection_llm._complete
-            section_schema = {'type': 'object', 'additionalProperties': False,
-                'required': ['title', 'content', 'fact_refs', 'source_refs'], 'properties': {
-                    'title': {'type': 'string'}, 'content': {'type': 'string'},
-                    'fact_refs': {'type': 'array', 'maxItems': 12 if ledger.facts else 0,
-                                  'items': {'type': 'string', **({'enum': [*ledger.facts, *ledger.values()]} if ledger.facts else {})}},
-                    'source_refs': {'type': 'array', 'maxItems': len(ledger.sources),
-                                    'items': {'type': 'string', **({'enum': list(ledger.sources)} if ledger.sources else {})}}}}
-            schema = {'type': 'object', 'additionalProperties': False, 'required': ['summary', 'sections', 'missing_parts'],
-                'properties': {'summary': {'type': 'string'}, 'sections': {'type': 'array', 'maxItems': 8, 'items': section_schema},
-                               'missing_parts': {'type': 'array', 'maxItems': 8, 'items': {'type': 'string'}}}}
+            schema = composer_json_schema(ledger)
             stage('model_request')
             with request_scope(control):
                 reserve_model_call()
@@ -665,8 +726,14 @@ class ResponseComposer:
             if not isinstance(sections, list) or not 1 <= len(sections) <= 8 or not isinstance(missing, list) or len(missing) > 8:
                 raise InconsistentAnswer('sections')
             stage('summary')
-            summary = ledger.render_prose(parsed['summary'])
+            structured = any(isinstance(section, dict) and
+                             ('facts_to_show' in section or 'comparisons' in section) for section in sections)
+            summary = _composer_prose(ledger, parsed['summary'], structured=structured)
             rendered, seen = [], set()
+            measurements = []
+            has_fact_requests = False
+            # These scalar slots are already rendered in report_facts().
+            displayed = set(WIDTH_REFS) if 'segmentation_result' in ledger.facts else set()
             if summary:
                 if _copied_excerpt(summary, ledger): raise InconsistentAnswer('copied source excerpt')
                 for line in _analysis_lines(summary, ledger, authority_keys):
@@ -675,28 +742,34 @@ class ResponseComposer:
                         rendered.append(line); seen.add(key)
             for index, section in enumerate(sections):
                 stage('schema', index)
-                if not isinstance(section, dict) or set(section) != {'title', 'content', 'fact_refs', 'source_refs'}:
+                if (not isinstance(section, dict)
+                        or not {'title', 'content', 'fact_refs', 'source_refs'} <= set(section)
+                        or set(section) - {'title', 'content', 'fact_refs', 'source_refs', 'facts_to_show', 'comparisons'}):
                     raise InconsistentAnswer('section fields')
                 stage('references', index, section)
                 ledger.validate_references(section['fact_refs'], section['source_refs'])
+                stage('structured_facts', index, section)
+                measurements.extend(ledger.render_fact_requests(
+                    section.get('facts_to_show', []), section.get('comparisons', []), displayed))
+                has_fact_requests |= bool(section.get('facts_to_show') or section.get('comparisons'))
                 stage('section_title', index, section)
-                title = ledger.render_prose(section['title'])
+                title = _composer_prose(ledger, section['title'], structured=structured)
                 if len(title) > 80: raise InconsistentAnswer('title limit')
                 stage('section_content', index, section)
-                prose = ledger.render_prose(section['content'], section['source_refs']).replace(NOTICE, '').strip()
+                prose = _composer_prose(ledger, section['content'], section['source_refs'], structured=structured).replace(NOTICE, '').strip()
                 if _copied_excerpt(prose, ledger): raise InconsistentAnswer('copied source excerpt')
                 for line in _analysis_lines(prose, ledger, authority_keys):
                     key = _advice_key(line)
                     if key not in seen and key not in authority_keys and not _fact_only(line, ledger):
                         rendered.append(line); seen.add(key)
             stage('result_construction')
-            if not rendered: raise InconsistentAnswer('empty synthesis')
+            if not rendered and not has_fact_requests: raise InconsistentAnswer('empty synthesis')
             limitations = [_FAILURES.get(name, '部分任务未完成。') for name, status in data.execution_status
                            if status not in {'success', 'degraded'}]
             # Validate even suppressed model limitations; never hide unsafe claims.
             stage('missing_parts')
             for value in missing:
-                value = ledger.render_prose(value)
+                value = _composer_prose(ledger, value, structured=structured)
                 if value and _advice_key(value) not in {_advice_key(item) for item in limitations}:
                     limitations.append('尚未完成：' + value)
             stage('result_construction')
@@ -707,7 +780,7 @@ class ResponseComposer:
                 limitations.append('部分请求尚未接入对应工具，未执行这些操作。')
             if 'segmentation_result' in ledger.facts: limitations.append(NOTICE)
             facts = authority
-            content = _sections([facts] if facts else [], rendered, ledger, limitations)
+            content = _sections([facts] if facts else [], rendered, ledger, limitations, measurements)
             diagnostics['model_missing_parts_count'] = len(missing)
             diagnostics['semantic_completeness'] = 'model_reported_missing' if missing else 'unverified'
             degraded = base.status != 'success' or bool(missing) or bool(diagnostics['evidence_gaps'])
