@@ -62,6 +62,12 @@ class ModelIntent(StrictSchema):
     confidence: float = Field(..., ge=0, le=1)
     entities: IntentEntities
     reason: constr(strict=True, min_length=1, max_length=400)
+    analysis_required: StrictBool = False
+    knowledge_requirement: Literal['none', 'general', 'project_sop'] = 'none'
+    knowledge_dependencies: List[Literal['alarm_result', 'segmentation_result']] = Field(default_factory=list, max_items=2)
+    knowledge_condition: Literal['always', 'alarm_nonempty'] = 'always'
+    requested_calculations: List[Literal['max_avg_difference', 'width_difference', 'crack_pixel_ratio']] = Field(default_factory=list, max_items=3)
+    synthesis_required: StrictBool = False
 
     @validator('entities', pre=True)
     def object_only(cls, value):

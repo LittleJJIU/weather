@@ -55,6 +55,12 @@ server_task_state 仅表示服务端审计的上一轮任务类型、Agent、工
 有成功任务上下文时应优先识别明确业务意图；不要仅因省略表达而返回 unknown。没有历史任务且任务不清时返回 unknown，不能凭图片附件猜测检测需求。
 继续文档/图片任务时不能把上轮文件名、编号或附件类型复制到 entities，当前省略句无明确编号就输出 entities={}。
 confidence 为 0～1 有限数字，reason 是简短分类依据，不能包含执行结果。不能输出工具名、权限、SQL 或可执行参数。
+纯告警查询或纯图片检测不添加knowledge_query，analysis_required=false。仅用户要求解释、建议、SOP等知识内容时才需要知识任务。
+用analysis_required表达解释或建议需求，knowledge_requirement取none/general/project_sop。knowledge_dependencies是所需本轮事实的数组，只能包含alarm_result、segmentation_result；需要两项结果时同时填写，两项业务自身没有先后依赖。
+“检测图片，同时解释语义分割原理”的知识不依赖检测结果，dependencies为空；“根据告警结果给建议”依赖alarm_result，“解释本图宽度”依赖segmentation_result。
+knowledge_condition只能为always或alarm_nonempty（有告警才建议）；不输出表达式、代码、工具名或执行顺序。
+需要业务计算时requested_calculations选择max_avg_difference、width_difference（最大与最小宽度差值）、crack_pixel_ratio，不提供数值。
+synthesis_required默认false，仅确实需要综合多个独立文本时为true；单个知识回答不需要二次润色。
 不确定返回 unknown，secondary_intents=[]。不添加 Markdown、前后文字或额外字段。
 /no_think"""
 
@@ -282,7 +288,7 @@ class IntentRecognizer:
                 # Resolver inheritance applies to condition-only fragments. Do
                 # not invent another business request from that abbreviation.
                 primary, secondary = IntentType.ALARM_QUERY, []
-            return _result(primary, secondary, classified.confidence, IntentEntities(**combined), classified.reason, 'llm')
+            return _result(primary, secondary, classified.confidence, IntentEntities(**combined), classified.reason, 'llm').copy(update={key: getattr(classified, key) for key in ('analysis_required','knowledge_requirement','knowledge_dependencies','knowledge_condition','requested_calculations','synthesis_required')})
         except RequestLimitError:
             raise
         except Exception:

@@ -47,7 +47,7 @@ def audit_technical(task, receipts):
             raise ValueError('invalid live alarm evidence')
         fact = {'fact_type': 'alarm_result', 'producer': task.agent_name, 'task_id': task.task_id,
                 'tool_name': name, 'data': {key: deepcopy(value.get(key)) for key in
-                    ('total', 'start_time', 'end_time', 'type', 'returned_count', 'records')}}
+                    ('total', 'start_time', 'end_time', 'type', 'returned_count', 'records', 'default_time_range_applied')}}
     else:
         if value['attachment_id'] != receipt.arguments.get('attachment_id'): raise ValueError('wrong current image')
         fact = {'fact_type': 'segmentation_result', 'producer': task.agent_name, 'task_id': task.task_id,
@@ -73,7 +73,7 @@ def extract_tool_facts(result, *, task_id='', task_type=''):
                   'task_id': task_id or result.agent_name, 'tool_name': name, 'agent': result.agent_name}
         if name == 'get_recent_alarms':
             common['data'] = {key: deepcopy(value.get(key)) for key in
-                              ('total', 'start_time', 'end_time', 'type', 'returned_count', 'records')}
+                              ('total', 'start_time', 'end_time', 'type', 'returned_count', 'records', 'default_time_range_applied')}
         else:
             common.update(metrics=deepcopy(value['metrics']), result_id=value.get('result_id'), overlay_id=value.get('overlay_attachment_id'))
         facts.append(common)

@@ -69,6 +69,7 @@ class ExecutionPlan:
     clarification: str = ''
     requested_facts: tuple = ()
     requested_comparisons: tuple = ()
+    knowledge_requirement: str = 'none'
 
     def __post_init__(self):
         object.__setattr__(self, 'tasks', tuple(self.tasks))
@@ -77,6 +78,7 @@ class ExecutionPlan:
         object.__setattr__(self, 'requested_comparisons', tuple(freeze(item) for item in self.requested_comparisons))
         if len(self.tasks) > 8 or any(not isinstance(task, ExecutionTask) for task in self.tasks):
             raise ValueError('invalid task count')
+        if self.knowledge_requirement not in {'none','general','project_sop'}: raise ValueError('invalid knowledge requirement')
         if self.composition_mode not in {'deterministic', 'synthesis'}: raise ValueError('invalid composition mode')
         by_id = {task.task_id: task for task in self.tasks}
         if len(by_id) != len(self.tasks): raise ValueError('duplicate task identity')

@@ -11,7 +11,8 @@ def _agent_tools():
     # Lazy import: routing/intent import this module during agent bootstrap.
     # Receipt validation reuses trusted Profiles, not a second permission table.
     from .business_agents import get_agent_registry
-    return {name: profile.tool_scope for name, profile in get_agent_registry().profiles.items()}
+    from .business_agents import get_legacy_agent_registry
+    return {name: profile.tool_scope for registry in (get_legacy_agent_registry(), get_agent_registry()) for name, profile in registry.profiles.items()}
 
 
 TASKS = {'general_chat', 'perception_query', 'alarm_query', 'knowledge_query', 'document_analysis'}
@@ -31,13 +32,13 @@ def validated_state(value):
         return None
     if 'continuation_blocked' in value and type(value['continuation_blocked']) is not bool:
         return None
-    if not isinstance(value['tasks'], list) or len(value['tasks']) > 2:
+    if not isinstance(value['tasks'], list) or len(value['tasks']) > 8:
         return None
     for task in value['tasks']:
         if (not isinstance(task, dict) or set(task) != {'agent_name', 'task_type', 'status', 'tools'}
                 or not isinstance(task['agent_name'], str) or task['agent_name'] not in agent_tools
                 or not isinstance(task['task_type'], str) or task['task_type'] not in TASKS
-                or not isinstance(task['status'], str) or task['status'] not in STATUSES
+                or not isinstance(task['status'], str) or task['status'] not in STATUSES | {'skipped'}
                 or not isinstance(task['tools'], list) or len(task['tools']) > 1
                 or any(not isinstance(tool, str) or tool not in agent_tools[task['agent_name']] for tool in task['tools'])):
             return None
@@ -51,8 +52,8 @@ def execution_state(outcome, intent, message=''):
         name = result.agent_name
         if name not in agent_tools:
             continue
-        task_type = {'perception_agent': 'perception_query', 'inspection_agent': 'alarm_query',
-                     'knowledge_agent': 'knowledge_query', 'general_agent': 'general_chat'}[name]
+        task_type = getattr(result, 'task_type', '') or {'perception_agent': 'perception_query', 'inspection_agent': 'alarm_query',
+                     'knowledge_agent': 'knowledge_query', 'general_agent': 'general_chat'}.get(name)
         if (name == 'knowledge_agent' and intent is not None and 'document_analysis' in
                 {intent.primary_intent.value, *(item.value for item in intent.secondary_intents)}):
             task_type = 'document_analysis'

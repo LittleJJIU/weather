@@ -23,6 +23,7 @@ class AgentTask:
     task_type: str = ''
     required_evidence: tuple = ()
     request_context: object = None
+    structured_output: bool = False
 
 
 @dataclass(frozen=True)

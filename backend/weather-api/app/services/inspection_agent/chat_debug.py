@@ -2,14 +2,14 @@
 import re
 from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel, StrictBool, confloat, conint, validator
+from pydantic import BaseModel, Field, StrictBool, confloat, conint, validator
 
 from .orchestrator import OrchestrationResult
 from .intent_schemas import IntentType, RecognitionSource
 from .request_timing import DURATIONS
 from .response_composer import safe_composer_reason, SAFE_COMPOSER_REASONS, _INCONSISTENCY_CODES
 
-AgentName = Literal['general_agent', 'inspection_agent', 'knowledge_agent', 'perception_agent']
+AgentName = Literal['general_agent', 'inspection_agent', 'knowledge_agent', 'perception_agent', 'technical_agent']
 AgentStatus = Literal['success', 'degraded', 'clarification', 'unsupported', 'failed', 'skipped']
 ToolName = Literal['get_recent_alarms', 'search_inspection_knowledge', 'segment_crack_image', 'unregistered_tool']
 KnowledgeState = Literal['FOUND', 'EMPTY', 'FAILED', 'NOT_SEARCHED']
@@ -21,6 +21,7 @@ class DiagnosticModel(BaseModel):
 
 
 class ToolExecutionSummary(DiagnosticModel):
+    task_id: Optional[str] = None
     agent_name: AgentName
     tool_name: ToolName
     success: StrictBool
@@ -49,6 +50,9 @@ Milliseconds = confloat(strict=True, ge=0, allow_inf_nan=False)
 
 class TimingDebugSummary(DiagnosticModel):
     total_ms: Optional[Milliseconds] = None
+    technical_agent_ms: Optional[Milliseconds] = None
+    technical_agent_model_ms: Optional[Milliseconds] = None
+    task_ms: Dict[str, Milliseconds] = Field(default_factory=dict)
     intent_ms: Optional[Milliseconds] = None
     general_agent_ms: Optional[Milliseconds] = None
     inspection_agent_ms: Optional[Milliseconds] = None
@@ -75,7 +79,7 @@ class TimingDebugSummary(DiagnosticModel):
     model_calls: conint(strict=True, ge=0)
     budget_model_calls: conint(strict=True, ge=0)
     model_calls_by_stage: Dict[Literal['intent','general_agent','inspection_agent','knowledge_agent',
-        'perception_agent','composer','rag_rewrite','rag_rerank','unattributed'], conint(strict=True, ge=0)]
+        'perception_agent','technical_agent','composer','rag_rewrite','rag_rerank','unattributed'], conint(strict=True, ge=0)]
     incomplete_stages: List[str]
 
     @validator('incomplete_stages', each_item=True)
@@ -86,7 +90,7 @@ class TimingDebugSummary(DiagnosticModel):
 
 class ComposerDebugSummary(DiagnosticModel):
     failure_stage: Optional[Literal['model_request','model_response','json_parse','schema','references',
-        'summary','section_title','section_content','missing_parts','result_construction']]
+        'summary','structured_facts','section_title','section_content','missing_parts','result_construction']]
     validation_code: Optional[str]
     section_index: Optional[conint(strict=True, ge=0, le=7)]
     fact_ref_count: Optional[conint(strict=True, ge=0)]
@@ -103,14 +107,23 @@ class ComposerDebugSummary(DiagnosticModel):
         return value
 
 
+class TaskDebugSummary(DiagnosticModel):
+    task_id: str
+    task_type: IntentType
+    agent_name: AgentName
+    status: AgentStatus
+    depends_on: List[str]
+
+
 class ChatDebugSummary(DiagnosticModel):
+    tasks: List[TaskDebugSummary] = Field(default_factory=list)
     primary_agent: Optional[AgentName]
     supporting_agents: List[AgentName]
     execution_mode: Literal['single', 'parallel', 'sequential', 'clarify', 'unsupported']
     agent_statuses: Dict[AgentName, AgentStatus]
     tools_used: List[ToolName]
     tool_executions: List[ToolExecutionSummary]
-    composer_mode: Literal['single', 'llm', 'fallback', 'deterministic_partial']
+    composer_mode: Literal['single', 'deterministic', 'llm', 'fallback', 'deterministic_partial']
     composer_fallback_reason: str = ''
     knowledge_state: Optional[KnowledgeState]
     intent: Optional[IntentDebugSummary] = None
@@ -127,16 +140,23 @@ def build_debug_summary(outcome: OrchestrationResult) -> ChatDebugSummary:
     """
     if not isinstance(outcome, OrchestrationResult) or outcome.routing is None:
         raise ValueError('missing orchestration result')
-    statuses = {item.agent_name: item.status for item in outcome.agent_results}
+    statuses = {}
+    for item in outcome.agent_results:
+        previous = statuses.get(item.agent_name)
+        statuses[item.agent_name] = item.status if previous is None or previous==item.status else (
+            'success' if {previous,item.status} <= {'success','skipped'} else 'degraded')
+    tasks = []
     executions = []
     for event in outcome.trace:
-        if event.get('event') == 'agent_execution':
+        if event.get('event') == 'task_execution':
+            tasks.append(TaskDebugSummary(**{key:event[key] for key in ('task_id','task_type','agent_name','status','depends_on')}))
+        if event.get('event') == 'agent_execution' and not event.get('task_id'):
             statuses[event['agent_name']] = event['status']
         elif event.get('event') == 'tool_execution':
             code = event.get('error_code', '')
             code = code if isinstance(code, str) and re.fullmatch(r'[a-z][a-z0-9_]{0,63}|', code) else 'tool_execution_error'
             executions.append(ToolExecutionSummary(
-                agent_name=event['agent_name'], tool_name=event['tool_name'],
+                task_id=event.get('task_id'), agent_name=event['agent_name'], tool_name=event['tool_name'],
                 success=event['success'], handler_executed=event['handler_executed'],
                 cached=event.get('cached', False), error_code=code))
     used = list(dict.fromkeys(item.tool_name for item in executions
@@ -152,6 +172,7 @@ def build_debug_summary(outcome: OrchestrationResult) -> ChatDebugSummary:
     intent = (IntentDebugSummary(primary=recognized['primary_intent'], secondary=recognized['secondary_intents'],
         recognition_source=recognized['recognition_source'], confidence=recognized['confidence']) if recognized else None)
     return ChatDebugSummary(
+        tasks=tasks,
         timing=TimingDebugSummary(**outcome.timing) if outcome.timing else None,
         composer_diagnostics=ComposerDebugSummary(**outcome.composer_diagnostics) if outcome.composer_diagnostics else None,
         intent=intent, routing=RoutingDebugSummary(primary_agent=outcome.routing.primary_agent,

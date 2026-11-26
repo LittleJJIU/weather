@@ -6,8 +6,8 @@ from contextvars import ContextVar
 
 MODEL_STAGE = ContextVar('inspection_model_timing_stage', default='unattributed')
 STAGES = frozenset({'intent','general_agent','inspection_agent','knowledge_agent','perception_agent',
-                    'composer','rag_rewrite','rag_rerank','unattributed'})
-DURATIONS = frozenset({'intent_ms','general_agent_ms','inspection_agent_ms','knowledge_agent_ms','perception_agent_ms',
+                    'technical_agent','composer','rag_rewrite','rag_rerank','unattributed'})
+DURATIONS = frozenset({'technical_agent_ms','technical_agent_model_ms','intent_ms','general_agent_ms','inspection_agent_ms','knowledge_agent_ms','perception_agent_ms',
     'general_agent_model_ms','inspection_agent_model_ms','knowledge_agent_model_ms','perception_agent_model_ms',
     'rag_total_ms','rag_rewrite_ms','rag_retrieval_ms','rag_rerank_ms','rag_rewrite_model_ms','rag_rerank_model_ms','composer_ms'})
 VALUES = frozenset({'composer_remaining_ms','composer_input_chars','rag_rewrite_enabled','rag_rerank_enabled','rag_cached','rag_rewrite_succeeded','rag_rerank_succeeded'})
@@ -67,7 +67,7 @@ class RequestTimings:
         with self._lock:
             if self.closed_at is None: self.closed_at = time.monotonic()
 
-    def snapshot(self, *, total_ms, budget_calls, request_started, agent_times):
+    def snapshot(self, *, total_ms, budget_calls, request_started, agent_times, task_times=None):
         with self._lock:
             stop = self.closed_at if self.closed_at is not None else time.monotonic()
             durations, incomplete = dict(self._elapsed), set()
@@ -76,7 +76,7 @@ class RequestTimings:
                 incomplete.add(field)
             cutoff = (stop-request_started)*1000
             # Reuse the existing worker timestamps; unfinished workers are censored at close.
-            for name in ('general_agent','inspection_agent','knowledge_agent','perception_agent'):
+            for name in ('technical_agent','general_agent','inspection_agent','knowledge_agent','perception_agent'):
                 span = dict(agent_times.get(name, {}))
                 if 'started_ms' not in span or span['started_ms'] > cutoff: continue
                 field, end = name+'_ms', span.get('finished_ms')
@@ -84,5 +84,6 @@ class RequestTimings:
                 durations[field] = max(0.0, min(end if end is not None else cutoff, cutoff)-span['started_ms'])
             values = {key: self._values.get(key) for key in VALUES}
             return {**{key: round(durations[key], 3) if key in durations else None for key in DURATIONS}, **values,
+                    'task_ms': {key: round(max(0.0, min(span.get('finished_ms',cutoff),cutoff)-span['started_ms']),3) for key,span in (task_times or {}).items() if 'started_ms' in span},
                     'total_ms': total_ms, 'model_calls': sum(self._calls.values()), 'budget_model_calls': budget_calls,
                     'model_calls_by_stage': dict(self._calls), 'incomplete_stages': sorted(incomplete)}

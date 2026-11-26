@@ -10,6 +10,10 @@ class CollaborationResolver:
         self.registry, self.tools = registry, TOOLS if tools is None else tools
 
     def resolve(self, intent, message, resolution, attachments=()):
+        if 'technical_agent' in self.registry.profiles:
+            from .execution_planner import ExecutionPlanner
+            planner = ExecutionPlanner(self.registry, self.tools)
+            return planner.routing_projection(planner.plan(intent, message, resolution, attachments), intent)
         from .routing import RoutingDecision, FILE_REFERENCE, INSPECTION, KNOWLEDGE, PERCEPTION
         metadata = tuple({'id': item['id'], 'kind': item['kind'], 'mime': item['mime'], 'size': item['size'],
                           'metadata': item.get('metadata', {})} for item in attachments)

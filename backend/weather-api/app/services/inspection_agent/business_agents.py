@@ -21,6 +21,12 @@ class _BusinessAgent:
         return execute_agent(messages, request_id, user, token, self.execution_policy(messages), trace=trace, task=task)
 
 
+class TechnicalAgent(_BusinessAgent):
+    def run(self, messages, request_id, user, token, trace=None, *, task=None, receipts=None):
+        from .technical_executor import execute_technical_task
+        return execute_technical_task(messages, request_id, user, token, self.profile, task, trace, receipts)
+
+
 class GeneralAgent(_BusinessAgent):
     pass
 
@@ -84,9 +90,31 @@ PERCEPTION_PROFILE = attach_profile(PerceptionAgent,
     handoffs=(HandoffCondition('knowledge_query', 'knowledge_agent', '基于检测结果的 SOP 建议必须后置', True),
               HandoffCondition('alarm_query', 'inspection_agent', '实时告警另行获取真实数据')))
 
-REGISTRY = AgentRegistry(((GENERAL_PROFILE, GeneralAgent), (KNOWLEDGE_PROFILE, KnowledgeAgent), (INSPECTION_PROFILE, InspectionAgent),
+LEGACY_REGISTRY = AgentRegistry(((GENERAL_PROFILE, GeneralAgent), (KNOWLEDGE_PROFILE, KnowledgeAgent), (INSPECTION_PROFILE, InspectionAgent),
                           (PERCEPTION_PROFILE, PerceptionAgent)))
+
+
+TECHNICAL_PROFILE = attach_profile(TechnicalAgent,
+    name='technical_agent', tool_scope=('get_recent_alarms', 'segment_crack_image'), system_prompt='仅按服务端任务执行工具，不调用模型。',
+    role='确定性业务工具执行', mission='按服务端任务执行授权告警查询和单图分割，不调用文本模型。',
+    workflow=('验证任务与当前权限', '绑定服务端参数', '通过共享工具运行时执行', '审计真实任务结果'),
+    tasks=('alarm_query', 'perception_query'), attachments=(('perception_query', 'image', 1),),
+    handoffs=(HandoffCondition('knowledge_query', 'knowledge_agent', '基于真实业务结果解释与建议', True),))
+# attach_profile derives a policy; task contracts add the two distinct requirements.
+from .agent_profile import OutputContract
+TECHNICAL_PROFILE = replace(TECHNICAL_PROFILE, output_contract=OutputContract(required_tools_by_task=(
+    ('alarm_query', ('get_recent_alarms',)), ('perception_query', ('segment_crack_image',)))))
+TechnicalAgent.profile = TECHNICAL_PROFILE
+from .execution import AgentPolicy
+TechnicalAgent.policy = AgentPolicy.from_profile(TECHNICAL_PROFILE)
+REGISTRY = AgentRegistry(((replace(GENERAL_PROFILE, handoff_conditions=tuple(replace(h, target='technical_agent') if h.target in {'inspection_agent','perception_agent'} else h for h in GENERAL_PROFILE.handoff_conditions)), GeneralAgent),
+    (replace(KNOWLEDGE_PROFILE, handoff_conditions=tuple(replace(h, target='technical_agent') if h.target in {'inspection_agent','perception_agent'} else h for h in KNOWLEDGE_PROFILE.handoff_conditions)), KnowledgeAgent), (TECHNICAL_PROFILE, TechnicalAgent)))
 
 
 def get_agent_registry():
     return REGISTRY
+
+
+def get_legacy_agent_registry():
+    """Explicit adapter registry for old standalone APIs, not normal task routing."""
+    return LEGACY_REGISTRY

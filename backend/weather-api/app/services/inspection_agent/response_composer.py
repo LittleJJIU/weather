@@ -95,6 +95,10 @@ def _alarm_content(inspection):
     """Render verified numbers/units directly; model prose cannot change them."""
     value = next(item['result'] for item in reversed(inspection.evidence['tool_executions'])
                  if item['name'] == 'get_recent_alarms' and item.get('alarm_query_succeeded'))
+    return _render_alarm_result(value)
+
+
+def _render_alarm_result(value):
     kind = TYPE_NAMES.get(value.get('type'), '裂缝')
     lines = []
     if value.get('default_time_range_applied'):
@@ -473,12 +477,14 @@ class ComposerInput:
         from .agent_schemas import AgentTask
         from .tool_results import _collect_knowledge_sources
         facts, sources = [], []
-        for result in results:
+        for original_result in results:
             from .execution_plan import TECHNICAL_TOOL_MAP
-            required_tool = TECHNICAL_TOOL_MAP.get(getattr(result, 'task_type', ''),
+            task_id, task_type = getattr(original_result, 'task_id', ''), getattr(original_result, 'task_type', '')
+            result = original_result.as_agent() if hasattr(original_result, 'as_agent') else original_result
+            required_tool = TECHNICAL_TOOL_MAP.get(task_type,
                 {INSPECTION: 'get_recent_alarms', PERCEPTION: 'segment_crack_image'}.get(result.agent_name, ''))
-            OutputContract(requires_live_tool=required_tool, required_tools_by_task=((getattr(result, 'task_type', ''), (required_tool,)),) if required_tool else ()).validate(
-                result, result.agent_name, AgentTask(task_type=getattr(result, 'task_type', '') or 'validated'))
+            OutputContract(requires_live_tool=required_tool, required_tools_by_task=((task_type, (required_tool,)),) if required_tool else ()).validate(
+                result, result.agent_name, AgentTask(task_type=task_type or 'validated'))
             if result.status in {'success', 'degraded'} and required_tool:
                 flag = 'alarm_query_succeeded' if required_tool == 'get_recent_alarms' else 'perception_succeeded'
                 if not result.evidence.get(flag): raise ContractViolation('composer_unverified_result')
@@ -497,8 +503,8 @@ class ComposerInput:
                         if not any(source['document_id'] == chunk['document_id'] and source['chunk_id'] == chunk['chunk_id'] for source in sources):
                             sources.append(deepcopy(chunk))
             from .task_audit import extract_tool_facts
-            facts.extend(extract_tool_facts(result, task_id=getattr(result, 'task_id', ''),
-                                            task_type=getattr(result, 'task_type', '')))
+            facts.extend(extract_tool_facts(result, task_id=task_id,
+                                            task_type=task_type))
         return cls(message, decision.primary_agent, decision.supporting_agents, tuple(results),
                    tuple(facts), tuple(sources), tuple((getattr(item, 'task_id', '') or item.agent_name, item.status) for item in results))
 
@@ -547,13 +553,10 @@ def authoritative_content(data):
     """Never ask a text model to reproduce measurements, record IDs or status."""
     # Rendering follows the same source of truth as the single-Agent reports.
     parts = []
-    for result in data.agent_results:
-        if result.status not in {'success', 'degraded'}: continue
-        if result.agent_name == INSPECTION:
-            parts.append(_alarm_content(result))
-        elif result.agent_name == PERCEPTION:
-            metrics = next(item['metrics'] for item in data.verified_facts if item['agent'] == PERCEPTION)
-            parts.append(report_facts(metrics))
+    for fact in data.verified_facts:
+        kind = fact.get('fact_type') or {INSPECTION: 'alarm_result', PERCEPTION: 'segmentation_result'}.get(fact.get('agent'))
+        if kind == 'alarm_result': parts.append(_render_alarm_result(fact['data']))
+        elif kind == 'segmentation_result': parts.append(report_facts(fact['metrics']))
     return '\n\n'.join(parts)
 
 
@@ -626,6 +629,117 @@ def _composer_prose(ledger, text, source_refs=(), *, structured=False, speaker=N
 class ResponseComposer:
     def __init__(self, complete=None):
         self.complete = complete
+
+    def process(self, plan, results, control, *, message='', decision=None):
+        """The one normal entry: audited facts + complementary text, no refine."""
+        from .execution_plan import thaw
+        from .orchestrator import OrchestrationResult
+        decision = decision or __import__(__package__ + '.execution_planner', fromlist=['ExecutionPlanner']).ExecutionPlanner.routing_projection(plan)
+        data = ComposerInput.from_audited(message, decision, results)
+        ledger = EvidenceLedger.build(data)
+        authority = authoritative_content(data)
+        seen = ledger.authoritative_fact_keys()
+        analysis, limits, supplemental, sources = [], [], [], []
+        incomplete_calculation = False
+        final_results = list(results)
+        by_id = {task.task_id: task for task in plan.tasks}
+        labels = {'alarm_query': _FAILURES[INSPECTION], 'perception_query': _FAILURES[PERCEPTION],
+                  'knowledge_query': _FAILURES[KNOWLEDGE], 'document_analysis': _FAILURES[KNOWLEDGE], 'general_chat': _FAILURES[GENERAL]}
+        def parse_proposal(text):
+            if not text.lstrip().startswith('{'):
+                return {'summary': '', 'sections': [{'title': '', 'content': text, 'fact_refs': [],
+                    'source_refs': None, 'facts_to_show': [], 'comparisons': []}], 'missing_parts': []}
+            def unique(pairs):
+                value = {}
+                for key, item in pairs:
+                    if key in value: raise InconsistentAnswer('duplicate field')
+                    value[key] = item
+                return value
+            value = json.loads(_json_whitespace(text), object_pairs_hook=unique)
+            if not isinstance(value, dict) or set(value) != {'summary','sections','missing_parts'}:
+                raise InconsistentAnswer('fields')
+            if not isinstance(value['sections'], list) or not 1 <= len(value['sections']) <= 8:
+                raise InconsistentAnswer('sections')
+            if not isinstance(value['missing_parts'], list) or len(value['missing_parts']) > 8:
+                raise InconsistentAnswer('sections')
+            return value
+        for index, result in enumerate(results):
+            task = by_id[result.task_id]
+            if result.status == 'skipped': continue
+            if result.status not in {'success','degraded'}:
+                limits.append('依赖业务结果未取得，对应知识分析未完成。' if result.error_code == 'dependency_failed' else labels.get(task.task_type, '部分任务未完成。'))
+                continue
+            for source in result.sources:
+                source = thaw(source)
+                if source not in sources: sources.append(source)
+            if task.tool_name: continue  # Technical results have no model prose.
+            allowed_facts = [fact for fact in data.verified_facts if fact.get('task_id') in task.depends_on]
+            local_data = replace(data, verified_facts=tuple(allowed_facts), agent_results=(result,))
+            local_ledger = EvidenceLedger.build(local_data)
+            local_ledger.requires_business_evidence = bool(task.required_fact_types)
+            local_sources = {}
+            for local_index, source in enumerate(result.sources):
+                key = next((key for key,value in ledger.sources.items() if value['document_id']==source['document_id']
+                            and value['chunk_id']==source['chunk_id']), None)
+                if key: local_sources['source_'+str(local_index+1)] = key
+            local_ledger.sources = {key: ledger.sources[key] for key in local_sources.values()}
+            try:
+                plain_body = not result.content.lstrip().startswith('{')
+                proposal = parse_proposal(result.content)
+                body = []
+                if proposal['summary']: body.append(_composer_prose(local_ledger, proposal['summary'], structured=True))
+                tentative_seen = set(seen)
+                extra = []
+                for section in proposal['sections']:
+                    if (not isinstance(section, dict) or not {'title','content','fact_refs','source_refs'} <= set(section)
+                            or set(section) - {'title','content','fact_refs','source_refs','facts_to_show','comparisons'}):
+                        raise InconsistentAnswer('section fields')
+                    refs = section['source_refs']
+                    if refs is None and plain_body: refs = list(local_sources)  # Plain body uses its audited sources.
+                    if not isinstance(refs,list) or any(ref not in local_sources for ref in refs):
+                        raise InconsistentAnswer('unknown evidence reference')
+                    mapped = [local_sources[ref] for ref in refs]
+                    local_ledger.validate_references(section['fact_refs'], mapped)
+                    title = _composer_prose(local_ledger, section['title'], structured=True)
+                    if len(title)>80: raise InconsistentAnswer('title limit')
+                    text = _composer_prose(local_ledger, section['content'], mapped, structured=True)
+                    if _copied_excerpt(text, local_ledger): raise InconsistentAnswer('copied source excerpt')
+                    if text: body.append(text)
+                    extra.extend(local_ledger.render_fact_requests(section.get('facts_to_show',[]), section.get('comparisons',[]), tentative_seen))
+                missing = [_composer_prose(local_ledger, value, structured=True) for value in proposal['missing_parts']]
+                analysis.extend(body); supplemental.extend(extra); seen = tentative_seen
+                limits.extend('知识部分未完成：'+value for value in missing if value)
+                if missing: final_results[index] = replace(result, status='degraded', error_code='answer_incomplete')
+            except (InconsistentAnswer, ValueError, TypeError):
+                # Reject the entire proposal, never delete a false clause and
+                # claim that the rest of this model answer passed validation.
+                final_results[index] = replace(result, status='failed', content='', error_code='answer_evidence_invalid')
+                limits.append('知识分析未通过事实校验，已保留取得的可信业务结果。')
+        try:
+            supplemental.extend(ledger.render_fact_requests(list(plan.requested_facts),
+                                [thaw(value) for value in plan.requested_comparisons], seen))
+        except InconsistentAnswer:
+            incomplete_calculation = True
+            limits.append('请求的补充计算缺少可信测量数据，未生成数值。')
+        if 'segmentation_result' in ledger.facts: limits.append(NOTICE)
+        if plan.unsupported_intents: limits.append('部分请求尚未接入对应工具，未执行这些操作。')
+        missing_sop = plan.knowledge_requirement == 'project_sop' and not any(approved(source) for source in ledger.sources.values())
+        if missing_sop: limits.append(_MISSING_SOP)
+        good = any(item.status in {'success','degraded','skipped'} for item in final_results)
+        degraded = bool(limits and any(item.status not in {'success','skipped'} for item in final_results)) or bool(plan.unsupported_intents) or incomplete_calculation or missing_sop
+        status = 'failed' if not good else 'degraded' if degraded else 'success'
+        content = _sections([authority] if authority else [], list(dict.fromkeys(analysis)), ledger, limits, supplemental)
+        base = OrchestrationResult(status, content or '未取得可用结果，请明确需求后重试。', sources,
+            '+'.join(dict.fromkeys(item.model for item in results if item.model)),
+            'partial_failure' if status!='success' else '', decision, tuple(final_results), composer_mode='deterministic',
+            completion_diagnostics={'evidence_gaps':[item.task_type for item in final_results if item.status=='failed'],
+                                    'semantic_completeness':'unverified','model_missing_parts_count':0})
+        texts = [item for item in final_results if item.content.strip() and item.status in {'success','degraded'}
+                 and not by_id[item.task_id].tool_name]
+        if plan.composition_mode == 'synthesis' and len(texts) >= 2:
+            return self.compose(ComposerInput.from_audited(message, decision, final_results), base, control)
+        control.timing.composer_update(model_called=False, input_chars=None, output_chars=None)
+        return base
 
     def compose(self, data, base, control):
         if len(data.agent_results) < 2:
