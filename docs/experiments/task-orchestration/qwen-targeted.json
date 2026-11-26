@@ -1,0 +1,433 @@
+{
+  "scope": "Real configured Qwen; explicitly synthetic business/RAG handlers. No forced intents.",
+  "limits": {
+    "seconds": 60,
+    "budget": 7,
+    "concurrency": 2
+  },
+  "cases": [
+    {
+      "case": "alarm_sop",
+      "message": "查询最近三天危险告警，并根据项目SOP给出人工复核建议。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_9d06e5667b41474d9843d70e1a436021",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_9d06e5667b41474d9843d70e1a436021",
+            "agent_name": "technical_agent",
+            "task_type": "alarm_query",
+            "tool_name": "get_recent_alarms",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          },
+          {
+            "task_id": "task_8877774096314cc584bfc5d5fe98f8e9",
+            "agent_name": "knowledge_agent",
+            "task_type": "knowledge_query",
+            "tool_name": null,
+            "depends_on": [
+              "task_9d06e5667b41474d9843d70e1a436021"
+            ],
+            "required_fact_types": [
+              "alarm_result"
+            ],
+            "condition": "always",
+            "origin": "llm_secondary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_9d06e5667b41474d9843d70e1a436021",
+          "task_type": "alarm_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "task_id": "task_8877774096314cc584bfc5d5fe98f8e9",
+          "task_type": "knowledge_query",
+          "agent": "knowledge_agent",
+          "status": "failed",
+          "error_code": "answer_evidence_invalid"
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_9d06e5667b41474d9843d70e1a436021",
+          "task_type": "alarm_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 8025.183,
+          "finished_ms": 8032.119,
+          "error_code": ""
+        },
+        {
+          "event": "task_execution",
+          "task_id": "task_8877774096314cc584bfc5d5fe98f8e9",
+          "task_type": "knowledge_query",
+          "agent_name": "knowledge_agent",
+          "status": "failed",
+          "depends_on": [
+            "task_9d06e5667b41474d9843d70e1a436021"
+          ],
+          "started_ms": 8033.21,
+          "finished_ms": 12458.556,
+          "error_code": "answer_evidence_invalid"
+        }
+      ],
+      "tools": [
+        {
+          "tool": "get_recent_alarms",
+          "at_ms": 8040.153
+        },
+        {
+          "tool": "search_inspection_knowledge",
+          "at_ms": 9496.657
+        }
+      ],
+      "actual_model_calls": 3,
+      "budget_model_calls": 3,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 27.377,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 8028.635
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 8061.94,
+          "model": "inspection-qwen3-8b",
+          "proposal": null,
+          "finished_ms": 9493.71
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 9517.495,
+          "model": "inspection-qwen3-8b",
+          "proposal": "{\"summary\":\"\",\"sections\":[{\"title\":\"分析与建议\",\"content\":\"根据项目SOP，对于危险告警的人工复核建议如下：建议对照原图复查分割边界，保留同尺度复测记录，并交由专业人员进行评估。这有助于确保检测结果的准确性，并符合项目要求的复核流程。\",\"fact_refs\":[],\"source_refs\":[\"source_1\"],\"facts_to_show\":[],\"comparisons\":[]}],\"missing_parts\":[]}",
+          "finished_ms": 12463.172
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "degraded",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "perception_agent_ms": null,
+        "rag_total_ms": 5.462,
+        "rag_rewrite_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 8014.981,
+        "inspection_agent_model_ms": null,
+        "inspection_agent_ms": null,
+        "knowledge_agent_ms": 4425.346,
+        "knowledge_agent_model_ms": 4377.723,
+        "rag_rerank_model_ms": null,
+        "rag_rewrite_model_ms": null,
+        "rag_retrieval_ms": null,
+        "composer_ms": 38.943,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "technical_agent_ms": 6.936,
+        "rag_rerank_ms": null,
+        "perception_agent_model_ms": null,
+        "rag_rewrite_succeeded": null,
+        "rag_rerank_enabled": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": false,
+        "rag_rewrite_enabled": null,
+        "composer_input_chars": null,
+        "composer_remaining_ms": 47540.118,
+        "task_ms": {
+          "task_9d06e5667b41474d9843d70e1a436021": 6.936,
+          "task_8877774096314cc584bfc5d5fe98f8e9": 4425.346
+        },
+        "total_ms": 12499.484,
+        "model_calls": 3,
+        "budget_model_calls": 3,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 2
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n查询范围：2026-11-23 17:13:31 至 2026-11-26 17:13:31（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-26 17:13:31\n本页返回1条明细，总数以上述查询结果为准。\n\n**未完成部分及必要限制**\n\n知识分析未通过事实校验，已保留取得的可信业务结果。\n\n**参考依据**\n\n合成测试资料（非官方文档） / 测试章节"
+    },
+    {
+      "case": "image_explanation",
+      "message": "检测图片，并解释裂缝宽度及需要注意的问题。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_5c0440c8dc0e4a5588460c9b112c3fdb",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_5c0440c8dc0e4a5588460c9b112c3fdb",
+            "agent_name": "technical_agent",
+            "task_type": "perception_query",
+            "tool_name": "segment_crack_image",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          },
+          {
+            "task_id": "task_f02c20da50ef4f6caaaa8328f991ab84",
+            "agent_name": "knowledge_agent",
+            "task_type": "knowledge_query",
+            "tool_name": null,
+            "depends_on": [
+              "task_5c0440c8dc0e4a5588460c9b112c3fdb"
+            ],
+            "required_fact_types": [
+              "segmentation_result"
+            ],
+            "condition": "always",
+            "origin": "llm_secondary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_5c0440c8dc0e4a5588460c9b112c3fdb",
+          "task_type": "perception_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "task_id": "task_f02c20da50ef4f6caaaa8328f991ab84",
+          "task_type": "knowledge_query",
+          "agent": "knowledge_agent",
+          "status": "failed",
+          "error_code": "answer_evidence_invalid"
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_5c0440c8dc0e4a5588460c9b112c3fdb",
+          "task_type": "perception_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 2646.098,
+          "finished_ms": 2651.069,
+          "error_code": ""
+        },
+        {
+          "event": "task_execution",
+          "task_id": "task_f02c20da50ef4f6caaaa8328f991ab84",
+          "task_type": "knowledge_query",
+          "agent_name": "knowledge_agent",
+          "status": "failed",
+          "depends_on": [
+            "task_5c0440c8dc0e4a5588460c9b112c3fdb"
+          ],
+          "started_ms": 2652.207,
+          "finished_ms": 9677.047,
+          "error_code": "answer_evidence_invalid"
+        }
+      ],
+      "tools": [
+        {
+          "tool": "segment_crack_image",
+          "at_ms": 2656.449
+        },
+        {
+          "tool": "search_inspection_knowledge",
+          "at_ms": 4035.034
+        }
+      ],
+      "actual_model_calls": 3,
+      "budget_model_calls": 3,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 9.334,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 2651.978
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 2673.102,
+          "model": "inspection-qwen3-8b",
+          "proposal": null,
+          "finished_ms": 4033.415
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 4057.682,
+          "model": "inspection-qwen3-8b",
+          "proposal": "{\"summary\":\"\",\"sections\":[{\"title\":\"分析与建议\",\"content\":\"根据检测结果，裂缝宽度的最小值为 2.0 像素，最大值为 4.0 像素，平均宽度为 3.0 像素。最大与最小宽度差值为 2.0 像素，裂缝像素占比为 62.5%。建议结合原图复核边界，保留同尺度复测记录，并交由专业人员评估。\",\"fact_refs\":[],\"source_refs\":[\"source_1\"],\"facts_to_show\":[{\"segmentation_result.min_width\":2.0},{\"segmentation_result.max_width\":4.0},{\"segmentation_result.avg_width\":3.0},{\"segmentation_result.width_difference_px\":2.0},{\"segmentation_result.crack_pixel_ratio\":62.5}],\"comparisons\":[]}],\"missing_parts\":[]}",
+          "finished_ms": 9683.669
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "degraded",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "perception_agent_ms": null,
+        "rag_total_ms": 4.081,
+        "rag_rewrite_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 2643.583,
+        "inspection_agent_model_ms": null,
+        "inspection_agent_ms": null,
+        "knowledge_agent_ms": 7024.84,
+        "knowledge_agent_model_ms": 6986.535,
+        "rag_rerank_model_ms": null,
+        "rag_rewrite_model_ms": null,
+        "rag_retrieval_ms": null,
+        "composer_ms": 8.306,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "technical_agent_ms": 4.971,
+        "rag_rerank_ms": null,
+        "perception_agent_model_ms": null,
+        "rag_rewrite_succeeded": null,
+        "rag_rerank_enabled": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": false,
+        "rag_rewrite_enabled": null,
+        "composer_input_chars": null,
+        "composer_remaining_ms": 50321.873,
+        "task_ms": {
+          "task_5c0440c8dc0e4a5588460c9b112c3fdb": 4.971,
+          "task_f02c20da50ef4f6caaaa8328f991ab84": 7024.84
+        },
+        "total_ms": 9687.645,
+        "model_calls": 3,
+        "budget_model_calls": 3,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 2
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**未完成部分及必要限制**\n\n知识分析未通过事实校验，已保留取得的可信业务结果。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n**参考依据**\n\n合成测试资料（非官方文档） / 测试章节"
+    },
+    {
+      "case": "width_difference",
+      "message": "检测图片，最大宽度与平均宽度相差多少？",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_9756e848982345c0913ed35f4a30719a",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_9756e848982345c0913ed35f4a30719a",
+            "agent_name": "technical_agent",
+            "task_type": "perception_query",
+            "tool_name": "segment_crack_image",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_9756e848982345c0913ed35f4a30719a",
+          "task_type": "perception_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_9756e848982345c0913ed35f4a30719a",
+          "task_type": "perception_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 2330.912,
+          "finished_ms": 2337.937,
+          "error_code": ""
+        }
+      ],
+      "tools": [
+        {
+          "tool": "segment_crack_image",
+          "at_ms": 2337.186
+        }
+      ],
+      "actual_model_calls": 1,
+      "budget_model_calls": 1,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 3.916,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 2330.788
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "success",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 2328.499,
+        "inspection_agent_model_ms": null,
+        "inspection_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_rerank_model_ms": null,
+        "rag_rewrite_model_ms": null,
+        "rag_retrieval_ms": null,
+        "composer_ms": 1.653,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "technical_agent_ms": 7.025,
+        "rag_rerank_ms": null,
+        "perception_agent_model_ms": null,
+        "rag_rewrite_succeeded": null,
+        "rag_rerank_enabled": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_enabled": null,
+        "composer_input_chars": null,
+        "composer_remaining_ms": 57661.42,
+        "task_ms": {
+          "task_9756e848982345c0913ed35f4a30719a": 7.025
+        },
+        "total_ms": 2340.403,
+        "model_calls": 1,
+        "budget_model_calls": 1,
+        "model_calls_by_stage": {
+          "intent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**事实比较与补充信息**\n\n最大与平均宽度差值：1.00 px\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。"
+    }
+  ]
+}

@@ -1,0 +1,1557 @@
+{
+  "scope": "Real configured Qwen; explicitly synthetic business/RAG handlers. No forced intents.",
+  "limits": {
+    "seconds": 60,
+    "budget": 7,
+    "concurrency": 2
+  },
+  "cases": [
+    {
+      "case": "alarm",
+      "message": "查询最近三天危险裂缝告警。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_e03ba94860ce45c8b99c6ebbfaa49c7e",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_e03ba94860ce45c8b99c6ebbfaa49c7e",
+            "agent_name": "technical_agent",
+            "task_type": "alarm_query",
+            "tool_name": "get_recent_alarms",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_e03ba94860ce45c8b99c6ebbfaa49c7e",
+          "task_type": "alarm_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_e03ba94860ce45c8b99c6ebbfaa49c7e",
+          "task_type": "alarm_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 8155.85,
+          "finished_ms": 8164.933,
+          "error_code": ""
+        }
+      ],
+      "tools": [
+        {
+          "tool": "get_recent_alarms",
+          "at_ms": 8170.553
+        }
+      ],
+      "actual_model_calls": 1,
+      "budget_model_calls": 1,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 26.035,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 8153.153
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "success",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 8142.129,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": 9.083,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 0.455,
+        "knowledge_agent_model_ms": null,
+        "knowledge_agent_ms": null,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 51834.676,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_e03ba94860ce45c8b99c6ebbfaa49c7e": 9.083
+        },
+        "total_ms": 8165.892,
+        "model_calls": 1,
+        "budget_model_calls": 1,
+        "model_calls_by_stage": {
+          "intent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n查询范围：2026-11-23 17:08:21 至 2026-11-26 17:08:21（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-26 17:08:21\n本页返回1条明细，总数以上述查询结果为准。"
+    },
+    {
+      "case": "followup",
+      "message": "普通的呢",
+      "history": [
+        "查询最近三天危险裂缝告警。"
+      ],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_b7aba30179664310bd1827e8e832b203",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_b7aba30179664310bd1827e8e832b203",
+            "agent_name": "technical_agent",
+            "task_type": "alarm_query",
+            "tool_name": "get_recent_alarms",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_b7aba30179664310bd1827e8e832b203",
+          "task_type": "alarm_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_b7aba30179664310bd1827e8e832b203",
+          "task_type": "alarm_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 2047.467,
+          "finished_ms": 2054.6,
+          "error_code": ""
+        }
+      ],
+      "tools": [
+        {
+          "tool": "get_recent_alarms",
+          "at_ms": 2060.349
+        }
+      ],
+      "actual_model_calls": 1,
+      "budget_model_calls": 1,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 11.126,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 2053.162
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "success",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 2044.333,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": 7.133,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 0.838,
+        "knowledge_agent_model_ms": null,
+        "knowledge_agent_ms": null,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 57944.724,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_b7aba30179664310bd1827e8e832b203": 7.133
+        },
+        "total_ms": 2056.309,
+        "model_calls": 1,
+        "budget_model_calls": 1,
+        "model_calls_by_stage": {
+          "intent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n查询范围：2026-11-23 17:08:23 至 2026-11-26 17:08:23（Asia/Shanghai）。\n共查询到4条普通裂缝告警。\nID=1；普通裂缝；2026-11-26 17:08:23\n本页返回1条明细，总数以上述查询结果为准。"
+    },
+    {
+      "case": "image",
+      "message": "帮我检测这张图片中的裂缝。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_b365c59bb02943f89951ec97a895a81d",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_b365c59bb02943f89951ec97a895a81d",
+            "agent_name": "technical_agent",
+            "task_type": "perception_query",
+            "tool_name": "segment_crack_image",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_b365c59bb02943f89951ec97a895a81d",
+          "task_type": "perception_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_b365c59bb02943f89951ec97a895a81d",
+          "task_type": "perception_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 1692.1,
+          "finished_ms": 1698.535,
+          "error_code": ""
+        }
+      ],
+      "tools": [
+        {
+          "tool": "segment_crack_image",
+          "at_ms": 1701.334
+        }
+      ],
+      "actual_model_calls": 1,
+      "budget_model_calls": 1,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 7.465,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 1692.856
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "success",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 1689.157,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": 6.435,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 2.278,
+        "knowledge_agent_model_ms": null,
+        "knowledge_agent_ms": null,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 58301.012,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_b365c59bb02943f89951ec97a895a81d": 6.435
+        },
+        "total_ms": 1701.378,
+        "model_calls": 1,
+        "budget_model_calls": 1,
+        "model_calls_by_stage": {
+          "intent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。"
+    },
+    {
+      "case": "both",
+      "message": "查询最近三天危险告警，同时检测当前图片。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_c26d8569af334c06b6b9d6ce7217d9ce",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_c26d8569af334c06b6b9d6ce7217d9ce",
+            "agent_name": "technical_agent",
+            "task_type": "alarm_query",
+            "tool_name": "get_recent_alarms",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          },
+          {
+            "task_id": "task_4662dcc55d5a4de89a61d8c0fa8bb769",
+            "agent_name": "technical_agent",
+            "task_type": "perception_query",
+            "tool_name": "segment_crack_image",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_secondary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_c26d8569af334c06b6b9d6ce7217d9ce",
+          "task_type": "alarm_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "task_id": "task_4662dcc55d5a4de89a61d8c0fa8bb769",
+          "task_type": "perception_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_c26d8569af334c06b6b9d6ce7217d9ce",
+          "task_type": "alarm_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 2870.298,
+          "finished_ms": 2883.589,
+          "error_code": ""
+        },
+        {
+          "event": "task_execution",
+          "task_id": "task_4662dcc55d5a4de89a61d8c0fa8bb769",
+          "task_type": "perception_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 2873.292,
+          "finished_ms": 2884.337,
+          "error_code": ""
+        }
+      ],
+      "tools": [
+        {
+          "tool": "get_recent_alarms",
+          "at_ms": 2877.626
+        },
+        {
+          "tool": "segment_crack_image",
+          "at_ms": 2879.252
+        }
+      ],
+      "actual_model_calls": 1,
+      "budget_model_calls": 1,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 3.786,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 2869.447
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "success",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 2867.475,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": 14.039,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 0.908,
+        "knowledge_agent_model_ms": null,
+        "knowledge_agent_ms": null,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 57115.068,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_c26d8569af334c06b6b9d6ce7217d9ce": 13.291,
+          "task_4662dcc55d5a4de89a61d8c0fa8bb769": 11.045
+        },
+        "total_ms": 2885.961,
+        "model_calls": 1,
+        "budget_model_calls": 1,
+        "model_calls_by_stage": {
+          "intent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n查询范围：2026-11-23 17:08:28 至 2026-11-26 17:08:28（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-26 17:08:28\n本页返回1条明细，总数以上述查询结果为准。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。"
+    },
+    {
+      "case": "alarm_sop",
+      "message": "查询最近三天危险告警，并根据项目SOP给出人工复核建议。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_7c1e1fb6fcda4f6a850d6b6e8a1dc61d",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_7c1e1fb6fcda4f6a850d6b6e8a1dc61d",
+            "agent_name": "technical_agent",
+            "task_type": "alarm_query",
+            "tool_name": "get_recent_alarms",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          },
+          {
+            "task_id": "task_e0a3c5267ba44b72b8028ae10cd86320",
+            "agent_name": "knowledge_agent",
+            "task_type": "knowledge_query",
+            "tool_name": null,
+            "depends_on": [
+              "task_7c1e1fb6fcda4f6a850d6b6e8a1dc61d"
+            ],
+            "required_fact_types": [
+              "alarm_result"
+            ],
+            "condition": "always",
+            "origin": "llm_secondary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_7c1e1fb6fcda4f6a850d6b6e8a1dc61d",
+          "task_type": "alarm_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "task_id": "task_e0a3c5267ba44b72b8028ae10cd86320",
+          "task_type": "knowledge_query",
+          "agent": "knowledge_agent",
+          "status": "failed",
+          "error_code": "answer_evidence_invalid"
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_7c1e1fb6fcda4f6a850d6b6e8a1dc61d",
+          "task_type": "alarm_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 3129.014,
+          "finished_ms": 3134.01,
+          "error_code": ""
+        },
+        {
+          "event": "task_execution",
+          "task_id": "task_e0a3c5267ba44b72b8028ae10cd86320",
+          "task_type": "knowledge_query",
+          "agent_name": "knowledge_agent",
+          "status": "failed",
+          "depends_on": [
+            "task_7c1e1fb6fcda4f6a850d6b6e8a1dc61d"
+          ],
+          "started_ms": 3135.608,
+          "finished_ms": 10344.243,
+          "error_code": "answer_evidence_invalid"
+        }
+      ],
+      "tools": [
+        {
+          "tool": "get_recent_alarms",
+          "at_ms": 3133.207
+        },
+        {
+          "tool": "search_inspection_knowledge",
+          "at_ms": 4735.14
+        }
+      ],
+      "actual_model_calls": 3,
+      "budget_model_calls": 3,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 4.044,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 3127.734
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 3154.942,
+          "model": "inspection-qwen3-8b",
+          "proposal": null,
+          "finished_ms": 4732.85
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 4758.866,
+          "model": "inspection-qwen3-8b",
+          "proposal": "根据项目SOP中关于危险告警的人工复核建议，以下是相关处理原则和可执行建议：\n\n### 分析与建议\n1. **复核重点**：\n   - 对照原图复查分割边界，确保检测结果的准确性。\n   - 保留同尺度复测记录，以便后续追溯和验证。\n   - 交由专业人员进行评估，确保处理符合项目规范。\n\n2. **操作建议**：\n   - 在复核过程中，重点关注分割边界是否清晰，是否存在误检或漏检的情况。\n   - 记录复测结果，确保所有操作有据可查。\n   - 若发现异常或不确定的情况，及时联系专业人员进行进一步评估。\n\n### 说明\n- 以上建议基于项目SOP中关于危险告警的处理规范，确保处理过程符合项目要求。\n- 项目内容已核实，依据为本轮已审计来源。",
+          "finished_ms": 10337.104
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "degraded",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 3125.647,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": 4.25,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": 4.996,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 32.563,
+        "knowledge_agent_model_ms": 7156.504,
+        "knowledge_agent_ms": 7208.635,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 49654.815,
+        "rag_rerank_enabled": null,
+        "rag_cached": false,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_7c1e1fb6fcda4f6a850d6b6e8a1dc61d": 4.996,
+          "task_e0a3c5267ba44b72b8028ae10cd86320": 7208.635
+        },
+        "total_ms": 10378.142,
+        "model_calls": 3,
+        "budget_model_calls": 3,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 2
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n查询范围：2026-11-23 17:08:31 至 2026-11-26 17:08:31（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-26 17:08:31\n本页返回1条明细，总数以上述查询结果为准。\n\n**未完成部分及必要限制**\n\n知识分析未通过事实校验，已保留取得的可信业务结果。\n\n**参考依据**\n\n合成测试资料（非官方文档） / 测试章节"
+    },
+    {
+      "case": "image_explanation",
+      "message": "检测图片，并解释裂缝宽度及需要注意的问题。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_379f7a37ffc8405f840b1e1e863baa65",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_379f7a37ffc8405f840b1e1e863baa65",
+            "agent_name": "technical_agent",
+            "task_type": "perception_query",
+            "tool_name": "segment_crack_image",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          },
+          {
+            "task_id": "task_0a140279ba374459af44175368865a25",
+            "agent_name": "knowledge_agent",
+            "task_type": "knowledge_query",
+            "tool_name": null,
+            "depends_on": [
+              "task_379f7a37ffc8405f840b1e1e863baa65"
+            ],
+            "required_fact_types": [
+              "segmentation_result"
+            ],
+            "condition": "always",
+            "origin": "llm_secondary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_379f7a37ffc8405f840b1e1e863baa65",
+          "task_type": "perception_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "task_id": "task_0a140279ba374459af44175368865a25",
+          "task_type": "knowledge_query",
+          "agent": "knowledge_agent",
+          "status": "failed",
+          "error_code": "answer_evidence_invalid"
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_379f7a37ffc8405f840b1e1e863baa65",
+          "task_type": "perception_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 2433.58,
+          "finished_ms": 2439.597,
+          "error_code": ""
+        },
+        {
+          "event": "task_execution",
+          "task_id": "task_0a140279ba374459af44175368865a25",
+          "task_type": "knowledge_query",
+          "agent_name": "knowledge_agent",
+          "status": "failed",
+          "depends_on": [
+            "task_379f7a37ffc8405f840b1e1e863baa65"
+          ],
+          "started_ms": 2441.081,
+          "finished_ms": 19548.437,
+          "error_code": "answer_evidence_invalid"
+        }
+      ],
+      "tools": [
+        {
+          "tool": "segment_crack_image",
+          "at_ms": 2438.685
+        }
+      ],
+      "actual_model_calls": 2,
+      "budget_model_calls": 2,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 2.338,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 2432.063
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 2454.384,
+          "model": "inspection-qwen3-8b",
+          "proposal": "根据服务端提供的检测结果，以下是关于裂缝宽度的分析与建议：\n\n### 分析与建议\n\n1. **裂缝宽度范围**：\n   - **最小宽度**：2.0 像素\n   - **最大宽度**：4.0 像素\n   - **平均宽度**：3.0 像素\n   - **宽度范围**：2.0 至 4.0 像素\n   - **最大与最小宽度差值**：2.0 像素\n   - **最大与平均宽度差值**：1.0 像素\n\n2. **裂缝像素占比**：\n   - 裂缝像素数量为 10 个像素，占图像总像素的约 6.25%（假设图像总像素为 160 像素）。\n\n3. **检测状态**：\n   - 图像检测状态为“已检测”，检测类别为“普通裂缝”。\n\n4. **注意事项**：\n   - **宽度差异**：最大与最小宽度差值为 2.0 像素，表明裂缝宽度存在一定的变化，需关注是否为结构性裂缝或局部应力集中区域。\n   - **平均宽度**：平均宽度为 3.0 像素，属于中等宽度裂缝，需结合具体工程标准判断是否需要进一步处理。\n   - **裂缝像素占比**：裂缝像素占比为 6.25%，若工程标准中对裂缝占比有明确限制，需根据标准判断是否符合要求。\n   - **图像分辨率**：图像分辨率为 16 像素宽 × 12 像素高，分辨率较低，可能影响裂缝宽度的精确测量，建议在实际工程中使用更高分辨率图像进行检测。\n\n5. **建议**：\n   - 若工程标准中对裂缝宽度有明确限制，需根据标准判断是否符合要求。\n   - 若裂缝宽度变化较大，建议进一步检查结构是否存在局部应力集中或潜在的结构问题。\n   - 若裂缝像素占比超过标准限制，建议进行更详细的检测或采取修复措施。\n   - 若图像分辨率较低，建议在实际工程中使用更高分辨率图像进行检测，以提高检测精度。\n\n### 补充说明\n- 以上分析基于服务端提供的检测结果，具体工程标准和处理要求需根据项目实际规定执行。\n- 若有进一步的检测需求或需要结合项目具体规定进行分析，建议联系相关领域专家或查阅项目文档。",
+          "finished_ms": 19540.741
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "degraded",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 2431.266,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": 6.017,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 2.25,
+        "knowledge_agent_model_ms": 17086.503,
+        "knowledge_agent_ms": 17107.356,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 40451.005,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_379f7a37ffc8405f840b1e1e863baa65": 6.017,
+          "task_0a140279ba374459af44175368865a25": 17107.356
+        },
+        "total_ms": 19551.942,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**未完成部分及必要限制**\n\n知识分析未通过事实校验，已保留取得的可信业务结果。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。"
+    },
+    {
+      "case": "knowledge",
+      "message": "解释语义分割的基本原理。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_d5a29baa91c3432793f8324a45ce1f6b",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_d5a29baa91c3432793f8324a45ce1f6b",
+            "agent_name": "knowledge_agent",
+            "task_type": "knowledge_query",
+            "tool_name": null,
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_d5a29baa91c3432793f8324a45ce1f6b",
+          "task_type": "knowledge_query",
+          "agent": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_d5a29baa91c3432793f8324a45ce1f6b",
+          "task_type": "knowledge_query",
+          "agent_name": "knowledge_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 1592.763,
+          "finished_ms": 7863.43,
+          "error_code": ""
+        }
+      ],
+      "tools": [],
+      "actual_model_calls": 2,
+      "budget_model_calls": 2,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 3.5,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 1592.94
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 1610.13,
+          "model": "inspection-qwen3-8b",
+          "proposal": "语义分割是一种计算机视觉技术，其基本原理是将图像中的每个像素分配到一个特定的类别或对象中，从而实现对图像内容的细粒度理解。该技术通过深度学习模型（如卷积神经网络）对图像进行逐像素分类，以识别和区分不同的对象或区域。\n\n具体来说，语义分割的步骤包括：\n1. **图像输入**：将待处理的图像输入到深度学习模型中。\n2. **特征提取**：模型通过卷积层提取图像的特征，这些特征捕捉了图像中的关键信息。\n3. **像素分类**：模型对每个像素进行分类，将其分配到相应的类别中，例如“人”、“车”、“道路”等。\n4. **输出结果**：最终输出一个与输入图像大小相同的分割图，其中每个像素的值代表其所属的类别。\n\n语义分割广泛应用于自动驾驶、医学影像分析、场景理解等领域，能够提供对图像内容的详细描述和分析。",
+          "finished_ms": 7864.796
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "success",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 1591.202,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 10.009,
+        "knowledge_agent_model_ms": 6254.822,
+        "knowledge_agent_ms": 6270.667,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 52136.237,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_d5a29baa91c3432793f8324a45ce1f6b": 6270.667
+        },
+        "total_ms": 7874.138,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "语义分割是一种计算机视觉技术，其基本原理是将图像中的每个像素分配到一个特定的类别或对象中，从而实现对图像内容的细粒度理解。该技术通过深度学习模型（如卷积神经网络）对图像进行逐像素分类，以识别和区分不同的对象或区域。图像输入：将待处理的图像输入到深度学习模型中。特征提取：模型通过卷积层提取图像的特征，这些特征捕捉了图像中的关键信息。像素分类：模型对每个像素进行分类，将其分配到相应的类别中，例如“人”、“车”、“道路”等。输出结果：最终输出一个与输入图像大小相同的分割图，其中每个像素的值代表其所属的类别。语义分割广泛应用于自动驾驶、医学影像分析、场景理解等领域，能够提供对图像内容的详细描述和分析。"
+    },
+    {
+      "case": "parallel_theory",
+      "message": "检测这张图片，同时独立解释语义分割的基本原理。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_65e13777f6d6442a86ed83d18728b0d4",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_65e13777f6d6442a86ed83d18728b0d4",
+            "agent_name": "technical_agent",
+            "task_type": "perception_query",
+            "tool_name": "segment_crack_image",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          },
+          {
+            "task_id": "task_d656e6152cd5462482acf25045db00c3",
+            "agent_name": "knowledge_agent",
+            "task_type": "knowledge_query",
+            "tool_name": null,
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_secondary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_65e13777f6d6442a86ed83d18728b0d4",
+          "task_type": "perception_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "task_id": "task_d656e6152cd5462482acf25045db00c3",
+          "task_type": "knowledge_query",
+          "agent": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_65e13777f6d6442a86ed83d18728b0d4",
+          "task_type": "perception_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 1906.947,
+          "finished_ms": 1915.886,
+          "error_code": ""
+        },
+        {
+          "event": "task_execution",
+          "task_id": "task_d656e6152cd5462482acf25045db00c3",
+          "task_type": "knowledge_query",
+          "agent_name": "knowledge_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 1908.72,
+          "finished_ms": 11587.474,
+          "error_code": ""
+        }
+      ],
+      "tools": [
+        {
+          "tool": "segment_crack_image",
+          "at_ms": 1914.461
+        }
+      ],
+      "actual_model_calls": 2,
+      "budget_model_calls": 2,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 3.26,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 1906.369
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 1923.175,
+          "model": "inspection-qwen3-8b",
+          "proposal": "语义分割是计算机视觉中的一个任务，其目标是将图像中的每个像素分配到一个特定的类别中，从而实现对图像内容的像素级理解。其基本原理如下：\n\n1. **图像输入**：输入一张图像，通常为RGB格式，包含多个像素点。\n\n2. **特征提取**：使用卷积神经网络（CNN）提取图像的特征。CNN通过多个卷积层和池化层，逐步提取图像的局部特征，如边缘、纹理、形状等。\n\n3. **特征映射**：通过全连接层或上采样层，将提取的特征映射到图像的每个像素点上，生成特征图。\n\n4. **分类与分割**：在特征图的基础上，使用分类器（如Softmax）对每个像素点进行分类，将其分配到对应的类别中。最终输出一个与输入图像大小相同的分割图，其中每个像素点的值代表其所属的类别。\n\n5. **后处理**：对分割结果进行后处理，如使用条件随机场（CRF）优化分割结果，使其更符合实际场景。\n\n语义分割广泛应用于医学图像分析、自动驾驶、遥感图像处理等领域，能够提供精确的像素级信息，有助于更深入地理解图像内容。",
+          "finished_ms": 11588.408
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "success",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 1904.291,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": 8.939,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 5.643,
+        "knowledge_agent_model_ms": 9665.396,
+        "knowledge_agent_ms": 9678.754,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 48412.209,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_65e13777f6d6442a86ed83d18728b0d4": 8.939,
+          "task_d656e6152cd5462482acf25045db00c3": 9678.754
+        },
+        "total_ms": 11593.792,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n图像输入：输入一张图像，通常为RGB格式，包含多个像素点。特征提取：使用卷积神经网络（CNN）提取图像的特征。CNN通过多个卷积层和池化层，逐步提取图像的局部特征，如边缘、纹理、形状等。特征映射：通过全连接层或上采样层，将提取的特征映射到图像的每个像素点上，生成特征图。分类与分割：在特征图的基础上，使用分类器（如Softmax）对每个像素点进行分类，将其分配到对应的类别中。最终输出一个与输入图像大小相同的分割图，其中每个像素点的值代表其所属的类别。后处理：对分割结果进行后处理，如使用条件随机场（CRF）优化分割结果，使其更符合实际场景。语义分割广泛应用于医学图像分析、自动驾驶、遥感图像处理等领域，能够提供精确的像素级信息，有助于更深入地理解图像内容。\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。"
+    },
+    {
+      "case": "failure_independent",
+      "message": "检测这张图片，同时独立解释语义分割的基本原理。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_5ccc370bcf244b7e9e56cd405153d5c7",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_5ccc370bcf244b7e9e56cd405153d5c7",
+            "agent_name": "technical_agent",
+            "task_type": "perception_query",
+            "tool_name": "segment_crack_image",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          },
+          {
+            "task_id": "task_c72f3b75735545ac8c17af2537f5b5bf",
+            "agent_name": "knowledge_agent",
+            "task_type": "knowledge_query",
+            "tool_name": null,
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_secondary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_5ccc370bcf244b7e9e56cd405153d5c7",
+          "task_type": "perception_query",
+          "agent": "technical_agent",
+          "status": "failed",
+          "error_code": "segmentation_invalid_response"
+        },
+        {
+          "task_id": "task_c72f3b75735545ac8c17af2537f5b5bf",
+          "task_type": "knowledge_query",
+          "agent": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_5ccc370bcf244b7e9e56cd405153d5c7",
+          "task_type": "perception_query",
+          "agent_name": "technical_agent",
+          "status": "failed",
+          "depends_on": [],
+          "started_ms": 1934.784,
+          "finished_ms": 1946.417,
+          "error_code": "segmentation_invalid_response"
+        },
+        {
+          "event": "task_execution",
+          "task_id": "task_c72f3b75735545ac8c17af2537f5b5bf",
+          "task_type": "knowledge_query",
+          "agent_name": "knowledge_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 1937.464,
+          "finished_ms": 10865.76,
+          "error_code": ""
+        }
+      ],
+      "tools": [
+        {
+          "tool": "segment_crack_image",
+          "at_ms": 1944.517
+        }
+      ],
+      "actual_model_calls": 2,
+      "budget_model_calls": 2,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 1.911,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 1932.307
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 1955.38,
+          "model": "inspection-qwen3-8b",
+          "proposal": "语义分割是一种计算机视觉技术，其目标是将图像中的每个像素分类到特定的类别中，从而实现对图像内容的细粒度理解。与传统的图像分类或目标检测不同，语义分割不仅识别图像中的对象，还精确地定位这些对象在图像中的位置，通常以像素级的精度进行标注。\n\n语义分割的基本原理可以分为以下几个步骤：\n\n1. **图像输入**：输入一张图像，通常为RGB格式，包含丰富的视觉信息。\n\n2. **特征提取**：使用卷积神经网络（CNN）等深度学习模型提取图像的特征。这些特征捕捉了图像中不同区域的纹理、形状和颜色等信息。\n\n3. **特征映射**：通过卷积层和池化层，将输入图像转换为特征图，这些特征图的尺寸通常比原始图像小，但包含了更高级的语义信息。\n\n4. **上采样与后处理**：为了恢复到原始图像的尺寸，通常会使用上采样层（如转置卷积）将特征图放大。此外，可能还会使用一些后处理技术（如条件随机场CRF）来优化分割结果，使其更符合实际场景。\n\n5. **分类与分割**：最后，模型对每个像素进行分类，将其分配到相应的类别中，从而实现图像的语义分割。\n\n语义分割广泛应用于自动驾驶、医学图像分析、遥感图像处理等领域，能够提供对图像内容的详细理解，是许多高级视觉任务的基础。",
+          "finished_ms": 10865.632
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "degraded",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 1931.82,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": 11.633,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 7.757,
+        "knowledge_agent_model_ms": 8910.382,
+        "knowledge_agent_ms": 8928.296,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 49133.821,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_5ccc370bcf244b7e9e56cd405153d5c7": 11.633,
+          "task_c72f3b75735545ac8c17af2537f5b5bf": 8928.296
+        },
+        "total_ms": 10874.373,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**分析与建议**\n\n语义分割是一种计算机视觉技术，其目标是将图像中的每个像素分类到特定的类别中，从而实现对图像内容的细粒度理解。与传统的图像分类或目标检测不同，语义分割不仅识别图像中的对象，还精确地定位这些对象在图像中的位置，通常以像素级的精度进行标注。图像输入：输入一张图像，通常为RGB格式，包含丰富的视觉信息。特征提取：使用卷积神经网络（CNN）等深度学习模型提取图像的特征。这些特征捕捉了图像中不同区域的纹理、形状和颜色等信息。特征映射：通过卷积层和池化层，将输入图像转换为特征图，这些特征图的尺寸通常比原始图像小，但包含了更高级的语义信息。上采样与后处理：为了恢复到原始图像的尺寸，通常会使用上采样层（如转置卷积）将特征图放大。此外，可能还会使用一些后处理技术（如条件随机场CRF）来优化分割结果，使其更符合实际场景。分类与分割：最后，模型对每个像素进行分类，将其分配到相应的类别中，从而实现图像的语义分割。语义分割广泛应用于自动驾驶、医学图像分析、遥感图像处理等领域，能够提供对图像内容的详细理解，是许多高级视觉任务的基础。\n\n**未完成部分及必要限制**\n\nSegMAN 能力当前不可用，未取得可信分割结果；不能判断裂缝或报告宽度。"
+    },
+    {
+      "case": "failure_dependent",
+      "message": "检测这张图片，根据本次检测结果给出复核建议。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_9d3f55fd63e24fc99615694de20407bb",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_9d3f55fd63e24fc99615694de20407bb",
+            "agent_name": "technical_agent",
+            "task_type": "perception_query",
+            "tool_name": "segment_crack_image",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          },
+          {
+            "task_id": "task_e0f6c783254f41e18a60b429e72eb6f1",
+            "agent_name": "knowledge_agent",
+            "task_type": "knowledge_query",
+            "tool_name": null,
+            "depends_on": [
+              "task_9d3f55fd63e24fc99615694de20407bb"
+            ],
+            "required_fact_types": [
+              "segmentation_result"
+            ],
+            "condition": "always",
+            "origin": "llm_secondary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_9d3f55fd63e24fc99615694de20407bb",
+          "task_type": "perception_query",
+          "agent": "technical_agent",
+          "status": "failed",
+          "error_code": "segmentation_invalid_response"
+        },
+        {
+          "task_id": "task_e0f6c783254f41e18a60b429e72eb6f1",
+          "task_type": "knowledge_query",
+          "agent": "knowledge_agent",
+          "status": "failed",
+          "error_code": "dependency_failed"
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_9d3f55fd63e24fc99615694de20407bb",
+          "task_type": "perception_query",
+          "agent_name": "technical_agent",
+          "status": "failed",
+          "depends_on": [],
+          "started_ms": 2293.281,
+          "finished_ms": 2299.128,
+          "error_code": "segmentation_invalid_response"
+        },
+        {
+          "event": "task_execution",
+          "task_id": "task_e0f6c783254f41e18a60b429e72eb6f1",
+          "task_type": "knowledge_query",
+          "agent_name": "knowledge_agent",
+          "status": "failed",
+          "depends_on": [
+            "task_9d3f55fd63e24fc99615694de20407bb"
+          ],
+          "error_code": "dependency_failed"
+        }
+      ],
+      "tools": [
+        {
+          "tool": "segment_crack_image",
+          "at_ms": 2297.255
+        }
+      ],
+      "actual_model_calls": 1,
+      "budget_model_calls": 1,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 2.312,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 2291.397
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "failed",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 2290.542,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": 5.847,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 0.444,
+        "knowledge_agent_model_ms": null,
+        "knowledge_agent_ms": null,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 57700.698,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_9d3f55fd63e24fc99615694de20407bb": 5.847
+        },
+        "total_ms": 2299.991,
+        "model_calls": 1,
+        "budget_model_calls": 1,
+        "model_calls_by_stage": {
+          "intent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**未完成部分及必要限制**\n\nSegMAN 能力当前不可用，未取得可信分割结果；不能判断裂缝或报告宽度。\n\n依赖业务结果未取得，对应知识分析未完成。"
+    },
+    {
+      "case": "width_difference",
+      "message": "检测图片，最大宽度与平均宽度相差多少？",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_91e96bdd19944f51b6bbe6c88ba63beb",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_91e96bdd19944f51b6bbe6c88ba63beb",
+            "agent_name": "technical_agent",
+            "task_type": "perception_query",
+            "tool_name": "segment_crack_image",
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          },
+          {
+            "task_id": "task_06c466defa894964b87d6f8e5e785871",
+            "agent_name": "knowledge_agent",
+            "task_type": "knowledge_query",
+            "tool_name": null,
+            "depends_on": [
+              "task_91e96bdd19944f51b6bbe6c88ba63beb"
+            ],
+            "required_fact_types": [
+              "segmentation_result"
+            ],
+            "condition": "always",
+            "origin": "llm_secondary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_91e96bdd19944f51b6bbe6c88ba63beb",
+          "task_type": "perception_query",
+          "agent": "technical_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "task_id": "task_06c466defa894964b87d6f8e5e785871",
+          "task_type": "knowledge_query",
+          "agent": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_91e96bdd19944f51b6bbe6c88ba63beb",
+          "task_type": "perception_query",
+          "agent_name": "technical_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 2111.665,
+          "finished_ms": 2120.174,
+          "error_code": ""
+        },
+        {
+          "event": "task_execution",
+          "task_id": "task_06c466defa894964b87d6f8e5e785871",
+          "task_type": "knowledge_query",
+          "agent_name": "knowledge_agent",
+          "status": "success",
+          "depends_on": [
+            "task_91e96bdd19944f51b6bbe6c88ba63beb"
+          ],
+          "started_ms": 2122.088,
+          "finished_ms": 2952.803,
+          "error_code": ""
+        }
+      ],
+      "tools": [
+        {
+          "tool": "segment_crack_image",
+          "at_ms": 2117.116
+        }
+      ],
+      "actual_model_calls": 2,
+      "budget_model_calls": 2,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 2.322,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 2110.084
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 2134.615,
+          "model": "inspection-qwen3-8b",
+          "proposal": "最大宽度与平均宽度的差值为 1.0 像素。",
+          "finished_ms": 2953.87
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "success",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 2109.022,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": 8.509,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 4.341,
+        "knowledge_agent_model_ms": 819.398,
+        "knowledge_agent_ms": 830.715,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 57046.912,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_91e96bdd19944f51b6bbe6c88ba63beb": 8.509,
+          "task_06c466defa894964b87d6f8e5e785871": 830.715
+        },
+        "total_ms": 2957.806,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度与平均宽度的差值为1.00 px。\n\n**事实比较与补充信息**\n\n最大与平均宽度差值：1.00 px\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。"
+    },
+    {
+      "case": "veto",
+      "message": "不要检测图片，只解释语义分割的基本原理。",
+      "history": [],
+      "scope": "real Qwen / synthetic authorized context and business/RAG handlers",
+      "plan": {
+        "primary_task_id": "task_96b7890752fa48c481762f751d6ecbd0",
+        "composition_mode": "deterministic",
+        "unsupported_intents": [],
+        "tasks": [
+          {
+            "task_id": "task_96b7890752fa48c481762f751d6ecbd0",
+            "agent_name": "knowledge_agent",
+            "task_type": "knowledge_query",
+            "tool_name": null,
+            "depends_on": [],
+            "required_fact_types": [],
+            "condition": "always",
+            "origin": "llm_primary"
+          }
+        ]
+      },
+      "task_results": [
+        {
+          "task_id": "task_96b7890752fa48c481762f751d6ecbd0",
+          "task_type": "knowledge_query",
+          "agent": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ],
+      "task_order": [
+        {
+          "event": "task_execution",
+          "task_id": "task_96b7890752fa48c481762f751d6ecbd0",
+          "task_type": "knowledge_query",
+          "agent_name": "knowledge_agent",
+          "status": "success",
+          "depends_on": [],
+          "started_ms": 2097.433,
+          "finished_ms": 14440.525,
+          "error_code": ""
+        }
+      ],
+      "tools": [],
+      "actual_model_calls": 2,
+      "budget_model_calls": 2,
+      "rag_internal_model_calls": 0,
+      "model_calls": [
+        {
+          "stage": "intent",
+          "started_ms": 17.499,
+          "model": "inspection-qwen3-8b",
+          "finished_ms": 2096.723
+        },
+        {
+          "stage": "knowledge_agent",
+          "started_ms": 2108.817,
+          "model": "inspection-qwen3-8b",
+          "proposal": "语义分割是一种计算机视觉技术，其核心目标是将图像中的每个像素分类到特定的语义类别中，从而实现对图像内容的精细理解。与传统的图像分类或目标检测不同，语义分割不仅识别图像中包含的对象，还精确地确定每个对象在图像中的位置，通常以像素级的掩码形式表示。\n\n### 语义分割的基本原理\n\n1. **图像输入**：语义分割通常以高分辨率的图像作为输入，例如RGB图像或深度图像。\n\n2. **特征提取**：使用卷积神经网络（CNN）对图像进行特征提取，提取出图像中不同区域的特征。这些特征可以是颜色、纹理、形状等。\n\n3. **像素级分类**：通过卷积神经网络的最后几层，将提取的特征映射到语义类别上。每个像素都会被分配一个类别标签，例如“人”、“车”、“背景”等。\n\n4. **上采样与后处理**：由于卷积神经网络通常会将图像尺寸缩小，因此需要通过上采样（如转置卷积）将特征图恢复到原始图像的尺寸。此外，可能还需要进行后处理，如使用条件随机场（CRF）来优化分割结果，提高分割的精度和连贯性。\n\n5. **损失函数与训练**：在训练过程中，通常使用交叉熵损失函数来衡量预测结果与真实标签之间的差异，并通过反向传播来优化网络参数。\n\n### 语义分割的应用\n\n语义分割广泛应用于多个领域，包括但不限于：\n- **自动驾驶**：识别道路、行人、车辆等，以辅助车辆决策。\n- **医学图像分析**：识别器官、病变区域等，辅助医生诊断。\n- **遥感图像分析**：识别土地利用、建筑物等，用于城市规划和环境监测。\n- **视频分析**：对视频中的每一帧进行分割，用于行为识别和场景理解。\n\n语义分割技术的不断进步，使得计算机能够更精确地理解和处理图像内容，为许多实际应用提供了强大的支持。",
+          "finished_ms": 14440.515
+        }
+      ],
+      "composer_llm_calls": 0,
+      "technical_llm_calls": 0,
+      "status": "success",
+      "composer_mode": "deterministic",
+      "fallback_reason": "",
+      "timing": {
+        "rag_rewrite_model_ms": null,
+        "rag_rerank_ms": null,
+        "perception_agent_ms": null,
+        "rag_rerank_model_ms": null,
+        "intent_ms": 2081.036,
+        "general_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "inspection_agent_ms": null,
+        "rag_total_ms": null,
+        "technical_agent_model_ms": null,
+        "general_agent_ms": null,
+        "perception_agent_model_ms": null,
+        "technical_agent_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rewrite_ms": null,
+        "composer_ms": 17.232,
+        "knowledge_agent_model_ms": 12331.846,
+        "knowledge_agent_ms": 12343.092,
+        "composer_input_chars": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": 45559.019,
+        "rag_rerank_enabled": null,
+        "rag_cached": null,
+        "rag_rerank_succeeded": null,
+        "rag_rewrite_enabled": null,
+        "task_ms": {
+          "task_96b7890752fa48c481762f751d6ecbd0": 12343.092
+        },
+        "total_ms": 14458.713,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "final_answer": "语义分割是一种计算机视觉技术，其核心目标是将图像中的每个像素分类到特定的语义类别中，从而实现对图像内容的精细理解。与传统的图像分类或目标检测不同，语义分割不仅识别图像中包含的对象，还精确地确定每个对象在图像中的位置，通常以像素级的掩码形式表示。图像输入：语义分割通常以高分辨率的图像作为输入，例如RGB图像或深度图像。特征提取：使用卷积神经网络（CNN）对图像进行特征提取，提取出图像中不同区域的特征。这些特征可以是颜色、纹理、形状等。像素级分类：通过卷积神经网络的最后几层，将提取的特征映射到语义类别上。每个像素都会被分配一个类别标签，例如“人”、“车”、“背景”等。上采样与后处理：由于卷积神经网络通常会将图像尺寸缩小，因此需要通过上采样（如转置卷积）将特征图恢复到原始图像的尺寸。此外，可能还需要进行后处理，如使用条件随机场（CRF）来优化分割结果，提高分割的精度和连贯性。损失函数与训练：在训练过程中，通常使用交叉熵损失函数来衡量预测结果与真实标签之间的差异，并通过反向传播来优化网络参数。自动驾驶：识别道路、行人、车辆等，以辅助车辆决策。医学图像分析：识别器官、病变区域等，辅助医生诊断。遥感图像分析：识别土地利用、建筑物等，用于城市规划和环境监测。视频分析：对视频中的每一帧进行分割，用于行为识别和场景理解。语义分割技术的不断进步，使得计算机能够更精确地理解和处理图像内容，为许多实际应用提供了强大的支持。"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "scope": "Read-only real service probes; never imply authenticated production acceptance.",
+  "authenticated_sql_alarm_acceptance": {
+    "status": "not_completed",
+    "reason": "No dedicated authenticated test account/session supplied for this run."
+  },
+  "services": {
+    "mysql_connectivity": {
+      "status": "passed",
+      "operation": "SELECT 1",
+      "result": 1,
+      "limit": "Connectivity only; no business authorization or alarm query proven.",
+      "duration_ms": 4.023
+    },
+    "segman_contract": {
+      "status": "passed",
+      "operation": "real POST /upload_image with synthetic white PNG",
+      "metrics": {
+        "detected": false,
+        "type": "无裂缝",
+        "min_width_px": 0.0,
+        "max_width_px": 0.0,
+        "avg_width_px": 0.0,
+        "width_unit": "px",
+        "crack_pixels": 0,
+        "image_width": 512,
+        "image_height": 512,
+        "limitations": "SegMAN-S 单图像素分割结果，不代表独立裂缝条数或结构安全结论；未标定不能换算毫米。"
+      },
+      "validated_overlay_bytes": 2254,
+      "limit": "Real service contract only; synthetic image, no detection accuracy or authenticated attachment/API persistence claim.",
+      "duration_ms": 10759.709
+    },
+    "rag_retrieval": {
+      "status": "passed",
+      "operation": "real configured retriever/embedding/Chroma/Rewrite/Rerank",
+      "found": true,
+      "returned_count": 3,
+      "limit": "Real read-only retrieval; not authenticated HTTP chat acceptance.",
+      "duration_ms": 10192.921
+    }
+  },
+  "rag_timing": {
+    "rag_rewrite_ms": 6180.421,
+    "inspection_agent_ms": null,
+    "technical_agent_ms": null,
+    "perception_agent_model_ms": null,
+    "general_agent_ms": null,
+    "rag_rerank_model_ms": 1070.542,
+    "inspection_agent_model_ms": null,
+    "rag_total_ms": 10191.844,
+    "rag_retrieval_ms": 2234.644,
+    "composer_ms": null,
+    "intent_ms": null,
+    "technical_agent_model_ms": null,
+    "perception_agent_ms": null,
+    "rag_rewrite_model_ms": 6179.554,
+    "knowledge_agent_model_ms": null,
+    "general_agent_model_ms": null,
+    "rag_rerank_ms": 1071.171,
+    "knowledge_agent_ms": null,
+    "rag_cached": null,
+    "composer_input_chars": null,
+    "rag_rewrite_succeeded": true,
+    "rag_rewrite_enabled": true,
+    "rag_rerank_enabled": true,
+    "rag_rerank_succeeded": true,
+    "composer_remaining_ms": null,
+    "task_ms": {},
+    "total_ms": 10191.938,
+    "model_calls": 2,
+    "budget_model_calls": 0,
+    "model_calls_by_stage": {
+      "rag_rewrite": 1,
+      "rag_rerank": 1
+    },
+    "incomplete_stages": []
+  }
+}
