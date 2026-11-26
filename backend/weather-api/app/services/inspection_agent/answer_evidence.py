@@ -6,12 +6,71 @@ Sources/approval and concrete engineering requirements retain separate guards.
 """
 import re
 from dataclasses import dataclass, field
-from .alarm_contract import TYPE_NAMES
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from .alarm_contract import TYPE_NAMES, ALARM_TYPES
 from .numeric_facts import SegmentationFacts, InvalidMeasurement, QUALIFIER, FACT_LABELS, WIDTH_REFS
 from .policy_claims import PolicyValidationError, validate_policy_claim
 
 
 PAGE_COUNT_PREFIX = r'(?:返回|(?:当前页|本页).{0,6}显示|[仅只]显示)(?:了)?\s*$'
+CATEGORIES = r'(?P<category>普通裂缝|危险裂缝|无裂缝)'
+# Explicit subjects and predicates only. Mentioning a category or "当前" does
+# not establish that the speaker is asserting a current image result.
+IMAGE_CATEGORY_CLAIM = re.compile(
+    r'(?P<subject>(?:图像|图片|该图|这张图)(?:的)?(?:(?:检测|分割)(?:结果|类别|结论)?)?|'
+    r'(?:(?:检测|分割)(?:结果|类别|结论)|图像检测类别|裂缝类型|裂缝类别|裂缝分类|分类结果|分级结果|系统像素宽度分级))'
+    r'\s*(?:显示|表明|为|是|属于|判定为|[:：])\s*(?:图像中|图片中)?(?:存在|为|属于)?\s*' + CATEGORIES)
+IMAGE_ACTION_CLAIM = re.compile(r'(?:本次|本轮|当前)(?:图像|图片)?(?:检测到|检测出|识别出)\s*' + CATEGORIES)
+ALARM_TYPE_CLAIM = re.compile(r'告警(?:查询)?类型\s*(?:为|是|[:：])\s*(普通裂缝|危险裂缝|全部类型)')
+ALL_ALARM_CATEGORY_CLAIM = re.compile(r'(?:所有|全部)(?:告警|记录)(?:都|均)?(?:为|是)\s*' + CATEGORIES)
+
+
+@dataclass(frozen=True)
+class FactDescriptor:
+    key: str
+    domain: str
+    value_type: str
+    label: str
+    unit: str = None
+    authoritative: bool = True
+
+
+# Metadata only: all values continue to come from this request's Ledger.
+FACT_DESCRIPTORS = {
+    ref: FactDescriptor(ref, 'segmentation_result', 'number' if ref in WIDTH_REFS else 'derived',
+                        label, '%' if ref.endswith('crack_pixel_ratio') else 'px', ref in WIDTH_REFS)
+    for ref, label in FACT_LABELS.items()
+}
+FACT_DESCRIPTORS.update({item.key: item for item in (
+    FactDescriptor('alarm_result.total', 'alarm_result', 'number', '告警总数', '条'),
+    FactDescriptor('alarm_result.returned_count', 'alarm_result', 'number', '当前页记录数', '条'),
+    FactDescriptor('alarm_result.type', 'alarm_result', 'category', '告警查询类型（筛选条件）'),
+    FactDescriptor('alarm_result.start_time', 'alarm_result', 'time', '查询开始时间'),
+    FactDescriptor('alarm_result.end_time', 'alarm_result', 'time', '查询结束时间'),
+    FactDescriptor('alarm_result.query_status', 'alarm_result', 'status', '告警查询状态'),
+    FactDescriptor('segmentation_result.category', 'segmentation_result', 'category', '图像检测类别'),
+    FactDescriptor('segmentation_result.pixels', 'segmentation_result', 'number', '裂缝像素数量', '个像素'),
+    FactDescriptor('segmentation_result.detected', 'segmentation_result', 'status', '图像检测状态'),
+    FactDescriptor('segmentation_result.result_id', 'segmentation_result', 'identifier', '检测结果编号',
+                   authoritative=False),
+)})
+DOMAIN_AGENTS = {'alarm_result': 'inspection_agent', 'segmentation_result': 'perception_agent'}
+
+
+def _query_times(alarm):
+    try:
+        values = [datetime.fromisoformat(alarm[key]) for key in ('start_time', 'end_time')]
+        local = [value.replace(tzinfo=ZoneInfo('Asia/Shanghai')) if value.tzinfo is None
+                 else value.astimezone(ZoneInfo('Asia/Shanghai')) for value in values]
+        if local[0] > local[1]: return None
+        return [value.strftime('%Y-%m-%d %H:%M:%S') for value in local]
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def _hypothetical(sentence):
+    return bool(re.match(r'\s*(?:如果|若|假设|例如|当(?!前))', sentence))
 
 
 class InconsistentAnswer(ValueError):
@@ -70,8 +129,17 @@ class EvidenceLedger:
         values = {}
         alarm = self.facts.get('alarm_result')
         if alarm:
-            values.update({'alarm_result.total': str(alarm['total']), 'alarm_result.start_time': alarm['start_time'],
-                           'alarm_result.end_time': alarm['end_time'], 'alarm_result.returned_count': str(alarm['returned_count']), 'alarm_result.type': TYPE_NAMES.get(alarm.get('type'), '全部类型')})
+            total, count = alarm.get('total'), alarm.get('returned_count')
+            if (type(total) is int and type(count) is int and 0 <= count <= total
+                    and isinstance(alarm.get('records'), list) and len(alarm['records']) == count):
+                values.update({'alarm_result.total': str(total), 'alarm_result.returned_count': str(count)})
+            if 'type' in alarm and (alarm['type'] is None or alarm['type'] in ALARM_TYPES):
+                values['alarm_result.type'] = '全部类型' if alarm['type'] is None else TYPE_NAMES[alarm['type']]
+            times = _query_times(alarm)
+            if times:
+                values.update(zip(('alarm_result.start_time', 'alarm_result.end_time'), times))
+            if self.execution_status.get('inspection_agent') in {'success', 'degraded'}:
+                values['alarm_result.query_status'] = '查询成功'
         segment = self.facts.get('segmentation_result')
         if segment:
             metrics = segment['metrics']
@@ -79,10 +147,19 @@ class EvidenceLedger:
             for field_name, label in [('min_width', '最小'), ('max_width', '最大'), ('avg_width', '平均')]:
                 if label in typed.widths: values['segmentation_result.' + field_name] = typed.widths[label].display
             values.update({'segmentation_result.' + key: value for key, value in SegmentationFacts(metrics).slots().items()})
-            if metrics.get('type') in {'普通裂缝', '危险裂缝', '无裂缝'}:
+            detected, pixels = metrics.get('detected'), metrics.get('crack_pixels')
+            if (type(detected) is bool and isinstance(metrics.get('type'), str) and metrics.get('type') in
+                    ({'普通裂缝', '危险裂缝'} if detected else {'无裂缝'})):
                 values['segmentation_result.category'] = metrics['type']
-            if type(metrics.get('crack_pixels')) is int and metrics['crack_pixels'] >= 0:
-                values['segmentation_result.pixels'] = str(metrics['crack_pixels'])
+            if type(detected) is bool:
+                values['segmentation_result.detected'] = '已检出裂缝标记' if detected else '未检出裂缝标记'
+            if type(pixels) is int and pixels >= 0 and type(detected) is bool and detected == (pixels > 0):
+                width, height = metrics.get('image_width'), metrics.get('image_height')
+                if not (type(width) is int and type(height) is int) or 0 <= pixels <= width * height:
+                    values['segmentation_result.pixels'] = str(pixels)
+            result_id = segment.get('result_id')
+            if isinstance(result_id, str) and re.fullmatch(r'[a-f0-9]{32}', result_id):
+                values['segmentation_result.result_id'] = result_id
         return values
 
     def validate_references(self, fact_refs, source_refs):
@@ -91,13 +168,39 @@ class EvidenceLedger:
                 or any(not isinstance(ref, str) or ref not in self.sources for ref in source_refs)):
             raise InconsistentAnswer('unknown evidence reference')
 
-    def presentation_catalog(self):
-        """IDs and availability from the same current, audited measurement slots."""
-        if self.execution_status.get('perception_agent') not in {'success', 'degraded'}:
-            return {}
+    def _available_facts(self):
+        # One transient projection per read, not a cached second source of
+        # truth. Avoid reparsing measurements/times for every descriptor.
         values = self.values()
-        return {ref: {'label': label, 'rendered_by_server': ref in WIDTH_REFS}
-                for ref, label in FACT_LABELS.items() if ref in values}
+        return {ref: (descriptor, values[ref]) for ref, descriptor in FACT_DESCRIPTORS.items()
+                if ref in values and descriptor.domain in self.facts and
+                self.execution_status.get(DOMAIN_AGENTS[descriptor.domain]) in {'success', 'degraded'}}
+
+    def presentation_catalog(self):
+        """One typed presentation directory, backed by the existing fact slots."""
+        return {ref: {'domain': descriptor.domain, 'value_type': descriptor.value_type,
+                      'label': descriptor.label, 'unit': descriptor.unit,
+                      'rendered_by_server': descriptor.authoritative}
+                for ref, (descriptor, _) in self._available_facts().items()}
+
+    def resolve_fact(self, ref):
+        if not isinstance(ref, str) or ref not in FACT_DESCRIPTORS:
+            raise InconsistentAnswer('unknown fact field')
+        fact = self._available_facts().get(ref)
+        if fact is None: raise InconsistentAnswer('missing fact evidence')
+        return fact
+
+    def authoritative_fact_keys(self):
+        return {ref for ref, fact in self.presentation_catalog().items() if fact['rendered_by_server']}
+
+    def render_fact_request(self, ref):
+        descriptor, value = self.resolve_fact(ref)
+        if ref in FACT_LABELS:
+            typed = SegmentationFacts(self.facts['segmentation_result']['metrics'])
+            return typed.render_fact_request(ref)
+        if descriptor.value_type == 'time': value += '（Asia/Shanghai）'
+        elif descriptor.unit: value += descriptor.unit
+        return descriptor.label + '：' + value
 
     def render_fact_requests(self, facts_to_show, comparisons, seen):
         if (not isinstance(facts_to_show, list) or len(facts_to_show) > 12
@@ -109,7 +212,7 @@ class EvidenceLedger:
         rendered = []
         try:
             for ref in facts_to_show:
-                text = typed.render_fact_request(ref)  # Validate even duplicates.
+                text = self.render_fact_request(ref)  # Validate even duplicates.
                 key = typed.request_key(ref)
                 if key not in seen:
                     rendered.append(text)
@@ -123,6 +226,36 @@ class EvidenceLedger:
         except InvalidMeasurement as error:
             raise InconsistentAnswer(str(error)) from error
         return rendered
+
+    def _validate_category_claims(self, sentence, allow_business_values, *, alarm_record_wording=False):
+        if _hypothetical(sentence): return
+        claims = [*IMAGE_CATEGORY_CLAIM.finditer(sentence)]
+        if not alarm_record_wording: claims.extend(IMAGE_ACTION_CLAIM.finditer(sentence))
+        for claim in claims:
+            prefix = sentence[:claim.start()]
+            if claim.groupdict().get('subject') in {'裂缝类型', '裂缝类别', '裂缝分类'}:
+                # A general taxonomy is not the current image classification.
+                if not re.search(r'(?:本次|本轮|当前)\s*$', prefix) and not re.search(r'[:：]', claim[0]):
+                    continue
+            if re.search(r'(?:并非|不是|不代表|不能判断|无法判断)\s*$', prefix): continue
+            if 'segmentation_result' not in self.facts:
+                raise InconsistentAnswer('unexecuted perception')
+            if claim['category'] != self.values().get('segmentation_result.category'):
+                raise InconsistentAnswer('wrong category')
+            if not allow_business_values: raise InconsistentAnswer('free text business value')
+        for claim in ALARM_TYPE_CLAIM.finditer(sentence):
+            if 'alarm_result' not in self.facts: raise InconsistentAnswer('false alarm completion')
+            if claim[1] != self.values().get('alarm_result.type'):
+                raise InconsistentAnswer('wrong alarm type')
+            if not allow_business_values: raise InconsistentAnswer('free text business value')
+        for claim in ALL_ALARM_CATEGORY_CLAIM.finditer(sentence):
+            alarm = self.facts.get('alarm_result')
+            if not alarm: raise InconsistentAnswer('false alarm completion')
+            # A filter can guarantee a homogeneous set; an unfiltered partial
+            # page cannot establish the categories of every matched record.
+            if not alarm.get('total') or alarm.get('type') not in ALARM_TYPES or claim['category'] != TYPE_NAMES[alarm['type']]:
+                raise InconsistentAnswer('wrong alarm type')
+            if not allow_business_values: raise InconsistentAnswer('free text business value')
 
     def render_prose(self, text, source_refs=(), *, speaker=None, allow_business_values=True):
         if not isinstance(text, str) or len(text) > 6000 or re.search(r'[\ue000-\uf8ff]', text):
@@ -142,6 +275,10 @@ class EvidenceLedger:
             for label, expected in [('最小宽度', 'min_width'), ('最大宽度', 'max_width'), ('平均宽度', 'avg_width'),
                                     ('裂缝像素数量', 'pixels'), ('裂缝类型', 'category'), ('宽度范围', 'width_range_px')]:
                 if re.search(re.escape(label) + QUALIFIER + '$', prefix) and key != 'segmentation_result.' + expected:
+                    raise InconsistentAnswer('mislabelled fact reference')
+            for label, expected in [('告警类型', 'alarm_result.type'), ('告警查询类型', 'alarm_result.type'),
+                                    ('检测类别', 'segmentation_result.category'), ('图像检测类别', 'segmentation_result.category')]:
+                if re.search(re.escape(label) + QUALIFIER + '$', prefix) and key != expected:
                     raise InconsistentAnswer('mislabelled fact reference')
             try:
                 SegmentationFacts(self.facts.get('segmentation_result', {}).get('metrics')).verify_reference(prefix, values[key])
@@ -219,6 +356,7 @@ class EvidenceLedger:
         for sentence in re.split(r'[。！？；;，,\n]|但是|然而|不过|但', text):
             if not sentence.strip(): continue
             negative = _negative(sentence)
+            hypothetical = _hypothetical(sentence)
             if re.search(r'(?:没有|未发现|未检索到|无).{0,10}告警(?:记录)?', sentence) and not re.search(r'不能(?:判断|说明)|无法(?:判断|确定)', sentence):
                 if not alarm or alarm['total'] != 0: raise InconsistentAnswer('unsupported empty alarm claim')
             empty_knowledge = (re.search(r'(?:未找到|未检索到|没有找到).{0,12}(?:SOP|项目资料|知识库)', sentence, re.I)
@@ -239,9 +377,9 @@ class EvidenceLedger:
             claimed_crack_detection = re.search(r'(?:检测到|检测出|识别出).{0,6}裂缝', sentence)
             alarm_record_wording = (alarm and re.search(r'裂缝告警|裂缝报警', sentence)
                                     and not re.search(r'图像|图片|原图|分割', sentence))
-            if not segment and not negative and (completed_image_operation or (claimed_crack_detection and not alarm_record_wording)):
+            if not segment and not negative and not hypothetical and (completed_image_operation or (claimed_crack_detection and not alarm_record_wording)):
                 raise InconsistentAnswer('unexecuted perception')
-            if not alarm and not negative and re.search(
+            if not alarm and not negative and not hypothetical and re.search(
                     r'(?:已|已经)(?:完成|执行)?(?:查询.{0,6}告警|告警查询)|(?:告警查询|查询告警)(?:已|已经)?完成', sentence):
                 raise InconsistentAnswer('false alarm completion')
             if not negative and re.search(r'(?:已|已经)(?:自动)?(?:保存告警|写入告警|控制机器狗|下发巡检)', sentence):
@@ -257,9 +395,7 @@ class EvidenceLedger:
                 raise InconsistentAnswer('unmeasured image property')
             if not negative and re.search(r'(?:本次|当前|图中|该图|这张图|检测结果).{0,15}(?:位于|分布在|可见)|结构安全可靠|不存在安全隐患|(?:我|模型)(?:已|已经)?(?:观察|看到|看见)', sentence):
                 raise InconsistentAnswer('unsupported visual or structural observation')
-            if not negative and re.search(r'(?:(?:本次|当前|该图|检测结果).{0,15}|(?:裂缝类型|裂缝类别|裂缝分类|分类结果|分级结果)\s*(?:为|是|[:：])\s*)(?:普通裂缝|危险裂缝|无裂缝)', sentence):
-                types = re.findall(r'普通裂缝|危险裂缝|无裂缝', sentence)
-                if not segment or any(value != segment.get('type') for value in types): raise InconsistentAnswer('wrong category')
+            self._validate_category_claims(sentence, allow_business_values, alarm_record_wording=alarm_record_wording)
             if not negative and re.search(r'(?:已|已经)(?:查阅|检索|找到|核实).{0,12}(?:SOP|项目资料|知识库)', sentence) and not source_refs:
                 raise InconsistentAnswer('unverified retrieval')
         # Quantities left outside named fields are not licensed by the mere

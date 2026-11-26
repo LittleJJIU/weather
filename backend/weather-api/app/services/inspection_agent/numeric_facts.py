@@ -61,10 +61,15 @@ class Quantity:
 class SegmentationFacts:
     def __init__(self, metrics):
         self.metrics = metrics or {}
-        widths = [self.metrics.get(key) for key in WIDTHS.values()]
-        self.widths = ({name: Quantity(self.metrics[key], 'px') for name, key in WIDTHS.items()}
-                       if self.metrics.get('detected') is True and self.metrics.get('width_unit') == 'px'
-                       and all(finite(value) for value in widths) and widths[0] <= widths[2] <= widths[1] else {})
+        self.widths = ({name: Quantity(self.metrics[key], 'px') for name, key in WIDTHS.items()
+                        if finite(self.metrics.get(key))}
+                       if self.metrics.get('detected') is True and self.metrics.get('width_unit') == 'px' else {})
+        # An unknown average does not invalidate measured endpoints. Every
+        # available pair must still respect the same measurement ordering.
+        for left, right in (('最小', '平均'), ('平均', '最大'), ('最小', '最大')):
+            if left in self.widths and right in self.widths and self.widths[left].value > self.widths[right].value:
+                self.widths = {}
+                break
         width, height, pixels = (self.metrics.get(key) for key in ('image_width', 'image_height', 'crack_pixels'))
         self.ratio = (Quantity(pixels / (width * height) * 100, '%')
                       if type(width) is int and type(height) is int and 0 < width <= 24000000
@@ -81,9 +86,10 @@ class SegmentationFacts:
     @property
     def derived(self):
         result = {}
-        if self.widths:
+        if {'最小', '最大'} <= self.widths.keys():
             result['width_range_px'] = {'min': self.widths['最小'].value, 'max': self.widths['最大'].value, 'unit': 'px', 'precision': 2}
             result['width_difference_px'] = {'value': self.difference('最大', '最小').value, 'unit': 'px', 'precision': 2}
+        if {'最大', '平均'} <= self.widths.keys():
             result['max_avg_difference_px'] = {'value': self.difference('最大', '平均').value, 'unit': 'px', 'precision': 2}
         if self.ratio:
             result['crack_pixel_ratio'] = {'value': self.ratio.value, 'unit': '%', 'precision': 2}
@@ -91,9 +97,10 @@ class SegmentationFacts:
 
     def slots(self):
         result = {}
-        if self.widths:
+        if {'最小', '最大'} <= self.widths.keys():
             result['width_range_px'] = format(self.widths['最小'].value, '.2f') + '～' + self.widths['最大'].display
             result['width_difference_px'] = self.difference('最大', '最小').display
+        if {'最大', '平均'} <= self.widths.keys():
             result['max_avg_difference_px'] = self.difference('最大', '平均').display
         if self.ratio: result['crack_pixel_ratio'] = self.ratio.display
         return result
@@ -198,7 +205,7 @@ class SegmentationFacts:
                 if remaining: raise InvalidMeasurement('unbound range field')
             elif re.search(r'最小|最大|平均|长度', match.string[max(0, match.start()-4):match.start()]):
                 raise InvalidMeasurement('wrong range field')
-            if not self.widths: raise InvalidMeasurement('missing width evidence')
+            if not {'最小', '最大'} <= self.widths.keys(): raise InvalidMeasurement('missing width evidence')
             def endpoint(text, explicit_unit):
                 if text.startswith('{{'):
                     key = text[2:-2]

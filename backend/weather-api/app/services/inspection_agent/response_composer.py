@@ -32,6 +32,7 @@ _INCONSISTENCY_CODES = frozenset({
     'mislabelled_fact_reference',
     'mislabelled_page_count_reference',
     'missing_image_dimensions',
+    'missing_fact_evidence',
     'missing_range_unit',
     'missing_width_evidence',
     'no_composer_tools',
@@ -271,7 +272,7 @@ def _sections(facts, analysis, ledger, limitations, measurements=()):
         if analysis or safety or notes:
             parts.append('\n'.join(dict.fromkeys([*analysis, *safety, *notes])))
         if unfinished: parts.append('**未完成部分**\n\n' + '\n'.join(dict.fromkeys(unfinished)))
-        if measurements: parts.append('**数值比较与补充指标**\n\n' + '\n'.join(measurements))
+        if measurements: parts.append('**事实比较与补充信息**\n\n' + '\n'.join(measurements))
         labels = _sources_content(ledger)
         if labels:
             # A brief primary reference in prose; all audited sources remain in HTTP sources.
@@ -280,7 +281,7 @@ def _sections(facts, analysis, ledger, limitations, measurements=()):
         return '\n\n'.join(parts)
     sections = []
     for title, values in [('已验证业务事实', facts), ('分析与建议', analysis),
-                          ('数值比较与补充指标', measurements),
+                          ('事实比较与补充信息', measurements),
                           ('未完成部分及必要限制', list(dict.fromkeys(limitations))),
                           ('参考依据', _sources_content(ledger))]:
         if values: sections.append('**' + title + '**\n\n' + '\n\n'.join(values))
@@ -511,9 +512,12 @@ COMPOSER_PROMPT = """你负责把多个 Agent 的已审计结果整理为用户�
 SOP草案仅供参考，不得称为已批准或生效规范。正式项目要求、具体时限、工程阈值、封桥/加固/停用等工程指令必须有真实已批准来源且得到充分支持，不能只凭来源存在就编造要求。
 没有正式依据可以直接给一般建议；没有真实检索来源不能编造文档或章节。凡使用资料观点，在对应section保留真实source_refs；fact_refs只用facts或fact_values的键，不自造来源身份。
 告警记录数不等于独立裂缝数量；模型分级不等于结构安全结论。禁止未经标定的px/mm换算、编造未知数值或声称观察过原图。未实际执行的查询、检测、写入、设备操作不得声称已完成；部分失败时保留其余有效结果。
-你负责生成分析与建议，不负责生成权威业务数值。
-告警数量、ID、发生时间、裂缝宽度、像素数量等均由服务端提供。不要在summary、title、content或missing_parts中自行生成这些业务数值，也不要在自由文本中插入数值占位符。
-需要展示数值时，使用facts_to_show选择presentation_facts中的完整事实键。rendered_by_server为true的指标已经展示，避免重复选择。需要数值比较时，使用comparisons指定type、left、right，不提供结果、差值、比例、单位或高低方向。
+你负责分析、知识解释和建议，不负责自行生成权威业务事实。
+alarm_result是实际告警查询结果，其中type是查询筛选类型、total是命中总数、returned_count是当前页记录数、start_time/end_time是查询范围而非单条告警发生时间。
+segmentation_result是本次图像检测结果，其中category是图像检测类别。历史危险裂缝告警与当前图片检测为普通裂缝可以同时成立，不能互相覆盖，也不能把历史告警类型当作当前图片的检测类别。
+需要展示具体告警类型、数量、时间、检测类别、检测状态、ID或测量数值时，使用facts_to_show选择presentation_facts中的完整事实键。只能选择目录中实际存在的键，不能拼接告警ID或自行定义字段。rendered_by_server为true的事实已由权威区块展示，可以直接组织建议，不必重复选择。
+不在summary、title、content或missing_parts中自行生成或修改本轮业务结果的类别、数值、时间、ID或执行状态，不插入事实占位符。可以自然讨论普通裂缝、危险裂缝、无裂缝的一般知识和假设性场景，不把常识说成本轮检测结论。未执行的查询、检测和设备操作不能声称已执行。
+需要数值比较时，使用comparisons指定type、left、right，不提供结果、差值、比例、单位或高低方向。
 唯一比较类型是width_difference，两个对象必须是不同的、已存在的segmentation_result.min_width、segmentation_result.max_width或segmentation_result.avg_width。差值、方向、比例及单位由服务端计算和渲染，不自行计算或转换单位，不编造字段或运算符。
 比较宽度时优先使用comparisons；裂缝像素比例用facts_to_show选择segmentation_result.crack_pixel_ratio，仅当该键存在时可用。fact_refs和source_refs仍只承担真实证据引用职责。
 不输出Agent名称、工具权限、系统代码、接口、内部实现细节。审批状态、权威事实和来源由服务端集中展示，不在建议中重复。
@@ -522,7 +526,12 @@ SOP草案仅供参考，不得称为已批准或生效规范。正式项目要�
 用户要求解释最大宽度、平均宽度和差值时，正确输出示例（仅在这些字段实际存在时）：
 {"summary":"","sections":[{"title":"分析与建议","content":"最大宽度反映标记区域最宽处，平均宽度概括整体水平。建议优先核对较宽区域的分割边界，并结合原图人工复核。","fact_refs":["segmentation_result"],"source_refs":[],"facts_to_show":[],"comparisons":[{"type":"width_difference","left":"segmentation_result.max_width","right":"segmentation_result.avg_width"}]}],"missing_parts":[]}。
 注意：选了facts_to_show或comparisons以后，不要在content再写测量值或差值，也不要复述检测指标、告警统计、日期或单位说明。content只解释含义和建议；告警明细已由服务端展示。不要建议联系任何Agent或调用工具。
-summary、title、content、missing_parts均使用不含阿拉伯数字和花括号占位符的自然语言；事实数值只能由结构化选择字段交给服务端展示。
+纯告警查询的事实选择示例：facts_to_show=["alarm_result.type","alarm_result.total"]，comparisons=[]，content可写“建议对相关告警安排人工复核。”，不需要segmentation_result。
+同时查询告警和检测图片时，可分别选择alarm_result.type和segmentation_result.category；由各自命名空间的可信证据决定实际类别。一般知识问题不选择本轮不存在的业务字段，facts_to_show和comparisons均可为空。
+展示目录只提供字段身份与可用性，不授权你猜测具体值。用户指定危险告警并不能推出当前图片的类别。即便从上游回答看到类别，也不要在content写“检测结果为某类”，应选择类别字段，由服务端展示。
+同时查询与检测的示例（仅在两个领域实际都有结果时）：
+{"summary":"","sections":[{"title":"分析与建议","content":"告警记录与当前图片来自不同业务结果，建议分别核查原始记录和图像边界，并安排人工复核。","fact_refs":["alarm_result","segmentation_result"],"source_refs":[],"facts_to_show":["alarm_result.type","segmentation_result.category"],"comparisons":[]}],"missing_parts":[]}。
+summary、title、content、missing_parts使用自然语言；本轮业务事实只通过结构化选择交给服务端展示，不使用花括号占位符。允许自然归纳RAG内容，不要求逐字复述。
 只输出单行JSON，不输出工具调用、代码围栏或JSON外文本。
 /no_think"""
 
@@ -577,7 +586,7 @@ def _json_whitespace(content):
 
 
 def composer_json_schema(ledger):
-    """Closed protocol, narrowed to measurements available in this request.
+    """Closed protocol, narrowed to business facts available in this request.
 
     New model requests require the additive fields and placeholder-free prose.
     Existing Python callers omitting both fields retain the legacy ledger guard.
@@ -732,8 +741,8 @@ class ResponseComposer:
             rendered, seen = [], set()
             measurements = []
             has_fact_requests = False
-            # These scalar slots are already rendered in report_facts().
-            displayed = set(WIDTH_REFS) if 'segmentation_result' in ledger.facts else set()
+            # Semantic IDs of facts already covered by the authoritative blocks.
+            displayed = ledger.authoritative_fact_keys()
             if summary:
                 if _copied_excerpt(summary, ledger): raise InconsistentAnswer('copied source excerpt')
                 for line in _analysis_lines(summary, ledger, authority_keys):

@@ -1,0 +1,759 @@
+{
+  "scope": "Real configured Qwen; synthetic business tools/data",
+  "timeout_seconds": 60,
+  "max_model_calls": 7,
+  "cases": [
+    {
+      "case": "A",
+      "scope": "workflow",
+      "question": "查询最近三天危险裂缝告警。",
+      "mode": "llm",
+      "status": "degraded",
+      "fallback_reason": "",
+      "answer": "查询范围：2026-11-23 15:32:01 至 2026-11-26 15:32:01（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-26 15:32:01\n本页返回1条明细，总数以上述查询结果为准。\n\n建议安排人工复核。",
+      "sources": [],
+      "expected_business_tools": [
+        "get_recent_alarms"
+      ],
+      "actual_tool_calls": [
+        "get_recent_alarms"
+      ],
+      "missing_expected_tools": [],
+      "model_calls": 5,
+      "models": [
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\n\n\n\"summary\":\"\",\n\"sections\":[{\n    \"title\":\"分析与建议\",\n    \"content\":\"已查询到最近三天的危险裂缝告警记录，建议对相关告警安排人工复核，确认裂缝状态及是否需要进一步处理。\",\n    \"fact_refs\":[],\n    \"source_refs\":[],\n    \"facts_to_show\":[],\n    \"comparisons\":[]\n}],\n\"missing_parts\":[]\n\n}"
+      ],
+      "composer_calls": 1,
+      "composer_selections": [
+        [
+          {
+            "facts_to_show": [],
+            "comparisons": [],
+            "source_refs": []
+          }
+        ]
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 1983,
+        "output_chars": 232,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "no_sources",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ]
+    },
+    {
+      "case": "B",
+      "scope": "workflow",
+      "question": "查询最近三天危险裂缝告警，并给出处置建议。",
+      "mode": "llm",
+      "status": "degraded",
+      "fallback_reason": "",
+      "answer": "查询范围：2026-11-23 15:32:09 至 2026-11-26 15:32:09（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-26 15:32:09\n本页返回1条明细，总数以上述查询结果为准。\n\n建议优先核查告警位置。\n结合专业工具测量并分析图像，评估结构安全影响。\n若裂缝严重，应联系结构工程师进行进一步评估，并采取必要的安全措施。",
+      "sources": [],
+      "expected_business_tools": [
+        "get_recent_alarms"
+      ],
+      "actual_tool_calls": [
+        "get_recent_alarms"
+      ],
+      "missing_expected_tools": [],
+      "model_calls": 5,
+      "models": [
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\n\n\n\"summary\": \"\",\n\"sections\": [\n  {\n    \"title\": \"分析与建议\",\n    \"content\": \"已查询到最近三天的危险裂缝告警记录，建议对相关区域进行现场检查，确认裂缝位置、尺寸及扩展情况。结合专业工具测量并分析图像，评估结构安全影响。若裂缝严重，应联系结构工程师进行进一步评估，并采取必要的安全措施。\",\n    \"fact_refs\": [\"alarm_result.type\"],\n    \"source_refs\": [],\n    \"facts_to_show\": [\"alarm_result.type\"],\n    \"comparisons\": []\n  }\n],\n\"missing_parts\": []\n}"
+      ],
+      "composer_calls": 1,
+      "composer_selections": [
+        [
+          {
+            "facts_to_show": [
+              "alarm_result.type"
+            ],
+            "comparisons": [],
+            "source_refs": []
+          }
+        ]
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 2482,
+        "output_chars": 338,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "no_sources",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ]
+    },
+    {
+      "case": "C",
+      "scope": "workflow",
+      "question": "检测图片并解释裂缝类别和宽度。",
+      "mode": "fallback",
+      "status": "success",
+      "fallback_reason": "composer_inconsistent_free_text_business_value",
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度比平均宽度高 1.00 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。\n\n标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n根据当前检测结果，图片中识别出的裂缝类别为“普通裂缝”。\n\n裂缝的宽度范围为2.00 px～4.00 px，平均宽度为3.00 px。\n\n这些数据是基于图像分割和检测得出的，但具体的裂缝分类和宽度评估标准可能需要结合项目相关的巡检 SOP 或裂缝检测说明文档进一步确认。\n\n若需更详细的解释或依据，请提供相关文档或说明。\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。",
+      "sources": [],
+      "expected_business_tools": [
+        "segment_crack_image"
+      ],
+      "actual_tool_calls": [
+        "segment_crack_image"
+      ],
+      "missing_expected_tools": [],
+      "model_calls": 5,
+      "models": [
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\n\n\n\"summary\": \"\",\n\"sections\": [\n  {\n    \"title\": \"分析与建议\",\n    \"content\": \"检测结果显示图像中存在普通裂缝，建议优先复核较宽区域的边界，并结合原图进行人工复核。宽度数据为像素单位，未经标定不可直接换算为毫米。若需进一步评估，可参考项目相关的巡检SOP或检测说明文档。\",\n    \"fact_refs\": [\"segmentation_result\"],\n    \"source_refs\": [],\n    \"facts_to_show\": [\"segmentation_result.category\", \"segmentation_result.max_width\", \"segmentation_result.avg_width\"],\n    \"comparisons\": [\n      {\n        \"type\": \"width_difference\",\n        \"left\": \"segmentation_result.max_width\",\n        \"right\": \"segmentation_result.avg_width\"\n      }\n    ]\n  }\n],\n\"missing_parts\": []\n}"
+      ],
+      "composer_calls": 1,
+      "composer_selections": [
+        [
+          {
+            "facts_to_show": [
+              "segmentation_result.category",
+              "segmentation_result.max_width",
+              "segmentation_result.avg_width"
+            ],
+            "comparisons": [
+              {
+                "type": "width_difference",
+                "left": "segmentation_result.max_width",
+                "right": "segmentation_result.avg_width"
+              }
+            ],
+            "source_refs": []
+          }
+        ]
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 3563,
+        "output_chars": 564,
+        "section_index": 0,
+        "fact_ref_count": 1,
+        "source_ref_count": 0,
+        "source_scope": "no_sources",
+        "failure_stage": "section_content",
+        "validation_code": "free_text_business_value"
+      },
+      "agents": [
+        {
+          "name": "perception_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ]
+    },
+    {
+      "case": "D",
+      "scope": "workflow",
+      "question": "检测图片并结合知识库给出建议。",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n建议优先核对较宽区域的分割边界，并结合原图人工复核。\n\n检测结果仅供辅助参考，图像清晰度不足时可考虑补拍复测。\n\n**事实比较与补充信息**\n\n最大宽度比平均宽度高 1.00 px。\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n**参考依据**\n\n合成测试资料（非官方文档） / 测试章节",
+      "sources": [
+        {
+          "document_id": "fixture-doc",
+          "chunk_id": "fixture-chunk",
+          "title": "合成测试资料（非官方文档）",
+          "section": "测试章节"
+        }
+      ],
+      "expected_business_tools": [
+        "segment_crack_image",
+        "search_inspection_knowledge"
+      ],
+      "actual_tool_calls": [
+        "segment_crack_image",
+        "search_inspection_knowledge"
+      ],
+      "missing_expected_tools": [],
+      "model_calls": 6,
+      "models": [
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\n\n\n\"summary\":\"\",\n\"sections\":[\n{\"title\":\"分析与建议\",\"content\":\"建议优先核对较宽区域的分割边界，并结合原图人工复核。检测结果仅供辅助参考，图像清晰度不足时可考虑补拍复测。\",\"fact_refs\":[\"segmentation_result\"],\"source_refs\":[\"source_1\"],\"facts_to_show\":[\"segmentation_result.max_width\",\"segmentation_result.avg_width\"],\"comparisons\":[{\"type\":\"width_difference\",\"left\":\"segmentation_result.max_width\",\"right\":\"segmentation_result.avg_width\"}]}],\n\"missing_parts\":[]\n}"
+      ],
+      "composer_calls": 1,
+      "composer_selections": [
+        [
+          {
+            "facts_to_show": [
+              "segmentation_result.max_width",
+              "segmentation_result.avg_width"
+            ],
+            "comparisons": [
+              {
+                "type": "width_difference",
+                "left": "segmentation_result.max_width",
+                "right": "segmentation_result.avg_width"
+              }
+            ],
+            "source_refs": [
+              "source_1"
+            ]
+          }
+        ]
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 4044,
+        "output_chars": 405,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "approved_available",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "agents": [
+        {
+          "name": "perception_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ]
+    },
+    {
+      "case": "E",
+      "scope": "workflow",
+      "question": "查询危险告警，同时检测当前图片。",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "**已验证业务事实**\n\n您希望查询哪个时间范围？当前已按最近7天查询。\n查询范围：2026-11-19 15:32:59 至 2026-11-26 15:32:59（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-26 15:32:59\n本页返回1条明细，总数以上述查询结果为准。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n当前图片检测显示裂缝像素占比及宽度分布，建议优先复核较宽区域边界。\n\n危险告警记录需结合原图人工核查，必要时补拍复测。\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。",
+      "sources": [],
+      "expected_business_tools": [
+        "get_recent_alarms",
+        "segment_crack_image"
+      ],
+      "actual_tool_calls": [
+        "get_recent_alarms",
+        "segment_crack_image"
+      ],
+      "missing_expected_tools": [],
+      "model_calls": 6,
+      "models": [
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\n\n\n\"summary\": \"\",\n\"sections\": [\n  {\n    \"title\": \"分析与建议\",\n    \"content\": \"当前图片检测显示裂缝像素占比及宽度分布，建议优先复核较宽区域边界。危险告警记录需结合原图人工核查，必要时补拍复测。\",\n    \"fact_refs\": [\"alarm_result\", \"segmentation_result\"],\n    \"source_refs\": [],\n    \"facts_to_show\": [\"alarm_result.type\", \"segmentation_result.category\"],\n    \"comparisons\": []\n  }\n],\n\"missing_parts\": []\n}"
+      ],
+      "composer_calls": 1,
+      "composer_selections": [
+        [
+          {
+            "facts_to_show": [
+              "alarm_result.type",
+              "segmentation_result.category"
+            ],
+            "comparisons": [],
+            "source_refs": []
+          }
+        ]
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 4660,
+        "output_chars": 342,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "no_sources",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "name": "perception_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ]
+    },
+    {
+      "case": "F",
+      "scope": "workflow",
+      "question": "普通裂缝和危险裂缝有什么区别？",
+      "mode": "single",
+      "status": "degraded",
+      "fallback_reason": "",
+      "answer": "**分析与建议**\n\n普通裂缝：多出现在结构的非关键部位，如墙体、地面等，对整体结构影响较小。\n\n普通裂缝：发展缓慢，通常不会扩大或加深。\n\n危险裂缝：发展迅速，可能不断扩大或加深，甚至导致结构破坏。\n\n在实际工程中，普通裂缝和危险裂缝的区分需要结合具体的检测结果和结构分析来判断。\n\n**未完成部分及必要限制**\n\n普通裂缝：通常是由材料收缩、温度变化、地基沉降等正常因素引起的，裂缝较细，发展缓慢，且对结构安全影响较小。\n\n危险裂缝：通常是由结构受力不均、材料疲劳、施工缺陷等异常因素引起的，裂缝较宽，发展迅速，且可能对结构安全造成严重影响。\n\n危险裂缝：多出现在结构的关键部位，如梁、柱、承重墙等，对整体结构安全构成威胁。\n\n普通裂缝：对结构安全影响较小，通常可以通过修补处理解决。\n\n如果发现裂缝发展迅速或对结构安全构成威胁，应及时采取相应的处理措施。\n\n部分未经证据支持的业务表述已略去；以上以核实结果为准。",
+      "sources": [],
+      "expected_business_tools": [],
+      "actual_tool_calls": [],
+      "missing_expected_tools": [],
+      "model_calls": 2,
+      "models": [
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "unified-business-facts-smoke",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [],
+      "composer_calls": 0,
+      "composer_selections": [],
+      "composer_diagnostics": {},
+      "agents": [
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ]
+    },
+    {
+      "case": "A-composer",
+      "scope": "direct_synthetic_audited_handoff",
+      "question": "查询最近三天危险裂缝告警。",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n本页返回2条明细，总数以上述查询结果为准。\n\n建议安排人工复核。",
+      "sources": [],
+      "model_calls": 1,
+      "models": [
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\n\n\n\"summary\":\"\",\n\"sections\":[{\n    \"title\":\"分析与建议\",\n    \"content\":\"最近三天的危险裂缝告警已查询完成，建议对相关告警安排人工复核以确认实际情况。\",\n    \"fact_refs\":[],\n    \"source_refs\":[],\n    \"facts_to_show\":[],\n    \"comparisons\":[]\n}],\n\"missing_parts\":[]\n\n}"
+      ],
+      "composer_calls": 1,
+      "composer_selections": [
+        [
+          {
+            "facts_to_show": [],
+            "comparisons": [],
+            "source_refs": []
+          }
+        ]
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 1886,
+        "output_chars": 221,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "no_sources",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "available_facts": {
+        "alarm_result.total": {
+          "domain": "alarm_result",
+          "value_type": "number",
+          "label": "告警总数",
+          "unit": "条",
+          "rendered_by_server": true
+        },
+        "alarm_result.returned_count": {
+          "domain": "alarm_result",
+          "value_type": "number",
+          "label": "当前页记录数",
+          "unit": "条",
+          "rendered_by_server": true
+        },
+        "alarm_result.type": {
+          "domain": "alarm_result",
+          "value_type": "category",
+          "label": "告警查询类型（筛选条件）",
+          "unit": null,
+          "rendered_by_server": true
+        },
+        "alarm_result.start_time": {
+          "domain": "alarm_result",
+          "value_type": "time",
+          "label": "查询开始时间",
+          "unit": null,
+          "rendered_by_server": true
+        },
+        "alarm_result.end_time": {
+          "domain": "alarm_result",
+          "value_type": "time",
+          "label": "查询结束时间",
+          "unit": null,
+          "rendered_by_server": true
+        },
+        "alarm_result.query_status": {
+          "domain": "alarm_result",
+          "value_type": "status",
+          "label": "告警查询状态",
+          "unit": null,
+          "rendered_by_server": true
+        }
+      }
+    },
+    {
+      "case": "E-composer",
+      "scope": "direct_synthetic_audited_handoff",
+      "question": "查询危险告警，同时检测当前图片。",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n本页返回2条明细，总数以上述查询结果为准。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n建议安排人工复核。\n同时，危险告警记录需核查原始记录以确认具体位置和时间范围。\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n**事实比较与补充信息**\n\n裂缝像素占比：5.21%",
+      "sources": [],
+      "model_calls": 1,
+      "models": [
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\n\n\n\"summary\": \"\",\n\"sections\": [\n  {\n    \"title\": \"分析与建议\",\n    \"content\": \"当前图片检测结果显示裂缝像素占比及宽度分布，建议结合原图人工复核较宽区域的分割边界。同时，危险告警记录需核查原始记录以确认具体位置和时间范围。\",\n    \"fact_refs\": [\"segmentation_result\", \"alarm_result\"],\n    \"source_refs\": [],\n    \"facts_to_show\": [\"segmentation_result.crack_pixel_ratio\", \"alarm_result.type\"],\n    \"comparisons\": []\n  }\n],\n\"missing_parts\": []\n}"
+      ],
+      "composer_calls": 1,
+      "composer_selections": [
+        [
+          {
+            "facts_to_show": [
+              "segmentation_result.crack_pixel_ratio",
+              "alarm_result.type"
+            ],
+            "comparisons": [],
+            "source_refs": []
+          }
+        ]
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 4826,
+        "output_chars": 365,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "no_sources",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "available_facts": {
+        "segmentation_result.min_width": {
+          "domain": "segmentation_result",
+          "value_type": "number",
+          "label": "最小宽度",
+          "unit": "px",
+          "rendered_by_server": true
+        },
+        "segmentation_result.max_width": {
+          "domain": "segmentation_result",
+          "value_type": "number",
+          "label": "最大宽度",
+          "unit": "px",
+          "rendered_by_server": true
+        },
+        "segmentation_result.avg_width": {
+          "domain": "segmentation_result",
+          "value_type": "number",
+          "label": "平均宽度",
+          "unit": "px",
+          "rendered_by_server": true
+        },
+        "segmentation_result.width_range_px": {
+          "domain": "segmentation_result",
+          "value_type": "derived",
+          "label": "宽度范围",
+          "unit": "px",
+          "rendered_by_server": false
+        },
+        "segmentation_result.width_difference_px": {
+          "domain": "segmentation_result",
+          "value_type": "derived",
+          "label": "最大与最小宽度差值",
+          "unit": "px",
+          "rendered_by_server": false
+        },
+        "segmentation_result.max_avg_difference_px": {
+          "domain": "segmentation_result",
+          "value_type": "derived",
+          "label": "最大与平均宽度差值",
+          "unit": "px",
+          "rendered_by_server": false
+        },
+        "segmentation_result.crack_pixel_ratio": {
+          "domain": "segmentation_result",
+          "value_type": "derived",
+          "label": "裂缝像素占比",
+          "unit": "%",
+          "rendered_by_server": false
+        },
+        "alarm_result.total": {
+          "domain": "alarm_result",
+          "value_type": "number",
+          "label": "告警总数",
+          "unit": "条",
+          "rendered_by_server": true
+        },
+        "alarm_result.returned_count": {
+          "domain": "alarm_result",
+          "value_type": "number",
+          "label": "当前页记录数",
+          "unit": "条",
+          "rendered_by_server": true
+        },
+        "alarm_result.type": {
+          "domain": "alarm_result",
+          "value_type": "category",
+          "label": "告警查询类型（筛选条件）",
+          "unit": null,
+          "rendered_by_server": true
+        },
+        "alarm_result.start_time": {
+          "domain": "alarm_result",
+          "value_type": "time",
+          "label": "查询开始时间",
+          "unit": null,
+          "rendered_by_server": true
+        },
+        "alarm_result.end_time": {
+          "domain": "alarm_result",
+          "value_type": "time",
+          "label": "查询结束时间",
+          "unit": null,
+          "rendered_by_server": true
+        },
+        "alarm_result.query_status": {
+          "domain": "alarm_result",
+          "value_type": "status",
+          "label": "告警查询状态",
+          "unit": null,
+          "rendered_by_server": true
+        },
+        "segmentation_result.category": {
+          "domain": "segmentation_result",
+          "value_type": "category",
+          "label": "图像检测类别",
+          "unit": null,
+          "rendered_by_server": true
+        },
+        "segmentation_result.pixels": {
+          "domain": "segmentation_result",
+          "value_type": "number",
+          "label": "裂缝像素数量",
+          "unit": "个像素",
+          "rendered_by_server": true
+        },
+        "segmentation_result.detected": {
+          "domain": "segmentation_result",
+          "value_type": "status",
+          "label": "图像检测状态",
+          "unit": null,
+          "rendered_by_server": true
+        },
+        "segmentation_result.result_id": {
+          "domain": "segmentation_result",
+          "value_type": "identifier",
+          "label": "检测结果编号",
+          "unit": null,
+          "rendered_by_server": false
+        }
+      }
+    },
+    {
+      "case": "F-composer",
+      "scope": "direct_synthetic_audited_handoff",
+      "question": "普通裂缝和危险裂缝有什么区别？",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "**分析与建议**\n\n普通裂缝与危险裂缝的区别需结合现场实际情况及专业评估判断。\n\n建议对相关区域安排人工复核，结合原图进行综合分析。",
+      "sources": [],
+      "model_calls": 1,
+      "models": [
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\"summary\":\"\",\"sections\":[{\"title\":\"分析与建议\",\"content\":\"普通裂缝与危险裂缝的区别需结合现场实际情况及专业评估判断。建议对相关区域安排人工复核，结合原图进行综合分析。\",\"fact_refs\":[],\"source_refs\":[],\"facts_to_show\":[],\"comparisons\":[]}],\"missing_parts\":[]  }"
+      ],
+      "composer_calls": 1,
+      "composer_selections": [
+        [
+          {
+            "facts_to_show": [],
+            "comparisons": [],
+            "source_refs": []
+          }
+        ]
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 669,
+        "output_chars": 201,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "no_sources",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "available_facts": {}
+    }
+  ]
+}
