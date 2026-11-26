@@ -21,7 +21,7 @@ from app.core.security import create_access_token, get_password_hash, verify_pas
 from app.core import security
 from app.models.models import User, RefreshSession, RefreshCredential
 from app.models.inspection import INSPECTION_TABLES
-from app.services.inspection_agent import orchestrator
+from app.services.inspection_agent import orchestrator, execution
 from app.services.inspection_agent.tools import alarms
 from scripts.admin import create_user as provision
 import test_inspection_agent_tools as fixtures
@@ -119,20 +119,23 @@ class InspectionUsersTest(unittest.TestCase):
             for name in self.passwords:
                 headers = self.login(name)
                 body = {'message': '你好', 'clientRequestId': secrets.token_hex(8)}
-                with patch.object(orchestrator, 'complete_turn', return_value=(fixtures.final('你好'), 'mock-qwen')), \
+                with patch.object(execution, 'complete_turn', return_value=(fixtures.final('你好'), 'mock-qwen')), \
                         patch.object(alarms.requests, 'Session') as http:
                     response = self.client.post('/api/v1/agent/inspection/chat', json=body, headers=headers)
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()['message'], '你好')
                 http.assert_not_called()
                 business = fixtures.http_session(fixtures.page(0, []))
-                with patch.object(orchestrator, 'complete_turn', side_effect=[(fixtures.call(), 'mock-qwen'), (fixtures.final('查询成功'), 'mock-qwen')]), \
+                from test_inspection_routing import intent
+                with patch.object(orchestrator.IntentRecognizer,'recognize',return_value=intent('alarm_query')), \
+                        patch.object(execution, 'complete_turn', side_effect=AssertionError('technical model call')) as business_model, \
                         patch.object(orchestrator, 'now_shanghai', return_value=fixtures.NOW), \
                         patch.object(alarms.requests, 'Session', return_value=business):
                     response = self.client.post('/api/v1/agent/inspection/chat', json={**body,
                         'conversationId': response.json()['conversationId'],
                         'clientRequestId': secrets.token_hex(8), 'message': '查询裂缝告警'}, headers=headers)
                 self.assertEqual(response.status_code, 200)
+                business_model.assert_not_called()
                 business.get.assert_called_once()
                 self.assertEqual(business.get.call_args.args[0], 'http://127.0.0.1:8081/api/getAlarms')
                 self.assertEqual(business.get.call_args.kwargs['headers'], headers)
