@@ -90,7 +90,8 @@ class ComposerContractTest(unittest.TestCase):
         from test_inspection_perception_report import METRICS, commentary
         perception = AgentResult('perception_agent', 'success', commentary(), evidence={
             'perception_succeeded': True, 'tool_executions': [{'name': 'segment_crack_image', 'handler_executed': True,
-            'result': {'success': True, 'metrics': METRICS, 'result_id': 'e' * 32, 'overlay_attachment_id': 'f' * 32}}]})
+            'result': {'success': True, 'metrics': METRICS, 'result_id': 'e' * 32, 'attachment_id': 'b' * 32,
+                       'result_url': '/api/v1/agent/inspection/perception-results/' + 'e' * 32, 'overlay_attachment_id': 'f' * 32}}]})
         knowledge = AgentResult('knowledge_agent', 'success', '复核标记边界，保留复测记录。', evidence={'knowledge_execution': {'state': 'NOT_SEARCHED'}})
         decision = RoutingDecision('perception_agent', supporting_agents=('knowledge_agent',), requires_perception=True)
         results = (perception, knowledge)

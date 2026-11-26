@@ -1,5 +1,6 @@
 """Immutable server-owned agent contracts and a sealed, extensible registry."""
 from dataclasses import dataclass
+from collections.abc import Mapping
 from types import MappingProxyType
 
 
@@ -48,20 +49,27 @@ class OutputContract:
     result_type: str = 'AgentResult'
     requires_live_tool: str = ''
     knowledge_states: tuple = ('FOUND', 'EMPTY', 'FAILED', 'NOT_SEARCHED')
+    required_tools_by_task: tuple = ()
 
     def validate(self, result, name, task=None):
         from .agent_schemas import AgentResult
         if (not isinstance(result, AgentResult) or result.agent_name != name
-                or result.status not in {'success', 'degraded', 'failed', 'clarification', 'unsupported'}
-                or not isinstance(result.content, str) or not isinstance(result.sources, list)
-                or not isinstance(result.evidence, dict)):
+                or result.status not in {'success', 'degraded', 'failed', 'clarification', 'unsupported', 'skipped'}
+                or not isinstance(result.content, str) or not isinstance(result.sources, (list, tuple))
+                or not isinstance(result.evidence, Mapping)):
             raise ContractViolation('agent_output_invalid')
         if result.status not in {'success', 'degraded'}: return result
-        if not result.content.strip(): raise ContractViolation('agent_output_empty')
+        kind = getattr(task, 'task_type', '') or getattr(result, 'task_type', '')
+        required_by_task = dict(self.required_tools_by_task).get(kind, ())
+        if not result.content.strip() and not required_by_task: raise ContractViolation('agent_output_empty')
         executions = result.evidence.get('tool_executions', [])
         # The standalone compatibility API may offer general consultation;
         # production task assignments always carry an explicit task_type.
         required = self.requires_live_tool if getattr(task, 'task_type', '') else ''
+        for tool in required_by_task:
+            if not any(item.get('name') == tool and item.get('handler_executed') and not item.get('cached')
+                       and item.get('result', {}).get('success') is True for item in executions):
+                raise ContractViolation('agent_live_evidence_missing')
         if required and not any(item.get('name') == required and item.get('handler_executed')
                                 and not item.get('cached') and item.get('result', {}).get('success') is True
                                 for item in executions):

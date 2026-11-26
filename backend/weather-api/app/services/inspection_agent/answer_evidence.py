@@ -114,12 +114,22 @@ class EvidenceLedger:
     def build(cls, data):
         facts = {}
         for item in data.verified_facts:
-            if item['agent'] == 'inspection_agent': facts['alarm_result'] = item['data']
-            if item['agent'] == 'perception_agent': facts['segmentation_result'] = item
+            kind = item.get('fact_type') or {'inspection_agent': 'alarm_result', 'perception_agent': 'segmentation_result'}.get(item.get('agent'))
+            if kind in facts: raise InconsistentAnswer('duplicate fact instance')
+            if kind == 'alarm_result': facts[kind] = item['data']
+            if kind == 'segmentation_result': facts[kind] = item
+        status = dict(data.execution_status)
+        for item in data.verified_facts:
+            kind = item.get('fact_type')
+            if kind and item.get('task_id', '').startswith('task_'):
+                status[kind] = status.get(item.get('task_id'), 'failed')
         return cls(facts, {'source_' + str(index + 1): source for index, source in enumerate(data.verified_sources)},
-                   dict(data.execution_status), next((item.evidence.get('knowledge_execution', {}).get('state', 'NOT_SEARCHED')
+                   status, next((item.evidence.get('knowledge_execution', {}).get('state', 'NOT_SEARCHED')
                        for item in data.agent_results if item.agent_name == 'knowledge_agent'), 'NOT_SEARCHED'),
-                   any(item.agent_name in {'inspection_agent', 'perception_agent'} for item in data.agent_results))
+                   any(getattr(item, 'task_type', '') in {'alarm_query', 'perception_query'} or item.agent_name in {'inspection_agent', 'perception_agent'} for item in data.agent_results))
+
+    def fact_status(self, kind):
+        return self.execution_status.get(kind, self.execution_status.get(DOMAIN_AGENTS[kind], 'failed'))
 
     @property
     def verified_derived_facts(self):
@@ -138,7 +148,7 @@ class EvidenceLedger:
             times = _query_times(alarm)
             if times:
                 values.update(zip(('alarm_result.start_time', 'alarm_result.end_time'), times))
-            if self.execution_status.get('inspection_agent') in {'success', 'degraded'}:
+            if self.fact_status('alarm_result') in {'success', 'degraded'}:
                 values['alarm_result.query_status'] = '查询成功'
         segment = self.facts.get('segmentation_result')
         if segment:
@@ -174,7 +184,7 @@ class EvidenceLedger:
         values = self.values()
         return {ref: (descriptor, values[ref]) for ref, descriptor in FACT_DESCRIPTORS.items()
                 if ref in values and descriptor.domain in self.facts and
-                self.execution_status.get(DOMAIN_AGENTS[descriptor.domain]) in {'success', 'degraded'}}
+                self.fact_status(descriptor.domain) in {'success', 'degraded'}}
 
     def presentation_catalog(self):
         """One typed presentation directory, backed by the existing fact slots."""
@@ -207,7 +217,7 @@ class EvidenceLedger:
                 or not isinstance(comparisons, list) or len(comparisons) > 6):
             raise InconsistentAnswer('invalid fact request')
         metrics = (self.facts.get('segmentation_result', {}).get('metrics')
-                   if self.execution_status.get('perception_agent') in {'success', 'degraded'} else None)
+                   if self.fact_status('segmentation_result') in {'success', 'degraded'} else None)
         typed = SegmentationFacts(metrics)
         rendered = []
         try:
@@ -387,7 +397,7 @@ class EvidenceLedger:
             if not negative and re.search(r'(?:全部|所有).{0,5}(?:完成|成功)', sentence):
                 if any(status not in {'success', 'degraded'} for status in self.execution_status.values()):
                     raise InconsistentAnswer('false completion')
-            if not negative and '告警查询成功' in sentence and self.execution_status.get('inspection_agent') != 'success':
+            if not negative and '告警查询成功' in sentence and self.fact_status('alarm_result') != 'success':
                 raise InconsistentAnswer('false alarm completion')
             if self.requires_business_evidence and not negative and re.search(r'(?:换算|等于|相当于).{0,10}(?:毫米|厘米|mm\b)', sentence, re.I):
                 raise InconsistentAnswer('uncalibrated conversion')
