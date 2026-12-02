@@ -1079,6 +1079,7 @@
     "message": "说明SOP建议",
     "primary_intent": "knowledge_query",
     "secondary_intents": [],
+    "semantic": {"knowledge_requirement": "project_sop"},
     "expected_primary": "knowledge_agent",
     "expected_supporting": [
       "technical_agent"
@@ -1098,7 +1099,7 @@
     "case_id": "route-075",
     "message": "查询告警，同时解释分割原理",
     "primary_intent": "alarm_query",
-    "secondary_intents": [],
+    "secondary_intents": ["knowledge_query"],
     "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"
@@ -1112,7 +1113,7 @@
     "case_id": "route-076",
     "message": "检测图片并结合SOP建议",
     "primary_intent": "perception_query",
-    "secondary_intents": [],
+    "secondary_intents": ["knowledge_query"],
     "expected_primary": "technical_agent",
     "expected_supporting": [
       "knowledge_agent"

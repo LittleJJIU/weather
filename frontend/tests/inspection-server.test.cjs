@@ -168,7 +168,7 @@ test('unknown retry keeps request ID; processing blocks new sends; durable failu
   assert.equal(store.currentConversation.messages.at(-1).status, 'unknown')
   store.setDraft('不能并发'); await store.sendMessage()
   assert.equal(calls.filter(item => item.url.endsWith('/inspection/chat')).length, 1)
-  handler = (config, body) => { throw { response: { status: 503, data: { detail: { requestId: body.clientRequestId, code: 'model_unavailable', message: '模型未启动' } } } } }
+  handler = (config, body) => { throw { response: { status: 503, data: { detail: { requestId: body.clientRequestId, code: 'model_unavailable', message: '模型未启动', retryable: true } } } } }
   await store.retryMessage(store.retryMessageId)
   assert.equal(store.currentConversation.messages.at(-1).clientRequestId, first)
   assert.equal(store.currentConversation.messages.at(-1).status, 'failed')
@@ -195,6 +195,7 @@ test('422 and 503 have distinct failed versus recoverable UI state', async () =>
     handler = () => { throw { response: { status, data: { detail: [] } } } }
     store.setDraft('问题'); await store.sendMessage()
     assert.equal(store.currentConversation.messages.at(-1).status, state)
+    assert.equal(Boolean(store.retryMessageId), status === 503)
     assert.ok(store.requestError)
   }
 })
@@ -242,7 +243,7 @@ test('title refresh is bounded when model result is unavailable', async t => {
 test('failed first turn starts no poll; successful explicit retry starts title refresh', async t => {
   const clock = titleClock(t), store = useInspectionAgentStore(); await store.initialize()
   handler = (config, body) => { throw { response: { status: 503, data: { detail: {
-    requestId: body.clientRequestId, code: 'model_unavailable', message: '模型未启动' } } } } }
+    requestId: body.clientRequestId, code: 'model_unavailable', message: '模型未启动', retryable: true } } } } }
   store.setDraft('你好'); await store.sendMessage(); assert.equal(clock.size, 0)
   handler = commit; await store.retryMessage(store.retryMessageId); assert.equal(clock.size, 1)
   server.rows.get(store.currentId).title = '巡检问候'; await clock.next()
@@ -319,7 +320,7 @@ test('history excludes empty conversations including pending or failed first tur
   assert.equal(store.historyConversations[0].messageCount, 2)
   await store.newConversation()
   handler = (config, body) => { throw { response: { status: 503, data: { detail: {
-    requestId: body.clientRequestId, code: 'model_unavailable', message: '模型未启动' } } } } }
+    requestId: body.clientRequestId, code: 'model_unavailable', message: '模型未启动', retryable: true } } } } }
   store.setDraft('失败的首条问题'); await store.sendMessage()
   assert.equal(store.currentConversation.messageCount, 0)
   assert.deepEqual(store.historyConversations.map(item => item.id), [id])

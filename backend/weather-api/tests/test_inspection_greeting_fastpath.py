@@ -86,13 +86,13 @@ class GreetingFastpathTest(unittest.TestCase):
             from unittest.mock import Mock
             recognizer=Mock(); recognizer.recognize.return_value=intent('general_chat',source='rule_fastpath')
             coordinator=orchestrator.AgentOrchestrator(recognizer=recognizer,scheduler=flow.scheduler)
-            # No dispatch needed: the existing Resolver must still add the actual requested query.
+            # Raw text is not allowed to override a classifier result in the normal path.
             question='你好，查询最近三天危险告警'
             context=context_for(question)
             resolution=orchestrator.resolve_routing_query(context,question,NOW)
             decision=coordinator.resolver.resolve(recognizer.recognize.return_value,question,resolution)
-            self.assertEqual(decision.primary_agent,'technical_agent')
-            self.assertEqual(dict(decision.task_origins)['technical_agent'],'server_realtime_guard')
+            self.assertEqual(decision.primary_agent,'general_agent')
+            self.assertEqual(dict(decision.task_origins),{'general_agent':'rule_fastpath'})
         finally: flow.doCleanups()
 
     def test_injected_legacy_secondary_error_explains_false_failure_notice(self):
@@ -108,7 +108,7 @@ class GreetingFastpathTest(unittest.TestCase):
             self.assertEqual(dict(result.routing.supporting_origins),{})
             debug=build_debug_summary(result)
             self.assertNotIn('technical_agent',debug.agent_statuses)
-            self.assertEqual(debug.intent.secondary,['alarm_query'])
+            self.assertEqual(debug.intent.secondary,[])
             self.assertNotIn('实时告警查询未完成',result.content)
         finally: chain.doCleanups()
 
@@ -141,7 +141,9 @@ class GreetingFastpathTest(unittest.TestCase):
                         self.assertFalse(result.query_resolution.is_query)
                     if ident=='C':
                         self.assertTrue(result.query_resolution.inherited_time)
-                        self.assertEqual(result.query_resolution.time_range,{'days':3})
+                        self.assertEqual(result.query_resolution.time_range,{
+                            'start_time':'2026-10-27 12:30:00',
+                            'end_time':'2026-10-30 12:30:00'})
                         self.assertEqual(result.query_resolution.alarm_type,'DANGER')
                     if ident=='E': self.assertEqual(result.routing.mode,'sequential')
                     if ident=='F': self.assertFalse(result.query_resolution.is_query)

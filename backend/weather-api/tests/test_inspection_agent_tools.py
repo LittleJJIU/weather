@@ -226,7 +226,7 @@ class AgentToolTest(unittest.TestCase):
         for text, start, end in [
             ('2026-10-30 08:00:00到2026-10-30 12:00:00', '2026-10-30 08:00:00', '2026-10-30 12:00:00'),
             ('2026-10-29的告警', '2026-10-29 00:00:00', '2026-10-29 23:59:59'),
-            ('今天的告警', '2026-10-30 00:00:00', '2026-10-30 23:59:59'),
+            ('今天的告警', '2026-10-30 00:00:00', '2026-10-30 12:30:00'),
             ('昨天的告警', '2026-10-29 00:00:00', '2026-10-29 23:59:59'),
         ]:
             with self.subTest(text=text):
@@ -341,7 +341,7 @@ class AgentToolTest(unittest.TestCase):
                    ({'start_time':'2026-02-30','end_time':'2026-03-01'}, '2026-02-30至2026-03-01'),
                    ({'days':7}, ''), ({'days':7}, '最近三天'),
                    ({'start_time':'2026-10-29','end_time':'2026-10-30'}, ''),
-                   ({}, '上周'), ({}, '2026-10-30 08:00:00'),
+                   ({}, '2026-10-30 08:00:00'),
                    ({}, '2026-10-30 08:00到2026-10-30 09:00'),
                    ({}, '2026-10-30T08:00:00Z到2026-10-30T09:00:00Z'),
                    ({}, '今天最近三天'),
@@ -541,7 +541,8 @@ class ToolWireAPITest(unittest.TestCase):
         self.assertEqual(response.json()['message'], '模型回答')
         self.assertEqual(
             set(response.json()),
-            {'message', 'conversationId', 'requestId', 'model', 'sources'},
+            {'message', 'content', 'status', 'error_code', 'user_message', 'retryable',
+             'conversationId', 'requestId', 'model', 'sources'},
         )
         self.assertEqual(response.json()['sources'], [])
         self.assertEqual(session.post.call_args.kwargs['json']['messages'][-1]['role'], 'tool')

@@ -102,12 +102,24 @@ class KnowledgeSource(BaseModel):
 
 class ChatResponse(BaseModel):
     message: str
+    content: Optional[str] = None
+    status: Literal['success', 'degraded', 'failed', 'clarification', 'unsupported'] = 'success'
+    error_code: str = ''
+    diagnostics: Optional[ChatDebugSummary] = None
+    user_message: Optional[str] = None
+    retryable: bool = False
     conversationId: str
     requestId: str
     model: str
     sources: List[KnowledgeSource] = Field(default_factory=list, max_items=5)
     attachments: List[dict] = Field(default_factory=list, max_items=12)
     debug: Optional[ChatDebugSummary] = None
+
+    @root_validator(pre=True)
+    def normalize_content(cls, values):
+        values = dict(values or {})
+        values.setdefault('content', values.get('message'))
+        return values
 
 
 class ConversationCreate(BaseModel):
@@ -146,6 +158,10 @@ class MessageResponse(BaseModel):
     clientRequestId: str
     sources: List[KnowledgeSource] = Field(default_factory=list, max_items=5)
     attachments: List[dict] = Field(default_factory=list)
+    status: Optional[Literal['success', 'degraded', 'failed', 'clarification', 'unsupported']] = None
+    error_code: str = ''
+    user_message: Optional[str] = None
+    retryable: bool = False
 
 
 class ConversationDetail(ConversationResponse):
@@ -450,7 +466,11 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                         body.message, body.clientRequestId, current_user, token, context_loader=load_context)
                     if outcome.status == 'failed':
                         status = failure_http_status(outcome.error_code)
-                        raise error(status, outcome.error_code, outcome.content, body.clientRequestId)
+                        user_message = outcome.user_message or '本次请求未能完成，请稍后重新执行。'
+                        failure = error(status, outcome.error_code, user_message, body.clientRequestId)
+                        failure.detail.update(user_message=user_message,
+                                              retryable=outcome.retryable or status >= 500)
+                        raise failure
                     message, model, sources = outcome.content, outcome.model, outcome.sources
                     task_state = outcome.task_state
                     # Persist only the server parser's conditions, never model
@@ -478,7 +498,12 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                 failure.headers = {'X-Inspection-Memory': memory.mode}
                 raise failure from None
             attachment_metadata = AttachmentManager().for_turn(db, current_user.id, turn_id) if body.attachmentIds else []
-            result = ChatResponse(message=message, conversationId=ident,
+            result = ChatResponse(message=message, content=message,
+                                  status=outcome.status if outcome is not None else 'success',
+                                  error_code=outcome.error_code if outcome is not None else '',
+                                  user_message=(outcome.user_message or None) if outcome is not None else None,
+                                  retryable=outcome.retryable if outcome is not None else False,
+                                  conversationId=ident,
                                   requestId=body.clientRequestId, model=model,
                                   sources=sources, **({'attachments': attachment_metadata} if body.attachmentIds else {})).dict(exclude_unset=True)
             if task_state is not None:
@@ -501,7 +526,8 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                 try:
                     # commit_turn/cache_receipt may retain the business dict.
                     # Attach to a fresh copy only after the commit boundary.
-                    result = {**result, 'debug': build_debug_summary(outcome).dict()}
+                    diagnostics = build_debug_summary(outcome).dict()
+                    result = {**result, 'diagnostics': diagnostics, 'debug': diagnostics}
                 except Exception:
                     logging.getLogger(__name__).warning('Inspection chat debug summary unavailable')
             return result

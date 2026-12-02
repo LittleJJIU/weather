@@ -101,14 +101,13 @@ class MultiAgentTest(unittest.TestCase):
         self.alarm.assert_not_called()
         self.assertEqual(result.trace[-1]['model_calls'], 2)
 
-    def test_single_alarm_overrides_misclassification_and_requires_real_success(self):
-        for primary in ('general_chat', 'knowledge_query', 'unknown'):
-            result = self.run_chain('最近三天危险告警有多少',
-                {INSPECTION: [call(), final(ALARM_ANSWER)]}, intent(primary))
-            self.assertEqual(result.status, 'success')
-            self.assertEqual(result.routing.agent_names, (INSPECTION,))
-            self.assertTrue(result.agent_results[0].evidence['verified_facts'])
-        self.assertEqual(self.alarm.call_count, 3)
+    def test_single_alarm_intent_requires_real_success(self):
+        result = self.run_chain('最近三天危险告警有多少',
+            {INSPECTION: [call(), final(ALARM_ANSWER)]}, intent('alarm_query'))
+        self.assertEqual(result.status, 'success')
+        self.assertEqual(result.routing.agent_names, (INSPECTION,))
+        self.assertTrue(result.agent_results[0].evidence['verified_facts'])
+        self.alarm.assert_called_once()
 
     def test_parallel_tasks_share_one_context_and_real_sources(self):
         raw = knowledge_result()
@@ -220,7 +219,8 @@ class MultiAgentTest(unittest.TestCase):
             KNOWLEDGE: [RuntimeError('private-secret')]})
         self.assertEqual(result.status, 'degraded')
         self.assertEqual(result.agent_results[1].status, 'failed')
-        self.assertIn('知识部分处理失败', result.content)
+        self.assertEqual(result.user_message, '知识解释未能完成，已保留本轮取得的可信业务结果。')
+        self.assertNotIn('知识部分处理失败', result.content)
         self.assertNotIn('private-secret', json.dumps(result.trace))
 
     def test_alarm_numbers_and_sop_claims_cannot_be_fabricated_by_model_prose(self):
@@ -424,11 +424,14 @@ class RoutingPersistenceTest(unittest.TestCase):
         with self.fixture.sessions() as db:
             self.assertEqual(db.query(InspectionMessage).count(), 2)
         followup, _, loader, _, alarm = self.run_api(question='普通的呢', request_id='followup',
-            ident=response.json()['conversationId'], recognized=intent('unknown'),
+            ident=response.json()['conversationId'], recognized=intent('alarm_query'),
             queues={INSPECTION: [call(), final('最近三天普通告警有4条。')]})
         self.assertEqual(followup.status_code, 200, followup.text)
-        self.assertEqual(alarm.call_args.args[1]['days'], 3)
-        self.assertEqual(alarm.call_args.args[1]['type'], 'NORMAL')
+        args = alarm.call_args.args[1]
+        from datetime import datetime, timedelta
+        self.assertEqual(datetime.fromisoformat(args['end_time']) - datetime.fromisoformat(args['start_time']),
+                         timedelta(days=3))
+        self.assertEqual(args['type'], 'NORMAL')
         with self.fixture.sessions() as db:
             self.assertEqual(db.query(InspectionMessage).count(), 4)
 
@@ -460,7 +463,7 @@ class RoutingPersistenceTest(unittest.TestCase):
         from app.models.inspection import InspectionMessage, InspectionTurn
         ident = self.fixture.create()
         response, _, loader, _, alarm = self.run_api(ident=ident, question='最近三天告警有多少',
-            recognized=intent('general_chat'), alarm_failure=True, queues={INSPECTION: [final('有9999条')] * 3})
+            recognized=intent('alarm_query'), alarm_failure=True, queues={INSPECTION: [final('有9999条')] * 3})
         self.assertEqual(response.status_code, 502)
         self.assertEqual(response.json()['detail']['code'], 'alarm_forbidden')
         self.assertNotIn('9999', response.text)

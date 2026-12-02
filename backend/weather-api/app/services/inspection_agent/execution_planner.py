@@ -2,8 +2,6 @@
 from dataclasses import replace
 import re
 from .execution_plan import ExecutionTask, ExecutionPlan, TECHNICAL_TOOL_MAP, TOOL_FACT_TYPES, thaw
-from .intent_recognizer import _NON_REQUEST
-from .query_context import _fragment
 from .task_context import visual_cancelled
 
 CALCULATIONS = {'max_avg_difference': 'segmentation_result.max_avg_difference_px',
@@ -27,35 +25,21 @@ class ExecutionPlanner:
         if resolution.clarification: return ExecutionPlan(clarification=resolution.clarification)
         kinds = list(dict.fromkeys([intent.primary_intent.value, *(item.value for item in intent.secondary_intents)]))
         origins = {kind: ('llm_primary' if index==0 else 'llm_secondary') if intent.recognition_source=='llm' else 'context_inheritance' if intent.recognition_source=='context' else 'rule_fastpath' if intent.recognition_source=='rule_fastpath' else 'rule_fallback' for index,kind in enumerate(kinds)}
-        if resolution.is_query and 'alarm_query' not in kinds:
-            kinds.insert(0, 'alarm_query');origins['alarm_query']='server_realtime_guard'
+        evidence = intent.entities.evidence
+        # A secondary knowledge task needs grounded current-turn evidence. This
+        # is a trust-boundary check over the structured classifier output, not a
+        # second natural-language intent classifier.
+        if 'knowledge_query' in kinds and intent.primary_intent.value != 'knowledge_query' and not evidence.knowledge_text:
+            kinds.remove('knowledge_query')
         if any(item.get('kind')=='text' and item.get('available') is not False for item in attachments) and not resolution.is_query and re.search(r'附件|文件|文档|CSV|PDF|表格|上传|这份',message,re.I):
             kinds = ['document_analysis' if kind=='alarm_query' else kind for kind in kinds]
-        clauses = re.split(r'[，,。；;！？?!\n]|同时|并且', message)
-        requested_knowledge = any(not re.search(_NON_REQUEST, clause) and re.search(
-            r'建议|解释|原理|定义|区别|SOP|知识库|手册|规范|如何|怎么|为什么|解读|注意|方案|分析报告|处置|讲解', clause, re.I) for clause in clauses)
-        # Existing server query grammar recognizes a pure filter/query request;
-        # domain nouns alone must never manufacture a knowledge task.
-        query_text = re.sub(r'(?:前|返回|显示|最多|列出)\s*[\d一二两三四五六七八九十百]+\s*条', '', message)
-        pure_business = resolution.is_query and (_fragment(query_text) or not (requested_knowledge or getattr(intent, 'analysis_required', False)))
-        if 'perception_query' in kinds and (getattr(intent,'requested_calculations',()) or re.search(r'最大.*平均.*(?:差|相差)|最大.*(?:差|相差).*平均',message)) and not requested_knowledge:
+        if 'perception_query' in kinds and getattr(intent,'requested_calculations',()) and 'knowledge_query' not in kinds:
             kinds = [kind for kind in kinds if kind not in {'knowledge_query','general_chat'}]
-        if pure_business: kinds = [kind for kind in kinds if kind not in {'knowledge_query', 'general_chat'}]
-        if any(kind in TECHNICAL_TOOL_MAP for kind in kinds) and requested_knowledge and 'knowledge_query' not in kinds:
-            kinds.append('knowledge_query')
         if visual_cancelled(message): kinds = [kind for kind in kinds if kind != 'perception_query']
-        if re.search(r'(?:不要|不用|别|不需要)(?:查询|查|统计).{0,6}(?:告警|报警)', message):
-            kinds = [kind for kind in kinds if kind != 'alarm_query']
-        if re.search(r'(?:不要|不用|不需要)[^，,。；;！？?!\n]{0,4}(?:建议|解释|知识|SOP)', message, re.I):
-            kinds = [kind for kind in kinds if kind not in {'knowledge_query', 'document_analysis'}]
         if 'unknown' in kinds: kinds.remove('unknown')
         if 'alarm_query' in kinds and not resolution.is_query:
             kinds.remove('alarm_query')
             if not kinds: return ExecutionPlan(clarification='无法确认告警查询条件，请明确时间和类型。')
-        if re.search(r'分别|各自', message) and ('alarm_query' in kinds) and (
-                len(re.findall(r'(?:最近|过去|近)\s*[\d一二两三四五六七八九十]+\s*天', message)) > 1
-                or ('危险' in message and '普通' in message)):
-            return ExecutionPlan(clarification='当前每轮只支持一组告警查询条件，请分开查询不同时间或类型。')
         if 'patrol_command' in kinds and 'perception_query' in kinds:
             return ExecutionPlan(clarification='图像任务与未授权巡检控制存在冲突。')
         if not kinds: return ExecutionPlan(clarification='意图不明确，本轮未执行业务操作，请明确需要的任务。')
@@ -106,10 +90,7 @@ class ExecutionPlanner:
             tasks.append(ExecutionTask(name, kind, tool, args, origin=origins.get(kind,'contract_prerequisite')))
         by_kind = {task.task_type: task for task in tasks}
         business = {TOOL_FACT_TYPES[task.tool_name]: task for task in tasks if task.tool_name in TECHNICAL_TOOL_MAP.values()}
-        explicit_result = bool(re.search(r'根据.{0,30}(?:结果|告警)|依据.{0,24}(?:结果|告警)|两项结果|检测.{0,10}后|复核建议|处置建议', message))
-        independent = bool(re.search(r'原理|定义|通用|独立|一般', message)) and not explicit_result
         condition = getattr(intent, 'knowledge_condition', 'always')
-        if condition == 'always' and re.search(r'(?:如果|若).{0,12}有.{0,12}(?:再|才)', message): condition = 'alarm_nonempty'
         final = []
         for task in tasks:
             profile = self.registry.profiles[task.agent_name]
@@ -122,8 +103,6 @@ class ExecutionPlanner:
                 requested = tuple(getattr(intent, 'knowledge_dependencies', ()))
                 if requested:
                     facts = list(requested)
-                elif business and not independent:
-                    facts = list(business)
                 if any(kind not in business for kind in facts):
                     return ExecutionPlan(clarification='所需业务事实没有对应的本轮任务，无法开展针对性分析。')
                 deps.extend(business[kind].task_id for kind in facts)
@@ -134,13 +113,12 @@ class ExecutionPlanner:
             final.append(replace(task, depends_on=tuple(dict.fromkeys(deps)), required_fact_types=tuple(facts),
                                  condition=condition if task.task_type in {'knowledge_query', 'document_analysis'} else 'always'))
         calculations = list(getattr(intent, 'requested_calculations', ()))
-        if not calculations and re.search(r'最大.*平均.*(?:差|相差)|最大.*(?:差|相差).*平均', message): calculations.append('max_avg_difference')
         requested_facts = tuple(CALCULATIONS[key] for key in dict.fromkeys(calculations))
         if requested_facts and 'segmentation_result' not in business:
             return ExecutionPlan(clarification='该计算需要本轮图片检测结果，请提供当前图片并执行检测。')
         try:
             return ExecutionPlan(tuple(final), final[0].task_id if final else None, tuple(unsupported),
-                'synthesis' if getattr(intent, 'synthesis_required', False) else 'deterministic', requested_facts=requested_facts, attachment_metadata=tuple({'id':item['id'],'kind':item['kind'],'mime':item['mime'],'size':item['size'],'metadata':item.get('metadata',{})} for item in attachments), knowledge_requirement=('project_sop' if re.search(r'SOP', message, re.I) and (business or re.search(r'项目|正式|巡检|根据',message)) else getattr(intent,'knowledge_requirement','none')))
+                'synthesis' if getattr(intent, 'synthesis_required', False) else 'deterministic', requested_facts=requested_facts, attachment_metadata=tuple({'id':item['id'],'kind':item['kind'],'mime':item['mime'],'size':item['size'],'metadata':item.get('metadata',{})} for item in attachments), knowledge_requirement=getattr(intent,'knowledge_requirement','none'))
         except ValueError:
             return ExecutionPlan(clarification='任务依赖或业务查询范围不明确，请拆分需求。')
 

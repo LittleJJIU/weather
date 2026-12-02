@@ -73,7 +73,7 @@ const markdownBlocks = (text: string): MarkdownBlock[] => {
       </small>
       <small v-else-if="message.status === 'unknown' || message.status === 'failed'" class="message-state error">
         {{ message.error || (message.status === 'unknown' ? '结果尚未确认' : '执行已失败') }}
-        <button v-if="retryEnabled && message.role === 'user'" class="retry-button" @click="$emit('retry', message.id)">
+        <button v-if="retryEnabled && message.role === 'user' && message.metadata?.retryable !== false" class="retry-button" @click="$emit('retry', message.id)">
           {{ message.status === 'unknown' ? '恢复结果' : '重新执行' }}
         </button>
       </small>

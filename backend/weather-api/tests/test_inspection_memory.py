@@ -124,7 +124,10 @@ class InspectionMemoryTest(unittest.TestCase):
         self.assertIsNone(self.memory_store.client.get(keys['state']))
         _, args = self.query(ident, '那最近三天危险的呢', '{"days":3,"type":"DANGER"}')
         self.assertEqual(args['type'], 'DANGER')
-        self.assertEqual(json.loads(self.memory_store.client.get(keys['state']))['parser']['time_range'], {'days': 3})
+        persisted = json.loads(self.memory_store.client.get(keys['state']))['parser']['time_range']
+        from datetime import datetime, timedelta
+        self.assertEqual(datetime.fromisoformat(persisted['end_time']) - datetime.fromisoformat(persisted['start_time']),
+                         timedelta(days=3))
         self.assertEqual(self.detail(ident, limit=100).json()['messageCount'], 44)
 
     def test_parser_survives_token_budget_excluding_all_history(self):
@@ -162,14 +165,17 @@ class InspectionMemoryTest(unittest.TestCase):
         self.assertEqual(params['type'], 'DANGER')
 
     def test_ambiguous_context_still_clarifies_after_sql_restore(self):
+        from test_inspection_routing import intent
         ident = self.create()
         self.seed(ident, ['最近一周的裂缝告警', '如何制定巡检计划'])
         self.expire(memory_keys(1, ident))
-        with patch.object(orchestrator, 'complete_turn') as model, patch.object(alarms.requests, 'Session') as http:
+        with patch.object(orchestrator.IntentRecognizer, 'recognize', return_value=intent('alarm_query')) as classifier, \
+                patch.object(orchestrator, 'complete_turn') as model, patch.object(alarms.requests, 'Session') as http:
             response = self.chat(ident, '危险的呢')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['model'], 'inspection-context-resolver')
         model.assert_not_called()
+        classifier.assert_called_once()
         http.assert_not_called()
 
     def test_assistant_cannot_seed_filters_when_cache_is_rebuilt(self):

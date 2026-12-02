@@ -42,7 +42,7 @@ class FollowUpTest(unittest.TestCase):
         self.assertEqual(agent.resolve_query_context(conversation('最近一周的裂缝告警', '危险的呢', '最近三天的呢'), fixtures.NOW).effective_query,
                          '查询最近3天危险裂缝告警')
         self.assertEqual(agent.resolve_query_context(conversation('最近一周的危险裂缝告警', '那昨天呢？'), fixtures.NOW).effective_query,
-                         '查询2026-10-29到2026-10-29危险裂缝告警')
+                         '查询2026-10-29 00:00:00到2026-10-29 23:59:59危险裂缝告警')
 
     def test_explicit_new_request_overrides_old_scope(self):
         self.assertEqual(agent.resolve_query_context(conversation('最近三天的危险裂缝告警', '查询最近七天普通裂缝'), fixtures.NOW).effective_query,
@@ -96,8 +96,7 @@ class FollowUpTest(unittest.TestCase):
     def test_uncertain_context_returns_clarification_without_model_or_tools(self):
         examples = [conversation('危险的呢'), conversation('那最近三天呢'),
                     conversation('最近一周的裂缝告警', '如何制定巡检方案', '危险的呢'),
-                    conversation('最近一周的裂缝告警', '那红色的呢'),
-                    conversation('最近一周的裂缝告警', '那上个月危险的呢')]
+                    conversation('最近一周的裂缝告警', '那红色的呢')]
         with patch.object(agent, 'complete_turn') as model, patch.object(alarms.requests, 'Session') as business:
             for messages in examples:
                 with self.subTest(question=messages[-1]['content']):
@@ -209,16 +208,19 @@ class PersistedFollowUpTest(unittest.TestCase):
     create_conversation = chat_tests.InspectionChatTest.create_conversation
 
     def test_missing_context_is_a_persisted_clarification_not_a_failed_query(self):
+        from test_inspection_routing import intent
         ident = self.create_conversation()
         body = {'conversationId': ident, 'message': '危险的呢', 'clientRequestId': 'clarify'}
-        with patch.object(agent, 'complete_turn') as model, patch.object(alarms.requests, 'Session') as business:
+        with patch.object(agent.IntentRecognizer, 'recognize', return_value=intent('alarm_query')) as classifier, \
+                patch.object(agent, 'complete_turn') as model, patch.object(alarms.requests, 'Session') as business:
             first = self.post(body)
             second = self.post(body)
         self.assertEqual(first.status_code, 200, first.text)
         self.assertEqual(first.json(), second.json())
         self.assertEqual(first.json()['model'], 'inspection-context-resolver')
-        self.assertIn('请明确', first.json()['message'])
+        self.assertIn('请', first.json()['message'])
         model.assert_not_called()
+        classifier.assert_called_once()
         business.assert_not_called()
         detail = self.client.get('/api/v1/agent/inspection/conversations/' + ident, headers=self.headers).json()
         self.assertEqual(len(detail['messages']), 2)

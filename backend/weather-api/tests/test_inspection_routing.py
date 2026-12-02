@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from app.services.inspection_agent.intent_recognizer import _result
-from app.services.inspection_agent.intent_schemas import IntentType
+from app.services.inspection_agent.intent_schemas import IntentEntities, IntentEvidence, IntentType
 from app.services.inspection_agent.memory.manager import InspectionContext
 from app.services.inspection_agent.orchestrator import routing_enabled
 from app.services.inspection_agent.query_context import resolve_query_context
@@ -13,9 +13,14 @@ from app.services.inspection_agent.request_control import OrchestrationLimits
 from test_inspection_agent_tools import NOW
 
 
-def intent(primary='knowledge_query', secondary=(), source='llm', confidence=0.95):
-    return _result(IntentType(primary), [IntentType(item) for item in secondary], confidence,
-                   reason='测试识别', source=source)
+def intent(primary='knowledge_query', secondary=(), source='llm', confidence=0.95,
+           knowledge_dependencies=(), grounded_knowledge=False):
+    secondary = [IntentType(item) for item in secondary]
+    entities = IntentEntities(evidence=IntentEvidence(
+        knowledge_text='测试已校验知识依据' if grounded_knowledge else None))
+    result = _result(IntentType(primary), secondary, confidence, entities,
+                     reason='测试识别', source=source)
+    return result.copy(update={'knowledge_dependencies': list(knowledge_dependencies)})
 
 
 def context_for(*questions):
@@ -24,7 +29,9 @@ def context_for(*questions):
         if turns:
             turns.append({'role': 'assistant', 'content': '旧回复不是本轮证据。'})
         turns.append({'role': 'user', 'content': question})
-    return InspectionContext(turns, resolve_query_context(turns, NOW))
+    current = resolve_query_context(turns, NOW)
+    previous = resolve_query_context(turns[:-1], NOW) if len(questions) > 1 else None
+    return InspectionContext(turns, current, previous_query_resolution=previous)
 
 
 class RoutingTest(unittest.TestCase):
@@ -39,16 +46,15 @@ class RoutingTest(unittest.TestCase):
             self.assertEqual(decision.mode, 'single')
             self.assertFalse(decision.requires_alarm)
 
-    def test_alarm_misclassified_as_chat_knowledge_or_unknown_still_requires_inspection(self):
+    def test_classifier_result_is_not_overridden_by_raw_alarm_regex(self):
         for primary in ('general_chat', 'knowledge_query', 'unknown'):
             decision, _ = self.route('最近三天危险告警有多少', intent(primary, confidence=0.1))
-            self.assertEqual(decision.primary_agent, INSPECTION)
-            self.assertEqual(decision.agent_names, (INSPECTION,))
-            self.assertTrue(decision.requires_alarm)
+            self.assertNotIn(INSPECTION, decision.agent_names)
 
     def test_compound_independent_queries_are_parallel_and_conditions_are_canonical(self):
         question = '最近三天危险告警有多少，同时解释裂缝分割原理'
-        decision, resolution = self.route(question, intent('alarm_query', ['knowledge_query']))
+        decision, resolution = self.route(question, intent('alarm_query', ['knowledge_query'],
+                                                            grounded_knowledge=True))
         self.assertEqual(decision.agent_names, (INSPECTION, KNOWLEDGE))
         self.assertEqual(decision.mode, 'parallel')
         self.assertEqual(decision.dependencies, ())
@@ -57,7 +63,7 @@ class RoutingTest(unittest.TestCase):
 
     def test_alarm_level_word_is_not_a_negated_request(self):
         question = '最近三天有哪些危险级别的告警？请统计数量并列出相关记录。'
-        decision, resolution = self.route(question, intent('unknown', source='rule_fallback', confidence=0))
+        decision, resolution = self.route(question, intent('alarm_query', source='rule_fallback', confidence=0.65))
         self.assertEqual(decision.agent_names, (INSPECTION,))
         self.assertTrue(decision.requires_alarm)
         self.assertEqual(resolution.time_range, {'days': 3})
@@ -65,13 +71,14 @@ class RoutingTest(unittest.TestCase):
 
     def test_dependent_knowledge_task_is_sequential(self):
         question = '先查询最近三天危险告警，再根据查询结果逐条说明 SOP 处置建议'
-        decision, _ = self.route(question, intent('alarm_query', ['knowledge_query']))
+        decision, _ = self.route(question, intent('alarm_query', ['knowledge_query'],
+                                                  knowledge_dependencies=('alarm_result',), grounded_knowledge=True))
         self.assertEqual(decision.mode, 'sequential')
         self.assertEqual(decision.dependencies, ((INSPECTION, KNOWLEDGE),))
 
-    def test_server_followup_preserves_time_despite_unknown_intent(self):
+    def test_server_followup_preserves_time_for_alarm_intent(self):
         context = context_for('最近三天普通告警有多少', '危险的呢')
-        decision, resolution = self.route('危险的呢', intent('unknown'), context)
+        decision, resolution = self.route('危险的呢', intent('alarm_query'), context)
         self.assertEqual(decision.agent_names, (INSPECTION,))
         self.assertEqual(resolution.time_range, {'days': 3})
         self.assertEqual(resolution.alarm_type, 'DANGER')

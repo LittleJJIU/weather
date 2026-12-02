@@ -67,7 +67,7 @@ class SegmentationContractTest(unittest.TestCase):
         image = {'id': 'a' * 32, 'kind': 'image', 'mime': 'image/png', 'size': 100, 'metadata': {'width': 16, 'height': 12}}
         for question, result, expected in [
             ('检测这张图片的裂缝', intent('perception_query'), (PERCEPTION,)),
-            ('检测图片裂缝，按照SOP怎么处理', intent('perception_query', ['knowledge_query']), (PERCEPTION, KNOWLEDGE)),
+            ('检测图片裂缝，按照SOP怎么处理', intent('perception_query', ['knowledge_query'], grounded_knowledge=True), (PERCEPTION, KNOWLEDGE)),
             ('检测图片裂缝，查询最近三天告警有多少', intent('perception_query', ['alarm_query']), (INSPECTION,))]:
             context = context_for(question)
             decision = decide_routing(result, question, resolve_routing_query(context, question, NOW), [image])
@@ -189,7 +189,9 @@ class PerceptionApiTest(unittest.TestCase):
     def test_valid_qwen_commentary_survives_full_audited_api_chain(self):
         from test_inspection_perception_report import ANALYSIS, ADVICE
         selected = {'analysis': ANALYSIS, 'recommendations': ADVICE}
-        response, _ = self.detect(message='检测图片并解释结果', explanation_content=json.dumps(selected, ensure_ascii=False))
+        response, _ = self.detect(message='检测图片并解释结果',
+            recognized=intent('perception_query', ['knowledge_query'], knowledge_dependencies=('segmentation_result',)),
+            explanation_content=json.dumps(selected, ensure_ascii=False))
         self.assertEqual(response.status_code, 200, response.text)
         text = response.json()['message']
         self.assertIn('以排除局部误分割对宽度统计的影响', text)
@@ -201,6 +203,7 @@ class PerceptionApiTest(unittest.TestCase):
     def test_detailed_natural_report_is_preserved_through_api(self):
         from test_inspection_perception_report import ANALYSIS, ADVICE, EXPANDED
         response, _ = self.detect(message='检测图片裂缝，请提供详细分析报告',
+            recognized=intent('perception_query', ['knowledge_query'], knowledge_dependencies=('segmentation_result',)),
             explanation_content=json.dumps({'analysis': ANALYSIS + EXPANDED, 'recommendations': ADVICE}, ensure_ascii=False))
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIn(EXPANDED, response.json()['message'])
@@ -262,7 +265,7 @@ class PerceptionApiTest(unittest.TestCase):
         with patch('app.services.inspection_agent.segmentation_client.requests.Session') as upstream:
             replay = self.fixture.chat(self.cid, user='admin', message='检测这张图片的裂缝',
                 request_id='perception-id', attachmentIds=[self.attachment])
-        self.assertEqual(replay.json(), {key:value for key,value in response.json().items() if key!='debug'})
+        self.assertEqual(replay.json(), {key:value for key,value in response.json().items() if key not in {'debug','diagnostics'}})
         upstream.assert_not_called()
 
     def test_confirmed_alarm_write_permissions_confirmation_and_idempotency(self):

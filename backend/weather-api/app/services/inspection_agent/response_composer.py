@@ -255,7 +255,7 @@ def _compact_advice(analysis, ledger):
     return selected, safety
 
 
-def _sections(facts, analysis, ledger, limitations, measurements=()):
+def _sections(facts, analysis, ledger, limitations, measurements=(), limitation_title='未完成部分及必要限制'):
     if _compact_alarm_answer(ledger):
         unfinished, notes = [], []
         for text in dict.fromkeys(limitations):
@@ -286,7 +286,7 @@ def _sections(facts, analysis, ledger, limitations, measurements=()):
     sections = []
     for title, values in [('已验证业务事实', facts), ('分析与建议', analysis),
                           ('事实比较与补充信息', measurements),
-                          ('未完成部分及必要限制', list(dict.fromkeys(limitations))),
+                          (limitation_title, list(dict.fromkeys(limitations))),
                           ('参考依据', _sources_content(ledger))]:
         if values: sections.append('**' + title + '**\n\n' + '\n\n'.join(values))
     return '\n\n'.join(sections)
@@ -644,8 +644,6 @@ class ResponseComposer:
         incomplete_calculation = False
         final_results = list(results)
         by_id = {task.task_id: task for task in plan.tasks}
-        labels = {'alarm_query': _FAILURES[INSPECTION], 'perception_query': _FAILURES[PERCEPTION],
-                  'knowledge_query': _FAILURES[KNOWLEDGE], 'document_analysis': _FAILURES[KNOWLEDGE], 'general_chat': _FAILURES[GENERAL]}
         def parse_proposal(text):
             if not text.lstrip().startswith('{'):
                 return {'summary': '', 'sections': [{'title': '', 'content': text, 'fact_refs': [],
@@ -668,7 +666,6 @@ class ResponseComposer:
             task = by_id[result.task_id]
             if result.status == 'skipped': continue
             if result.status not in {'success','degraded'}:
-                limits.append('依赖业务结果未取得，对应知识分析未完成。' if result.error_code == 'dependency_failed' else labels.get(task.task_type, '部分任务未完成。'))
                 continue
             for source in result.sources:
                 source = thaw(source)
@@ -709,33 +706,41 @@ class ResponseComposer:
                     extra.extend(local_ledger.render_fact_requests(section.get('facts_to_show',[]), section.get('comparisons',[]), tentative_seen))
                 missing = [_composer_prose(local_ledger, value, structured=True, speaker=result.agent_name) for value in proposal['missing_parts']]
                 analysis.extend(body); supplemental.extend(extra); seen = tentative_seen
-                limits.extend('知识部分未完成：'+value for value in missing if value)
                 if missing: final_results[index] = replace(result, status='degraded', error_code='answer_incomplete')
             except (InconsistentAnswer, ValueError, TypeError):
                 # Reject the entire proposal, never delete a false clause and
                 # claim that the rest of this model answer passed validation.
                 final_results[index] = replace(result, status='failed', content='', error_code='answer_evidence_invalid')
-                limits.append('知识分析未通过事实校验，已保留取得的可信业务结果。')
         try:
             supplemental.extend(ledger.render_fact_requests(list(plan.requested_facts),
                                 [thaw(value) for value in plan.requested_comparisons], seen))
         except InconsistentAnswer:
             incomplete_calculation = True
-            limits.append('请求的补充计算缺少可信测量数据，未生成数值。')
         if 'segmentation_result' in ledger.facts: limits.append(NOTICE)
-        if plan.unsupported_intents: limits.append('部分请求尚未接入对应工具，未执行这些操作。')
         missing_sop = plan.knowledge_requirement == 'project_sop' and not any(approved(source) for source in ledger.sources.values())
         if missing_sop: limits.append(_MISSING_SOP)
         good = any(item.status in {'success','degraded','skipped'} for item in final_results)
         degraded = any(item.status not in {'success','skipped'} for item in final_results) or bool(plan.unsupported_intents) or incomplete_calculation or missing_sop
         status = 'failed' if not good else 'degraded' if degraded else 'success'
         content = ('\n\n'.join(dict.fromkeys(analysis)) if not authority and not sources and not limits and not supplemental
-                   else _sections([authority] if authority else [], list(dict.fromkeys(analysis)), ledger, limits, supplemental))
-        base = OrchestrationResult(status, content or '未取得可用结果，请明确需求后重试。', sources,
+                   else _sections([authority] if authority else [], list(dict.fromkeys(analysis)), ledger, limits, supplemental,
+                                  limitation_title='必要说明'))
+        failed_types = [by_id[item.task_id].task_type for item in final_results if item.status == 'failed']
+        if status == 'degraded':
+            if any(kind in {'knowledge_query', 'document_analysis'} for kind in failed_types):
+                user_message = '知识解释未能完成，已保留本轮取得的可信业务结果。'
+            else:
+                user_message = '部分明确请求未能完成，已保留本轮取得的可信结果。'
+        elif status == 'failed':
+            user_message = '本次请求未能完成，请稍后重新执行。'
+        else:
+            user_message = ''
+        base = OrchestrationResult(status, content or user_message or '未取得可用结果。', sources,
             '+'.join(dict.fromkeys(item.model for item in results if item.model)),
             (next((item.error_code for item in final_results if item.error_code), 'partial_failure') if status!='success' else ''), decision, tuple(final_results), composer_mode='deterministic',
             completion_diagnostics={'evidence_gaps':[item.task_type for item in final_results if item.status=='failed'],
-                                    'semantic_completeness':'unverified','model_missing_parts_count':0})
+                                    'semantic_completeness':'unverified','model_missing_parts_count':0},
+            user_message=user_message, retryable=status == 'failed')
         texts = [item for item in final_results if item.content.strip() and item.status in {'success','degraded'}
                  and not by_id[item.task_id].tool_name]
         if plan.composition_mode == 'synthesis' and len(texts) >= 2:

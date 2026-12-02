@@ -225,9 +225,9 @@ class CollaborationFlowTest(unittest.TestCase):
         self.assertEqual(result.agent_results[0].agent_name, 'knowledge_agent')
         self.assertEqual(result.composer_mode, 'deterministic')
 
-    def test_no_keyword_secondary_classifier_and_failed_dependency_is_skipped(self):
+    def test_classifier_controls_secondary_and_failed_dependency_is_skipped(self):
         result, _ = self.flow.run_case(dict(message='检测图片并结合SOP建议', primary_intent='perception_query', attachments='image'))
-        self.assertEqual(result.routing.agent_names, ('technical_agent','knowledge_agent'))
+        self.assertEqual(result.routing.agent_names, ('technical_agent',))
         result, actual = self.flow.run_case(dict(message='检测图片后结合SOP', primary_intent='perception_query',
             secondary_intents=['knowledge_query'], attachments='image', fault='segman_failed', rag='found'))
         self.assertEqual(result.status, 'failed')

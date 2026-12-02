@@ -187,7 +187,7 @@ class ContinuationApiTest(unittest.TestCase):
             self.assertNotIn(PRIVATE_TASK_STATE, repo.replay(turn, turn.fingerprint))
         replay = self.env.fixture.chat(self.env.cid, user='admin', message='还有这张',
             request_id='second-image', attachmentIds=[self.env.attachment])
-        self.assertEqual(replay.json(), {k:v for k,v in response.json().items() if k!='debug'})
+        self.assertEqual(replay.json(), {k:v for k,v in response.json().items() if k not in {'debug','diagnostics'}})
         self.assertNotIn(PRIVATE_TASK_STATE, replay.text)
 
     def test_previous_id_cannot_be_reused_by_model_on_new_upload(self):

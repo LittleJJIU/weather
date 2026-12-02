@@ -12,7 +12,10 @@ from dataclasses import asdict, dataclass, field, replace
 from app.services.inspection_llm import complete_turn, SYSTEM_PROMPT
 from .token_budget import TokenBudgetManager
 from .time_ranges import now_shanghai
-from .query_context import QueryResolution, requires_alarm_query, resolve_query_context
+# `requires_alarm_query` remains re-exported for the legacy compatibility API;
+# the normal planner path does not use it as semantic authority.
+from .query_context import (QueryResolution, merge_query_context, requires_alarm_query,
+                            resolve_query_context, upgrade_legacy_intent)
 from .tool_registry import TOOLS, validate_arguments
 from .tool_runtime import get_tool_runtime
 from .execution import (
@@ -64,6 +67,8 @@ class OrchestrationResult:
     composer_diagnostics: dict = field(default_factory=dict)
     execution_plan: object = None
     task_results: tuple = ()
+    user_message: str = ''
+    retryable: bool = False
 
 
 # Private bounded diagnostics only. There is deliberately no user-facing API.
@@ -240,15 +245,34 @@ class AgentOrchestrator:
             context = InspectionContext(deepcopy(list(loaded)), deepcopy(loaded.query_resolution),
                 attachments=deepcopy(getattr(loaded,'attachments',())), attachment_chunks=deepcopy(getattr(loaded,'attachment_chunks',())),
                 attachment_access=getattr(loaded,'attachment_access',None), task_state=deepcopy(getattr(loaded,'task_state',None)),
-                previous_image_ids=getattr(loaded,'previous_image_ids',()))
-            resolution = resolve_routing_query(context, message, now_shanghai())
-            context.query_resolution = resolution
+                previous_image_ids=getattr(loaded,'previous_image_ids',()),
+                previous_query_resolution=deepcopy(getattr(loaded,'previous_query_resolution',None)))
+            reference_time = now_shanghai()
             def recognize():
                 with control.timing.phase('intent_ms'), model_stage('intent'):
-                    return self.recognizer.recognize(message, context=context, request_id=request_id)
+                    return self.recognizer.recognize(message, context=context, request_id=request_id, now=reference_time)
             intent = self.scheduler.result(self.scheduler.submit(control,recognize),control)
-            if intent.recognition_source=='rule_fastpath' and is_pure_greeting(message):
-                resolution = QueryResolution(message);context.query_resolution=resolution
+            previous = getattr(context,'previous_query_resolution',None)
+            intent = upgrade_legacy_intent(intent, message, previous, reference_time)
+            if intent.recognition_source == 'llm':
+                resolution = merge_query_context(intent, message, previous, reference_time)
+            elif intent.recognition_source == 'rule_fastpath' and is_pure_greeting(message):
+                resolution = QueryResolution(message)
+            else:
+                # Deterministic parsing is a bounded outage/input fallback, not
+                # the normal semantic authority.
+                resolution = resolve_query_context([{'role':'user','content':message}], reference_time, previous=previous)
+            context.query_resolution = resolution
+            if resolution.is_query:
+                entity_values = intent.entities.dict()
+                entity_values.update(
+                    time_range=resolution.time_range,
+                    alarm_type=resolution.alarm_type,
+                    alarm_type_mode=resolution.alarm_type_mode,
+                    inherited_time=resolution.inherited_time,
+                    inherited_type=resolution.inherited_type,
+                )
+                intent = intent.copy(update={'entities': type(intent.entities)(**entity_values)})
             events.append({'event':'intent','primary_intent':intent.primary_intent.value,
                 'secondary_intents':[v.value for v in intent.secondary_intents], 'confidence':intent.confidence,
                 'recognition_source':intent.recognition_source})
@@ -265,7 +289,8 @@ class AgentOrchestrator:
             events.append({'event':'routing',**route})
             if not plan.tasks:
                 outcome=OrchestrationResult('clarification' if decision.mode=='clarify' else 'unsupported',
-                    plan.clarification or '当前请求没有已接入的能力，未执行相关操作。',routing=decision,composer_mode='deterministic')
+                    plan.clarification or '当前请求没有已接入的能力，未执行相关操作。',
+                    model='inspection-context-resolver', routing=decision, composer_mode='deterministic')
             else:
                 while len(completed)<len(plan.tasks):
                     control.check()

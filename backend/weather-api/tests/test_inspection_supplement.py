@@ -73,7 +73,7 @@ class GeneralAgentTest(unittest.TestCase):
         context = context_for('那个处理一下')
         self.assertEqual(decide_routing(intent('unknown'), '那个处理一下', context.query_resolution).agent_names, ())
         context = context_for('最近三天危险告警有多少')
-        self.assertEqual(decide_routing(intent('general_chat'), context[-1]['content'], context.query_resolution).agent_names, ('technical_agent',))
+        self.assertEqual(decide_routing(intent('general_chat'), context[-1]['content'], context.query_resolution).agent_names, ('general_agent',))
 
     def test_general_state_is_trusted_but_never_continues_an_image_task(self):
         from app.services.inspection_agent.task_context import execution_state, continuation_intent, validated_state

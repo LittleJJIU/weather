@@ -153,7 +153,8 @@ class ResponseQualityTest(unittest.TestCase):
             self.assertEqual(result.status, 'degraded')
             self.assertFalse(result.sources)
             self.assertIn('4条危险裂缝告警', result.content)
-            self.assertIn('知识部分处理失败', result.content)
+            self.assertEqual(result.user_message, '知识解释未能完成，已保留本轮取得的可信业务结果。')
+            self.assertNotIn('知识部分处理失败', result.content)
             self.assertNotIn('参考依据', result.content)
         finally: flow.doCleanups()
 

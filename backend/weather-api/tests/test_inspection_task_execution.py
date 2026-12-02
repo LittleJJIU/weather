@@ -147,8 +147,14 @@ class TaskExecutionTest(unittest.TestCase):
                 result=self.run_flow('检测图片并解释结果',intent('perception_query',['knowledge_query'],analysis_required=True),[IMAGE],
                     complete=lambda messages:(final('先保留复测记录。'+bad),'mock'))
                 self.assertEqual(result.task_results[-1].status,'failed')
+                self.assertEqual(result.task_results[-1].error_code,'answer_evidence_invalid')
+                self.assertEqual(result.status,'degraded')
+                self.assertFalse(result.retryable)
+                self.assertEqual(result.user_message,'知识解释未能完成，已保留本轮取得的可信业务结果。')
                 self.assertNotIn('先保留复测记录',result.content)
                 self.assertNotIn('999',result.content)
+                self.assertNotIn('知识分析未通过事实校验',result.content)
+                self.assertNotIn('未完成部分',result.content)
                 self.assertIn('最大宽度：4.00 px',result.content)
 
     def test_multi_query_does_not_overwrite_first_fact(self):

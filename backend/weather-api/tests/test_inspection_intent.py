@@ -11,7 +11,7 @@ from app.services import inspection_llm
 from app.services.inspection_agent.intent_recognizer import IntentRecognizer
 from app.services.inspection_agent.intent_schemas import parse_model_intent
 from app.services.inspection_agent.memory.manager import InspectionContext
-from app.services.inspection_agent.query_context import resolve_query_context
+from app.services.inspection_agent.query_context import merge_query_context, resolve_query_context
 from app.services.inspection_agent.time_ranges import SHANGHAI
 
 NOW = datetime(2026, 11, 8, 12, 0, tzinfo=SHANGHAI)
@@ -34,7 +34,9 @@ def server_context(*questions):
         if turns:
             turns.append({'role': 'assistant', 'content': '上轮回答，不是查询条件。'})
         turns.append({'role': 'user', 'content': question})
-    return InspectionContext(turns, resolve_query_context(turns, NOW))
+    current = resolve_query_context(turns, NOW)
+    previous = resolve_query_context(turns[:-1], NOW) if len(questions) > 1 else None
+    return InspectionContext(turns, current, previous_query_resolution=previous)
 
 
 class IntentRecognitionTest(unittest.TestCase):
@@ -98,9 +100,7 @@ class IntentRecognitionTest(unittest.TestCase):
         self.assertEqual(result.entities.time_range.days, 3)
         self.assertEqual(result.entities.alarm_type, 'DANGER')
         self.assertTrue(result.entities.inherited_time)
-        payload = json.loads(model.call_args.args[0][0]['content'])
-        self.assertIn('最近三天普通裂缝告警有多少', str(payload['history']))
-        self.assertEqual(payload['query_resolution']['effective_query'], '查询最近3天危险裂缝告警')
+        model.assert_called_once()
 
     def test_current_scope_overrides_history(self):
         message = '那最近三天危险的呢'
@@ -139,26 +139,29 @@ class IntentRecognitionTest(unittest.TestCase):
                         server_context('查询最近三天告警', '你好', '危险的呢')):
             with self.subTest(context=type(context)):
                 result, model = self.recognize('危险的呢', context=context)
-                self.assertEqual(result.primary_intent, 'unknown')
-                self.assertEqual(result.entities.dict(exclude_none=True),
-                                 {'inherited_time': False, 'inherited_type': False})
-                model.assert_not_called()
+                self.assertEqual(result.primary_intent, 'alarm_query')
+                self.assertFalse(result.entities.inherited_time)
+                self.assertFalse(result.entities.inherited_type)
+                model.assert_called_once()
 
     def test_summary_and_assistant_cannot_seed_filters(self):
         context = server_context('你好', '危险的呢')
         context.insert(0, {'role': 'system', 'content': '最近三天的危险告警'})
         context[2]['content'] = '查询最近三天危险裂缝告警'
         result, model = self.recognize('危险的呢', context=context)
-        self.assertEqual(result.primary_intent, 'unknown')
-        model.assert_not_called()
+        self.assertEqual(result.primary_intent, 'alarm_query')
+        self.assertFalse(result.entities.inherited_time)
+        self.assertFalse(result.entities.inherited_type)
+        model.assert_called_once()
 
-    def test_clarification_does_not_call_model(self):
+    def test_clarification_is_decided_after_single_model_call(self):
         for message in ('危险的呢', '那最近三天呢', '最近91天告警有多少', '最近三天普通的还是危险的呢'):
             with self.subTest(message=message):
                 result, model = self.recognize(message)
-                self.assertEqual(result.primary_intent, 'unknown')
-                self.assertIn('请', result.reason)
-                model.assert_not_called()
+                self.assertEqual(result.primary_intent, 'alarm_query')
+                resolution = merge_query_context(result, message, None, NOW)
+                self.assertTrue(resolution.clarification)
+                model.assert_called_once()
 
     def test_alarm_level_query_survives_model_failure(self):
         question = '最近三天有哪些危险级别的告警？请统计数量并列出相关记录。'
@@ -195,7 +198,8 @@ class IntentRecognitionTest(unittest.TestCase):
                     result = self.recognizer.recognize(message, now=NOW)
                     self.assertEqual(result.primary_intent, primary)
                     self.assertEqual(result.secondary_intents, secondary)
-                    self.assertEqual(result.recognition_source, 'rule_fastpath' if message == '你好' else 'rule_fallback')
+                    self.assertEqual(result.recognition_source,
+                                     'rule_fastpath' if message == '你好' else 'rule_fallback')
 
     def test_failure_follow_up_keeps_server_resolution(self):
         for failure in (requests.Timeout(), requests.ConnectionError(), HTTPException(503), ValueError()):
@@ -228,8 +232,8 @@ class IntentRecognitionTest(unittest.TestCase):
         for raw in raws:
             with self.subTest(raw=raw[:100]), patch.object(inspection_llm, '_complete',
                     return_value=({'content': raw}, 'qwen')):
-                result = self.recognizer.recognize('最近三天危险告警有多少', now=NOW)
-                self.assertEqual(result.primary_intent, 'alarm_query')
+                result = self.recognizer.recognize('那个处理一下', now=NOW)
+                self.assertEqual(result.primary_intent, 'unknown')
                 self.assertEqual(result.recognition_source, 'rule_fallback')
 
     def test_tool_call_output_is_rejected_without_execution(self):

@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .alarm_contract import TYPE_NAMES
-from .time_ranges import DATE_TOKEN, ToolInputError, explicit_time, normalize_range
+from .time_ranges import DATE_TOKEN, ToolInputError, explicit_time, normalize_range, normalize_time_semantic
 
 
-ALARM_TIME_SCOPE = (r'(?:(?:最近|近|过去)\s*[0-9一二两三四五六七八九十]+\s*(?:天|周|星期)'
-                    r'|今天|昨天|前天|本周|上周|这周|本月|上月'
+ALARM_TIME_SCOPE = (r'(?:(?:最近|近|过去)\s*[0-9一二两三四五六七八九十]+\s*(?:天|周|星期|个?月)'
+                    r'|今天|昨天|前天|本周|上周|这周|本月|这个月|上月|上个月|本季度|上季度|今年|去年'
                     rf'|{DATE_TOKEN}(?:\s*(?:到|至)\s*{DATE_TOKEN})?)')
 ALARM_SUBJECT = r'(?:(?:普通|危险)?裂缝)?(?:告警|报警)'
 _TYPE_WORDS = r'(危险|普通)(?:的)?(?:裂缝)?|(?:全部|所有)(?:类型)?'
@@ -16,6 +16,13 @@ _KNOWLEDGE = r'是什么|什么是|为什么|怎么|如何|原理|定义'
 _COUNTS = r'多少(?:条|处|个)|几条|几处|几个|有无|有没有|有哪些'
 _REFERENCE = r'^\s*(?:那|那么|再看|再查|只看|还是|同样|继续)|呢[\s。！？?!…]*$'
 _CLARIFY = '无法确定这次追问的查询条件。请明确时间范围和裂缝类型，例如“最近三天的危险裂缝告警”。'
+_KNOWLEDGE_REQUEST = r'建议|解释|原理|定义|区别|SOP|知识库|手册|规范|如何|怎么|为什么|解读|注意|方案|分析报告|处置|讲解|处理'
+_NEGATED_REQUEST = r'不要|不需要|不用|别(?=\s*(?:给|做|讲|解释|建议|分析|查|统计))|禁止|并非|不是要|假如|假设|例如|比如|[“"「]'
+_OTHER_TASK_REQUEST = (r'(?:检测|分割|识别|分析|查看).{0,12}(?:图片|照片|视频|画面|附件|文件|文档)'
+                       r'|(?:图片|照片|视频|画面|附件|文件|文档).{0,12}(?:检测|分割|识别|分析|总结|解读)'
+                       r'|(?:开始|启动|停止|暂停|恢复|取消|执行).{0,12}(?:巡检|巡逻|任务)'
+                       r'|(?:设备|机器狗|机器人).{0,12}(?:状态|电量|在线|离线|位置)'
+                       r'|(?:查询|获取|列出).{0,12}(?:报告|报表)')
 
 
 @dataclass(frozen=True)
@@ -28,6 +35,9 @@ class QueryResolution:
     inherited_type: bool = False
     default_time: bool = False
     clarification: Optional[str] = None
+    time_semantic: Optional[dict] = None
+    alarm_type_mode: str = 'unspecified'
+    evidence: Optional[dict] = None
 
 
 def requires_alarm_query(message):
@@ -56,6 +66,23 @@ def requires_knowledge_search(message):
     return document_topic and knowledge_wording
 
 
+def requests_independent_knowledge(message):
+    """Whether this turn explicitly asks for a separate explanation/advice task."""
+    clauses = re.split(r'[，,。；;！!？?\n]|同时|并且', message)
+    return any((re.search(_KNOWLEDGE_REQUEST, clause, re.I)
+                or (re.search(r'分析', clause) and re.search(r'告警|报警', clause)))
+               and not re.search(_NEGATED_REQUEST, clause, re.I) for clause in clauses)
+
+
+def is_pure_alarm_request(message, resolution):
+    """Server-owned guard for a fully resolved alarm-only request."""
+    return bool(resolution and resolution.is_query and not resolution.clarification
+                and (requires_alarm_query(message)
+                     or resolution.inherited_time or resolution.inherited_type)
+                and not requests_independent_knowledge(message)
+                and not re.search(_OTHER_TASK_REQUEST, message, re.I))
+
+
 def _canonical(time_range, alarm_type):
     scope = ''
     if time_range:
@@ -64,6 +91,159 @@ def _canonical(time_range, alarm_type):
         else:
             scope = time_range['start_time'] + '到' + time_range['end_time']
     return '查询' + scope + (TYPE_NAMES[alarm_type] if alarm_type else '') + '告警'
+
+
+def _semantic_dict(value):
+    return value.dict(exclude_none=True) if hasattr(value, 'dict') else dict(value or {})
+
+
+def _legacy_semantic(resolution):
+    if not resolution or not resolution.time_range:
+        return None
+    value = resolution.time_range
+    if set(value) == {'days'}:
+        return {'kind': 'rolling', 'unit': 'day', 'amount': value['days'], 'raw_text': '最近时间范围'}
+    if set(value) == {'start_time', 'end_time'}:
+        return {'kind': 'absolute', 'start': value['start_time'], 'end': value['end_time'], 'raw_text': '已确认时间范围'}
+    return None
+
+
+def merge_query_context(intent, message, previous, now):
+    """Bind one classified alarm request to trusted history and validated SQL bounds."""
+    kinds = {intent.primary_intent.value, *(item.value for item in intent.secondary_intents)}
+    if 'alarm_query' not in kinds:
+        return QueryResolution(message)
+    entities = intent.entities
+    evidence = entities.evidence.dict(exclude_none=True)
+    for value in evidence.values():
+        if value not in message:
+            return QueryResolution(message, is_query=True,
+                clarification='无法核对本轮查询条件的原文依据，请重新说明需要查询的时间和类型。')
+    semantic = _semantic_dict(entities.time_semantic)
+    raw = semantic.get('raw_text')
+    if raw is not None and raw not in message:
+        return QueryResolution(message, is_query=True,
+            clarification='无法核对本轮时间表达，请重新说明要查询的时间范围。')
+    updates = set(entities.explicit_updates)
+    explicit_time = semantic.get('kind') != 'unspecified'
+    explicit_type = entities.alarm_type_mode != 'unspecified'
+    if ('time' in updates) != explicit_time or ('alarm_type' in updates) != explicit_type:
+        return QueryResolution(message, is_query=True,
+            clarification='本轮查询条件不完整，请重新说明需要更新的时间或类型。')
+    trusted_previous = previous if isinstance(previous, QueryResolution) and previous.is_query and not previous.clarification else None
+    inherited_time = inherited_type = False
+    default_time = False
+    if semantic.get('kind') == 'ambiguous':
+        return QueryResolution(message, is_query=True,
+            clarification='时间表达无法准确理解，请说明要查询的时间范围。')
+    if not explicit_time:
+        if entities.is_follow_up:
+            if trusted_previous is None:
+                return QueryResolution(message, is_query=True,
+                    clarification='本轮是查询条件追问，但没有可信的上轮告警查询条件。请补充时间范围。')
+            semantic = trusted_previous.time_semantic or _legacy_semantic(trusted_previous)
+            inherited_time = True
+        else:
+            semantic = {'kind': 'rolling', 'unit': 'day', 'amount': 7, 'raw_text': '服务端默认最近7天'}
+            default_time = True
+    try:
+        time_range = normalize_time_semantic(semantic, now)
+    except ToolInputError as failure:
+        return QueryResolution(message, is_query=True, clarification=str(failure))
+    if explicit_type:
+        alarm_type = entities.alarm_type if entities.alarm_type_mode == 'specific' else None
+        type_mode = entities.alarm_type_mode
+    elif entities.is_follow_up:
+        if trusted_previous is None:
+            return QueryResolution(message, is_query=True,
+                clarification='本轮是查询条件追问，但没有可信的上轮告警查询条件。请说明要查询的裂缝类型。')
+        alarm_type = trusted_previous.alarm_type
+        type_mode = ('specific' if alarm_type is not None and trusted_previous.alarm_type_mode == 'unspecified'
+                     else trusted_previous.alarm_type_mode)
+        inherited_type = True
+    else:
+        alarm_type, type_mode = None, 'unspecified'
+    return QueryResolution(_canonical(time_range, alarm_type), is_query=True, time_range=time_range,
+        alarm_type=alarm_type, inherited_time=inherited_time, inherited_type=inherited_type,
+        default_time=default_time, time_semantic=semantic, alarm_type_mode=type_mode,
+        evidence=evidence)
+
+
+def upgrade_legacy_intent(intent, message, previous, now):
+    """Compatibility for old classifier fixtures/responses with no semantic fields.
+
+    A partially structured response never enters this path. It is intentionally
+    the same bounded deterministic fallback used when the classifier is down.
+    """
+    entities = intent.entities
+    legacy = (entities.time_semantic.kind == 'unspecified'
+              and entities.alarm_type_mode == 'unspecified'
+              and not entities.explicit_updates
+              and not entities.evidence.dict(exclude_none=True)
+              and entities.time_range is None and entities.alarm_type is None)
+    if not legacy:
+        return intent
+    if previous is not None:
+        follow_up = resolve_query_context([{'role':'user','content':message}], now, previous=previous)
+        if follow_up.is_query and not follow_up.clarification and (follow_up.inherited_time or follow_up.inherited_type):
+            intent = intent.copy(update={
+                'primary_intent': type(intent.primary_intent)('alarm_query'),
+                'secondary_intents': [],
+                'confidence': max(intent.confidence, 0.65),
+            })
+    kinds = {intent.primary_intent.value, *(item.value for item in intent.secondary_intents)}
+    updates, evidence, changes = [], {}, {}
+    if 'alarm_query' in kinds:
+        resolution = resolve_query_context([{'role':'user','content':message}], now, previous=previous)
+        if not resolution.is_query:
+            for clause in re.split(r'[，,。；;！!？?\n]|同时|并且|然后|(?=按照\s*SOP)', message, flags=re.I):
+                if requires_alarm_query(clause):
+                    candidate = resolve_query_context([{'role':'user','content':clause}], now, previous=previous)
+                    if candidate.is_query:
+                        resolution = candidate
+                        break
+        if not resolution.is_query and intent.primary_intent.value != 'alarm_query':
+            secondary = [item for item in intent.secondary_intents if item.value != 'alarm_query']
+            intent = intent.copy(update={'secondary_intents': secondary})
+            kinds.remove('alarm_query')
+        else:
+            evidence['alarm_text'] = message
+            changes['time_range'] = resolution.time_range if resolution.is_query else None
+            changes['alarm_type'] = resolution.alarm_type if resolution.is_query else None
+            changes['inherited_time'] = resolution.inherited_time if resolution.is_query else False
+            changes['inherited_type'] = resolution.inherited_type if resolution.is_query else False
+            changes['is_follow_up'] = bool(resolution.inherited_time or resolution.inherited_type) if resolution.is_query else False
+            if changes['is_follow_up']: evidence['follow_up_text'] = message
+            if resolution.is_query and resolution.clarification:
+                changes['time_semantic'] = {'kind':'ambiguous','raw_text':message}
+                updates.append('time'); evidence['time_text'] = message
+            elif resolution.is_query and resolution.time_range and not resolution.default_time and not resolution.inherited_time:
+                value = resolution.time_range
+                changes['time_semantic'] = ({'kind':'rolling','unit':'day','amount':value['days'],'raw_text':message}
+                    if set(value)=={'days'} else {'kind':'absolute','start':value['start_time'],'end':value['end_time'],'raw_text':message})
+                updates.append('time'); evidence['time_text'] = message
+            if resolution.is_query and resolution.alarm_type is not None and not resolution.inherited_type:
+                changes['alarm_type_mode'] = 'specific'; updates.append('alarm_type'); evidence['alarm_type_text'] = message
+    if 'knowledge_query' in kinds:
+        if intent.primary_intent.value != 'knowledge_query' and not requests_independent_knowledge(message):
+            secondary = [item for item in intent.secondary_intents if item.value != 'knowledge_query']
+            intent = intent.copy(update={'secondary_intents': secondary})
+            kinds.remove('knowledge_query')
+        else:
+            evidence['knowledge_text'] = message
+    changes['explicit_updates'] = updates
+    changes['evidence'] = evidence
+    upgraded = type(entities)(**{**entities.dict(), **changes})
+    intent_changes = {'entities': upgraded}
+    if 'knowledge_query' in kinds and intent.primary_intent.value != 'knowledge_query':
+        if not intent.knowledge_dependencies and not re.search(r'原理|定义|通用|一般', message):
+            dependencies = []
+            if 'alarm_query' in kinds: dependencies.append('alarm_result')
+            if 'perception_query' in kinds: dependencies.append('segmentation_result')
+            intent_changes['knowledge_dependencies'] = dependencies
+        if intent.knowledge_requirement == 'none' and re.search(r'SOP', message, re.I):
+            intent_changes['knowledge_requirement'] = 'project_sop'
+    return intent.copy(update=intent_changes)
 
 
 def _fragment(text):
@@ -126,8 +306,16 @@ def _resolve(text, previous, now):
     # Preserve independent, explicit questions unless an abbreviated type needs
     # canonicalization. This keeps the phase-one ordinary query contract intact.
     effective = canonical if follow_up or (alarm_type and TYPE_NAMES[alarm_type] not in text) else text
-    return QueryResolution(effective, is_query=True, time_range=time_range or {'days': normalized['days']}, alarm_type=alarm_type,
-                           inherited_time=inherited_time, inherited_type=inherited_type, default_time=default_time)
+    resolved_range = time_range or {'days': normalized['days']}
+    semantic = (previous.time_semantic if inherited_time and previous is not None and previous.time_semantic else
+                {'kind':'rolling','unit':'day','amount':resolved_range['days'],'raw_text':text}
+                if set(resolved_range)=={'days'} else
+                {'kind':'absolute','start':resolved_range['start_time'],'end':resolved_range['end_time'],'raw_text':text})
+    mode = (previous.alarm_type_mode if inherited_type and previous is not None else
+            'specific' if alarm_type is not None else 'all' if re.search(r'全部|所有', text) else 'unspecified')
+    return QueryResolution(effective, is_query=True, time_range=resolved_range, alarm_type=alarm_type,
+                           inherited_time=inherited_time, inherited_type=inherited_type, default_time=default_time,
+                           time_semantic=semantic, alarm_type_mode=mode)
 
 
 def resolve_query_context(messages, now, previous=None):
