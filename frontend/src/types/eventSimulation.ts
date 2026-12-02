@@ -1,5 +1,5 @@
 export type SimulationView = 'oblique' | 'overview' | 'follow'
-export type EventSimulationStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'needs_evidence'
+export type EventSimulationStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'needs_evidence' | 'deleting'
 
 export interface EventSimulationSource {
   event_id: number
@@ -31,6 +31,25 @@ export interface EventSimulationJob {
   views: Partial<Record<SimulationView, string>>
   target: { status: string; vehicle_ids: string[]; note: string } | null
   warnings: string[]
+}
+
+export interface SimulationHistoryItem {
+  id: string
+  event_id: number
+  title: string
+  device_id: string | null
+  status: EventSimulationStatus
+  progress: number
+  created_at: string
+  updated_at: string
+}
+
+export interface SimulationHistoryPage {
+  items: SimulationHistoryItem[]
+  total: number
+  offset: number
+  limit: number
+  has_more: boolean
 }
 
 // x/y are ground-plane metres; heading is radians from +x, counterclockwise.

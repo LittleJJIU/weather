@@ -9,7 +9,7 @@ let local, tab, blocked, pinia, auth, workspace
 const token = (id, lifetime = 3600) => 'e30.' + Buffer.from(JSON.stringify({ id, sid: `session-${id}`,
   exp: Math.floor(Date.now() / 1000) + lifetime })).toString('base64url') + '.test'
 global.window = { location: { pathname: '/simulation', search: '', hash: '', replace() {} }, addEventListener() {}, removeEventListener() {} }
-global.localStorage = { getItem: key => local.get(key) ?? null, setItem: (key, value) => local.set(key, String(value)), removeItem: key => local.delete(key) }
+global.localStorage = { getItem: key => local.get(key) ?? null, setItem: (key, value) => { if(blocked && key.startsWith('weather:simulation:'))throw Error('unavailable');local.set(key, String(value)) }, removeItem: key => local.delete(key) }
 global.sessionStorage = { getItem: key => { if (blocked) throw Error('unavailable'); return tab.get(key) ?? null },
   setItem: (key, value) => { if (blocked) throw Error('unavailable'); tab.set(key, String(value)) } }
 axios.defaults.adapter = async config => ({ config, status: 200, statusText: 'OK', headers: {},
@@ -31,19 +31,30 @@ function remember() { workspace.rememberRoute({ mode: 'reconstruction', eventId:
 
 test('top navigation restores the last mode, event and exact task identity', () => {
   remember()
-  assert.deepEqual(workspace.restoreQuery({}), { mode: 'reconstruction', eventId: '7' })
+  assert.deepEqual(workspace.restoreQuery({}), { mode: 'reconstruction', eventId: '7', jobId: id })
   assert.equal(workspace.jobFor(7), id)
-  const saved = JSON.parse([...tab.values()][0])
+  const saved = JSON.parse(local.get('weather:simulation:v1:user:1'))
   assert.deepEqual(saved, { version: 1, mode: 'reconstruction', eventId: 7, jobId: id })
   workspace.rememberRoute({ mode: 'generate', eventId: '7' })
   assert.equal(workspace.restoreQuery({}).mode, 'generate')
   assert.equal(workspace.restoreQuery({ mode: 'reconstruction' }).eventId, '7')
 })
 
-test('a page reload restores only validated per-user tab context', async () => {
-  remember(); disposePinia(pinia); await initialize()
+test('browser restart restores validated per-user persistent context after tab storage is cleared', async () => {
+  remember(); tab.clear(); disposePinia(pinia); await initialize()
   assert.equal(workspace.eventId, 7); assert.equal(workspace.jobFor(7), id)
   assert.equal(workspace.restoreQuery({}).mode, 'reconstruction')
+})
+
+test('legacy tab selection migrates and explicit job links select exact older results', async () => {
+  tab.set('weather:simulation:v1:user:1',JSON.stringify({version:1,mode:'reconstruction',eventId:7,jobId:id}))
+  disposePinia(pinia);await initialize()
+  assert.equal(workspace.jobFor(7),id)
+  assert.ok(local.has('weather:simulation:v1:user:1'))
+  const older='b'.repeat(32)
+  workspace.rememberRoute({mode:'reconstruction',eventId:'7',jobId:older})
+  assert.equal(workspace.jobFor(7),older)
+  assert.equal(workspace.restoreQuery({}).jobId,older)
 })
 
 test('explicit links override previous events and cannot attach an old job to a new event', () => {

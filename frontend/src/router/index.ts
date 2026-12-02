@@ -55,7 +55,7 @@ router.beforeEach(async to => {
   if (to.path === '/simulation' && authenticated) {
     const simulation = useSimulationStore();
     const query = simulation.restoreQuery(to.query);
-    if (query.mode !== to.query.mode || query.eventId !== to.query.eventId) {
+    if (query.mode !== to.query.mode || query.eventId !== to.query.eventId || query.jobId !== to.query.jobId) {
       return { path: to.path, query, hash: to.hash, replace: true };
     }
     simulation.rememberRoute(to.query);

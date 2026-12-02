@@ -4,18 +4,42 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import stat
 
 from app.core.paths import RUNTIME_ROOT
 
 ROOT = RUNTIME_ROOT / "event-simulations"
 JOB_ID = re.compile(r"^[0-9a-f]{32}$")
 ARTIFACTS = {"oblique": "oblique.mp4", "overview": "overview.mp4", "follow": "follow.mp4"}
+REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
 
 
 def job_folder(job_id: str) -> Path:
     if not JOB_ID.fullmatch(job_id):
         raise ValueError("Invalid reconstruction job identifier")
     return ROOT / "jobs" / job_id
+
+
+def remove_job_files(job_id: str) -> None:
+    """Remove only a validated private job tree, rejecting redirected paths."""
+    folder = job_folder(job_id).absolute()
+    jobs_root = (ROOT / "jobs").resolve()
+    if folder.resolve().parent != jobs_root:
+        raise ValueError("Job cleanup path escapes the private jobs directory")
+    for container in (ROOT, ROOT / "jobs", folder):
+        if (container.is_symlink() or (
+                container.exists()
+                and getattr(container.lstat(), "st_file_attributes", 0) & REPARSE_POINT)):
+            raise ValueError("Job cleanup refuses links and junctions")
+    if not folder.exists():
+        return
+    for base, directories, files in os.walk(folder, followlinks=False):
+        for path in [Path(base), *[Path(base) / name for name in directories + files]]:
+            attributes = path.lstat()
+            if path.is_symlink() or getattr(attributes, "st_file_attributes", 0) & REPARSE_POINT:
+                raise ValueError("Job cleanup refuses links and junctions")
+    shutil.rmtree(folder)
 
 
 def atomic_json(path: Path, value) -> None:

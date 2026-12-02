@@ -6,7 +6,7 @@ const { buildSync } = require('esbuild')
 const req = createRequire(path.resolve(__dirname, '../package.json'))
 const axios = req('axios')
 const { testToken } = require('./inspection-server-fixture.cjs')
-let storage, calls, handler, pinia, app, state, selected, revoked, blobs
+let storage, calls, handler, pinia, app, state, selected, requestedJob, revoked, blobs
 global.window = { location: { pathname: '/simulation', search: '', hash: '', replace() {} }, addEventListener() {}, removeEventListener() {} }
 global.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key,value) => storage.set(key,String(value)), removeItem: key => storage.delete(key) }
 URL.createObjectURL = () => `blob:verified-${++blobs}`
@@ -29,9 +29,10 @@ const job = (status='completed') => ({ id:'a'.repeat(32),event_id:selected.value
   stage:status,progress:status==='completed'?100:10,message:status,cancel_requested:false,created_at:'',updated_at:'',
   views:status==='completed'?{oblique:'/api/v1/event-simulations/jobs/'+ 'a'.repeat(32)+'/video/oblique',overview:'/api/v1/event-simulations/jobs/'+ 'a'.repeat(32)+'/video/overview'}:{},target:null,warnings:[] })
 async function tick() { for(let i=0;i<5;i++) { await nextTick(); await new Promise(resolve=>setImmediate(resolve)) } }
-function mount(id=7) {
+function mount(id=7,jobId=null) {
   selected = ref(id)
-  app = renderer.createApp({setup() { state=useEventSimulation(()=>selected.value);return()=>h('div') }})
+  requestedJob=ref(jobId)
+  app = renderer.createApp({setup() { state=useEventSimulation(()=>selected.value,()=>requestedJob.value);return()=>h('div') }})
   app.use(pinia);app.mount({children:[]})
 }
 beforeEach(() => {
@@ -148,4 +149,19 @@ test('a deleted saved task requires explicit reconnect before submitting a repla
   handler=normal;await state.load();await tick()
   assert.equal(state.job.value.status,'completed')
   assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,1)
+})
+
+test('history opens an exact completed task and switches versions without submission or original evidence',async()=>{
+  const normal=handler,first='a'.repeat(32),second='b'.repeat(32)
+  handler=config=>{
+    if(config.url.endsWith('/source/7'))return Promise.reject({response:{status:404}})
+    if(config.url.endsWith('/jobs/'+second))return Promise.resolve(response(config,{...job(),id:second}))
+    if(config.url.endsWith('/jobs/'+second+'/playback'))return Promise.resolve(response(config,{schema_version:1,job_id:second,event_id:7,times:[0,.1],vehicles:[]}))
+    return normal(config)
+  }
+  mount(7,first);await tick()
+  assert.equal(state.job.value.id,first);assert.ok(state.resultUrl.value);assert.ok(state.sourceError.value)
+  requestedJob.value=second;await tick()
+  assert.equal(state.job.value.id,second);assert.equal(state.playback.value.job_id,second)
+  assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,0)
 })

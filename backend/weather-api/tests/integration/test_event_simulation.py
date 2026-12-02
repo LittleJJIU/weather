@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from unittest.mock import Mock
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from sqlalchemy import create_engine
@@ -46,6 +47,7 @@ class AsgiClient:
         self.app = app
 
     async def request(self, method, path, payload=None, headers=None):
+        location = urlsplit(path)
         messages, sent = [], False
         encoded = json.dumps(payload).encode() if payload is not None else b""
 
@@ -74,11 +76,11 @@ class AsgiClient:
                 "scheme":
                 "http",
                 "path":
-                path,
+                location.path,
                 "raw_path":
-                path.encode(),
+                location.path.encode(),
                 "query_string":
-                b"",
+                location.query.encode(),
                 "root_path":
                 "",
                 "headers": [(key.lower().encode(), value.encode())
@@ -93,6 +95,9 @@ class AsgiClient:
 
     def post(self, path, json=None):
         return asyncio.run(self.request("POST", path, json))
+
+    def delete(self, path):
+        return asyncio.run(self.request("DELETE", path))
 
     def close(self):
         pass
@@ -164,6 +169,98 @@ class EventSimulationApiTests(unittest.TestCase):
 
     def create(self, **changes):
         return self.client.post("/api/v1/event-simulations/jobs", json={"event_id": 7, **changes})
+
+    def test_delete_cleans_private_files_and_record_with_ownership_and_active_guards(self):
+        job_id = self.create().json()["id"]
+        url = f"/api/v1/event-simulations/jobs/{job_id}"
+        folder = storage.job_folder(job_id)
+        (folder / "presentation").mkdir()
+        (folder / "presentation" / "oblique.mp4").write_bytes(b"result")
+        self.user = UserResponse(id=2, username="other", role="user")
+        self.assertEqual(self.client.delete(url).status_code, 404)
+        self.assertTrue(folder.exists())
+        self.user = UserResponse(id=1, username="test", role="user")
+        self.assertEqual(self.client.delete(url).status_code, 409)
+        self.assertEqual(self.client.post(url + "/cancel").status_code, 200)
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertFalse(folder.exists())
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get("/api/v1/event-simulations/jobs").json()["total"], 0)
+        self.assertEqual(self.video.read_bytes(), b"0123456789abcdef")
+
+    def test_failed_file_cleanup_keeps_retryable_record(self):
+        job_id = self.create().json()["id"]
+        url = f"/api/v1/event-simulations/jobs/{job_id}"
+        self.client.post(url + "/cancel")
+        with patch.object(api.service, "remove_job_files", side_effect=PermissionError("busy")):
+            self.assertEqual(self.client.delete(url).status_code, 503)
+        self.assertEqual(self.client.get(url).json()["status"], "deleting")
+        self.assertTrue(storage.job_folder(job_id).exists())
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertFalse(storage.job_folder(job_id).exists())
+
+    def test_cleanup_refuses_escaped_paths_and_links(self):
+        job_id = self.create().json()["id"]
+        with patch.object(storage, "job_folder", return_value=self.root / "outside"):
+            with self.assertRaises(ValueError):
+                storage.remove_job_files(job_id)
+        with patch.object(Path, "is_symlink", return_value=True):
+            with self.assertRaises(ValueError):
+                storage.remove_job_files(job_id)
+        self.assertTrue(storage.job_folder(job_id).exists())
+
+    def test_worker_terminal_state_waits_for_execution_lock_before_becoming_deletable(self):
+        job_id = self.create().json()["id"]
+        with self.sessions() as db:
+            job = db.get(EventSimulationJob, job_id)
+            job.status = "running"
+            storage.atomic_json(storage.job_folder(job_id) / "progress.json", {
+                "job_id": job_id, "fingerprint": job.fingerprint, "status": "cancelled"})
+            db.commit()
+        manager = EventSimulationManager(self.sessions)
+        with storage.process_lock("execution") as locked:
+            self.assertTrue(locked)
+            self.assertFalse(manager._recover())
+            self.assertEqual(self.client.get(f"/api/v1/event-simulations/jobs/{job_id}").json()["status"], "running")
+            self.assertEqual(self.client.delete(f"/api/v1/event-simulations/jobs/{job_id}").status_code, 409)
+        self.assertTrue(manager._recover())
+        self.assertEqual(self.client.delete(f"/api/v1/event-simulations/jobs/{job_id}").status_code, 204)
+
+    def test_history_is_owner_scoped_filtered_and_paginated(self):
+        first = self.create().json()
+        with self.sessions() as db:
+            job = db.get(EventSimulationJob, first["id"])
+            job.status = "failed"
+            db.commit()
+        second = self.create(retry=True).json()
+        self.user = UserResponse(id=2, username="other", role="user")
+        self.create()
+        self.user = UserResponse(id=1, username="test", role="user")
+        url = "/api/v1/event-simulations/jobs"
+        response = self.client.get(url + "?limit=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["cache-control"], "private, no-store")
+        data = response.json()
+        self.assertEqual(data["total"], 2)
+        self.assertTrue(data["has_more"])
+        self.assertEqual(data["items"][0]["id"], second["id"])
+        self.assertEqual(data["items"][0]["title"], "逆行")
+        older = self.client.get(url + "?limit=1&offset=1").json()
+        self.assertEqual(older["items"][0]["id"], first["id"])
+        self.assertFalse(older["has_more"])
+        failed = self.client.get(url + "?status=failed&event_id=7").json()
+        self.assertEqual([item["id"] for item in failed["items"]], [first["id"]])
+        self.assertEqual(self.client.get(url + "?event_id=99").json()["items"], [])
+        self.assertNotIn("fingerprint", response.text)
+        self.assertNotIn(str(self.root), response.text)
+        with self.sessions() as db:
+            db.query(Event).filter(Event.id == 7).delete()
+            db.commit()
+        self.assertEqual(self.client.get(url).json()["total"], 2)
+        for query in ("limit=51", "offset=-1", "status=unknown", "event_id=0"):
+            self.assertEqual(self.client.get(url + "?" + query).status_code, 422)
+        self.app.dependency_overrides.pop(api.get_current_user)
+        self.assertEqual(self.client.get(url).status_code, 401)
 
     def test_source_is_authenticated_and_does_not_expose_filesystem_paths(self):
         response = self.client.get("/api/v1/event-simulations/source/7")
