@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Inspection evaluation dataset",
+  "type": "object",
+  "required": ["schema_version", "dataset_id", "version", "cases"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "dataset_id": {"type": "string"},
+    "version": {"type": "string"},
+    "annotation": {"type": "object"},
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["case_id", "category", "message", "expected"],
+        "properties": {
+          "case_id": {"type": "string"},
+          "category": {"enum": ["intent", "context", "routing", "tools", "rag", "response", "e2e", "performance"]},
+          "message": {"type": "string"},
+          "history": {"type": "array"},
+          "previous_query": {"type": ["object", "null"]},
+          "expected": {"type": "object"},
+          "tags": {"type": "array", "items": {"type": "string"}},
+          "capabilities": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}

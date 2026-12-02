@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "dataset_id": "intent/intent_core",
+  "version": "1.0.0",
+  "annotation": {
+    "basis": "Human-authored expected semantics from product requirements and historical regressions.",
+    "few_shot_overlap": "Four minimal contrast phrases overlap intentionally; all other cases are held out.",
+    "gold_generated_at_runtime": false
+  },
+  "cases": [
+    {
+      "case_id": "intent-alarm-unspecified-month-001",
+      "category": "intent",
+      "capabilities": ["intent", "context", "routing", "tools", "performance"],
+      "message": "最近一个月的裂缝告警",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "primary_intent": "alarm_query",
+        "secondary_intents": [],
+        "alarm_type": null,
+        "alarm_type_mode": "unspecified",
+        "is_follow_up": false,
+        "time_semantic": {"kind": "rolling", "unit": "month", "amount": 1, "raw_text": "最近一个月"},
+        "final_query": {"alarm_type": null, "alarm_type_mode": "unspecified", "inherited_type": false},
+        "agents": ["technical_agent"],
+        "dependencies": [[]],
+        "tool_calls": [{"name": "get_recent_alarms", "arguments": {}}]
+      },
+      "tags": ["alarm", "no-type", "rolling-month", "historical-regression"]
+    },
+    {
+      "case_id": "intent-alarm-normal-001",
+      "category": "intent",
+      "capabilities": ["intent", "routing", "performance"],
+      "message": "最近一个月的普通裂缝告警",
+      "history": [],
+      "previous_query": null,
+      "expected": {"primary_intent": "alarm_query", "secondary_intents": [], "alarm_type": "NORMAL", "alarm_type_mode": "specific", "is_follow_up": false, "agents": ["technical_agent"]},
+      "tags": ["alarm", "normal", "rolling-month"]
+    },
+    {
+      "case_id": "intent-alarm-danger-001",
+      "category": "intent",
+      "capabilities": ["intent", "routing", "performance"],
+      "message": "最近一个月的危险裂缝告警",
+      "history": [],
+      "previous_query": null,
+      "expected": {"primary_intent": "alarm_query", "secondary_intents": [], "alarm_type": "DANGER", "alarm_type_mode": "specific", "is_follow_up": false, "agents": ["technical_agent"]},
+      "tags": ["alarm", "danger", "rolling-month"]
+    },
+    {
+      "case_id": "intent-alarm-all-001",
+      "category": "intent",
+      "capabilities": ["intent", "routing", "performance"],
+      "message": "最近一个月的全部类型裂缝告警",
+      "history": [],
+      "previous_query": null,
+      "expected": {"primary_intent": "alarm_query", "secondary_intents": [], "alarm_type": null, "alarm_type_mode": "all", "is_follow_up": false, "agents": ["technical_agent"]},
+      "tags": ["alarm", "all-types", "rolling-month"]
+    },
+    {
+      "case_id": "intent-alarm-history-isolation-001",
+      "category": "intent",
+      "capabilities": ["intent", "context", "routing", "performance"],
+      "message": "最近一个月的裂缝告警",
+      "history": [{"role": "user", "content": "最近一周危险裂缝告警"}, {"role": "assistant", "content": "已完成查询。"}],
+      "previous_query": {"effective_query": "最近一周危险裂缝告警", "is_query": true, "time_range": {"start_time": "2026-11-25 12:00:00", "end_time": "2026-12-02 12:00:00"}, "alarm_type": "DANGER", "alarm_type_mode": "specific"},
+      "expected": {"primary_intent": "alarm_query", "secondary_intents": [], "alarm_type": null, "alarm_type_mode": "unspecified", "is_follow_up": false, "agents": ["technical_agent"], "final_query": {"alarm_type": null}},
+      "tags": ["alarm", "history-isolation", "historical-regression"]
+    },
+    {
+      "case_id": "intent-alarm-followup-time-001",
+      "category": "intent",
+      "capabilities": ["intent", "context", "routing", "performance"],
+      "message": "本月的",
+      "history": [{"role": "user", "content": "最近一周危险裂缝告警"}, {"role": "assistant", "content": "已完成查询。"}],
+      "previous_query": {"effective_query": "最近一周危险裂缝告警", "is_query": true, "time_range": {"start_time": "2026-11-25 12:00:00", "end_time": "2026-12-02 12:00:00"}, "alarm_type": "DANGER", "alarm_type_mode": "specific"},
+      "expected": {"primary_intent": "alarm_query", "secondary_intents": [], "alarm_type_mode": "unspecified", "is_follow_up": true, "agents": ["technical_agent"], "final_query": {"alarm_type": "DANGER", "inherited_type": true}},
+      "tags": ["alarm", "follow-up", "calendar-month"]
+    },
+    {
+      "case_id": "intent-compound-alarm-sop-001",
+      "category": "intent",
+      "capabilities": ["intent", "routing", "performance"],
+      "message": "查询近一个月的危险裂缝告警，并结合SOP给出建议",
+      "history": [],
+      "previous_query": null,
+      "expected": {"primary_intent": "alarm_query", "secondary_intents": ["knowledge_query"], "alarm_type": "DANGER", "alarm_type_mode": "specific", "is_follow_up": false, "agents": ["technical_agent", "knowledge_agent"]},
+      "tags": ["alarm", "compound", "sop"]
+    },
+    {
+      "case_id": "intent-negated-advice-001",
+      "category": "intent",
+      "capabilities": ["intent", "routing", "performance"],
+      "message": "查询危险裂缝告警，不需要给出建议",
+      "history": [],
+      "previous_query": null,
+      "expected": {"primary_intent": "alarm_query", "secondary_intents": [], "alarm_type": "DANGER", "alarm_type_mode": "specific", "is_follow_up": false, "agents": ["technical_agent"]},
+      "tags": ["alarm", "negation", "no-knowledge"]
+    },
+    {
+      "case_id": "intent-knowledge-treatment-001",
+      "category": "intent",
+      "capabilities": ["intent", "routing", "performance"],
+      "message": "危险裂缝应该怎么处理",
+      "history": [],
+      "previous_query": null,
+      "expected": {"primary_intent": "knowledge_query", "secondary_intents": [], "agents": ["knowledge_agent"]},
+      "tags": ["knowledge", "treatment"]
+    },
+    {
+      "case_id": "intent-greeting-001",
+      "category": "intent",
+      "capabilities": ["intent", "routing", "performance"],
+      "message": "你好",
+      "history": [],
+      "previous_query": null,
+      "expected": {"primary_intent": "general_chat", "secondary_intents": [], "agents": ["general_agent"]},
+      "tags": ["greeting", "fastpath"]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "ablation": "no_rag",
+  "components": {
+    "embedding": "disabled",
+    "rerank": "disabled",
+    "chromadb": "disabled"
+  }
+}

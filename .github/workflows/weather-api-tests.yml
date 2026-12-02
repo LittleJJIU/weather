@@ -1,0 +1,54 @@
+name: weather-api-tests
+
+on:
+  pull_request:
+    paths:
+      - "backend/weather-api/**"
+      - ".github/workflows/weather-api-tests.yml"
+  push:
+    paths:
+      - "backend/weather-api/**"
+
+jobs:
+  deterministic:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/weather-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: backend/weather-api/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Unit tests
+        run: PYTHONPATH=. python -m tests --suite unit
+      - name: Historical regressions
+        run: PYTHONPATH=. python -m tests --suite regression
+      - name: Evaluation framework smoke
+        run: >-
+          PYTHONPATH=. python -m evaluation run
+          --module all
+          --dataset evaluation/datasets/intent/intent_core.v1.json
+          --mode mock
+          --config evaluation/configs/mock.json
+          --output /tmp/inspection-evaluation-smoke
+
+  integration-baseline:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/weather-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: python -m pip install -r requirements.txt
+      - name: Run all integration assertions, including two recorded failures
+        run: PYTHONPATH=. python -m tests --suite integration --enforce-known-failures
+      - name: Show recorded baseline (tests were not skipped)
+        if: always()
+        run: cat tests/known_failures.json

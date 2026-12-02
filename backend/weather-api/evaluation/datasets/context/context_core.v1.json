@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "dataset_id": "context/context_core",
+  "version": "1.0.0",
+  "annotation": {"basis": "Human-authored multi-turn query contracts and historical isolation regressions.", "gold_generated_at_runtime": false},
+  "cases": [
+    {
+      "case_id": "context-inherit-type-001", "category": "context", "message": "本月的",
+      "history": [{"role": "user", "content": "最近一周危险裂缝告警"}, {"role": "assistant", "content": "已完成查询。"}],
+      "previous_query": {"effective_query": "最近一周危险裂缝告警", "is_query": true, "time_range": {"start_time": "2026-11-25 12:00:00", "end_time": "2026-12-02 12:00:00"}, "alarm_type": "DANGER", "alarm_type_mode": "specific"},
+      "expected": {"final_query": {"alarm_type": "DANGER", "inherited_type": true, "inherited_time": false}},
+      "tags": ["follow-up", "inherit-type", "historical-regression"], "capabilities": ["context", "performance"]
+    },
+    {
+      "case_id": "context-override-type-001", "category": "context", "message": "普通的呢",
+      "history": [{"role": "user", "content": "最近一周危险裂缝告警"}, {"role": "assistant", "content": "已完成查询。"}],
+      "previous_query": {"effective_query": "最近一周危险裂缝告警", "is_query": true, "time_range": {"start_time": "2026-11-25 12:00:00", "end_time": "2026-12-02 12:00:00"}, "alarm_type": "DANGER", "alarm_type_mode": "specific"},
+      "expected": {"final_query": {"alarm_type": "NORMAL", "inherited_type": false, "inherited_time": true}},
+      "tags": ["follow-up", "override-type"], "capabilities": ["context", "performance"]
+    },
+    {
+      "case_id": "context-clear-type-001", "category": "context", "message": "全部类型",
+      "history": [{"role": "user", "content": "最近一周危险裂缝告警"}, {"role": "assistant", "content": "已完成查询。"}],
+      "previous_query": {"effective_query": "最近一周危险裂缝告警", "is_query": true, "time_range": {"start_time": "2026-11-25 12:00:00", "end_time": "2026-12-02 12:00:00"}, "alarm_type": "DANGER", "alarm_type_mode": "specific"},
+      "expected": {"final_query": {"alarm_type": null, "alarm_type_mode": "all", "inherited_type": false, "inherited_time": true}},
+      "tags": ["follow-up", "clear-type"], "capabilities": ["context", "performance"]
+    },
+    {
+      "case_id": "context-session-isolation-001", "category": "context", "message": "最近30天的裂缝告警",
+      "history": [{"role": "user", "content": "你好"}, {"role": "assistant", "content": "你好。"}],
+      "previous_query": null,
+      "expected": {"final_query": {"alarm_type": null, "alarm_type_mode": "unspecified", "inherited_type": false}},
+      "tags": ["session-isolation", "no-type", "historical-regression"], "capabilities": ["context", "performance"]
+    },
+    {
+      "case_id": "context-long-term-memory-001", "category": "context", "message": "按我偏好的简洁格式回答",
+      "history": [], "previous_query": null,
+      "expected": {"memory_context": {"preferences": ["简洁"], "user_scope": "current_user"}},
+      "mock_prediction": {"memory_context": {"preferences": ["简洁"], "user_scope": "current_user"}},
+      "tags": ["long-term-memory", "user-isolation"], "capabilities": ["context", "performance"]
+    }
+  ]
+}
