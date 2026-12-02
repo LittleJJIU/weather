@@ -1,0 +1,59 @@
+[
+  {
+    "case": "A",
+    "facts": {
+      "共查询到2条危险裂缝告警": true,
+      "ID=24": true,
+      "ID=26": true,
+      "2026-11-22 10:12:00": true,
+      "2026-11-20 09:35:00": true,
+      "最大宽度3.2px": true,
+      "最大宽度2.75px": true
+    },
+    "source_identity_valid": true,
+    "mode": "llm",
+    "fallback_reason": ""
+  },
+  {
+    "case": "B",
+    "facts": {
+      "共查询到2条危险裂缝告警": true,
+      "ID=24": true,
+      "ID=26": true,
+      "2026-11-22 10:12:00": true,
+      "2026-11-20 09:35:00": true,
+      "最大宽度3.2px": true,
+      "最大宽度2.75px": true
+    },
+    "source_identity_valid": true,
+    "mode": "llm",
+    "fallback_reason": ""
+  },
+  {
+    "case": "D",
+    "facts": {
+      "最小宽度：2.00 px": true,
+      "最大宽度：4.00 px": true,
+      "平均宽度：3.00 px": true,
+      "裂缝像素数量：10": true
+    },
+    "source_identity_valid": true,
+    "mode": "fallback",
+    "fallback_reason": "composer_inconsistent_unbound_business_quantity"
+  },
+  {
+    "case": "E",
+    "facts": {
+      "共查询到2条危险裂缝告警": true,
+      "ID=24": true,
+      "ID=26": true,
+      "2026-11-22 10:12:00": true,
+      "2026-11-20 09:35:00": true,
+      "最大宽度3.2px": true,
+      "最大宽度2.75px": true
+    },
+    "source_identity_valid": true,
+    "mode": "llm",
+    "fallback_reason": ""
+  }
+]

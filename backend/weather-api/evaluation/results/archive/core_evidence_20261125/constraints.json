@@ -1,0 +1,22 @@
+{
+  "unchanged_code": {
+    "numeric_facts.py": true,
+    "tool_results.py": true,
+    "orchestrator.py": true,
+    "intent_recognizer.py": true,
+    "collaboration_resolver.py": true,
+    "routing.py": true,
+    "request_control.py": true,
+    "execution.py": true,
+    "tool_registry.py": true,
+    "chat_debug.py": true,
+    "rag/retrieval.py": true
+  },
+  "request_limits": {
+    "max_model_calls": 7,
+    "max_concurrency": 2,
+    "timeout_seconds": 60
+  },
+  "no_online_advice_atom_module": true,
+  "approval_standard_unchanged": true
+}

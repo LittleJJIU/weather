@@ -6,7 +6,7 @@ import type { AgentConversation, AgentMessage, AgentAttachment } from '../../typ
 const makeId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 const LEGACY_NOTICE = '检测到旧版本地记录，原数据已保留，尚未迁移且未上传；此处仅展示服务器会话。'
 type Outbox = { requestId: string; content: string; status: 'pending' | 'unknown' | 'failed'; error?: string;
-  attachmentIds?: string[]; attachments?: AgentAttachment[] }
+  retryable?: boolean; attachmentIds?: string[]; attachments?: AgentAttachment[] }
 type Page = { hasMore: boolean; before: number | null }
 const summary = (item: api.InspectionConversation, messages: AgentMessage[] = []): AgentConversation => ({
   id: item.id, backendConversationId: item.id, workspace: 'inspection', title: item.title,
@@ -15,7 +15,10 @@ const summary = (item: api.InspectionConversation, messages: AgentMessage[] = []
 const fromServer = (item: api.InspectionMessage): AgentMessage => ({
   id: 'sql-' + item.id, role: item.role, content: item.content, status: 'completed',
   createdAt: Date.parse(item.createdAt), clientRequestId: item.clientRequestId,
-  metadata: { sequence: item.sequence }, sources: item.sources || [], attachments: item.attachments || [],
+  metadata: { sequence: item.sequence, businessStatus: item.status || 'success',
+    errorCode: item.error_code || '', retryable: item.retryable === true },
+  warning: item.user_message || undefined,
+  sources: item.sources || [], attachments: item.attachments || [],
 })
 
 export function createInspectionServerState() {
@@ -52,7 +55,8 @@ export function createInspectionServerState() {
   const activeOutbox = computed(() => currentId.value ? outbox.value[currentId.value] : undefined)
   const pending = computed(() => creating.value || activeOutbox.value?.status === 'pending')
   const requestError = computed(() => activeOutbox.value?.error || failure.value)
-  const retryMessageId = computed(() => activeOutbox.value && activeOutbox.value.status !== 'pending'
+  const retryMessageId = computed(() => activeOutbox.value && activeOutbox.value.status !== 'pending' &&
+    (activeOutbox.value.status === 'unknown' || activeOutbox.value.retryable === true)
     ? 'request-' + activeOutbox.value.requestId : undefined)
   const hasMoreMessages = computed(() => !!(currentId.value && pages.value[currentId.value]?.hasMore))
   const canSend = computed(() => ready.value && !!userId.value && !loading.value && !pending.value && !activeOutbox.value && !uploading.value)
@@ -75,9 +79,9 @@ export function createInspectionServerState() {
 
   function persist() {
     if (!key || !userId.value) return
-    const recovery: Record<string, { requestId: string; status: string; attachmentIds?: string[] }> = {}, savedDrafts = { ...drafts.value }
+    const recovery: Record<string, { requestId: string; status: string; retryable?: boolean; attachmentIds?: string[] }> = {}, savedDrafts = { ...drafts.value }
     for (const [id, item] of Object.entries(outbox.value)) {
-      recovery[id] = { requestId: item.requestId, status: item.status,
+      recovery[id] = { requestId: item.requestId, status: item.status, retryable: item.retryable,
         ...(item.attachmentIds?.length ? { attachmentIds: item.attachmentIds } : {}) }
       savedDrafts['recovery:' + id] = item.content
     }
@@ -96,12 +100,15 @@ export function createInspectionServerState() {
           .filter(([id, value]) => typeof value === 'string' && id.length < 180)
           .map(([id, value]) => [id, (value as string).slice(0, 20000)]))
         for (const [id, value] of Object.entries(raw.recovery || {})) {
-          const item = value as { requestId?: string; status?: string; attachmentIds?: string[] }, content = drafts.value['recovery:' + id]
+          const item = value as { requestId?: string; status?: string; retryable?: boolean; attachmentIds?: string[] }, content = drafts.value['recovery:' + id]
           if (content && typeof item.requestId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(item.requestId)) {
             outbox.value[id] = { content, requestId: item.requestId,
               attachmentIds: Array.isArray(item.attachmentIds) ? item.attachmentIds.filter(value => /^[a-f0-9]{32}$/.test(value)).slice(0, 3) : [],
               status: item.status === 'failed' ? 'failed' : 'unknown',
-              error: item.status === 'failed' ? '上次执行已失败，可明确重新执行。' : '上次请求结果未知，请先恢复结果。' }
+              retryable: item.status !== 'failed' || item.retryable === true,
+              error: item.status === 'failed'
+                ? (item.retryable === true ? '上次执行已失败，可重新执行。' : '上次执行已失败。')
+                : '上次请求结果未知，请先恢复结果。' }
           }
         }
       }
@@ -162,6 +169,7 @@ export function createInspectionServerState() {
     }
     return [...messages, { id: 'request-' + item.requestId, role: 'user', content: item.content,
       createdAt: Date.now(), status: item.status, clientRequestId: item.requestId, error: item.error,
+      metadata: { retryable: item.status === 'unknown' || item.retryable === true },
       attachments: item.attachments || [] } as AgentMessage]
   }
   async function loadMessages(id: string, older = false) {
@@ -297,7 +305,8 @@ export function createInspectionServerState() {
       const unknown = !status || status === 408 || status === 429 ||
         ['request_processing', 'conversation_busy', 'inspection_database_unavailable'].includes(detail?.code) ||
         (status >= 500 && detail?.requestId !== item.requestId)
-      item.status = unknown ? 'unknown' : 'failed'; item.error = api.inspectionErrorMessage(cause)
+      item.status = unknown ? 'unknown' : 'failed'; item.retryable = unknown || detail?.retryable === true
+      item.error = api.inspectionErrorMessage(cause)
       await loadMessages(id)
       if (!valid(version)) return
       if (!outbox.value[id]) { refreshFirstTitle(id); return }
@@ -324,7 +333,8 @@ export function createInspectionServerState() {
   }
   async function retryMessage(messageId: string) {
     const id = currentId.value, item = id ? outbox.value[id] : undefined
-    if (!ready.value || !id || !item || item.status === 'pending' || messageId !== 'request-' + item.requestId) return
+    if (!ready.value || !id || !item || item.status === 'pending' ||
+        (item.status === 'failed' && item.retryable !== true) || messageId !== 'request-' + item.requestId) return
     // Only the explicitly labelled "重新执行" action replaces a failed ID.
     if (item.status === 'failed') item.requestId = makeId()
     await dispatch(id, item)

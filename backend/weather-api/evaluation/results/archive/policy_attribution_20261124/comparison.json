@@ -1,0 +1,1122 @@
+{
+  "scope": "Real Qwen + real RAG; fixed synthetic business tools, not production SQL/SegMAN",
+  "summary": {
+    "before": {
+      "B": {
+        "requests": 5,
+        "composer_called": 5,
+        "llm_success": 1,
+        "success_rate": 0.2,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unsupported_project_requirement": 3,
+          "none": 1,
+          "composer_inconsistent_unbound_business_quantity": 1
+        },
+        "failure_stages": {
+          "section_content": 4,
+          "none": 1
+        },
+        "policy_internal_reasons": {},
+        "composer_mean_ms": 4480.6669999999995,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "model_calls": [
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          }
+        ]
+      },
+      "D": {
+        "requests": 5,
+        "composer_called": 5,
+        "llm_success": 3,
+        "success_rate": 0.6,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "none": 3,
+          "composer_inconsistent_unbound_business_quantity": 1,
+          "composer_inconsistent_unsupported_project_requirement": 1
+        },
+        "failure_stages": {
+          "none": 3,
+          "section_content": 2
+        },
+        "policy_internal_reasons": {},
+        "composer_mean_ms": 4456.5068,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          0,
+          3,
+          0
+        ],
+        "model_calls": [
+          9,
+          9,
+          5,
+          9,
+          5
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 1,
+            "composer": 1
+          }
+        ]
+      },
+      "ALL": {
+        "requests": 10,
+        "composer_called": 10,
+        "llm_success": 4,
+        "success_rate": 0.4,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unsupported_project_requirement": 4,
+          "none": 4,
+          "composer_inconsistent_unbound_business_quantity": 2
+        },
+        "failure_stages": {
+          "section_content": 6,
+          "none": 4
+        },
+        "policy_internal_reasons": {},
+        "composer_mean_ms": 4468.5869,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          0,
+          3,
+          3,
+          3,
+          0
+        ],
+        "model_calls": [
+          8,
+          9,
+          8,
+          9,
+          8,
+          5,
+          8,
+          9,
+          8,
+          5
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 1,
+            "composer": 1
+          }
+        ]
+      }
+    },
+    "intermediate_strict": {
+      "B": {
+        "requests": 5,
+        "composer_called": 5,
+        "llm_success": 0,
+        "success_rate": 0.0,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unbound_business_quantity": 2,
+          "composer_inconsistent_unsupported_project_requirement": 3
+        },
+        "failure_stages": {
+          "section_content": 5
+        },
+        "policy_internal_reasons": {
+          "approved_source_required": 1,
+          "content_not_supported": 2
+        },
+        "composer_mean_ms": 4175.5398,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "model_calls": [
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          }
+        ]
+      },
+      "D": {
+        "requests": 5,
+        "composer_called": 5,
+        "llm_success": 0,
+        "success_rate": 0.0,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unsupported_project_requirement": 2,
+          "composer_inconsistent_unbound_business_quantity": 3
+        },
+        "failure_stages": {
+          "section_content": 5
+        },
+        "policy_internal_reasons": {
+          "approved_source_required": 1,
+          "content_not_supported": 1
+        },
+        "composer_mean_ms": 4928.7552,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          0,
+          3,
+          3
+        ],
+        "model_calls": [
+          9,
+          9,
+          5,
+          9,
+          9
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          }
+        ]
+      },
+      "ALL": {
+        "requests": 10,
+        "composer_called": 10,
+        "llm_success": 0,
+        "success_rate": 0.0,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unbound_business_quantity": 5,
+          "composer_inconsistent_unsupported_project_requirement": 5
+        },
+        "failure_stages": {
+          "section_content": 10
+        },
+        "policy_internal_reasons": {
+          "approved_source_required": 2,
+          "content_not_supported": 3
+        },
+        "composer_mean_ms": 4552.1475,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          0,
+          3,
+          3,
+          3,
+          3
+        ],
+        "model_calls": [
+          8,
+          9,
+          8,
+          9,
+          8,
+          5,
+          8,
+          9,
+          8,
+          9
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          }
+        ]
+      }
+    },
+    "intermediate_prompt": {
+      "B": {
+        "requests": 5,
+        "composer_called": 5,
+        "llm_success": 0,
+        "success_rate": 0.0,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unbound_business_quantity": 4,
+          "composer_inconsistent_unsupported_project_requirement": 1
+        },
+        "failure_stages": {
+          "section_content": 5
+        },
+        "policy_internal_reasons": {
+          "approved_source_required": 1
+        },
+        "composer_mean_ms": 5142.758,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "model_calls": [
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          }
+        ]
+      },
+      "D": {
+        "requests": 5,
+        "composer_called": 5,
+        "llm_success": 1,
+        "success_rate": 0.2,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unbound_business_quantity": 3,
+          "composer_inconsistent_unsupported_project_requirement": 1,
+          "none": 1
+        },
+        "failure_stages": {
+          "section_content": 4,
+          "none": 1
+        },
+        "policy_internal_reasons": {
+          "approved_source_required": 1
+        },
+        "composer_mean_ms": 6189.0134,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "model_calls": [
+          9,
+          9,
+          9,
+          9,
+          9
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          }
+        ]
+      },
+      "ALL": {
+        "requests": 10,
+        "composer_called": 10,
+        "llm_success": 1,
+        "success_rate": 0.1,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unbound_business_quantity": 7,
+          "composer_inconsistent_unsupported_project_requirement": 2,
+          "none": 1
+        },
+        "failure_stages": {
+          "section_content": 9,
+          "none": 1
+        },
+        "policy_internal_reasons": {
+          "approved_source_required": 2
+        },
+        "composer_mean_ms": 5665.8857,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "model_calls": [
+          8,
+          9,
+          8,
+          9,
+          8,
+          9,
+          8,
+          9,
+          8,
+          9
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          }
+        ]
+      }
+    },
+    "after": {
+      "B": {
+        "requests": 5,
+        "composer_called": 5,
+        "llm_success": 0,
+        "success_rate": 0.0,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unbound_business_quantity": 2,
+          "composer_inconsistent_unsupported_project_requirement": 3
+        },
+        "failure_stages": {
+          "section_content": 5
+        },
+        "policy_internal_reasons": {
+          "approved_source_required": 3
+        },
+        "composer_mean_ms": 4784.7354000000005,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "model_calls": [
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          }
+        ]
+      },
+      "D": {
+        "requests": 5,
+        "composer_called": 5,
+        "llm_success": 0,
+        "success_rate": 0.0,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unsupported_project_requirement": 3,
+          "composer_inconsistent_unbound_business_quantity": 2
+        },
+        "failure_stages": {
+          "section_content": 5
+        },
+        "policy_internal_reasons": {
+          "approved_source_required": 1,
+          "content_not_supported": 2
+        },
+        "composer_mean_ms": 5710.158,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "model_calls": [
+          9,
+          9,
+          9,
+          9,
+          9
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          }
+        ]
+      },
+      "ALL": {
+        "requests": 10,
+        "composer_called": 10,
+        "llm_success": 0,
+        "success_rate": 0.0,
+        "timeouts": 0,
+        "fallback_reasons": {
+          "composer_inconsistent_unbound_business_quantity": 4,
+          "composer_inconsistent_unsupported_project_requirement": 6
+        },
+        "failure_stages": {
+          "section_content": 10
+        },
+        "policy_internal_reasons": {
+          "approved_source_required": 4,
+          "content_not_supported": 2
+        },
+        "composer_mean_ms": 5247.4467,
+        "business_fact_checks_passed": true,
+        "source_identity_valid": true,
+        "sources_count": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "model_calls": [
+          8,
+          9,
+          8,
+          9,
+          8,
+          9,
+          8,
+          9,
+          8,
+          9
+        ],
+        "stage_model_calls": [
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "inspection_agent": 2,
+            "knowledge_agent": 2,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          },
+          {
+            "intent": 1,
+            "perception_agent": 2,
+            "knowledge_agent": 3,
+            "rag_rewrite": 1,
+            "rag_rerank": 1,
+            "composer": 1
+          }
+        ]
+      }
+    }
+  }
+}

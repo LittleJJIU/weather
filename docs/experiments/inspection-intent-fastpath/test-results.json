@@ -1,0 +1,54 @@
+{
+  "baseline": "ad8fb5d",
+  "branch": "feat/inspection-agent-intent",
+  "inspection_suite": {
+    "tests": 579,
+    "failures": 0,
+    "errors": 0,
+    "seconds": 235.058,
+    "environment": {
+      "INSPECTION_MULTI_AGENT_ENABLED": "false",
+      "INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED": "false"
+    }
+  },
+  "focused_suite": {
+    "tests": 108,
+    "failures": 0,
+    "errors": 0,
+    "seconds": 53.24,
+    "environment": {
+      "INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED": "false"
+    }
+  },
+  "counts_overlap": true,
+  "intent_prompt_unchanged": true,
+  "intent_prompt_sha256": "a3f4155488744f0424f97052b83262d82c6dc1d5d5cd0e75fd5989fd9be8f1fd",
+  "fixed_route_corpus": {
+    "cases": 79,
+    "before_matched": 77,
+    "after_matched": 77,
+    "known_unmatched": [
+      "route-075",
+      "route-076"
+    ],
+    "before_supporting_recall": 0.933333,
+    "after_supporting_recall": 0.933333,
+    "before_model_calls": 239,
+    "after_model_calls": 238
+  },
+  "prohibited_production_files_changed": false,
+  "live_scope": "Real Qwen classifier only; domain Agents/tools and Composer are synthetic. Initial classification-only probe reproduces erroneous secondary alarm/knowledge intents; subsequent before sweep correctly classifies B.",
+  "mock_greeting_B": {
+    "before_agents": {
+      "general_agent": "success",
+      "inspection_agent": "failed"
+    },
+    "after_agents": {
+      "general_agent": "success"
+    },
+    "before_intent_llm_calls": 1,
+    "after_intent_llm_calls": 0,
+    "before_total_model_calls": 4,
+    "after_total_model_calls": 1
+  }
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "case": "A",
+    "status": "degraded",
+    "composer_called": true,
+    "composer_mode": "llm",
+    "fallback_reason": "",
+    "source_count": 0,
+    "total_ms": 16804.955,
+    "model_calls": 5
+  },
+  {
+    "case": "B",
+    "status": "degraded",
+    "composer_called": true,
+    "composer_mode": "llm",
+    "fallback_reason": "",
+    "source_count": 3,
+    "total_ms": 34387.81,
+    "model_calls": 8
+  },
+  {
+    "case": "D",
+    "status": "success",
+    "composer_called": true,
+    "composer_mode": "fallback",
+    "fallback_reason": "composer_inconsistent_unbound_business_quantity",
+    "source_count": 3,
+    "total_ms": 20671.57,
+    "model_calls": 8
+  },
+  {
+    "case": "E",
+    "status": "degraded",
+    "composer_called": true,
+    "composer_mode": "llm",
+    "fallback_reason": "",
+    "source_count": 0,
+    "total_ms": 15117.572,
+    "model_calls": 5
+  }
+]

@@ -1,0 +1,70 @@
+{
+  "A": {
+    "requests": 5,
+    "called": 0,
+    "skipped": 5,
+    "timeouts": 0,
+    "llm_success": 0,
+    "success_rate_all_called": null,
+    "success_rate_excluding_timeouts": null,
+    "fallback_reasons": {
+      "": 5
+    },
+    "failure_stages": {
+      "None": 5
+    },
+    "upstream_failed_before_composer": 5,
+    "composer_mean_ms": null
+  },
+  "B": {
+    "requests": 5,
+    "called": 0,
+    "skipped": 5,
+    "timeouts": 0,
+    "llm_success": 0,
+    "success_rate_all_called": null,
+    "success_rate_excluding_timeouts": null,
+    "fallback_reasons": {
+      "": 5
+    },
+    "failure_stages": {
+      "None": 5
+    },
+    "upstream_failed_before_composer": 5,
+    "composer_mean_ms": null
+  },
+  "C": {
+    "requests": 5,
+    "called": 0,
+    "skipped": 5,
+    "timeouts": 0,
+    "llm_success": 0,
+    "success_rate_all_called": null,
+    "success_rate_excluding_timeouts": null,
+    "fallback_reasons": {
+      "": 5
+    },
+    "failure_stages": {
+      "None": 5
+    },
+    "upstream_failed_before_composer": 5,
+    "composer_mean_ms": null
+  },
+  "D": {
+    "requests": 5,
+    "called": 0,
+    "skipped": 5,
+    "timeouts": 0,
+    "llm_success": 0,
+    "success_rate_all_called": null,
+    "success_rate_excluding_timeouts": null,
+    "fallback_reasons": {
+      "": 5
+    },
+    "failure_stages": {
+      "None": 5
+    },
+    "upstream_failed_before_composer": 5,
+    "composer_mean_ms": null
+  }
+}

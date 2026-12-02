@@ -1,0 +1,968 @@
+{
+  "scope": "Real Qwen/current routing/real existing RAG, synthetic business measurements; Mock tests separate",
+  "groups": {
+    "before": {
+      "requests": 20,
+      "model_called": 10,
+      "single_agent_skip": 10,
+      "successes": 1,
+      "composer_timeouts": 0,
+      "success_rate_all_calls": 0.1,
+      "success_rate_excluding_timeouts": 0.1,
+      "fallback_reasons": {
+        "composer_inconsistent_unbound_business_quantity": 8,
+        "composer_inconsistent_unsupported_project_requirement": 1
+      },
+      "failure_stages": {
+        "model_request": 0,
+        "model_response": 0,
+        "json_parse": 0,
+        "schema": 0,
+        "references": 0,
+        "summary": 5,
+        "section_title": 0,
+        "section_content": 4,
+        "missing_parts": 0,
+        "result_construction": 0
+      },
+      "validation_codes": {
+        "unbound_business_quantity": 8,
+        "unsupported_project_requirement": 1
+      },
+      "composer_mean_ms": 6116.122,
+      "input_payload_mean_chars": 4901.4,
+      "output_mean_chars": 533,
+      "source_identities_valid": true,
+      "business_fact_checks_pass": true,
+      "cases": {
+        "A": {
+          "requests": 5,
+          "called": 0,
+          "successes": 0
+        },
+        "B": {
+          "requests": 5,
+          "called": 5,
+          "successes": 0
+        },
+        "C": {
+          "requests": 5,
+          "called": 0,
+          "successes": 0
+        },
+        "D": {
+          "requests": 5,
+          "called": 5,
+          "successes": 1
+        }
+      }
+    },
+    "candidate_summary_only": {
+      "requests": 20,
+      "model_called": 10,
+      "single_agent_skip": 10,
+      "successes": 2,
+      "composer_timeouts": 0,
+      "success_rate_all_calls": 0.2,
+      "success_rate_excluding_timeouts": 0.2,
+      "fallback_reasons": {
+        "composer_inconsistent_unsupported_project_requirement": 5,
+        "composer_inconsistent_unbound_business_quantity": 3
+      },
+      "failure_stages": {
+        "model_request": 0,
+        "model_response": 0,
+        "json_parse": 0,
+        "schema": 0,
+        "references": 0,
+        "summary": 0,
+        "section_title": 0,
+        "section_content": 8,
+        "missing_parts": 0,
+        "result_construction": 0
+      },
+      "validation_codes": {
+        "unsupported_project_requirement": 5,
+        "unbound_business_quantity": 3
+      },
+      "composer_mean_ms": 4650.59,
+      "input_payload_mean_chars": 4969.4,
+      "output_mean_chars": 421.2,
+      "source_identities_valid": true,
+      "business_fact_checks_pass": true,
+      "cases": {
+        "A": {
+          "requests": 5,
+          "called": 0,
+          "successes": 0
+        },
+        "B": {
+          "requests": 5,
+          "called": 5,
+          "successes": 1
+        },
+        "C": {
+          "requests": 5,
+          "called": 0,
+          "successes": 0
+        },
+        "D": {
+          "requests": 5,
+          "called": 5,
+          "successes": 1
+        }
+      }
+    },
+    "candidate_source_scope_interrupted": {
+      "requests": 13,
+      "model_called": 6,
+      "single_agent_skip": 7,
+      "successes": 2,
+      "composer_timeouts": 0,
+      "success_rate_all_calls": 0.3333333333333333,
+      "success_rate_excluding_timeouts": 0.3333333333333333,
+      "fallback_reasons": {
+        "composer_inconsistent_unsupported_project_requirement": 3,
+        "composer_inconsistent_unbound_business_quantity": 1
+      },
+      "failure_stages": {
+        "model_request": 0,
+        "model_response": 0,
+        "json_parse": 0,
+        "schema": 0,
+        "references": 0,
+        "summary": 0,
+        "section_title": 0,
+        "section_content": 4,
+        "missing_parts": 0,
+        "result_construction": 0
+      },
+      "validation_codes": {
+        "unsupported_project_requirement": 3,
+        "unbound_business_quantity": 1
+      },
+      "composer_mean_ms": 4744.589,
+      "input_payload_mean_chars": 5382.333,
+      "output_mean_chars": 456.667,
+      "source_identities_valid": true,
+      "business_fact_checks_pass": true,
+      "cases": {
+        "A": {
+          "requests": 4,
+          "called": 0,
+          "successes": 0
+        },
+        "B": {
+          "requests": 3,
+          "called": 3,
+          "successes": 1
+        },
+        "C": {
+          "requests": 3,
+          "called": 0,
+          "successes": 0
+        },
+        "D": {
+          "requests": 3,
+          "called": 3,
+          "successes": 1
+        }
+      }
+    },
+    "candidate_before_boundary_guard": {
+      "requests": 20,
+      "model_called": 10,
+      "single_agent_skip": 10,
+      "successes": 6,
+      "composer_timeouts": 0,
+      "success_rate_all_calls": 0.6,
+      "success_rate_excluding_timeouts": 0.6,
+      "fallback_reasons": {
+        "composer_inconsistent_unsupported_project_requirement": 2,
+        "composer_inconsistent_unbound_range_field": 1,
+        "composer_inconsistent_unbound_business_quantity": 1
+      },
+      "failure_stages": {
+        "model_request": 0,
+        "model_response": 0,
+        "json_parse": 0,
+        "schema": 0,
+        "references": 0,
+        "summary": 0,
+        "section_title": 0,
+        "section_content": 4,
+        "missing_parts": 0,
+        "result_construction": 0
+      },
+      "validation_codes": {
+        "unsupported_project_requirement": 2,
+        "unbound_range_field": 1,
+        "unbound_business_quantity": 1
+      },
+      "composer_mean_ms": 4787.248,
+      "input_payload_mean_chars": 5304.3,
+      "output_mean_chars": 460.2,
+      "source_identities_valid": true,
+      "business_fact_checks_pass": true,
+      "cases": {
+        "A": {
+          "requests": 5,
+          "called": 0,
+          "successes": 0
+        },
+        "B": {
+          "requests": 5,
+          "called": 5,
+          "successes": 2
+        },
+        "C": {
+          "requests": 5,
+          "called": 0,
+          "successes": 0
+        },
+        "D": {
+          "requests": 5,
+          "called": 5,
+          "successes": 4
+        }
+      }
+    },
+    "candidate_boundary_interrupted": {
+      "requests": 7,
+      "model_called": 3,
+      "single_agent_skip": 4,
+      "successes": 3,
+      "composer_timeouts": 0,
+      "success_rate_all_calls": 1.0,
+      "success_rate_excluding_timeouts": 1.0,
+      "fallback_reasons": {},
+      "failure_stages": {
+        "model_request": 0,
+        "model_response": 0,
+        "json_parse": 0,
+        "schema": 0,
+        "references": 0,
+        "summary": 0,
+        "section_title": 0,
+        "section_content": 0,
+        "missing_parts": 0,
+        "result_construction": 0
+      },
+      "validation_codes": {},
+      "composer_mean_ms": 4725.647,
+      "input_payload_mean_chars": 5303.667,
+      "output_mean_chars": 448.667,
+      "source_identities_valid": true,
+      "business_fact_checks_pass": true,
+      "cases": {
+        "A": {
+          "requests": 2,
+          "called": 0,
+          "successes": 0
+        },
+        "B": {
+          "requests": 2,
+          "called": 2,
+          "successes": 2
+        },
+        "C": {
+          "requests": 2,
+          "called": 0,
+          "successes": 0
+        },
+        "D": {
+          "requests": 1,
+          "called": 1,
+          "successes": 1
+        }
+      }
+    },
+    "after": {
+      "requests": 20,
+      "model_called": 10,
+      "single_agent_skip": 10,
+      "successes": 6,
+      "composer_timeouts": 0,
+      "success_rate_all_calls": 0.6,
+      "success_rate_excluding_timeouts": 0.6,
+      "fallback_reasons": {
+        "composer_inconsistent_unbound_business_quantity": 1,
+        "composer_inconsistent_unsupported_project_requirement": 3
+      },
+      "failure_stages": {
+        "model_request": 0,
+        "model_response": 0,
+        "json_parse": 0,
+        "schema": 0,
+        "references": 0,
+        "summary": 0,
+        "section_title": 0,
+        "section_content": 4,
+        "missing_parts": 0,
+        "result_construction": 0
+      },
+      "validation_codes": {
+        "unbound_business_quantity": 1,
+        "unsupported_project_requirement": 3
+      },
+      "composer_mean_ms": 4705.704,
+      "input_payload_mean_chars": 5005,
+      "output_mean_chars": 452.6,
+      "source_identities_valid": true,
+      "business_fact_checks_pass": true,
+      "cases": {
+        "A": {
+          "requests": 5,
+          "called": 0,
+          "successes": 0
+        },
+        "B": {
+          "requests": 5,
+          "called": 5,
+          "successes": 3
+        },
+        "C": {
+          "requests": 5,
+          "called": 0,
+          "successes": 0
+        },
+        "D": {
+          "requests": 5,
+          "called": 5,
+          "successes": 3
+        }
+      }
+    }
+  },
+  "code_locations": {
+    "unsupported_project_requirement": "app/services/inspection_agent/answer_evidence.py:233",
+    "unbound_business_quantity": "app/services/inspection_agent/answer_evidence.py:241",
+    "unbound_range_field": "app/services/inspection_agent/numeric_facts.py:144",
+    "unverified_source_attribution": "app/services/inspection_agent/answer_evidence.py:197",
+    "source_reference_validation": "app/services/inspection_agent/answer_evidence.py:94",
+    "source_authenticity": "app/services/inspection_agent/response_composer.py:436 + tool_results.py:5",
+    "policy_deference": "app/services/inspection_agent/answer_evidence.py:44",
+    "measurement_alias": "app/services/inspection_agent/numeric_facts.py:18",
+    "parenthesized_comparison": "app/services/inspection_agent/numeric_facts.py:186",
+    "stage_instrumentation": "app/services/inspection_agent/response_composer.py:550",
+    "admin_debug": "app/services/inspection_agent/chat_debug.py:87 + app/api/v1/inspection_agent.py:495"
+  },
+  "rule_counts_with_zeros": {
+    "before": {
+      "copied_source_excerpt": 0,
+      "duplicate_field": 0,
+      "empty_synthesis": 0,
+      "false_alarm_completion": 0,
+      "false_completion": 0,
+      "fields": 0,
+      "free-form_source_or_result_identity": 0,
+      "invalid_prose": 0,
+      "malformed_reference": 0,
+      "mislabelled_alarm_total_reference": 0,
+      "mislabelled_fact_reference": 0,
+      "mislabelled_page_count_reference": 0,
+      "missing_image_dimensions": 0,
+      "missing_range_unit": 0,
+      "missing_width_evidence": 0,
+      "no_composer_tools": 0,
+      "output_limit": 0,
+      "retrieval_failure_or_absence_misreported_as_empty": 0,
+      "section_fields": 0,
+      "sections": 0,
+      "title_limit": 0,
+      "unbound_business_field": 0,
+      "unbound_business_quantity": 8,
+      "unbound_quantity": 0,
+      "unbound_range_field": 0,
+      "uncalibrated_conversion": 0,
+      "unexecuted_write": 0,
+      "unknown_alarm_record": 0,
+      "unknown_evidence_reference": 0,
+      "unknown_fact_field": 0,
+      "unknown_range_endpoint_reference": 0,
+      "unmeasured_image_property": 0,
+      "unsupported_empty_alarm_claim": 0,
+      "unsupported_engineering_threshold": 0,
+      "unsupported_project_requirement": 1,
+      "unsupported_visual_or_structural_observation": 0,
+      "unverified_engineering_grade": 0,
+      "unverified_retrieval": 0,
+      "unverified_source_attribution": 0,
+      "wrong_alarm_total": 0,
+      "wrong_alarm_type": 0,
+      "wrong_category": 0,
+      "wrong_comparison_direction": 0,
+      "wrong_comparison_operator": 0,
+      "wrong_executing_agent": 0,
+      "wrong_localized_query_date": 0,
+      "wrong_measurement_or_unit": 0,
+      "wrong_pixel_count": 0,
+      "wrong_query_time": 0,
+      "wrong_range_endpoint_type": 0,
+      "wrong_range_endpoint_unit": 0,
+      "wrong_range_field": 0,
+      "wrong_referenced_measurement_type": 0,
+      "wrong_referenced_unit": 0,
+      "wrong_returned_record_count": 0,
+      "wrong_total": 0
+    },
+    "after": {
+      "copied_source_excerpt": 0,
+      "duplicate_field": 0,
+      "empty_synthesis": 0,
+      "false_alarm_completion": 0,
+      "false_completion": 0,
+      "fields": 0,
+      "free-form_source_or_result_identity": 0,
+      "invalid_prose": 0,
+      "malformed_reference": 0,
+      "mislabelled_alarm_total_reference": 0,
+      "mislabelled_fact_reference": 0,
+      "mislabelled_page_count_reference": 0,
+      "missing_image_dimensions": 0,
+      "missing_range_unit": 0,
+      "missing_width_evidence": 0,
+      "no_composer_tools": 0,
+      "output_limit": 0,
+      "retrieval_failure_or_absence_misreported_as_empty": 0,
+      "section_fields": 0,
+      "sections": 0,
+      "title_limit": 0,
+      "unbound_business_field": 0,
+      "unbound_business_quantity": 1,
+      "unbound_quantity": 0,
+      "unbound_range_field": 0,
+      "uncalibrated_conversion": 0,
+      "unexecuted_write": 0,
+      "unknown_alarm_record": 0,
+      "unknown_evidence_reference": 0,
+      "unknown_fact_field": 0,
+      "unknown_range_endpoint_reference": 0,
+      "unmeasured_image_property": 0,
+      "unsupported_empty_alarm_claim": 0,
+      "unsupported_engineering_threshold": 0,
+      "unsupported_project_requirement": 3,
+      "unsupported_visual_or_structural_observation": 0,
+      "unverified_engineering_grade": 0,
+      "unverified_retrieval": 0,
+      "unverified_source_attribution": 0,
+      "wrong_alarm_total": 0,
+      "wrong_alarm_type": 0,
+      "wrong_category": 0,
+      "wrong_comparison_direction": 0,
+      "wrong_comparison_operator": 0,
+      "wrong_executing_agent": 0,
+      "wrong_localized_query_date": 0,
+      "wrong_measurement_or_unit": 0,
+      "wrong_pixel_count": 0,
+      "wrong_query_time": 0,
+      "wrong_range_endpoint_type": 0,
+      "wrong_range_endpoint_unit": 0,
+      "wrong_range_field": 0,
+      "wrong_referenced_measurement_type": 0,
+      "wrong_referenced_unit": 0,
+      "wrong_returned_record_count": 0,
+      "wrong_total": 0
+    }
+  },
+  "comparison_denominator": "only actual Composer model calls; single-agent skips excluded; timeouts separately counted",
+  "intermediate_partial_excluded": "candidate_source_scope_interrupted was stopped after diagnosis; incomplete in-flight request not included",
+  "all_rejections": {
+    "before": [
+      {
+        "case": "B",
+        "run": 1,
+        "stage": "summary",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "最近三天共发现2条危险裂缝，需按 SOP 进行人工复核与处置",
+          "rule": "unbound_business_quantity",
+          "cited_source_approved": []
+        }
+      },
+      {
+        "case": "D",
+        "run": 1,
+        "stage": "section_content",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "检测到普通裂缝，宽度范围 2.00～4.00 像素，占图像 5.21%",
+          "rule": "unbound_business_quantity",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ]
+        }
+      },
+      {
+        "case": "B",
+        "run": 2,
+        "stage": "summary",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "最近三天共发现2条危险裂缝，需按项目批准的SOP进行人工复核与处置",
+          "rule": "unbound_business_quantity",
+          "cited_source_approved": []
+        }
+      },
+      {
+        "case": "D",
+        "run": 2,
+        "stage": "section_content",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "检测到普通裂缝，最大宽度为4.00 px，平均宽度3.00 px，裂缝像素占比5.21%",
+          "rule": "unbound_business_quantity",
+          "cited_source_approved": [
+            false,
+            false
+          ]
+        }
+      },
+      {
+        "case": "B",
+        "run": 3,
+        "stage": "summary",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "已发现2条危险裂缝，需按SOP执行人工复核与处置",
+          "rule": "unbound_business_quantity",
+          "cited_source_approved": []
+        }
+      },
+      {
+        "case": "D",
+        "run": 3,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "检测到普通裂缝，宽度范围2.00～4.00像素，占图像5.21%",
+          "rule": "unsupported_project_requirement",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ]
+        }
+      },
+      {
+        "case": "B",
+        "run": 4,
+        "stage": "summary",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "已发现2条危险裂缝，建议人工复核并联系负责人",
+          "rule": "unbound_business_quantity",
+          "cited_source_approved": []
+        }
+      },
+      {
+        "case": "B",
+        "run": 5,
+        "stage": "summary",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "最近三天发现2条危险裂缝，需人工复核并按SOP处理",
+          "rule": "unbound_business_quantity",
+          "cited_source_approved": []
+        }
+      },
+      {
+        "case": "D",
+        "run": 5,
+        "stage": "section_content",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "检测到普通裂缝，宽度范围2.00～4.00像素，平均3.00像素，占图像5.21%",
+          "rule": "unbound_business_quantity",
+          "cited_source_approved": []
+        }
+      }
+    ],
+    "candidate_summary_only": [
+      {
+        "case": "B",
+        "run": 1,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "根据 SOP，所有危险裂缝需人工复核，确认裂缝几何形状与分割区域一致性，并记录图像来源及拍摄信息",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "D",
+        "run": 1,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "根据SOP，需核查源画面、位置及重复记录，并评估是否复检",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "B",
+        "run": 2,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "根据 SOP，所有危险裂缝告警需优先人工复核并联系指定业务负责人",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "D",
+        "run": 2,
+        "stage": "section_content",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "检测结果显示普通裂缝，宽度范围2.00～4.00 px，占图像5.21%",
+          "rule": "unbound_business_quantity",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [],
+          "available_source_count": 0,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "B",
+        "run": 3,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "依据SOP，不得自动生成毫米级结论，仅注明模型判定与像素单位",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "D",
+        "run": 3,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "根据项目规定，若无明确复核流程，应记录裂缝信息并进行人工复核",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "B",
+        "run": 4,
+        "stage": "section_content",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "根据最近三天的危险裂缝告警记录，需按项目经批准的 SOP 对两条危险裂缝进行人工复核",
+          "rule": "unbound_business_quantity",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "D",
+        "run": 4,
+        "stage": "section_content",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "检测到普通裂缝，最大宽度（4.00 px）高于平均值（3.00 px），建议优先复核较宽区域边界",
+          "rule": "unbound_business_quantity",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      }
+    ],
+    "candidate_source_scope_interrupted": [
+      {
+        "case": "B",
+        "run": 1,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "根据草案SOP，需对两条危险裂缝进行人工复核，保留原始记录并联系负责人",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "D",
+        "run": 2,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "当前文档为草案，实际操作应结合正式 SOP",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "B",
+        "run": 3,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "根据SOP，所有DANGER等级裂缝必须人工核查裂缝位置、宽度及发展情况，保留原始数据，同时依据项目正式批准的SOP执行处置",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "D",
+        "run": 3,
+        "stage": "section_content",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "检测到普通裂缝，宽度范围 2.00～4.00 px，占图像 5.21%",
+          "rule": "unbound_business_quantity",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      }
+    ],
+    "candidate_before_boundary_guard": [
+      {
+        "case": "B",
+        "run": 1,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "依据 SOP，应设置警示标志、记录详细信息并上报负责人",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "B",
+        "run": 2,
+        "stage": "section_content",
+        "code": "unbound_range_field",
+        "reason": "composer_inconsistent_unbound_range_field",
+        "review": {
+          "rejected_claim_excerpt": "告警ID 24和26的裂缝宽度分别为1.5-3.2px及1.2-2.75px，建议优先核查位置及发展趋势",
+          "rule": "unbound_range_field",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "B",
+        "run": 3,
+        "stage": "section_content",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "同时，需注意系统查询结果的准确性，避免将工具失败误判为零条记录",
+          "rule": "unbound_business_quantity",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "D",
+        "run": 4,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "当前资料为草案，应结合正式SOP操作",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      }
+    ],
+    "candidate_boundary_interrupted": [],
+    "after": [
+      {
+        "case": "B",
+        "run": 3,
+        "stage": "section_content",
+        "code": "unbound_business_quantity",
+        "reason": "composer_inconsistent_unbound_business_quantity",
+        "review": {
+          "rejected_claim_excerpt": "根据最近三天的危险裂缝告警记录，共发现2条危险裂缝（告警ID 24和26），需按项目经批准的人工复核/处置SOP执行",
+          "rule": "unbound_business_quantity",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "D",
+        "run": 3,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "建议结合实际项目要求及专业评估确定后续处理措施",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [],
+          "available_source_count": 0,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "D",
+        "run": 4,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "根据项目规范判断是否需复检或记录",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      },
+      {
+        "case": "B",
+        "run": 5,
+        "stage": "section_content",
+        "code": "unsupported_project_requirement",
+        "reason": "composer_inconsistent_unsupported_project_requirement",
+        "review": {
+          "rejected_claim_excerpt": "依据SOP，应记录裂缝位置、宽度及变化情况，并上报负责人",
+          "rule": "unsupported_project_requirement",
+          "excerpt_method": "first_sentence_with_same_rejection_code",
+          "cited_source_approved": [
+            false,
+            false
+          ],
+          "available_source_count": 3,
+          "approved_source_count": 0
+        }
+      }
+    ]
+  }
+}

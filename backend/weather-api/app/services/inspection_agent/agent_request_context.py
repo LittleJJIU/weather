@@ -1,6 +1,6 @@
 """One server-owned domain request; original question and memory stay intact."""
 from copy import deepcopy
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 
 def dependency_summary(evidence):
@@ -32,10 +32,13 @@ class AgentRequestContext:
     agent_profile: object
     verified_dependency_results: dict
     scheduled_agents: tuple = ()
+    task_id: str = ''
+    task_type: str = ''
+    fact_catalog: dict = field(default_factory=dict)
 
     def role_packet(self):
         profile = self.agent_profile
-        return {'original_message': self.original_message, 'primary_intent': self.primary_intent,
+        return {'current_task': {'task_id': self.task_id, 'task_type': self.task_type}, 'presentation_facts': deepcopy(self.fact_catalog), 'original_message': self.original_message, 'primary_intent': self.primary_intent,
             'secondary_intents': self.secondary_intents, 'entities': deepcopy(self.entities),
             'agent_profile': {key: asdict(profile)[key] for key in ('name', 'role', 'mission', 'workflow',
                 'input_contract', 'output_contract', 'handoff_conditions', 'tool_scope')},

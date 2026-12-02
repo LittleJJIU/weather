@@ -1,0 +1,94 @@
+{
+  "branch": "feat/inspection-agent-intent",
+  "backend_scope": "backend/weather-api/tests/test_*.py",
+  "environment": {
+    "INSPECTION_MULTI_AGENT_ENABLED": "false",
+    "INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED": "false",
+    "python_environment": "weather"
+  },
+  "structured_tests": {
+    "count": 15,
+    "passed": 15
+  },
+  "targeted_regression": {
+    "count": 114,
+    "passed": 114,
+    "duration_seconds": 39.54
+  },
+  "full_backend_regression": {
+    "count": 870,
+    "passed": 867,
+    "failures": 2,
+    "errors": 0,
+    "skipped": 1,
+    "duration_seconds": 263.22,
+    "failures_detail": [
+      {
+        "test": "test_evidence_tracking.TrackingTests.test_external_and_traversal_paths_cannot_resolve",
+        "assertion": "/datasets/events/C:/secret did not raise ValueError",
+        "isolated_reproduction": "failed",
+        "module_modified": false
+      },
+      {
+        "test": "test_robot_video.RobotVideoTest.test_tcp_jpeg_worker_decodes_length_prefixed_frames",
+        "assertion": "worker.process.is_alive() remained True after stop",
+        "isolated_reproduction": "failed",
+        "module_modified": false
+      }
+    ],
+    "skip_reason": "SELECT FOR UPDATE requires real MySQL"
+  },
+  "qwen_scope": "Real configured inspection-qwen3-8b; synthetic business tools and direct synthetic Composer handoffs",
+  "qwen_cases": [
+    {
+      "case": "A",
+      "mode": "fallback",
+      "status": "degraded",
+      "model_calls": 5,
+      "composer_calls": 1,
+      "fallback_reason": "composer_inconsistent_wrong_category"
+    },
+    {
+      "case": "B",
+      "mode": "llm",
+      "status": "degraded",
+      "model_calls": 5,
+      "composer_calls": 1,
+      "fallback_reason": ""
+    },
+    {
+      "case": "C",
+      "mode": "llm",
+      "status": "success",
+      "model_calls": 6,
+      "composer_calls": 1,
+      "fallback_reason": ""
+    },
+    {
+      "case": "D",
+      "mode": "llm",
+      "status": "success",
+      "model_calls": 6,
+      "composer_calls": 1,
+      "fallback_reason": ""
+    },
+    {
+      "case": "C-composer",
+      "mode": "llm",
+      "status": "success",
+      "model_calls": 1,
+      "composer_calls": 1,
+      "fallback_reason": ""
+    },
+    {
+      "case": "D-composer",
+      "mode": "llm",
+      "status": "success",
+      "model_calls": 1,
+      "composer_calls": 1,
+      "fallback_reason": ""
+    }
+  ],
+  "diff_check": "passed",
+  "raw_regression_log": ".runtime/structured-composer/backend-regression.log"
+}

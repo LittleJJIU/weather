@@ -1,0 +1,6 @@
+{
+  "ablation": "no_history",
+  "collector_options": {
+    "drop_history": true
+  }
+}

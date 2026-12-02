@@ -1,0 +1,45 @@
+{
+  "full_backend": {
+    "command": "INSPECTION_MULTI_AGENT_ENABLED=false INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED=false PYTHONPATH=.:tests python -m unittest discover -s tests -p 'test*.py' -q",
+    "tests": 810,
+    "passed": 807,
+    "failures": 2,
+    "errors": 0,
+    "skipped": 1,
+    "duration_seconds": 263.405,
+    "skipped_reason": "SELECT FOR UPDATE requires real MySQL"
+  },
+  "failures": [
+    {
+      "test": "test_evidence_tracking.TrackingTests.test_external_and_traversal_paths_cannot_resolve",
+      "assertion": "ValueError not raised for /datasets/events/C:/secret",
+      "baseline_e271a5c_reproduced": true
+    },
+    {
+      "test": "test_robot_video.RobotVideoTest.test_tcp_jpeg_worker_decodes_length_prefixed_frames",
+      "assertion": "worker.process.is_alive() remains True after stop",
+      "baseline_e271a5c_reproduced": true
+    }
+  ],
+  "baseline_verification": {
+    "method": "git archive e271a5c backend/weather-api into isolated temporary directory, same Python environment, synthetic SECRET_KEY",
+    "tests": 2,
+    "failures": 2,
+    "duration_seconds": 0.309,
+    "modified_production_or_test_files_for_these_cases": false
+  },
+  "timing_and_debug_focused": {
+    "tests": 31,
+    "passed": 31,
+    "failures": 0,
+    "duration_seconds": 13.64
+  },
+  "inspection_only": {
+    "command": "INSPECTION_MULTI_AGENT_ENABLED=false INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED=false PYTHONPATH=.:tests python -m unittest discover -s tests -p 'test_inspection*.py' -q",
+    "tests": 589,
+    "passed": 589,
+    "failures": 0,
+    "errors": 0,
+    "duration_seconds": 239.586
+  }
+}

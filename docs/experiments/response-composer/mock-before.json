@@ -1,0 +1,322 @@
+{
+  "scope": "Mock models/tools; real orchestration/runtime",
+  "baseline": true,
+  "cases": [
+    {
+      "question": "最近三天有多少危险裂缝告警？",
+      "variant": "normal",
+      "mode": "single",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "查询范围：2026-10-27 12:30:00 至 2026-10-30 12:30:00（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-10-30 12:30:00\n本页返回1条明细，总数以上述查询结果为准。\n本轮告警查询已完成。",
+      "length": 139,
+      "sources": [],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        }
+      ],
+      "execution": {
+        "latency_ms": 57.3197309859097,
+        "agent_model_calls": 2,
+        "composer_calls": 0,
+        "handlers": [
+          [
+            "inspection_agent",
+            "get_recent_alarms"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "最近三天有多少危险裂缝告警？",
+      "variant": "invalid",
+      "mode": "single",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "查询范围：2026-10-27 12:30:00 至 2026-10-30 12:30:00（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-10-30 12:30:00\n本页返回1条明细，总数以上述查询结果为准。\n本轮告警查询已完成。",
+      "length": 139,
+      "sources": [],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        }
+      ],
+      "execution": {
+        "latency_ms": 15.401035081595182,
+        "agent_model_calls": 2,
+        "composer_calls": 0,
+        "handlers": [
+          [
+            "inspection_agent",
+            "get_recent_alarms"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "查询最近三天的危险裂缝告警，并结合项目巡检 SOP 给出处置建议。",
+      "variant": "normal",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "以下综合已取得的业务结果。\n\n**综合建议**\n一般可先复核并记录，相关知识可结合检测结果理解。\n\n查询范围：2026-10-27 12:30:00 至 2026-10-30 12:30:00（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-10-30 12:30:00\n本页返回1条明细，总数以上述查询结果为准。\n\n来源 [source_1]：合成测试资料（非官方文档） / 测试章节（已批准；版本 fixture-1；知识状态 verified；审批状态 已批准）。\n> 原文：巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。\n> |复核项目|方法|\n> |---|---|\n> |宽度|同尺度复测|",
+      "length": 587,
+      "sources": [
+        {
+          "document_id": "fixture-doc",
+          "chunk_id": "fixture-chunk",
+          "title": "合成测试资料（非官方文档）",
+          "section": "测试章节"
+        }
+      ],
+      "raw_excerpt": true,
+      "raw_table": true,
+      "exact_duplicate_sentences": 6,
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "FOUND"
+        }
+      ],
+      "execution": {
+        "latency_ms": 31.6482960479334,
+        "agent_model_calls": 4,
+        "composer_calls": 1,
+        "handlers": [
+          [
+            "inspection_agent",
+            "get_recent_alarms"
+          ],
+          [
+            "knowledge_agent",
+            "search_inspection_knowledge"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "查询最近三天的危险裂缝告警，并结合项目巡检 SOP 给出处置建议。",
+      "variant": "invalid",
+      "mode": "fallback",
+      "status": "success",
+      "fallback_reason": "composer_inconsistent_fields",
+      "answer": "**已验证业务事实**\n\n查询范围：2026-10-27 12:30:00 至 2026-10-30 12:30:00（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-10-30 12:30:00\n本页返回1条明细，总数以上述查询结果为准。\n\n来源 [source_1]：合成测试资料（非官方文档） / 测试章节（已批准；版本 fixture-1；知识状态 verified；审批状态 已批准）。\n> 原文：巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。巡检人员应对照原图核对边界，记录现场复测结果，确认变化后交专业人员评估。\n> |复核项目|方法|\n> |---|---|\n> |宽度|同尺度复测|\n\n**分析与建议**\n\n本轮告警查询已完成。\n\n根据本轮真实资料，可安排复核并记录检查结果。",
+      "length": 597,
+      "sources": [
+        {
+          "document_id": "fixture-doc",
+          "chunk_id": "fixture-chunk",
+          "title": "合成测试资料（非官方文档）",
+          "section": "测试章节"
+        }
+      ],
+      "raw_excerpt": true,
+      "raw_table": true,
+      "exact_duplicate_sentences": 6,
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "FOUND"
+        }
+      ],
+      "execution": {
+        "latency_ms": 18.516934011131525,
+        "agent_model_calls": 4,
+        "composer_calls": 1,
+        "handlers": [
+          [
+            "inspection_agent",
+            "get_recent_alarms"
+          ],
+          [
+            "knowledge_agent",
+            "search_inspection_knowledge"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "危险裂缝需要进行哪些人工复核？",
+      "variant": "normal",
+      "mode": "single",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "根据本轮真实资料，可安排复核并记录检查结果。",
+      "length": 22,
+      "sources": [
+        {
+          "document_id": "fixture-doc",
+          "chunk_id": "fixture-chunk",
+          "title": "合成测试资料（非官方文档）",
+          "section": "测试章节"
+        }
+      ],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "FOUND"
+        }
+      ],
+      "execution": {
+        "latency_ms": 12.789689004421234,
+        "agent_model_calls": 2,
+        "composer_calls": 0,
+        "handlers": [
+          [
+            "knowledge_agent",
+            "search_inspection_knowledge"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "危险裂缝需要进行哪些人工复核？",
+      "variant": "invalid",
+      "mode": "single",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "根据本轮真实资料，可安排复核并记录检查结果。",
+      "length": 22,
+      "sources": [
+        {
+          "document_id": "fixture-doc",
+          "chunk_id": "fixture-chunk",
+          "title": "合成测试资料（非官方文档）",
+          "section": "测试章节"
+        }
+      ],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "FOUND"
+        }
+      ],
+      "execution": {
+        "latency_ms": 16.92303002346307,
+        "agent_model_calls": 2,
+        "composer_calls": 0,
+        "handlers": [
+          [
+            "knowledge_agent",
+            "search_inspection_knowledge"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "根据这次裂缝检测结果，给出复核与处理建议。",
+      "variant": "normal",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "以下综合已取得的业务结果。\n\n**综合建议**\n一般可先复核并记录，相关知识可结合检测结果理解。\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。",
+      "length": 186,
+      "sources": [],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "perception_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        }
+      ],
+      "execution": {
+        "latency_ms": 50.05739803891629,
+        "agent_model_calls": 3,
+        "composer_calls": 1,
+        "handlers": [
+          [
+            "perception_agent",
+            "segment_crack_image"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "根据这次裂缝检测结果，给出复核与处理建议。",
+      "variant": "invalid",
+      "mode": "fallback",
+      "status": "success",
+      "fallback_reason": "composer_inconsistent_fields",
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度比平均宽度高 1.00 px，这表明标记区域的宽度存在变化，可优先核对较宽部分的分割边界。\n\n标记区域包含 10 个裂缝像素，占输入图像像素的 5.21%，反映的是本次图像中被标记的区域规模，建议结合叠加图复查边界是否贴合，以排除局部误分割对宽度统计的影响。\n\n先对照原图与叠加图检查较宽区域，再核查标记边界；\n\n如画面模糊，可补拍同尺度清晰图像后复测。\n\n以下为一般知识建议，可按需核对项目资料。\n\n**未完成部分及必要限制**\n\n- 宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。",
+      "length": 383,
+      "sources": [],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "perception_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        }
+      ],
+      "execution": {
+        "latency_ms": 19.324269029311836,
+        "agent_model_calls": 3,
+        "composer_calls": 1,
+        "handlers": [
+          [
+            "perception_agent",
+            "segment_crack_image"
+          ]
+        ]
+      }
+    }
+  ]
+}

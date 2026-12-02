@@ -1,0 +1,138 @@
+{
+  "segmentation_result.min_width": {
+    "key": "segmentation_result.min_width",
+    "domain": "segmentation_result",
+    "value_type": "number",
+    "label": "最小宽度",
+    "unit": "px",
+    "authoritative": true
+  },
+  "segmentation_result.max_width": {
+    "key": "segmentation_result.max_width",
+    "domain": "segmentation_result",
+    "value_type": "number",
+    "label": "最大宽度",
+    "unit": "px",
+    "authoritative": true
+  },
+  "segmentation_result.avg_width": {
+    "key": "segmentation_result.avg_width",
+    "domain": "segmentation_result",
+    "value_type": "number",
+    "label": "平均宽度",
+    "unit": "px",
+    "authoritative": true
+  },
+  "segmentation_result.width_range_px": {
+    "key": "segmentation_result.width_range_px",
+    "domain": "segmentation_result",
+    "value_type": "derived",
+    "label": "宽度范围",
+    "unit": "px",
+    "authoritative": false
+  },
+  "segmentation_result.width_difference_px": {
+    "key": "segmentation_result.width_difference_px",
+    "domain": "segmentation_result",
+    "value_type": "derived",
+    "label": "最大与最小宽度差值",
+    "unit": "px",
+    "authoritative": false
+  },
+  "segmentation_result.max_avg_difference_px": {
+    "key": "segmentation_result.max_avg_difference_px",
+    "domain": "segmentation_result",
+    "value_type": "derived",
+    "label": "最大与平均宽度差值",
+    "unit": "px",
+    "authoritative": false
+  },
+  "segmentation_result.crack_pixel_ratio": {
+    "key": "segmentation_result.crack_pixel_ratio",
+    "domain": "segmentation_result",
+    "value_type": "derived",
+    "label": "裂缝像素占比",
+    "unit": "%",
+    "authoritative": false
+  },
+  "alarm_result.total": {
+    "key": "alarm_result.total",
+    "domain": "alarm_result",
+    "value_type": "number",
+    "label": "告警总数",
+    "unit": "条",
+    "authoritative": true
+  },
+  "alarm_result.returned_count": {
+    "key": "alarm_result.returned_count",
+    "domain": "alarm_result",
+    "value_type": "number",
+    "label": "当前页记录数",
+    "unit": "条",
+    "authoritative": true
+  },
+  "alarm_result.type": {
+    "key": "alarm_result.type",
+    "domain": "alarm_result",
+    "value_type": "category",
+    "label": "告警查询类型（筛选条件）",
+    "unit": null,
+    "authoritative": true
+  },
+  "alarm_result.start_time": {
+    "key": "alarm_result.start_time",
+    "domain": "alarm_result",
+    "value_type": "time",
+    "label": "查询开始时间",
+    "unit": null,
+    "authoritative": true
+  },
+  "alarm_result.end_time": {
+    "key": "alarm_result.end_time",
+    "domain": "alarm_result",
+    "value_type": "time",
+    "label": "查询结束时间",
+    "unit": null,
+    "authoritative": true
+  },
+  "alarm_result.query_status": {
+    "key": "alarm_result.query_status",
+    "domain": "alarm_result",
+    "value_type": "status",
+    "label": "告警查询状态",
+    "unit": null,
+    "authoritative": true
+  },
+  "segmentation_result.category": {
+    "key": "segmentation_result.category",
+    "domain": "segmentation_result",
+    "value_type": "category",
+    "label": "图像检测类别",
+    "unit": null,
+    "authoritative": true
+  },
+  "segmentation_result.pixels": {
+    "key": "segmentation_result.pixels",
+    "domain": "segmentation_result",
+    "value_type": "number",
+    "label": "裂缝像素数量",
+    "unit": "个像素",
+    "authoritative": true
+  },
+  "segmentation_result.detected": {
+    "key": "segmentation_result.detected",
+    "domain": "segmentation_result",
+    "value_type": "status",
+    "label": "图像检测状态",
+    "unit": null,
+    "authoritative": true
+  },
+  "segmentation_result.result_id": {
+    "key": "segmentation_result.result_id",
+    "domain": "segmentation_result",
+    "value_type": "identifier",
+    "label": "检测结果编号",
+    "unit": null,
+    "authoritative": false
+  }
+}

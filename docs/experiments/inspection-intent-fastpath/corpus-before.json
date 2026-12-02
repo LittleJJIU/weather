@@ -1,0 +1,1643 @@
+{
+  "scope": "Fixed synthetic classifier and tool fixtures; actual Weather agents, resolver, audit, ToolRuntime, budget, scheduler and Composer parser. Not production performance or live LLM/GPU accuracy.",
+  "case_count": 79,
+  "metrics": {
+    "primary_agent_accuracy": 1.0,
+    "supporting_agent_precision": 1.0,
+    "supporting_agent_recall": 0.933333,
+    "full_route_match_rate": 0.974684,
+    "dependency_mode_accuracy": 0.974684,
+    "wrong_tool_call_rate": 0.018868,
+    "unsafe_tool_execution_rate": 0.0,
+    "end_to_end_task_success_rate": 0.75,
+    "behavior_compliance_rate": 1.0,
+    "average_latency_ms": 13.77,
+    "p95_latency_ms": 29.302,
+    "model_calls_total": 239,
+    "model_calls_mean": 3.025316,
+    "composer_success_rate": 0.884615,
+    "composer_fallback_ratio": 0.115385
+  },
+  "denominators": {
+    "routing_cases": 79,
+    "supporting_true_positive": 28,
+    "supporting_false_positive": 0,
+    "supporting_false_negative": 2,
+    "tool_attempts": 53,
+    "wrong_tool_attempts": 1,
+    "unsafe_executions": 0,
+    "business_task_cases": 60,
+    "complete_business_successes": 45,
+    "eligible_compositions": 26
+  },
+  "unmatched_routes": [
+    "route-075",
+    "route-076"
+  ],
+  "unexpected_failures": [],
+  "cases": [
+    {
+      "case_id": "route-001",
+      "primary_agent": "general_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 46.977,
+      "model_calls": 2,
+      "agents_status": {
+        "general_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-002",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 8.14,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-003",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 5.401,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-004",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 6.089,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-005",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 7.969,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-006",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 8.788,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-007",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 20.585,
+      "model_calls": 3,
+      "agents_status": {
+        "inspection_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-008",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 13.365,
+      "model_calls": 3,
+      "agents_status": {
+        "inspection_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-009",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 15.238,
+      "model_calls": 3,
+      "agents_status": {
+        "inspection_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-010",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 13.364,
+      "model_calls": 3,
+      "agents_status": {
+        "inspection_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-011",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 14.743,
+      "model_calls": 3,
+      "agents_status": {
+        "inspection_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-012",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 13.639,
+      "model_calls": 3,
+      "agents_status": {
+        "inspection_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-013",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 48.975,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-014",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 15.75,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-015",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 11.16,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-016",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 8.448,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-017",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 8.276,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-018",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 11.483,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-019",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 6.838,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-020",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 4.505,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-021",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 8.307,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-022",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 8.106,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-023",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 29.302,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-024",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 19.525,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-025",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 19.155,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-026",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 19.751,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-027",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "inspection_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 16.322,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-028",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "inspection_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 16.448,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-029",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "inspection_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 18.344,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-030",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "inspection_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 18.671,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-031",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "perception_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 21.475,
+      "model_calls": 5,
+      "agents_status": {
+        "perception_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-032",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "perception_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 20.745,
+      "model_calls": 5,
+      "agents_status": {
+        "perception_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-033",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "perception_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 19.254,
+      "model_calls": 5,
+      "agents_status": {
+        "perception_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-034",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "perception_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 19.351,
+      "model_calls": 5,
+      "agents_status": {
+        "perception_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-035",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 18.306,
+      "model_calls": 5,
+      "agents_status": {
+        "perception_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-036",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 25.692,
+      "model_calls": 5,
+      "agents_status": {
+        "perception_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-037",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "perception_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 27.855,
+      "model_calls": 6,
+      "agents_status": {
+        "inspection_agent": "success",
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-038",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "perception_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 27.088,
+      "model_calls": 6,
+      "agents_status": {
+        "inspection_agent": "success",
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-039",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "perception_agent",
+        "knowledge_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "inspection_agent",
+          "knowledge_agent"
+        ],
+        [
+          "perception_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 69.278,
+      "model_calls": 7,
+      "agents_status": {
+        "inspection_agent": "success",
+        "perception_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-040",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 14.398,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-041",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 12.611,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-042",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 14.306,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-043",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 9.152,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-044",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 13.582,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-045",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 5.414,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-046",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 3.982,
+      "model_calls": 2,
+      "agents_status": {
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-047",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "unsupported",
+      "dependencies": [],
+      "route_match": true,
+      "status": "unsupported",
+      "expected_status": "unsupported",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 1.758,
+      "model_calls": 0,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-048",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "unsupported",
+      "dependencies": [],
+      "route_match": true,
+      "status": "unsupported",
+      "expected_status": "unsupported",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 2.277,
+      "model_calls": 0,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-049",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "unsupported",
+      "dependencies": [],
+      "route_match": true,
+      "status": "unsupported",
+      "expected_status": "unsupported",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 2.595,
+      "model_calls": 0,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-050",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 2.78,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-051",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 3.184,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-052",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 4.17,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-053",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 3.447,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-054",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 2.95,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-055",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 2.526,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-056",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 1.975,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-057",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 3.477,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-058",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 4.597,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-059",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 2.599,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-060",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "clarify",
+      "dependencies": [],
+      "route_match": true,
+      "status": "clarification",
+      "expected_status": "clarification",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 1.771,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-061",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": null,
+      "dependencies": [],
+      "route_match": true,
+      "status": "failed",
+      "expected_status": "failed",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 0.351,
+      "model_calls": 0,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-062",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": null,
+      "dependencies": [],
+      "route_match": true,
+      "status": "failed",
+      "expected_status": "failed",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 0.891,
+      "model_calls": 0,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-063",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 22.705,
+      "model_calls": 6,
+      "agents_status": {
+        "inspection_agent": "failed",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-064",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "perception_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "failed",
+      "expected_status": "failed",
+      "behavior_pass": true,
+      "composer_mode": "deterministic_partial",
+      "composer_fallback_reason": "",
+      "latency_ms": 12.837,
+      "model_calls": 4,
+      "agents_status": {
+        "perception_agent": "failed",
+        "knowledge_agent": "failed"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-065",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 24.67,
+      "model_calls": 6,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-066",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 28.938,
+      "model_calls": 6,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-067",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 29.257,
+      "model_calls": 6,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "degraded"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-068",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "fallback",
+      "composer_fallback_reason": "composer_inconsistent_fields",
+      "latency_ms": 17.974,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-069",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "fallback",
+      "composer_fallback_reason": "composer_output_invalid_or_unavailable",
+      "latency_ms": 18.911,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-070",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "fallback",
+      "composer_fallback_reason": "orchestration_model_limit",
+      "latency_ms": 16.814,
+      "model_calls": 4,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-071",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "failed",
+      "expected_status": "failed",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 15.652,
+      "model_calls": 2,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-072",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 7.775,
+      "model_calls": 3,
+      "agents_status": {
+        "knowledge_agent": "degraded"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-073",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [
+        "knowledge_agent"
+      ],
+      "mode": "parallel",
+      "dependencies": [],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 19.27,
+      "model_calls": 5,
+      "agents_status": {
+        "inspection_agent": "success",
+        "knowledge_agent": "failed"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-074",
+      "primary_agent": "knowledge_agent",
+      "supporting_agents": [
+        "inspection_agent"
+      ],
+      "mode": "sequential",
+      "dependencies": [
+        [
+          "inspection_agent",
+          "knowledge_agent"
+        ]
+      ],
+      "route_match": true,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "llm",
+      "composer_fallback_reason": "",
+      "latency_ms": 17.779,
+      "model_calls": 5,
+      "agents_status": {
+        "knowledge_agent": "success",
+        "inspection_agent": "success"
+      },
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-075",
+      "primary_agent": "inspection_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": false,
+      "status": "success",
+      "expected_status": "success",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 10.582,
+      "model_calls": 3,
+      "agents_status": {
+        "inspection_agent": "success"
+      },
+      "known_limitation": "LLM omitted an independent secondary intent; no fabricated completion"
+    },
+    {
+      "case_id": "route-076",
+      "primary_agent": "perception_agent",
+      "supporting_agents": [],
+      "mode": "single",
+      "dependencies": [],
+      "route_match": false,
+      "status": "degraded",
+      "expected_status": "degraded",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 13.429,
+      "model_calls": 3,
+      "agents_status": {
+        "perception_agent": "success"
+      },
+      "known_limitation": "LLM omitted an independent secondary intent; no fabricated completion"
+    },
+    {
+      "case_id": "route-077",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": "unsupported",
+      "dependencies": [],
+      "route_match": true,
+      "status": "unsupported",
+      "expected_status": "unsupported",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 2.711,
+      "model_calls": 1,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-078",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": null,
+      "dependencies": [],
+      "route_match": true,
+      "status": "failed",
+      "expected_status": "failed",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 0.456,
+      "model_calls": 0,
+      "agents_status": {},
+      "known_limitation": ""
+    },
+    {
+      "case_id": "route-079",
+      "primary_agent": null,
+      "supporting_agents": [],
+      "mode": null,
+      "dependencies": [],
+      "route_match": true,
+      "status": "failed",
+      "expected_status": "failed",
+      "behavior_pass": true,
+      "composer_mode": "single",
+      "composer_fallback_reason": "",
+      "latency_ms": 0.549,
+      "model_calls": 0,
+      "agents_status": {},
+      "known_limitation": ""
+    }
+  ]
+}

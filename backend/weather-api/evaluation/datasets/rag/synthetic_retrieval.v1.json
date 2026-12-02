@@ -1,0 +1,446 @@
+{
+  "schema_version": 1,
+  "dataset_id": "rag/synthetic_retrieval",
+  "version": "1.0.0",
+  "annotation": {
+    "basis": "Synthetic fixture section labels, not official documentation.",
+    "gold_generated_at_runtime": false,
+    "few_shot_overlap": "none declared"
+  },
+  "cases": [
+    {
+      "case_id": "rag-synthetic-001",
+      "category": "rag",
+      "message": "任务开始前机器狗要检查什么？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "任务前检查"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "robot"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-002",
+      "category": "rag",
+      "message": "控制端连不上时如何排查？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "通信排查"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "robot"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-003",
+      "category": "rag",
+      "message": "电量不足应该怎么处理？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "充电处理"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "robot"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-004",
+      "category": "rag",
+      "message": "出现失控趋势时怎么办？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "紧急停止"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "robot"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-005",
+      "category": "rag",
+      "message": "故障记录需要保留哪些信息？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "日志留存"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "robot"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-006",
+      "category": "rag",
+      "message": "裂缝分割模型输出的是什么？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "分割输出"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "crack"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-007",
+      "category": "rag",
+      "message": "像素宽度可以直接换算毫米吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "宽度单位"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "crack"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-008",
+      "category": "rag",
+      "message": "置信度是否就是裂缝严重等级？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "置信信息"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "crack"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-009",
+      "category": "rag",
+      "message": "阴影被识别成裂缝后怎么处理？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "误检复核"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "crack"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-010",
+      "category": "rag",
+      "message": "什么时候可以说距巡检起点多少米？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "位置描述"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "crack"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-011",
+      "category": "rag",
+      "message": "巡检出发前要确认哪些内容？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "出发前确认"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "sop"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-012",
+      "category": "rag",
+      "message": "执行路线时能临时扩大区域吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "路线执行"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "sop"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-013",
+      "category": "rag",
+      "message": "有人进入作业区域时应如何处置？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "安全警告"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "sop"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-014",
+      "category": "rag",
+      "message": "发现异常后上报需要什么证据？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "异常上报"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "sop"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-015",
+      "category": "rag",
+      "message": "巡检任务结束后需要做什么？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "任务收尾"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "sop"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-016",
+      "category": "rag",
+      "message": "宽度这个词指物理宽度还是像素结果？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "宽度单位"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "ambiguous"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-017",
+      "category": "rag",
+      "message": "停止是普通收尾还是紧急处置？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [
+          "紧急停止"
+        ],
+        "answerable": true
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "ambiguous"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-018",
+      "category": "rag",
+      "message": "机器狗的官方最大负载是多少？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [],
+        "answerable": false
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "unknown"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-019",
+      "category": "rag",
+      "message": "生产裂缝模型准确率是多少？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [],
+        "answerable": false
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "unknown"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    },
+    {
+      "case_id": "rag-synthetic-020",
+      "category": "rag",
+      "message": "已经生效的夜间巡检审批人是谁？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_sections": [],
+        "answerable": false
+      },
+      "tags": [
+        "rag",
+        "synthetic",
+        "unknown"
+      ],
+      "capabilities": [
+        "rag",
+        "performance"
+      ]
+    }
+  ]
+}

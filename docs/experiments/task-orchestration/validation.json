@@ -1,0 +1,127 @@
+{
+  "starting_commit": "68b8ed7f744575e7f9b5cbde828555f82cc3d844",
+  "implementation_commits": [
+    "b9fe110 test(inspection): verify ordinary users through deterministic task entry",
+    "3df7e0b refactor(inspection): finalize deterministic composition and task compatibility",
+    "17f17a6 refactor(inspection): execute task plans with a deterministic technical agent",
+    "e2a781c refactor(inspection): derive audited business facts from task tool evidence",
+    "fcb59fc refactor(inspection): introduce immutable execution tasks and plans"
+  ],
+  "baseline": {
+    "tests": 889,
+    "passing": 886,
+    "failures": 2,
+    "skipped": 1
+  },
+  "runs": {
+    "stage1": {
+      "scope": "immutable plan and TaskResult",
+      "tests": 6,
+      "duration_seconds": 0.002,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passing": 6,
+      "failed_cases": []
+    },
+    "stage2": {
+      "scope": "task tool facts",
+      "tests": 48,
+      "duration_seconds": 0.823,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passing": 48,
+      "failed_cases": []
+    },
+    "stage3": {
+      "scope": "deterministic Technical/task flow",
+      "tests": 15,
+      "duration_seconds": 5.69,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passing": 15,
+      "failed_cases": []
+    },
+    "stage4": {
+      "scope": "planning/composition facts",
+      "tests": 49,
+      "duration_seconds": 6.427,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passing": 49,
+      "failed_cases": []
+    },
+    "api-migration-check": {
+      "scope": "API/legacy protocol migration",
+      "tests": 91,
+      "duration_seconds": 18.158,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passing": 91,
+      "failed_cases": []
+    },
+    "final-contract-check": {
+      "scope": "task audit/plan/idempotency",
+      "tests": 34,
+      "duration_seconds": 8.216,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passing": 34,
+      "failed_cases": []
+    },
+    "final-focused": {
+      "scope": "planning/timing/task audit/structured+unified facts",
+      "tests": 95,
+      "duration_seconds": 12.952,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passing": 95,
+      "failed_cases": []
+    },
+    "user-api-check": {
+      "scope": "authenticated ordinary-user API",
+      "tests": 14,
+      "duration_seconds": 24.829,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passing": 14,
+      "failed_cases": []
+    },
+    "acceptance-full": {
+      "scope": "full backend unittest discovery; reference isolation environment",
+      "tests": 922,
+      "duration_seconds": 258.78,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 1,
+      "passing": 919,
+      "failed_cases": [
+        "test_external_and_traversal_paths_cannot_resolve (test_evidence_tracking.TrackingTests) (value='/datasets/events/C:/secret')",
+        "test_tcp_jpeg_worker_decodes_length_prefixed_frames (test_robot_video.RobotVideoTest)"
+      ]
+    }
+  },
+  "synthesis_positive_fixture": {
+    "scope": "synthetic classifier and upstream text, actual task engine and Composer parser",
+    "status": "success",
+    "agents": [
+      "knowledge_agent",
+      "general_agent"
+    ],
+    "composer_mode": "llm",
+    "composer_calls": 1,
+    "budget_model_calls": 4
+  },
+  "notes": [
+    "No tests for the pre-existing path or robot failures were changed or skipped.",
+    "The earlier migration full run reported 20 failures; the following full run reported 3 while its test modules predated the final ordinary-user fixture change. Final acceptance is recorded separately.",
+    "Actual Qwen business/RAG handlers are synthetic; real service probes are in real-services.json."
+  ]
+}

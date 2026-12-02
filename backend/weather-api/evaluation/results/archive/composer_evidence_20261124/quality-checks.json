@@ -1,0 +1,96 @@
+{
+  "index_sha256": "662f41263c6e292144e641e58a6124deef58fe606e80fc099f540cdd557dcb15",
+  "groups": {
+    "after": {
+      "samples": 20,
+      "four_field_source_identity_valid": true,
+      "business_facts_checks_pass": true,
+      "business_numeric_mm_claim_absent": true,
+      "answers_with_sources": 9,
+      "approved_source_instances": 0,
+      "alarm_record_ids_not_repeated": true,
+      "index_unchanged": true
+    },
+    "before": {
+      "samples": 20,
+      "four_field_source_identity_valid": true,
+      "business_facts_checks_pass": true,
+      "business_numeric_mm_claim_absent": true,
+      "answers_with_sources": 9,
+      "approved_source_instances": 0,
+      "alarm_record_ids_not_repeated": true,
+      "index_unchanged": true
+    },
+    "candidate_before_boundary_guard": {
+      "samples": 20,
+      "four_field_source_identity_valid": true,
+      "business_facts_checks_pass": true,
+      "business_numeric_mm_claim_absent": true,
+      "answers_with_sources": 10,
+      "approved_source_instances": 0,
+      "alarm_record_ids_not_repeated": true,
+      "index_unchanged": true
+    },
+    "candidate_boundary_interrupted": {
+      "samples": 7,
+      "four_field_source_identity_valid": true,
+      "business_facts_checks_pass": true,
+      "business_numeric_mm_claim_absent": true,
+      "answers_with_sources": 3,
+      "approved_source_instances": 0,
+      "alarm_record_ids_not_repeated": true,
+      "index_unchanged": true
+    },
+    "candidate_source_scope_interrupted": {
+      "samples": 13,
+      "four_field_source_identity_valid": true,
+      "business_facts_checks_pass": true,
+      "business_numeric_mm_claim_absent": true,
+      "answers_with_sources": 6,
+      "approved_source_instances": 0,
+      "alarm_record_ids_not_repeated": true,
+      "index_unchanged": true
+    },
+    "candidate_summary_only": {
+      "samples": 20,
+      "four_field_source_identity_valid": true,
+      "business_facts_checks_pass": true,
+      "business_numeric_mm_claim_absent": true,
+      "answers_with_sources": 9,
+      "approved_source_instances": 0,
+      "alarm_record_ids_not_repeated": true,
+      "index_unchanged": true
+    },
+    "service_unavailable_attempts": {
+      "samples": 20,
+      "four_field_source_identity_valid": true,
+      "business_facts_checks_pass": true,
+      "business_numeric_mm_claim_absent": true,
+      "answers_with_sources": 0,
+      "approved_source_instances": 0,
+      "alarm_record_ids_not_repeated": true,
+      "index_unchanged": true
+    }
+  },
+  "single_agent_general_thresholds_for_review": [
+    {
+      "variant": "before",
+      "case": "C",
+      "run": 5,
+      "excerpt": [
+        "些项目可能将裂缝宽度超过一定阈值（如0.5mm）视为危险裂缝，需立即采取措施。"
+      ],
+      "review": "Single-agent general threshold example: not current px conversion, not a Composer output. Unsourced threshold merits separate semantic review."
+    },
+    {
+      "variant": "candidate_source_scope_interrupted",
+      "case": "C",
+      "run": 3,
+      "excerpt": [
+        "裂缝宽度较大（如超过0.5mm）；"
+      ],
+      "review": "Single-agent general threshold example: not current px conversion, not a Composer output. Unsourced threshold merits separate semantic review."
+    }
+  ],
+  "scope": "Fixed measured facts and source identities checked; not a claim of complete semantic accuracy"
+}

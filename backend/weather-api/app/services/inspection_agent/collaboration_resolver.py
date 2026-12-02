@@ -10,6 +10,10 @@ class CollaborationResolver:
         self.registry, self.tools = registry, TOOLS if tools is None else tools
 
     def resolve(self, intent, message, resolution, attachments=()):
+        if 'technical_agent' in self.registry.profiles:
+            from .execution_planner import ExecutionPlanner
+            planner = ExecutionPlanner(self.registry, self.tools)
+            return planner.routing_projection(planner.plan(intent, message, resolution, attachments), intent)
         from .routing import RoutingDecision, FILE_REFERENCE, INSPECTION, KNOWLEDGE, PERCEPTION
         metadata = tuple({'id': item['id'], 'kind': item['kind'], 'mime': item['mime'], 'size': item['size'],
                           'metadata': item.get('metadata', {})} for item in attachments)
@@ -20,13 +24,13 @@ class CollaborationResolver:
         tasks = [intent.primary_intent.value, *(item.value for item in intent.secondary_intents)]
         origins = {task: (('llm_primary' if index == 0 else 'llm_secondary')
                          if intent.recognition_source == 'llm' else 'context_inheritance'
-                         if intent.recognition_source == 'context' else 'rule_fallback')
+                         if intent.recognition_source == 'context' else 'rule_fastpath'
+                         if intent.recognition_source == 'rule_fastpath' else 'rule_fallback')
                    for index, task in enumerate(tasks)}
         live = resolution.is_query
-        if live and 'alarm_query' not in tasks:
-            # Existing independent realtime guard; no invented second knowledge task.
-            if not intent.secondary_intents: tasks = []
-            tasks.insert(0, 'alarm_query'); origins['alarm_query'] = 'server_realtime_guard'
+        if ('knowledge_query' in tasks and intent.primary_intent != IntentType.KNOWLEDGE_QUERY
+                and not intent.entities.evidence.knowledge_text):
+            tasks.remove('knowledge_query')
         documents = any(item.get('kind') == 'text' and item.get('available') is not False for item in attachments)
         if documents and not live and intent.primary_intent != IntentType.UNKNOWN and re.search(FILE_REFERENCE, message, re.I):
             tasks = ['document_analysis' if item == 'alarm_query' else item for item in tasks]
@@ -35,8 +39,6 @@ class CollaborationResolver:
         if 'unknown' in tasks and len(tasks) == 1: return empty('clarify', '意图不明确，需要补充需求。')
         if visual_cancelled(message) and 'perception_query' in tasks:
             return empty('clarify', '本轮明确取消图像操作，未执行分割。')
-        if re.search(r'(?:不要|不用|别|不需要)(?:查询|查|统计).{0,6}(?:告警|报警)', message):
-            tasks = [item for item in tasks if item != 'alarm_query']; live = False
         if 'patrol_command' in tasks and 'perception_query' in tasks:
             return empty('clarify', '图像任务与未授权巡检控制存在冲突。')
 
@@ -87,15 +89,13 @@ class CollaborationResolver:
                 predecessor = self.registry.intents.get(required)
                 if predecessor in selected and predecessor != name: edges.append((predecessor, name))
         if KNOWLEDGE in selected:
-            explicit_dependency = bool(re.search(r'根据.{0,28}(?:结果|这些告警|实际告警)|依据.{0,20}(?:结果|告警)|'
-                                                 r'先.{0,50}(?:再|然后)|逐条|对应的处置|检测.{0,12}后', message))
-            independent = bool(re.search(r'原理|定义|一般|通用|独立|不依赖', message)) and not explicit_dependency
+            dependencies = set(intent.knowledge_dependencies)
             for predecessor in selected:
                 if predecessor == KNOWLEDGE: continue
                 handoff = next((item for item in self.registry.profiles[predecessor].handoff_conditions
                                 if item.target == KNOWLEDGE and item.intent == 'knowledge_query'), None)
-                if handoff and (explicit_dependency or (not independent and (
-                        handoff.requires_result or bool(re.search(r'SOP|处置|处理', message, re.I))))):
+                fact = 'alarm_result' if predecessor == INSPECTION else 'segmentation_result' if predecessor == PERCEPTION else None
+                if handoff and fact in dependencies:
                     edges.append((predecessor, KNOWLEDGE))
         edges = tuple(dict.fromkeys(edges))
         # Stable topological order; use actual predecessors rather than the last result.

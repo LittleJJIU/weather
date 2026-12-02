@@ -1,0 +1,199 @@
+{
+  "before": {
+    "B": {
+      "requests": 5,
+      "composer_called": 5,
+      "llm_success": 0,
+      "success_rate": 0.0,
+      "timeouts": 0,
+      "fallback_reasons": {
+        "composer_inconsistent_unsupported_project_requirement": 4,
+        "composer_inconsistent_unbound_business_quantity": 1
+      },
+      "failure_stages": {
+        "section_content": 5
+      },
+      "policy_internal_reasons": {
+        "content_not_supported": 2,
+        "approved_source_required": 2
+      },
+      "composer_mean_ms": 4145.6942,
+      "request_mean_ms": 34627.247,
+      "all_sources_valid": true,
+      "all_business_checks_pass": true,
+      "model_calls": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "D": {
+      "requests": 5,
+      "composer_called": 5,
+      "llm_success": 1,
+      "success_rate": 0.2,
+      "timeouts": 0,
+      "fallback_reasons": {
+        "composer_inconsistent_unsupported_project_requirement": 2,
+        "none": 1,
+        "composer_inconsistent_unbound_business_quantity": 2
+      },
+      "failure_stages": {
+        "section_content": 4,
+        "none": 1
+      },
+      "policy_internal_reasons": {
+        "approved_source_required": 1,
+        "missing_source_refs": 1
+      },
+      "composer_mean_ms": 4397.157,
+      "request_mean_ms": 26407.8456,
+      "all_sources_valid": true,
+      "all_business_checks_pass": true,
+      "model_calls": [
+        9,
+        9,
+        5,
+        9,
+        5
+      ]
+    },
+    "ALL": {
+      "requests": 10,
+      "composer_called": 10,
+      "llm_success": 1,
+      "success_rate": 0.1,
+      "timeouts": 0,
+      "fallback_reasons": {
+        "composer_inconsistent_unsupported_project_requirement": 6,
+        "composer_inconsistent_unbound_business_quantity": 3,
+        "none": 1
+      },
+      "failure_stages": {
+        "section_content": 9,
+        "none": 1
+      },
+      "policy_internal_reasons": {
+        "content_not_supported": 2,
+        "approved_source_required": 3,
+        "missing_source_refs": 1
+      },
+      "composer_mean_ms": 4271.4256,
+      "request_mean_ms": 30517.5463,
+      "all_sources_valid": true,
+      "all_business_checks_pass": true,
+      "model_calls": [
+        8,
+        9,
+        8,
+        9,
+        8,
+        5,
+        8,
+        9,
+        8,
+        5
+      ]
+    }
+  },
+  "after": {
+    "B": {
+      "requests": 5,
+      "composer_called": 5,
+      "llm_success": 1,
+      "success_rate": 0.2,
+      "timeouts": 0,
+      "fallback_reasons": {
+        "composer_inconsistent_unsupported_project_requirement": 3,
+        "composer_inconsistent_unbound_business_quantity": 1,
+        "none": 1
+      },
+      "failure_stages": {
+        "section_content": 4,
+        "none": 1
+      },
+      "policy_internal_reasons": {
+        "approved_source_required": 1,
+        "content_not_supported": 2
+      },
+      "composer_mean_ms": 3982.2606,
+      "request_mean_ms": 35443.7378,
+      "all_sources_valid": true,
+      "all_business_checks_pass": true,
+      "model_calls": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "D": {
+      "requests": 5,
+      "composer_called": 5,
+      "llm_success": 0,
+      "success_rate": 0.0,
+      "timeouts": 0,
+      "fallback_reasons": {
+        "composer_inconsistent_unbound_business_quantity": 3,
+        "composer_inconsistent_unsupported_project_requirement": 2
+      },
+      "failure_stages": {
+        "section_content": 5
+      },
+      "policy_internal_reasons": {
+        "approved_source_required": 1,
+        "content_not_supported": 1
+      },
+      "composer_mean_ms": 4971.6128,
+      "request_mean_ms": 27571.492000000002,
+      "all_sources_valid": true,
+      "all_business_checks_pass": true,
+      "model_calls": [
+        5,
+        9,
+        9,
+        9,
+        9
+      ]
+    },
+    "ALL": {
+      "requests": 10,
+      "composer_called": 10,
+      "llm_success": 1,
+      "success_rate": 0.1,
+      "timeouts": 0,
+      "fallback_reasons": {
+        "composer_inconsistent_unsupported_project_requirement": 5,
+        "composer_inconsistent_unbound_business_quantity": 4,
+        "none": 1
+      },
+      "failure_stages": {
+        "section_content": 9,
+        "none": 1
+      },
+      "policy_internal_reasons": {
+        "approved_source_required": 2,
+        "content_not_supported": 3
+      },
+      "composer_mean_ms": 4476.9367,
+      "request_mean_ms": 31507.6149,
+      "all_sources_valid": true,
+      "all_business_checks_pass": true,
+      "model_calls": [
+        8,
+        5,
+        8,
+        9,
+        8,
+        9,
+        8,
+        9,
+        8,
+        9
+      ]
+    }
+  }
+}

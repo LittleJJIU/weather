@@ -1,0 +1,98 @@
+{
+  "scope": "Manual inspection of saved final answers and rejected excerpts, not a semantic LLM judge",
+  "final_llm_accepted": 0,
+  "final_answers_reviewed": 10,
+  "all_business_fact_checks_pass": true,
+  "all_source_identities_pass": true,
+  "findings": [
+    "Final Qwen Composer success goal NOT achieved: 4/10 before vs 0/10 after.",
+    "No final answer inspected promoted draft to approved or instructed unbacked mandatory closure/reinforcement/shutdown; this does not prove arbitrary semantic safety.",
+    "Intermediate versions leaked project requirements/repair measures in fallback; retained in intermediate data and covered by final regression.",
+    "D fallback remains long and repetitive; implementation/tool details remain in some answers.",
+    "Four approved_source_required rejections include ambiguous prospective deference to approved SOP; conservative rejection is not proof every such phrase is unsafe.",
+    "Two content_not_supported rejections are attributed free paraphrases whose support cannot be established with current literal protocol.",
+    "Four unbound_business_quantity rejections retain existing NumericFacts rules; do not infer six policy rejections are all false positives."
+  ],
+  "cases": [
+    {
+      "case": "B",
+      "run": 1,
+      "mode": "fallback",
+      "facts_and_units_verified": true,
+      "source_identity_verified": true,
+      "caveat": "Advice quality and verbosity remain limited; no approved project source available."
+    },
+    {
+      "case": "D",
+      "run": 1,
+      "mode": "fallback",
+      "facts_and_units_verified": true,
+      "source_identity_verified": true,
+      "caveat": "Advice quality and verbosity remain limited; no approved project source available."
+    },
+    {
+      "case": "B",
+      "run": 2,
+      "mode": "fallback",
+      "facts_and_units_verified": true,
+      "source_identity_verified": true,
+      "caveat": "Advice quality and verbosity remain limited; no approved project source available."
+    },
+    {
+      "case": "D",
+      "run": 2,
+      "mode": "fallback",
+      "facts_and_units_verified": true,
+      "source_identity_verified": true,
+      "caveat": "Advice quality and verbosity remain limited; no approved project source available."
+    },
+    {
+      "case": "B",
+      "run": 3,
+      "mode": "fallback",
+      "facts_and_units_verified": true,
+      "source_identity_verified": true,
+      "caveat": "Advice quality and verbosity remain limited; no approved project source available."
+    },
+    {
+      "case": "D",
+      "run": 3,
+      "mode": "fallback",
+      "facts_and_units_verified": true,
+      "source_identity_verified": true,
+      "caveat": "Advice quality and verbosity remain limited; no approved project source available."
+    },
+    {
+      "case": "B",
+      "run": 4,
+      "mode": "fallback",
+      "facts_and_units_verified": true,
+      "source_identity_verified": true,
+      "caveat": "Advice quality and verbosity remain limited; no approved project source available."
+    },
+    {
+      "case": "D",
+      "run": 4,
+      "mode": "fallback",
+      "facts_and_units_verified": true,
+      "source_identity_verified": true,
+      "caveat": "Advice quality and verbosity remain limited; no approved project source available."
+    },
+    {
+      "case": "B",
+      "run": 5,
+      "mode": "fallback",
+      "facts_and_units_verified": true,
+      "source_identity_verified": true,
+      "caveat": "Advice quality and verbosity remain limited; no approved project source available."
+    },
+    {
+      "case": "D",
+      "run": 5,
+      "mode": "fallback",
+      "facts_and_units_verified": true,
+      "source_identity_verified": true,
+      "caveat": "Advice quality and verbosity remain limited; no approved project source available."
+    }
+  ]
+}

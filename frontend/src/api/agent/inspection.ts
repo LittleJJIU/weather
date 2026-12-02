@@ -10,6 +10,8 @@ export interface InspectionMessage {
   id: number; sequence: number; role: 'user' | 'assistant'; content: string
   createdAt: string; clientRequestId: string; sources: AgentKnowledgeSource[]
   attachments?: AgentAttachment[]
+  status?: 'success' | 'degraded' | 'failed' | 'clarification' | 'unsupported'; error_code?: string
+  user_message?: string | null; retryable?: boolean
 }
 export interface InspectionDetail extends InspectionConversation {
   messages: InspectionMessage[]; hasMore: boolean; nextBeforeSequence: number | null
@@ -42,6 +44,11 @@ export async function chatInspection(body: AgentChatRequest, signal?: AbortSigna
       data.requestId !== body.clientRequestId || typeof data.model !== 'string') {
     throw new Error('巡检模型返回无效响应，请重试。')
   }
+  if (data.content !== undefined && data.content !== data.message) throw new Error('巡检模型返回无效响应，请重试。')
+  if (data.status !== undefined && !['success', 'degraded', 'failed', 'clarification', 'unsupported'].includes(data.status))
+    throw new Error('巡检模型返回无效响应，请重试。')
+  if (data.retryable !== undefined && typeof data.retryable !== 'boolean')
+    throw new Error('巡检模型返回无效响应，请重试。')
   const sources = normalizeSources(data.sources)
   if (sources === null) throw new Error('巡检模型返回无效响应，请重试。')
   data.sources = sources
@@ -87,10 +94,13 @@ function normalizeSources(value: unknown): AgentKnowledgeSource[] | null {
 }
 
 export function inspectionErrorMessage(error: unknown): string {
-  const failure = error as { response?: { status?: number; data?: { detail?: { message?: unknown } } }; code?: string }
+  const failure = error as { response?: { status?: number; data?: { detail?: { message?: unknown; user_message?: unknown } } }; code?: string }
   if (failure.response?.status === 401) return '登录已失效，请重新登录。'
   const detail = failure.response?.data?.detail
-  if (typeof detail?.message === 'string') return detail.message
+  const safeText = (value: string) => value.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 300)
+  if (typeof detail?.user_message === 'string' && detail.user_message.trim()) return safeText(detail.user_message)
+  if (typeof detail?.message === 'string') return safeText(detail.message)
   if (failure.response?.status === 404) return '会话不存在、已删除或不可访问，请选择其他会话。'
   if (failure.response?.status === 409) return '会话正在处理请求，请稍后恢复结果。'
   if (failure.response?.status === 422) return '消息或上下文超出限制，请缩短问题或新建对话。'

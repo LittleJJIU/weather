@@ -5,8 +5,9 @@ manifests, environment templates, and top-level resources.
 
 - `app/`: FastAPI routes, domain logic, inference clients, and runtime services.
 - `models/`: model metadata and local runtime weights.
-- `scripts/`: operator-run administration, data, maintenance, and simulation commands.
-- `tests/`: unit and short integration tests.
+- `scripts/`: operator administration, diagnostics, maintenance and simulation commands.
+- `tests/`: deterministic unit, integration and historical regression tests.
+- `evaluation/`: versioned datasets, Mock/Hybrid/Live adapters, eight capability evaluators and reports.
 - `tools/`: standalone media and RTSP utilities.
 - `datasets/` and `uploads/`: local runtime data; not source code.
 - `run_server.py`: Weather API entry point.
@@ -24,7 +25,9 @@ Existing root-level JSON settings are migrated there automatically on first
 startup. The `.runtime/` directory is local and is not committed to Git.
 
 Run command modules from this directory. See [`scripts/README.md`](scripts/README.md)
-for administration and maintenance examples.
+for administration and maintenance examples, [`tests/README.md`](tests/README.md)
+for software-test entry points, and [`evaluation/README.md`](evaluation/README.md)
+for model/system evaluation commands and metric scope.
 
 Traffic Agent uses backend-only LLM configuration and the existing `requests`
 dependency. Its client lives in `app/llm/`, orchestration and read-only tools in

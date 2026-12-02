@@ -32,6 +32,7 @@ class KnowledgeDiagnostics:
         self.task_type = getattr(task, 'task_type', '')
         self.task_type = self.task_type if self.task_type in {'', 'knowledge_query', 'document_analysis'} else 'other'
         self.trace = trace
+        self.task_id = getattr(getattr(task, 'request_context', None), 'task_id', '')
         self.execution_id = uuid.uuid4().hex[:16]
         self._chunks = {}
         self.returned_chunk_count = 0
@@ -45,7 +46,7 @@ class KnowledgeDiagnostics:
         if not self.enabled: return
         names = [item['function']['name'] for item in tools or []]
         event = {'event': 'knowledge_tool_selection', 'stage': stage, 'agent_name': 'knowledge_agent',
-                 'execution_id': self.execution_id, 'task_type': self.task_type, 'round': round_number,
+                 'execution_id': self.execution_id, 'task_id': self.task_id, 'task_type': self.task_type, 'round': round_number,
                  'visible_tools': [name if name in _TOOL_NAMES else 'unregistered_tool' for name in names],
                  'requested_tool': requested_tool if requested_tool in _TOOL_NAMES else 'unregistered_tool' if requested_tool else '',
                  'knowledge_state': state, 'chunk_count': self.chunk_count,

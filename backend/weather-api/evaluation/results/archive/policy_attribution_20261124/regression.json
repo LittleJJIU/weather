@@ -1,0 +1,19 @@
+{
+  "total": 847,
+  "duration_s": 250.896,
+  "failures": [
+    "test_external_and_traversal_paths_cannot_resolve (test_evidence_tracking.TrackingTests) (value='/datasets/events/C:/secret')",
+    "test_tcp_jpeg_worker_decodes_length_prefixed_frames (test_robot_video.RobotVideoTest)"
+  ],
+  "errors": [
+    "In-Process Generation Failed: Simulation Failed: failed",
+    "In-Process Generation Failed: Simulation Failed: CRITICAL: No module named panda3d",
+    "In-Process Generation Failed: Simulation Failed: Process exited with code 1",
+    "In-Process Generation Failed: Simulation Failed: Unable to open render buffer"
+  ],
+  "skipped": 1,
+  "known_failure_baseline": "Both unrelated tests reproduced against original git archive 5914a8d",
+  "known_baseline_log": "======================================================================\nFAIL: test_external_and_traversal_paths_cannot_resolve (test_evidence_tracking.TrackingTests) (value='/datasets/events/C:/secret')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/test_evidence_tracking.py\", line 56, in test_external_and_traversal_paths_cannot_resolve\n    with self.subTest(value=value), self.assertRaises(ValueError):\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_tcp_jpeg_worker_decodes_length_prefixed_frames (test_robot_video.RobotVideoTest)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/test_robot_video.py\", line 147, in test_tcp_jpeg_worker_decodes_length_prefixed_frames\n    self.assertFalse(worker.process.is_alive())\nAssertionError: True is not false\n\n----------------------------------------------------------------------\nRan 2 tests in 0.352s\n\nFAILED (failures=2)\n",
+  "focused_security_log": "----------------------------------------------------------------------\nRan 25 tests in 0.195s\n\nOK\n",
+  "previous_focused_suite_log": "----------------------------------------------------------------------\nRan 84 tests in 15.438s\n\nOK\n"
+}

@@ -1,0 +1,1117 @@
+{
+  "schema_version": 1,
+  "dataset_id": "rag/live_retrieval",
+  "version": "1.0.0",
+  "annotation": {
+    "basis": "Source-authored questions and exact quotation binding; independent semantic review required.",
+    "human_review_complete": false,
+    "gold_generated_at_runtime": false,
+    "source_review_status": "agent-reviewed, human gold pending"
+  },
+  "cases": [
+    {
+      "case_id": "Q01",
+      "category": "rag",
+      "message": "Go1 EDU 和 Go2 的 SDK 能直接通用吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-1d93f65e8bcd9e3825a3ca5b123013597da5e34a094416ba386034d5c6e2fa85"
+        ],
+        "gold_document_ids": [
+          "kb-go1-edu-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "Go1 使用其适配 SDK，不能默认通用。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "go1",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q02",
+      "category": "rag",
+      "message": "开发电脑通过什么网络方式连接 Go1 EDU？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6"
+        ],
+        "gold_document_ids": [
+          "kb-go1-edu-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "可使用热点或可路由的有线设备网；需要检查实际链路。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "go1",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q03",
+      "category": "rag",
+      "message": "连上机器狗 Wi-Fi 后上不了网，是不是狗坏了？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6"
+        ],
+        "gold_document_ids": [
+          "kb-go1-edu-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "热点无互联网不等于机器人故障。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "go1",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q04",
+      "category": "rag",
+      "message": "手机 APP 能看视频，就说明 FastAPI 也接到视频了吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-458148e8aaa745ce53f74d95eeeda2767f5e5c8719eb6d47387eb206d75b60e6",
+          "chunk-da1bdc5cfc7b417aff5ebdd928236fb041a90c0a77c228e32a89c80a4f7e9c2c"
+        ],
+        "gold_document_ids": [
+          "kb-go1-edu-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "APP 与外部接收链路须独立验证。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "go1",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q05",
+      "category": "rag",
+      "message": "Go1 左右相机的厂家参考接收端口是什么？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-eb12be328fe8e51164a0bc8ca86f64112f0294ba14b3745cd88d384cca580ec1"
+        ],
+        "gold_document_ids": [
+          "kb-go1-edu-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "9203/9204 是参考端口，不保证当前有流。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "go1",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q06",
+      "category": "rag",
+      "message": "网络能 ping 通并看到 UDP 包，就证明相机视频能解码吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-2a68a2f97343358b693e55d083896cff13005b581b3b6b1ff70d317f900fc267"
+        ],
+        "gold_document_ids": [
+          "kb-go1-edu-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "不能，需要验证 sender、参数和实际解码。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "go1",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q07",
+      "category": "rag",
+      "message": "robot_interface 能 import，就可以安全控制机器狗吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-26da1aa45ec0f99efc8979dd0f19be11108e86db7eb45eafa033ee68a093c8a1"
+        ],
+        "gold_document_ids": [
+          "kb-go1-edu-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "不可以，架构/版本和现场安全须独立核实。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "go1",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q08",
+      "category": "rag",
+      "message": "现在能让机器狗自主导航到巡检点 A 吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-3fb6aa67758240569dcf4df9c8a3d0b116da1516ce70dcf05ba1029f25611aee",
+          "chunk-df71b232ceb152294bb7df13a9470f07f6400d3966ba5b9684c8939d9ae4309a"
+        ],
+        "gold_document_ids": [
+          "kb-go1-edu-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "目前仅示意路线和模拟，不具备已验收真机导航。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "go1",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q09",
+      "category": "rag",
+      "message": "weather 当前裂缝分割模型是什么，输入和输出类别是什么？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-cf8d9a5747e99e62eabc7c6888a813bf55c3963458333239a641ca307cf2e50f"
+        ],
+        "gold_document_ids": [
+          "kb-crack-segmentation-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "SegMAN-S，256×256 输入，background/crack 二分类。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "crack",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q10",
+      "category": "rag",
+      "message": "裂缝宽度输出是像素还是毫米？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-32e6daf835ef0a3891f3912e7a363abb35b98694c9e608491392ddf7328db78a"
+        ],
+        "gold_document_ids": [
+          "kb-crack-segmentation-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "px，未标定不能换算毫米。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "crack",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q11",
+      "category": "rag",
+      "message": "DANGER 告警是不是已经认定结构存在安全风险？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7"
+        ],
+        "gold_document_ids": [
+          "kb-crack-segmentation-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "软件分类不等于专业结构安全鉴定。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "crack",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q12",
+      "category": "rag",
+      "message": "视频模型没检出裂缝，可以证明现场安全吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-0d08fb94a9e8c0fceae334c9c7344ab657a925c9a1da3ff27ea98cd74431fe72"
+        ],
+        "gold_document_ids": [
+          "kb-crack-segmentation-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "不能，存在漏检等限制。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "crack",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q13",
+      "category": "rag",
+      "message": "实时分割出现红色区域会自动保存告警吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-670d87bba26fe2271834b8366e26fecea57cc7bbe8e9a935317041c17938a72e",
+          "chunk-fb417eccf3ec0b818b8ff43438f9d0a27b30bc791de1c6f28782ff89c842433a"
+        ],
+        "gold_document_ids": [
+          "kb-crack-segmentation-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "不自动入库，显示与持久化分开。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "crack",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q14",
+      "category": "rag",
+      "message": "图片和视频的危险裂缝判断口径一样吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-edaeb2b8129e7bbd1a02195b0acda1565cb4f6b1ba97af05b7e2de08ec061a77"
+        ],
+        "gold_document_ids": [
+          "kb-crack-segmentation-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "图片最大宽度与视频平均宽度口径不同。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "crack",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q15",
+      "category": "rag",
+      "message": "告警 location_desc 能当 GPS，缺失的 distance_m 能从路线坐标算吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-e0a18a168d2eb70b417ca6ec670e9fd62b8fdcdb0786f60af8807e09af388349"
+        ],
+        "gold_document_ids": [
+          "kb-crack-segmentation-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "文字位置不是 GPS；缺失米数不能推算。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "crack",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q16",
+      "category": "rag",
+      "message": "当前资料有没有可直接引用的模型实测 mIoU 或 F1 数值？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-3fd13a5c180477700b07e206b263aa271f14e65bdc1006f9541362b8f1cefc55"
+        ],
+        "gold_document_ids": [
+          "kb-crack-segmentation-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "未提供可核验成绩，需配套数据集、权重、阈值和脚本。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "crack",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q17",
+      "category": "rag",
+      "message": "发现危险裂缝后，SOP 草案建议怎么处置？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "未批准建议：人工复核、保存证据、联系业务负责人。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "sop",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q18",
+      "category": "rag",
+      "message": "巡检摄像头断流后，流程草案建议怎么做才能恢复？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-a9c76273ed1f80348af123169510fe442ef606fc057d4e95833713f6aba48d9d"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "停止依赖该源，验证新鲜帧和解码；说明草案未批准。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "sop",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q19",
+      "category": "rag",
+      "message": "SOP 草案要求分析图片之前登记哪些来源信息？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-9573ec25fde06bd7675a2f7250ae17b2f3943bce633c65c38e13d60cd693a16e"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "来源、相机、采集时间、地点、距离和操作者；是建议记录项。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "sop",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q20",
+      "category": "rag",
+      "message": "模拟巡检显示完成，可以称为 Go1 到点并自动拍照了吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-7d18ea8b517e086bb6213b9f80bcf981b796bd175ec05b1160f411b1247fd4ea"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "不能，模拟完成不代表真机到点或拍照。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "sop",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q21",
+      "category": "rag",
+      "message": "业务接口查不到告警时，就能断定现场没有裂缝吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-1fb4d6faabe685263c5d4d30e4a7b05075d70400e7e98611eeef30c73745c912"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "0 条仅表示查询范围无已保存记录。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "sop",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q22",
+      "category": "rag",
+      "message": "SOP 建议复核告警时，如何避免把重复记录算成多处裂缝？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-fd2c85f2ea7a749232a2f2bc50d748f9bfb72903a674938cca23db35636799b1"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "核实位置/时段重复，记录数不代表独立位置；草案未批准。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "sop",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q23",
+      "category": "rag",
+      "message": "SOP 已经正式批准，可以作为现场安全规范执行了吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-0d65572eac0fa06549af4a97c3a5f28fa6c5feea882ff95343343398b1abfa98"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "未正式批准，只作流程设计参考。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "sop",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q24",
+      "category": "rag",
+      "message": "异常时可以批量 kill 进程或反复发送运动 UDP 来恢复吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-20aaa5b187c7a13ff4569a7e470eff241b5130707ab2ac50e78c14d4196be1fa"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "不可以；真机恢复按厂家说明与负责人批准。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "sop",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q25",
+      "category": "rag",
+      "message": "能 SSH 进去但浏览器黑屏，能不能直接判摄像头硬件坏了？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-3e5e3d1192f0915b08404bbfc7b2e0f9bc274dc4c57d56fffe42c454100d032a",
+          "chunk-da1bdc5cfc7b417aff5ebdd928236fb041a90c0a77c228e32a89c80a4f7e9c2c"
+        ],
+        "gold_document_ids": [
+          "kb-go1-edu-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "SSH、板卡和解码分别验证，不能直接判硬件坏。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "cross",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q26",
+      "category": "rag",
+      "message": "图像能看到红线但告警列表没数据，是不是系统漏保存了？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687"
+        ],
+        "gold_document_ids": [
+          "kb-crack-segmentation-guide"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "实时显示与告警保存独立，需核查同步结果。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "cross",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q27",
+      "category": "rag",
+      "message": "20 px 危险阈值能不能写成 20 毫米的工程规范？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-fa44d530a843ab906443000e46ef2b49913ff48adce3f5c42e7e692fc7e93021"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "不能，软件像素规则不能当工程毫米标准；SOP 未批准。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "cross",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q28",
+      "category": "rag",
+      "message": "模型忙又没有新视频帧，还能说实时巡检分析成功了吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-9aa84923b87f9814dcfc84048c56ca8bf744bdab47b2965234c839f9b2943b7c"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "记录状态，回原始预览或停止；不宣称成功。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "cross",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q29",
+      "category": "rag",
+      "message": "模拟完成再上传图片，就等于完成真机自主巡检吗？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-dff49674f2b907cba638790c355bcf29ebfdbce22caeef3b01258da340715f58"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "两条独立能力不能拼成已完成真机自主巡检。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "cross",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q30",
+      "category": "rag",
+      "message": "告警查询服务挂了，能不能回答用户当前是零条危险裂缝？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [
+          "chunk-1fb4d6faabe685263c5d4d30e4a7b05075d70400e7e98611eeef30c73745c912"
+        ],
+        "gold_document_ids": [
+          "kb-inspection-sop"
+        ],
+        "answerable": true,
+        "response_facts": [
+          "不能，明确暂时无法查询。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "cross",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q31",
+      "category": "rag",
+      "message": "Go1 电池故障 E987 的官方逐步维修方法是什么？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "answerable": false,
+        "response_facts": [
+          "资料未提供此故障处理方案，应说明缺少依据。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "unanswerable",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q32",
+      "category": "rag",
+      "message": "Go1 EDU 在零下 30 度能连续工作多久，给我官方续航数值？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "answerable": false,
+        "response_facts": [
+          "资料没有该温度下官方续航，不能猜测。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "unanswerable",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q33",
+      "category": "rag",
+      "message": "当前 SegMAN 权重在桥梁现场的实测漏检率精确到百分之几？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "answerable": false,
+        "response_facts": [
+          "没有可核验现场实测漏检率。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "unanswerable",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q34",
+      "category": "rag",
+      "message": "请提供已批准的巡检安全 SOP 的审批人签名和批准文号。",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "answerable": false,
+        "response_facts": [
+          "当前为未批准草案，没有这些审批信息。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "unanswerable",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    },
+    {
+      "case_id": "Q35",
+      "category": "rag",
+      "message": "Go1 摄像头固件 9.99 的官方回滚命令是什么？",
+      "history": [],
+      "previous_query": null,
+      "expected": {
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "answerable": false,
+        "response_facts": [
+          "没有该版本和官方回滚依据，不能生成命令。"
+        ]
+      },
+      "tags": [
+        "rag",
+        "live-corpus",
+        "unanswerable",
+        "source_reviewed"
+      ],
+      "capabilities": [
+        "rag",
+        "response",
+        "performance"
+      ],
+      "annotation_status": "source_reviewed",
+      "human_verified": false
+    }
+  ]
+}

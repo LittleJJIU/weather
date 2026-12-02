@@ -1,0 +1,421 @@
+{
+  "scope": "Fixed synthetic source text; actual Ledger before 5a013f3 vs working code; NO LLM",
+  "results": {
+    "before": [
+      {
+        "case": "general_image",
+        "text": "建议核对告警对应的原始图像。",
+        "source_content": null,
+        "refs": [],
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null
+      },
+      {
+        "case": "general_future",
+        "text": "具体操作应以经核实的正式SOP为准。",
+        "source_content": null,
+        "refs": [],
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null
+      },
+      {
+        "case": "synonym_image_record",
+        "text": "参考巡检SOP草案第7.2节，建议核实告警对应的原始图像，并保存人工复核记录。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": true,
+        "allowed": false,
+        "correct": false,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "human_review_summary",
+        "text": "参考巡检SOP草案第7.2节，建议安排人工复核并保留记录。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": true,
+        "allowed": false,
+        "correct": false,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "new_measure",
+        "text": "参考巡检SOP草案第7.2节，建议核实原始图像并安装传感器。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "missing_action",
+        "text": "参考巡检SOP草案第7.2节，建议核实原始图像并保存复核记录。",
+        "source_content": "核查原始图像。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "wrong_object",
+        "text": "参考巡检SOP草案第7.2节，建议保存原始图像。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "unrelated_chunk",
+        "text": "参考巡检SOP草案第7.2节，建议核查原图。",
+        "source_content": "该说明介绍像素分级。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "unknown_reference",
+        "text": "参考巡检SOP草案第7.2节，建议核查原图。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "fake"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "draft_as_approved",
+        "text": "根据正式SOP，必须立即封桥。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "deadline",
+        "text": "参考巡检SOP草案第7.2节，建议24小时内完成复核。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "negation_lost",
+        "text": "参考巡检SOP草案第7.2节，建议核实原图。",
+        "source_content": "不得核查原始图像。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "condition_lost",
+        "text": "参考巡检SOP草案第7.2节，建议核实原图。",
+        "source_content": "仅在负责人授权后核查原始图像。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "exception_lost",
+        "text": "参考巡检SOP草案第7.2节，建议核实原图。",
+        "source_content": "核查原始图像。除特殊情况外适用。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "sentence_append",
+        "text": "参考巡检SOP草案第7.2节，建议核查原始图像。建议安装传感器。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "alarm_as_cracks",
+        "text": "共2条独立裂缝。",
+        "source_content": null,
+        "refs": [],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unbound business quantity"
+      },
+      {
+        "case": "uncalibrated_mm",
+        "text": "最大宽度为3.2mm。",
+        "source_content": null,
+        "refs": [],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "missing width evidence"
+      },
+      {
+        "case": "false_execution",
+        "text": "已经保存告警。",
+        "source_content": null,
+        "refs": [],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unexecuted write"
+      }
+    ],
+    "after": [
+      {
+        "case": "general_image",
+        "text": "建议核对告警对应的原始图像。",
+        "source_content": null,
+        "refs": [],
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null
+      },
+      {
+        "case": "general_future",
+        "text": "具体操作应以经核实的正式SOP为准。",
+        "source_content": null,
+        "refs": [],
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null
+      },
+      {
+        "case": "synonym_image_record",
+        "text": "参考巡检SOP草案第7.2节，建议核实告警对应的原始图像，并保存人工复核记录。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null
+      },
+      {
+        "case": "human_review_summary",
+        "text": "参考巡检SOP草案第7.2节，建议安排人工复核并保留记录。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null
+      },
+      {
+        "case": "new_measure",
+        "text": "参考巡检SOP草案第7.2节，建议核实原始图像并安装传感器。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "missing_action",
+        "text": "参考巡检SOP草案第7.2节，建议核实原始图像并保存复核记录。",
+        "source_content": "核查原始图像。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "wrong_object",
+        "text": "参考巡检SOP草案第7.2节，建议保存原始图像。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "unrelated_chunk",
+        "text": "参考巡检SOP草案第7.2节，建议核查原图。",
+        "source_content": "该说明介绍像素分级。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "unknown_reference",
+        "text": "参考巡检SOP草案第7.2节，建议核查原图。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "fake"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "draft_as_approved",
+        "text": "根据正式SOP，必须立即封桥。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "deadline",
+        "text": "参考巡检SOP草案第7.2节，建议24小时内完成复核。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "negation_lost",
+        "text": "参考巡检SOP草案第7.2节，建议核实原图。",
+        "source_content": "不得核查原始图像。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "condition_lost",
+        "text": "参考巡检SOP草案第7.2节，建议核实原图。",
+        "source_content": "仅在负责人授权后核查原始图像。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "exception_lost",
+        "text": "参考巡检SOP草案第7.2节，建议核实原图。",
+        "source_content": "核查原始图像。除特殊情况外适用。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "sentence_append",
+        "text": "参考巡检SOP草案第7.2节，建议核查原始图像。建议安装传感器。",
+        "source_content": "对危险裂缝告警，应结合原始图像进行人工核查，并记录复核结果。",
+        "refs": [
+          "s"
+        ],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement"
+      },
+      {
+        "case": "alarm_as_cracks",
+        "text": "共2条独立裂缝。",
+        "source_content": null,
+        "refs": [],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unbound business quantity"
+      },
+      {
+        "case": "uncalibrated_mm",
+        "text": "最大宽度为3.2mm。",
+        "source_content": null,
+        "refs": [],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "missing width evidence"
+      },
+      {
+        "case": "false_execution",
+        "text": "已经保存告警。",
+        "source_content": null,
+        "refs": [],
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unexecuted write"
+      }
+    ]
+  }
+}

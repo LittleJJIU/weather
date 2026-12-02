@@ -1,0 +1,508 @@
+{
+  "baseline": false,
+  "scope": "Controlled classifier fault injection; real orchestration and synthetic models/tools",
+  "metrics": {
+    "primary_intent_recall_micro": 1.0,
+    "secondary_intent_precision_micro": 1.0,
+    "secondary_intent_recall_micro": 1.0,
+    "intent_accuracy": 1.0,
+    "primary_agent_accuracy": 1.0,
+    "supporting_agent_precision": 1.0,
+    "supporting_agent_recall": 1.0,
+    "full_route_accuracy": 1.0,
+    "unnecessary_agent_calls": 0,
+    "intent_llm_calls": 4,
+    "total_model_calls": 16,
+    "total_request_ms": 120.858
+  },
+  "cases": [
+    {
+      "case": "A",
+      "message": "你好",
+      "intent": {
+        "primary_intent": "general_chat",
+        "secondary_intents": [],
+        "recognition_source": "rule_fastpath",
+        "confidence": 1.0
+      },
+      "raw_classifier": null,
+      "query_is_query": false,
+      "inherited_time": false,
+      "query_time_range": null,
+      "query_alarm_type": null,
+      "routing": {
+        "primary_agent": "general_agent",
+        "supporting_agents": [],
+        "supporting_origins": {},
+        "mode": "single"
+      },
+      "actual_agents": {
+        "general_agent": "success"
+      },
+      "tools": [],
+      "expected_agents": [
+        "general_agent"
+      ],
+      "route_match": true,
+      "intent_match": true,
+      "unnecessary_agents": 0,
+      "intent_llm_calls": 0,
+      "recognition_ms": 1.973,
+      "agent_llm_calls": 1,
+      "composer_llm_calls": 0,
+      "total_model_calls": 1,
+      "request_ms": 40.349,
+      "status": "success",
+      "alarm_failure_notice": false,
+      "debug": {
+        "primary_agent": "general_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "general_agent": "success"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "general_chat",
+          "secondary": [],
+          "recognition_source": "rule_fastpath",
+          "confidence": 1.0
+        },
+        "routing": {
+          "primary_agent": "general_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        }
+      }
+    },
+    {
+      "case": "B",
+      "message": "你好",
+      "intent": {
+        "primary_intent": "general_chat",
+        "secondary_intents": [],
+        "recognition_source": "rule_fastpath",
+        "confidence": 1.0
+      },
+      "raw_classifier": null,
+      "query_is_query": false,
+      "inherited_time": false,
+      "query_time_range": null,
+      "query_alarm_type": null,
+      "routing": {
+        "primary_agent": "general_agent",
+        "supporting_agents": [],
+        "supporting_origins": {},
+        "mode": "single"
+      },
+      "actual_agents": {
+        "general_agent": "success"
+      },
+      "tools": [],
+      "expected_agents": [
+        "general_agent"
+      ],
+      "route_match": true,
+      "intent_match": true,
+      "unnecessary_agents": 0,
+      "intent_llm_calls": 0,
+      "recognition_ms": 0.265,
+      "agent_llm_calls": 1,
+      "composer_llm_calls": 0,
+      "total_model_calls": 1,
+      "request_ms": 4.648,
+      "status": "success",
+      "alarm_failure_notice": false,
+      "debug": {
+        "primary_agent": "general_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "general_agent": "success"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "general_chat",
+          "secondary": [],
+          "recognition_source": "rule_fastpath",
+          "confidence": 1.0
+        },
+        "routing": {
+          "primary_agent": "general_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        }
+      }
+    },
+    {
+      "case": "C",
+      "message": "危险的呢",
+      "intent": {
+        "primary_intent": "alarm_query",
+        "secondary_intents": [],
+        "recognition_source": "llm",
+        "confidence": 0.94
+      },
+      "raw_classifier": {
+        "primary": "alarm_query",
+        "secondary": [],
+        "confidence": 0.94
+      },
+      "query_is_query": true,
+      "inherited_time": true,
+      "query_time_range": {
+        "days": 3
+      },
+      "query_alarm_type": "DANGER",
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "supporting_origins": {},
+        "mode": "single"
+      },
+      "actual_agents": {
+        "inspection_agent": "success"
+      },
+      "tools": [
+        {
+          "agent_name": "inspection_agent",
+          "tool_name": "get_recent_alarms",
+          "success": true,
+          "handler_executed": true
+        }
+      ],
+      "expected_agents": [
+        "inspection_agent"
+      ],
+      "route_match": true,
+      "intent_match": true,
+      "unnecessary_agents": 0,
+      "intent_llm_calls": 1,
+      "recognition_ms": 7.387,
+      "agent_llm_calls": 2,
+      "composer_llm_calls": 0,
+      "total_model_calls": 3,
+      "request_ms": 21.737,
+      "status": "success",
+      "alarm_failure_notice": false,
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "success"
+        },
+        "tools_used": [
+          "get_recent_alarms"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "inspection_agent",
+            "tool_name": "get_recent_alarms",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "llm",
+          "confidence": 0.94
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        }
+      }
+    },
+    {
+      "case": "D",
+      "message": "你好，查询最近三天危险告警",
+      "intent": {
+        "primary_intent": "alarm_query",
+        "secondary_intents": [],
+        "recognition_source": "llm",
+        "confidence": 0.94
+      },
+      "raw_classifier": {
+        "primary": "alarm_query",
+        "secondary": [],
+        "confidence": 0.94
+      },
+      "query_is_query": true,
+      "inherited_time": false,
+      "query_time_range": {
+        "days": 3
+      },
+      "query_alarm_type": "DANGER",
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "supporting_origins": {},
+        "mode": "single"
+      },
+      "actual_agents": {
+        "inspection_agent": "success"
+      },
+      "tools": [
+        {
+          "agent_name": "inspection_agent",
+          "tool_name": "get_recent_alarms",
+          "success": true,
+          "handler_executed": true
+        }
+      ],
+      "expected_agents": [
+        "inspection_agent"
+      ],
+      "route_match": true,
+      "intent_match": true,
+      "unnecessary_agents": 0,
+      "intent_llm_calls": 1,
+      "recognition_ms": 1.975,
+      "agent_llm_calls": 2,
+      "composer_llm_calls": 0,
+      "total_model_calls": 3,
+      "request_ms": 12.929,
+      "status": "success",
+      "alarm_failure_notice": false,
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "success"
+        },
+        "tools_used": [
+          "get_recent_alarms"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "inspection_agent",
+            "tool_name": "get_recent_alarms",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "llm",
+          "confidence": 0.94
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        }
+      }
+    },
+    {
+      "case": "E",
+      "message": "查询危险告警并根据 SOP 给建议",
+      "intent": {
+        "primary_intent": "alarm_query",
+        "secondary_intents": [
+          "knowledge_query"
+        ],
+        "recognition_source": "llm",
+        "confidence": 0.94
+      },
+      "raw_classifier": {
+        "primary": "alarm_query",
+        "secondary": [
+          "knowledge_query"
+        ],
+        "confidence": 0.94
+      },
+      "query_is_query": true,
+      "inherited_time": false,
+      "query_time_range": {
+        "days": 7
+      },
+      "query_alarm_type": "DANGER",
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "supporting_origins": {
+          "knowledge_agent": "llm_secondary"
+        },
+        "mode": "sequential"
+      },
+      "actual_agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "tools": [
+        {
+          "agent_name": "inspection_agent",
+          "tool_name": "get_recent_alarms",
+          "success": true,
+          "handler_executed": true
+        },
+        {
+          "agent_name": "knowledge_agent",
+          "tool_name": "search_inspection_knowledge",
+          "success": true,
+          "handler_executed": true
+        }
+      ],
+      "expected_agents": [
+        "inspection_agent",
+        "knowledge_agent"
+      ],
+      "route_match": true,
+      "intent_match": true,
+      "unnecessary_agents": 0,
+      "intent_llm_calls": 1,
+      "recognition_ms": 1.541,
+      "agent_llm_calls": 4,
+      "composer_llm_calls": 1,
+      "total_model_calls": 6,
+      "request_ms": 32.859,
+      "status": "success",
+      "alarm_failure_notice": false,
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "inspection_agent": "success",
+          "knowledge_agent": "success"
+        },
+        "tools_used": [
+          "get_recent_alarms",
+          "search_inspection_knowledge"
+        ],
+        "tool_executions": [
+          {
+            "agent_name": "inspection_agent",
+            "tool_name": "get_recent_alarms",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          },
+          {
+            "agent_name": "knowledge_agent",
+            "tool_name": "search_inspection_knowledge",
+            "success": true,
+            "handler_executed": true,
+            "cached": false,
+            "error_code": ""
+          }
+        ],
+        "composer_mode": "llm",
+        "composer_fallback_reason": "",
+        "knowledge_state": "FOUND",
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "llm",
+          "confidence": 0.94
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "llm_secondary"
+          }
+        }
+      }
+    },
+    {
+      "case": "F",
+      "message": "不用查告警，解释危险裂缝如何处理",
+      "intent": {
+        "primary_intent": "knowledge_query",
+        "secondary_intents": [],
+        "recognition_source": "llm",
+        "confidence": 0.94
+      },
+      "raw_classifier": {
+        "primary": "knowledge_query",
+        "secondary": [],
+        "confidence": 0.94
+      },
+      "query_is_query": false,
+      "inherited_time": false,
+      "query_time_range": null,
+      "query_alarm_type": null,
+      "routing": {
+        "primary_agent": "knowledge_agent",
+        "supporting_agents": [],
+        "supporting_origins": {},
+        "mode": "single"
+      },
+      "actual_agents": {
+        "knowledge_agent": "success"
+      },
+      "tools": [],
+      "expected_agents": [
+        "knowledge_agent"
+      ],
+      "route_match": true,
+      "intent_match": true,
+      "unnecessary_agents": 0,
+      "intent_llm_calls": 1,
+      "recognition_ms": 1.484,
+      "agent_llm_calls": 1,
+      "composer_llm_calls": 0,
+      "total_model_calls": 2,
+      "request_ms": 8.336,
+      "status": "success",
+      "alarm_failure_notice": false,
+      "debug": {
+        "primary_agent": "knowledge_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "knowledge_agent": "success"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "knowledge_query",
+          "secondary": [],
+          "recognition_source": "llm",
+          "confidence": 0.94
+        },
+        "routing": {
+          "primary_agent": "knowledge_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        }
+      }
+    }
+  ]
+}

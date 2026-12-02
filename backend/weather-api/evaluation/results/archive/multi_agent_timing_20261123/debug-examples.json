@@ -1,0 +1,210 @@
+{
+  "R2-1": {
+    "composer_mode": "fallback",
+    "composer_fallback_reason": "orchestration_timeout",
+    "timing": {
+      "inspection_agent_ms": 16011.919,
+      "knowledge_agent_model_ms": 30123.454,
+      "intent_ms": 9737.016,
+      "rag_total_ms": 1710.482,
+      "perception_agent_ms": null,
+      "rag_retrieval_ms": 487.211,
+      "inspection_agent_model_ms": 15968.901,
+      "composer_ms": 2146.88,
+      "rag_rewrite_model_ms": null,
+      "rag_rewrite_ms": null,
+      "rag_rerank_model_ms": 1163.052,
+      "rag_rerank_ms": 1164.133,
+      "knowledge_agent_ms": 31865.132,
+      "general_agent_ms": null,
+      "general_agent_model_ms": null,
+      "perception_agent_model_ms": null,
+      "composer_input_chars": 5174,
+      "composer_remaining_ms": 2146.607,
+      "rag_rerank_succeeded": true,
+      "rag_rerank_enabled": true,
+      "rag_rewrite_enabled": false,
+      "rag_rewrite_succeeded": null,
+      "rag_cached": false,
+      "total_ms": 60001.731,
+      "model_calls": 7,
+      "budget_model_calls": 6,
+      "model_calls_by_stage": {
+        "intent": 1,
+        "inspection_agent": 2,
+        "knowledge_agent": 2,
+        "rag_rerank": 1,
+        "composer": 1
+      },
+      "incomplete_stages": [
+        "composer_ms"
+      ]
+    }
+  },
+  "R2-2": {
+    "composer_mode": "fallback",
+    "composer_fallback_reason": "orchestration_timeout",
+    "timing": {
+      "inspection_agent_ms": 14343.692,
+      "knowledge_agent_model_ms": 40323.012,
+      "intent_ms": 4429.204,
+      "rag_total_ms": 527.815,
+      "perception_agent_ms": null,
+      "rag_retrieval_ms": 24.583,
+      "inspection_agent_model_ms": 14311.123,
+      "composer_ms": 326.282,
+      "rag_rewrite_model_ms": null,
+      "rag_rewrite_ms": null,
+      "rag_rerank_model_ms": 457.365,
+      "rag_rerank_ms": 458.069,
+      "knowledge_agent_ms": 40880.522,
+      "general_agent_ms": null,
+      "general_agent_model_ms": null,
+      "perception_agent_model_ms": null,
+      "composer_input_chars": 5577,
+      "composer_remaining_ms": 326.111,
+      "rag_rerank_succeeded": true,
+      "rag_rerank_enabled": true,
+      "rag_rewrite_enabled": false,
+      "rag_rewrite_succeeded": null,
+      "rag_cached": false,
+      "total_ms": 60000.953,
+      "model_calls": 7,
+      "budget_model_calls": 6,
+      "model_calls_by_stage": {
+        "intent": 1,
+        "inspection_agent": 2,
+        "knowledge_agent": 2,
+        "rag_rerank": 1,
+        "composer": 1
+      },
+      "incomplete_stages": [
+        "composer_ms"
+      ]
+    }
+  },
+  "R2-3": {
+    "composer_mode": "fallback",
+    "composer_fallback_reason": "composer_model_timeout",
+    "timing": {
+      "inspection_agent_ms": 15467.387,
+      "knowledge_agent_model_ms": 21228.824,
+      "intent_ms": 4581.383,
+      "rag_total_ms": 817.201,
+      "perception_agent_ms": null,
+      "rag_retrieval_ms": 21.133,
+      "inspection_agent_model_ms": 15432.389,
+      "composer_ms": 12021.695,
+      "rag_rewrite_model_ms": null,
+      "rag_rewrite_ms": null,
+      "rag_rerank_model_ms": 749.984,
+      "rag_rerank_ms": 750.677,
+      "knowledge_agent_ms": 22082.654,
+      "general_agent_ms": null,
+      "general_agent_model_ms": null,
+      "perception_agent_model_ms": null,
+      "composer_input_chars": 4860,
+      "composer_remaining_ms": 17859.893,
+      "rag_rerank_succeeded": true,
+      "rag_rerank_enabled": true,
+      "rag_rewrite_enabled": false,
+      "rag_rewrite_succeeded": null,
+      "rag_cached": false,
+      "total_ms": 54162.713,
+      "model_calls": 7,
+      "budget_model_calls": 6,
+      "model_calls_by_stage": {
+        "intent": 1,
+        "inspection_agent": 2,
+        "knowledge_agent": 2,
+        "rag_rerank": 1,
+        "composer": 1
+      },
+      "incomplete_stages": []
+    }
+  },
+  "R2-4": {
+    "composer_mode": "fallback",
+    "composer_fallback_reason": "orchestration_timeout",
+    "timing": {
+      "inspection_agent_ms": 16211.963,
+      "knowledge_agent_model_ms": 28183.347,
+      "intent_ms": 4418.524,
+      "rag_total_ms": 806.397,
+      "perception_agent_ms": null,
+      "rag_retrieval_ms": 20.245,
+      "inspection_agent_model_ms": 16178.432,
+      "composer_ms": 10323.504,
+      "rag_rewrite_model_ms": null,
+      "rag_rewrite_ms": null,
+      "rag_rerank_model_ms": 742.027,
+      "rag_rerank_ms": 742.758,
+      "knowledge_agent_ms": 29025.986,
+      "general_agent_ms": null,
+      "general_agent_model_ms": null,
+      "perception_agent_model_ms": null,
+      "composer_input_chars": 5189,
+      "composer_remaining_ms": 10323.228,
+      "rag_rerank_succeeded": true,
+      "rag_rerank_enabled": true,
+      "rag_rewrite_enabled": false,
+      "rag_rewrite_succeeded": null,
+      "rag_cached": false,
+      "total_ms": 60001.744,
+      "model_calls": 7,
+      "budget_model_calls": 6,
+      "model_calls_by_stage": {
+        "intent": 1,
+        "inspection_agent": 2,
+        "knowledge_agent": 2,
+        "rag_rerank": 1,
+        "composer": 1
+      },
+      "incomplete_stages": [
+        "composer_ms"
+      ]
+    }
+  },
+  "R2-5": {
+    "composer_mode": "fallback",
+    "composer_fallback_reason": "orchestration_timeout",
+    "timing": {
+      "inspection_agent_ms": 18583.396,
+      "knowledge_agent_model_ms": 32284.309,
+      "intent_ms": 4407.843,
+      "rag_total_ms": 807.502,
+      "perception_agent_ms": null,
+      "rag_retrieval_ms": 20.162,
+      "inspection_agent_model_ms": 18546.075,
+      "composer_ms": 3871.557,
+      "rag_rewrite_model_ms": null,
+      "rag_rewrite_ms": null,
+      "rag_rerank_model_ms": 743.815,
+      "rag_rerank_ms": 744.561,
+      "knowledge_agent_ms": 33118.473,
+      "general_agent_ms": null,
+      "general_agent_model_ms": null,
+      "perception_agent_model_ms": null,
+      "composer_input_chars": 5450,
+      "composer_remaining_ms": 3871.404,
+      "rag_rerank_succeeded": true,
+      "rag_rerank_enabled": true,
+      "rag_rewrite_enabled": false,
+      "rag_rewrite_succeeded": null,
+      "rag_cached": false,
+      "total_ms": 60000.945,
+      "model_calls": 7,
+      "budget_model_calls": 6,
+      "model_calls_by_stage": {
+        "intent": 1,
+        "inspection_agent": 2,
+        "knowledge_agent": 2,
+        "rag_rerank": 1,
+        "composer": 1
+      },
+      "incomplete_stages": [
+        "composer_ms"
+      ]
+    }
+  }
+}

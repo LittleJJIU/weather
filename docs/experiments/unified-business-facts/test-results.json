@@ -1,0 +1,139 @@
+{
+  "branch": "feat/inspection-agent-intent",
+  "scope": "backend/weather-api/tests/test_*.py",
+  "environment": {
+    "python_environment": "weather",
+    "INSPECTION_MULTI_AGENT_ENABLED": "false",
+    "INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED": "false"
+  },
+  "unified_tests": {
+    "count": 19,
+    "passed": 19
+  },
+  "targeted_regression": {
+    "count": 105,
+    "passed": 105,
+    "duration_seconds": 5.916,
+    "includes_request_timing": true
+  },
+  "full_backend_regression": {
+    "count": 889,
+    "passed": 886,
+    "failures": 2,
+    "errors": 0,
+    "skipped": 1,
+    "duration_seconds": 257.791,
+    "failures_detail": [
+      {
+        "test": "test_evidence_tracking.TrackingTests.test_external_and_traversal_paths_cannot_resolve",
+        "assertion": "/datasets/events/C:/secret did not raise ValueError",
+        "module_modified": false,
+        "isolated_reproduction": "failed"
+      },
+      {
+        "test": "test_robot_video.RobotVideoTest.test_tcp_jpeg_worker_decodes_length_prefixed_frames",
+        "assertion": "worker.process.is_alive() remained True after stop",
+        "module_modified": false,
+        "isolated_reproduction": "failed"
+      }
+    ],
+    "skip_reason": "SELECT FOR UPDATE requires real MySQL",
+    "request_timing_test": "passed"
+  },
+  "schema_artifacts": "four dynamic schemas verified against final code",
+  "qwen_scope": "real inspection-qwen3-8b; synthetic business tools and separately recorded audited handoff tests",
+  "qwen_cases": [
+    {
+      "case": "A",
+      "scope": "workflow",
+      "mode": "llm",
+      "status": "degraded",
+      "model_calls": 5,
+      "composer_calls": 1,
+      "fallback_reason": "",
+      "missing_expected_tools": []
+    },
+    {
+      "case": "B",
+      "scope": "workflow",
+      "mode": "llm",
+      "status": "degraded",
+      "model_calls": 5,
+      "composer_calls": 1,
+      "fallback_reason": "",
+      "missing_expected_tools": []
+    },
+    {
+      "case": "C",
+      "scope": "workflow",
+      "mode": "fallback",
+      "status": "success",
+      "model_calls": 5,
+      "composer_calls": 1,
+      "fallback_reason": "composer_inconsistent_free_text_business_value",
+      "missing_expected_tools": []
+    },
+    {
+      "case": "D",
+      "scope": "workflow",
+      "mode": "llm",
+      "status": "success",
+      "model_calls": 6,
+      "composer_calls": 1,
+      "fallback_reason": "",
+      "missing_expected_tools": []
+    },
+    {
+      "case": "E",
+      "scope": "workflow",
+      "mode": "llm",
+      "status": "success",
+      "model_calls": 6,
+      "composer_calls": 1,
+      "fallback_reason": "",
+      "missing_expected_tools": []
+    },
+    {
+      "case": "F",
+      "scope": "workflow",
+      "mode": "single",
+      "status": "degraded",
+      "model_calls": 2,
+      "composer_calls": 0,
+      "fallback_reason": "",
+      "missing_expected_tools": []
+    },
+    {
+      "case": "A-composer",
+      "scope": "direct_synthetic_audited_handoff",
+      "mode": "llm",
+      "status": "success",
+      "model_calls": 1,
+      "composer_calls": 1,
+      "fallback_reason": "",
+      "missing_expected_tools": null
+    },
+    {
+      "case": "E-composer",
+      "scope": "direct_synthetic_audited_handoff",
+      "mode": "llm",
+      "status": "success",
+      "model_calls": 1,
+      "composer_calls": 1,
+      "fallback_reason": "",
+      "missing_expected_tools": null
+    },
+    {
+      "case": "F-composer",
+      "scope": "direct_synthetic_audited_handoff",
+      "mode": "llm",
+      "status": "success",
+      "model_calls": 1,
+      "composer_calls": 1,
+      "fallback_reason": "",
+      "missing_expected_tools": null
+    }
+  ],
+  "diff_check": "passed",
+  "raw_log": ".runtime/unified-business-facts/backend-regression.log"
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "dataset_id": "response/response_core",
+  "version": "1.0.0",
+  "annotation": {"basis": "Human-authored visible response requirements and historical leakage regressions.", "gold_generated_at_runtime": false},
+  "cases": [
+    {
+      "case_id": "response-alarm-success-001", "category": "response", "message": "查询最近三天危险裂缝告警",
+      "history": [], "previous_query": null,
+      "expected": {"response_facts": ["危险裂缝告警"], "required_content": ["查询范围"], "forbidden_terms": ["answer_evidence_invalid", "partial_failure"], "max_chars": 500},
+      "mock_prediction": {"response": {"status": "success", "content": "查询范围：最近三天。共查询到2条危险裂缝告警。"}},
+      "tags": ["alarm", "success"], "capabilities": ["response", "performance"]
+    },
+    {
+      "case_id": "response-partial-natural-001", "category": "response", "message": "查询告警并结合SOP建议",
+      "history": [], "previous_query": null,
+      "expected": {"response_facts": ["告警"], "required_content": ["暂时无法完成建议"], "forbidden_terms": ["KnowledgeAgent", "EvidenceLedger", "partial_failure"], "max_chars": 600},
+      "mock_prediction": {"response": {"status": "degraded", "content": "告警查询已完成；暂时无法完成建议部分。"}},
+      "tags": ["partial-failure", "friendly-message"], "capabilities": ["response", "performance"]
+    },
+    {
+      "case_id": "response-greeting-concise-001", "category": "response", "message": "你好",
+      "history": [], "previous_query": null,
+      "expected": {"required_content": ["你好"], "irrelevant_terms": ["SOP", "告警查询范围"], "max_chars": 100},
+      "mock_prediction": {"response": {"status": "success", "content": "你好，请问需要什么帮助？"}},
+      "tags": ["greeting", "concise"], "capabilities": ["response", "performance"]
+    }
+  ]
+}

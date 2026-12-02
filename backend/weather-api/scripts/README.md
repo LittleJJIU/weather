@@ -41,7 +41,7 @@ python -m scripts.admin.migrate_inspection_conversations --apply
 python -m scripts.admin.purge_inspection_memory          # 只读统计
 python -m scripts.admin.purge_inspection_memory --apply  # 不改写原始 SQL 聊天
 python -m pip install -r requirements.txt                # 已包含 Mock Redis/Lua 测试依赖
-python tests/verify_inspection_redis.py --run            # 独立真实 Redis + SQLite + Mock
+PYTHONPATH=. python -m tests.integration.live.verify_inspection_redis --run
 ```
 
 真实 Redis 测试使用私有环境 `INSPECTION_TEST_REDIS_URL`（默认本机 DB15），
@@ -52,8 +52,8 @@ MySQL 原始消息仍是真实来源。安装运行依赖并执行隔离联调�
 
 ```bash
 python -m pip install -r requirements.txt
-PYTHONPATH=. python tests/verify_inspection_chroma.py --run
-PYTHONPATH=. python tests/verify_inspection_chroma.py --run --real-embedding
+PYTHONPATH=. python -m tests.integration.live.verify_inspection_chroma --run
+PYTHONPATH=. python -m tests.integration.live.verify_inspection_chroma --run --real-embedding
 ```
 
 验证脚本使用临时目录和确定性测试 embedding，不打开业务 Chroma 路径。删除会话后若
@@ -73,11 +73,11 @@ Qwen tokenizer 路径必须与 vLLM 模型对应，见 `.env.example` 中的 `IN
 `Inspection token budget`，只含各层 Token 数、裁剪数量和超限状态。
 
 ```bash
-PYTHONPATH=. python -m unittest discover -s tests -p 'test_inspection_phase6.py' -v
-PYTHONPATH=. python tests/verify_inspection_phase6.py --run
+PYTHONPATH=. python -m unittest tests.unit.test_inspection_phase6 -v
+PYTHONPATH=. python -m evaluation.runners.phase6_live --run
 # 真实 vLLM + 本地 BGE + 临时 Chroma；不会写业务画像或执行告警工具。
-PYTHONPATH=. python tests/verify_inspection_phase6.py --run --vllm --profiles
-PYTHONPATH=. python tests/verify_inspection_chroma.py --run --profile-race
+PYTHONPATH=. python -m evaluation.runners.phase6_live --run --vllm --profiles
+PYTHONPATH=. python -m tests.integration.live.verify_inspection_chroma --run --profile-race
 ```
 
 ## Demo data
@@ -85,14 +85,14 @@ PYTHONPATH=. python tests/verify_inspection_chroma.py --run --profile-race
 步骤七真实业务验收（先启动现有 Weather/Spring/Redis/Qwen 服务）：
 
 ```bash
-PYTHONPATH=. python tests/verify_inspection_business.py --run
+PYTHONPATH=. python -m evaluation.runners.e2e_business_live --run
 ```
 
 脚本在交互终端询问 admin 和两个普通用户，密码通过 getpass 隐藏输入。仅创建/删除本次专用
 测试会话，不重置用户密码，不输出 JWT，不操作既有聊天。没有 admin 凭据时不要伪造登录；
 使用文档列出的 Mock 权限测试，并将真实 admin 标为未验证。
 `ACCESS_TOKEN_EXPIRE_MINUTES` 默认 480；需要快速验证空闲过期时使用独立 loopback
-`tests/inspection_acceptance_app.py` 实例及短有效期，不能覆盖业务 `.env` 或停止既有服务。
+`tests/fixtures/inspection_acceptance_app.py` 实例及短有效期，不能覆盖业务 `.env` 或停止既有服务。
 浏览器/作用域 TTL 测试及当前真实结果详见 docs/inspection-agent-phase2.md 步骤七。
 
 ```powershell
@@ -106,7 +106,7 @@ Read-only synthetic LLM connectivity and tool-protocol check (uses the local
 backend `.env`, prints no credentials or business data):
 
 ```powershell
-python -B -m scripts.maintenance.check_llm --tools --timeout 30
+python -B -m scripts.diagnostics.check_llm --tools --timeout 30
 ```
 
 These commands delete runtime data and must be invoked explicitly.

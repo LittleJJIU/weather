@@ -1,0 +1,121 @@
+{
+  "scope": "Real Qwen with synthetic tools/data",
+  "baseline": false,
+  "cases": [
+    {
+      "question": "最近三天有多少危险裂缝告警？",
+      "variant": "live",
+      "mode": "single",
+      "status": "degraded",
+      "fallback_reason": "",
+      "answer": "**已验证业务事实**\n\n查询范围：2026-11-20 13:44:13 至 2026-11-23 13:44:13（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-23 13:44:13\n本页返回1条明细，总数以上述查询结果为准。\n\n**分析与建议**\n\n告警时间: 2026-11-23 13:44:13 (上海时区)\n\n如需查看更多详细信息或进一步分析，请告知。\n\n**未完成部分及必要限制**\n\n部分未经证据支持的业务表述已略去；以上以核实结果为准。",
+      "length": 254,
+      "sources": [],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        }
+      ],
+      "execution": {
+        "model_calls": 3
+      }
+    },
+    {
+      "question": "查询最近三天的危险裂缝告警，并结合项目巡检 SOP 给出处置建议。",
+      "variant": "live",
+      "mode": "fallback",
+      "status": "degraded",
+      "fallback_reason": "composer_inconsistent_unbound_business_quantity",
+      "answer": "**已验证业务事实**\n\n查询范围：2026-11-20 13:44:20 至 2026-11-23 13:44:20（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-23 13:44:20\n本页返回1条明细，总数以上述查询结果为准。\n\n**分析与建议**\n\n告警类型: 危险裂缝（DANGER）\n\n创建时间: 2026年11月23日 13:44:20\n\n立即检查：对发现的危险裂缝进行现场检查，确认裂缝的具体位置、宽度和扩展情况。\n\n评估风险：根据裂缝的宽度、位置和扩展趋势，评估其对结构安全的影响。\n\n记录与报告：详细记录裂缝的特征，并向相关负责人报告，确保及时处理。\n\n制定修复方案：根据评估结果，制定相应的修复方案，如加固、修补或结构加固等。\n\n后续监测：对已处理的裂缝进行持续监测，确保修复效果和防止再次发生。\n\n如需进一步分析或处理建议，可联系项目负责人或相关技术支持团队。\n\n建议补充检索项目文档以获取更详细的处置规范。\n\n**未完成部分及必要限制**\n\n本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。\n\n部分未经证据支持的业务表述已略去；以上以核实结果为准。",
+      "length": 529,
+      "sources": [],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        }
+      ],
+      "execution": {
+        "model_calls": 5
+      }
+    },
+    {
+      "question": "危险裂缝需要进行哪些人工复核？",
+      "variant": "live",
+      "mode": "single",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "**分析与建议**\n\n确认裂缝的位置是否在结构关键部位（如梁、柱、承重墙等）。\n\n观察裂缝的形态（如是否为贯穿性裂缝、是否呈网状分布等），以判断其对结构安全的影响。\n\n使用裂缝宽度测量工具（如裂缝宽度尺、千分尺等）测量裂缝的宽度。\n\n通过钻孔或探针等方法测量裂缝的深度，以评估其对结构的潜在危害。\n\n检查裂缝是否在一段时间内有扩展迹象，以判断其是否处于持续发展状态。\n\n观察裂缝是否伴随其他结构异常（如变形、沉降等）。\n\n结合现场环境（如温度变化、湿度、荷载变化等）分析裂缝的可能成因。\n\n检查是否存在施工缺陷、材料质量问题或设计缺陷等。\n\n根据裂缝的形态、宽度、深度和扩展情况，评估结构的安全性。\n\n参考相关规范（如《混凝土结构设计规范》）进行判断，必要时进行结构承载力计算。\n\n详细记录裂缝的特征、位置、测量数据等，并形成报告。\n\n根据评估结果，提出处理建议（如加固、修补或进一步监测等）。\n\n复核工作应由具备相关资质的专业人员进行，确保评估的准确性。\n\n在复核过程中，应确保安全措施到位，避免对人员和设备造成伤害。\n\n若裂缝对结构安全构成威胁，应立即采取临时措施，并尽快进行专业处理。\n\n以上步骤和内容是基于一般工程实践和规范要求，具体操作应结合项目实际情况和相关技术标准进行。",
+      "length": 542,
+      "sources": [],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        }
+      ],
+      "execution": {
+        "model_calls": 2
+      }
+    },
+    {
+      "question": "根据这次裂缝检测结果，给出复核与处理建议。",
+      "variant": "live",
+      "mode": "fallback",
+      "status": "degraded",
+      "fallback_reason": "composer_inconsistent_unbound_business_quantity",
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.12 px\n最大宽度：4.88 px\n平均宽度：3.33 px\n裂缝像素数量：123\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度比平均宽度高 1.54 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。\n\n标记区域包含 123 个裂缝像素，占输入图像像素的 1.23%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n对照原图核对边界：巡检人员应仔细对照原始图像，核对裂缝的边界，确保检测结果的准确性。\n\n记录现场复测结果：在复核过程中，需详细记录现场的复测结果，包括裂缝的位置、宽度和分布情况。\n\n确认变化：在复核过程中，需确认裂缝是否有变化，如宽度增加或新裂缝出现。\n\n专业人员评估：在完成复核并确认裂缝变化后，应将结果交由专业人员进行评估，以确定是否需要进一步的修复措施。\n\n修复措施：根据专业人员的评估结果，采取相应的修复措施，如裂缝修补、结构加固等。\n\n检测结果需结合项目具体规定和处置规范，确保符合相关标准和要求。\n\n如有不确定之处，建议联系项目负责人或相关专业人员以获取更详细的指导。\n\n以上建议基于检索到的资料，具体操作请结合项目实际要求和专业评估。\n\n**参考依据**\n\n合成测试资料（非官方文档） / 测试章节\n\n**未完成部分及必要限制**\n\n部分未经证据支持的业务表述已略去；以上以核实结果为准。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。",
+      "length": 722,
+      "sources": [
+        {
+          "document_id": "fixture-doc",
+          "chunk_id": "fixture-chunk",
+          "title": "合成测试资料（非官方文档）",
+          "section": "测试章节"
+        }
+      ],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "perception_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "FOUND"
+        }
+      ],
+      "execution": {
+        "model_calls": 7
+      }
+    }
+  ]
+}
