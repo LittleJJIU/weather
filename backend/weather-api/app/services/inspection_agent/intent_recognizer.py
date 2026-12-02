@@ -52,14 +52,17 @@ server_task_state 仅表示服务端审计的上一轮任务类型、Agent、工
 time_semantic.kind 只能为：calendar 自然周期、rolling 滚动周期、absolute 明确起止、unspecified 未提及、ambiguous 确实无法理解。
 calendar 使用 unit=day/week/month/quarter/year 和 offset（0=当前，-1=上一周期）；rolling 使用 unit 与 amount；absolute 使用 start/end。
 raw_text 必须是当前用户原文中连续出现的文字，不得改写、补全或从历史复制。
-alarm_type_mode=specific 时 alarm_type 为 NORMAL/DANGER；all 表示用户明确要求全部类型；unspecified 表示本轮没提及，二者不可混淆。
-is_follow_up 只在当前轮是对上轮告警条件的省略追问时为true；explicit_updates 只列出当前原文明确更新的 time/alarm_type。
+alarm_type_mode 只依据原文：specific 表示用户明确说普通或危险，alarm_type 对应 NORMAL/DANGER；all 表示用户明确说全部/所有类型且 alarm_type=null；unspecified 表示当前原文没有指定类型且 alarm_type=null。三者不可混淆。
+禁止根据示例、常识、历史类型或“裂缝/告警”等通用词推断类型；“裂缝告警”本身不支持 NORMAL 或 DANGER。
+is_follow_up 只看当前句是否省略告警查询对象或条件，不因存在历史而为true；含“裂缝告警”等完整对象且可独立理解时为false。false 时不得输出 follow_up_text，只有省略式追问为true并提供该证据。explicit_updates 只列出当前原文明确更新的 time/alarm_type。
 evidence 各字段必须为当前原文子串；alarm_text 支持告警任务，time_text/alarm_type_text 支持条件，knowledge_text 支持独立解释需求，follow_up_text 支持追问。
-示例：
-“这个月的危险裂缝告警” => alarm_query，time_semantic={calendar,month,offset:0,raw_text:“这个月”}，alarm_type_mode=specific,DANGER，explicit_updates=[time,alarm_type]。
-“近一个月的告警” => rolling,unit=month,amount=1；“上个月” => calendar,unit=month,offset=-1。
-上轮为危险裂缝查询，本轮“本月的” => alarm_query,is_follow_up=true,explicit_updates=[time]，类型 unspecified。
-上轮为最近一周危险裂缝，本轮“全部类型” => alarm_query,is_follow_up=true,alarm_type_mode=all,explicit_updates=[alarm_type]。
+类型最小差异对照，四例的 time_semantic 均为 {kind:rolling,unit:month,amount:1,raw_text:“最近一个月”}，evidence 均含 alarm_text 和 time_text：
+“最近一个月的裂缝告警” => {alarm_type_mode:unspecified,alarm_type:null,is_follow_up:false,explicit_updates:[time]}，无 alarm_type_text。
+“最近一个月的普通裂缝告警” => {alarm_type_mode:specific,alarm_type:NORMAL,is_follow_up:false,explicit_updates:[time,alarm_type]}，alarm_type_text=“普通”。
+“最近一个月的危险裂缝告警” => {alarm_type_mode:specific,alarm_type:DANGER,is_follow_up:false,explicit_updates:[time,alarm_type]}，alarm_type_text=“危险”。
+“最近一个月的全部类型裂缝告警” => {alarm_type_mode:all,alarm_type:null,is_follow_up:false,explicit_updates:[time,alarm_type]}，alarm_type_text=“全部类型”。
+独立/追问对照：无论 previous_query_resolution 是什么，完整句“最近一个月的裂缝告警”必须按第一例输出 is_follow_up=false，不继承 DANGER 且无 follow_up_text；只有省略句“本月的”才输出 {time_semantic:{kind:calendar,unit:month,offset:0,raw_text:“本月”},alarm_type_mode:unspecified,alarm_type:null,is_follow_up:true,explicit_updates:[time],evidence:{time_text:“本月”,follow_up_text:“本月的”}}，由服务端合并可信历史类型。
+时间补充：“上个月” => calendar,unit=month,offset=-1。
 “查询本月告警，并结合SOP建议” => alarm_query + knowledge_query，knowledge_text 使用原文中的“结合SOP建议”。
 “不需要建议，只查告警”不得输出knowledge_query。
 实体 ID/位置也只提取当前用户明确提供的原文。

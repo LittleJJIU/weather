@@ -8,7 +8,7 @@ import requests
 from fastapi import HTTPException
 
 from app.services import inspection_llm
-from app.services.inspection_agent.intent_recognizer import IntentRecognizer
+from app.services.inspection_agent.intent_recognizer import INTENT_PROMPT, IntentRecognizer
 from app.services.inspection_agent.intent_schemas import parse_model_intent
 from app.services.inspection_agent.memory.manager import InspectionContext
 from app.services.inspection_agent.query_context import merge_query_context, resolve_query_context
@@ -47,6 +47,21 @@ class IntentRecognitionTest(unittest.TestCase):
         with patch.object(inspection_llm, '_complete', return_value=reply(data or model_data())) as model:
             result = self.recognizer.recognize(message, now=NOW, **kwargs)
         return result, model
+
+    def test_prompt_has_bounded_minimal_alarm_type_and_follow_up_contrasts(self):
+        contrasts = (
+            '“最近一个月的裂缝告警” => {alarm_type_mode:unspecified,alarm_type:null,is_follow_up:false',
+            '“最近一个月的普通裂缝告警” => {alarm_type_mode:specific,alarm_type:NORMAL,is_follow_up:false',
+            '“最近一个月的危险裂缝告警” => {alarm_type_mode:specific,alarm_type:DANGER,is_follow_up:false',
+            '“最近一个月的全部类型裂缝告警” => {alarm_type_mode:all,alarm_type:null,is_follow_up:false',
+            '完整句“最近一个月的裂缝告警”必须按第一例输出 is_follow_up=false',
+            '只有省略句“本月的”才输出 {time_semantic:{kind:calendar',
+            '“裂缝告警”本身不支持 NORMAL 或 DANGER',
+            'false 时不得输出 follow_up_text',
+        )
+        for contrast in contrasts:
+            self.assertIn(contrast, INTENT_PROMPT)
+        self.assertLessEqual(len(INTENT_PROMPT), 4600)
 
     def test_semantic_categories(self):
         cases = [
