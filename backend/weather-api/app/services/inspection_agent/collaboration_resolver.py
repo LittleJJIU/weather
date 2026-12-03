@@ -22,10 +22,12 @@ class CollaborationResolver:
         if intent.recognition_source == 'input_guard': return empty('unsupported', '输入守卫拒绝不支持的请求。')
         if resolution.clarification: return empty('clarify', '服务端查询条件需要澄清。')
         tasks = [intent.primary_intent.value, *(item.value for item in intent.secondary_intents)]
+        source_origin = {'context': 'context_inheritance', 'rule_fastpath': 'rule_fastpath',
+                         'rule_fallback': 'rule_fallback', 'embedding_fallback': 'embedding_fallback',
+                         'hybrid_fallback': 'hybrid_fallback'}
         origins = {task: (('llm_primary' if index == 0 else 'llm_secondary')
-                         if intent.recognition_source == 'llm' else 'context_inheritance'
-                         if intent.recognition_source == 'context' else 'rule_fastpath'
-                         if intent.recognition_source == 'rule_fastpath' else 'rule_fallback')
+                         if intent.recognition_source == 'llm'
+                         else source_origin.get(intent.recognition_source, 'rule_fallback'))
                    for index, task in enumerate(tasks)}
         live = resolution.is_query
         if ('knowledge_query' in tasks and intent.primary_intent != IntentType.KNOWLEDGE_QUERY

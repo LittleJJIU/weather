@@ -13,6 +13,7 @@ class IntentType(str, Enum):
     KNOWLEDGE_QUERY = 'knowledge_query'
     DOCUMENT_ANALYSIS = 'document_analysis'
     ALARM_QUERY = 'alarm_query'
+    PATROL_QUERY = 'patrol_query'
     DEVICE_QUERY = 'device_query'
     REPORT_QUERY = 'report_query'
     PERCEPTION_QUERY = 'perception_query'
@@ -88,6 +89,9 @@ class IntentEvidence(StrictSchema):
     alarm_type_text: Optional[constr(strict=True, min_length=1, max_length=80)] = None
     knowledge_text: Optional[constr(strict=True, min_length=1, max_length=160)] = None
     follow_up_text: Optional[constr(strict=True, min_length=1, max_length=160)] = None
+    patrol_text: Optional[constr(strict=True, min_length=1, max_length=160)] = None
+    perception_text: Optional[constr(strict=True, min_length=1, max_length=160)] = None
+    document_text: Optional[constr(strict=True, min_length=1, max_length=160)] = None
 
 
 class IntentEntities(StrictSchema):
@@ -170,7 +174,8 @@ class ModelIntent(StrictSchema):
         return values
 
 
-RecognitionSource = Literal['llm', 'rule_fastpath', 'rule_fallback', 'context', 'input_guard']
+RecognitionSource = Literal['llm', 'rule_fastpath', 'rule_fallback', 'embedding_fallback',
+                            'hybrid_fallback', 'context', 'input_guard']
 
 
 class IntentResult(ModelIntent):

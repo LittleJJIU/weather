@@ -75,7 +75,8 @@ not an incorrect or correct prediction.
 
 The Monitor consumes the same request trace; it never sends another request.
 It reuses request timing/debug data and reports mean/P50/P95/P99 total and stage
-latency, LLM calls, tokens, cache hits, timeout/error/degradation rates. Values
+latency, Pattern fast-path and fallback rates, embedding backend/source
+distribution, LLM calls, tokens, cache hits, timeout/error/degradation rates. Values
 not exposed by an upstream component are `null`/`unavailable`, never estimated.
 
 ## Data review state

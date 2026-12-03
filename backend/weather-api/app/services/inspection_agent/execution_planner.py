@@ -24,7 +24,13 @@ class ExecutionPlanner:
         if intent.recognition_source == 'input_guard': return ExecutionPlan(unsupported_intents=('unknown',), clarification='当前请求不支持执行。')
         if resolution.clarification: return ExecutionPlan(clarification=resolution.clarification)
         kinds = list(dict.fromkeys([intent.primary_intent.value, *(item.value for item in intent.secondary_intents)]))
-        origins = {kind: ('llm_primary' if index==0 else 'llm_secondary') if intent.recognition_source=='llm' else 'context_inheritance' if intent.recognition_source=='context' else 'rule_fastpath' if intent.recognition_source=='rule_fastpath' else 'rule_fallback' for index,kind in enumerate(kinds)}
+        source_origin = {'context': 'context_inheritance', 'rule_fastpath': 'rule_fastpath',
+                         'rule_fallback': 'rule_fallback', 'embedding_fallback': 'embedding_fallback',
+                         'hybrid_fallback': 'hybrid_fallback'}
+        origins = {kind: (('llm_primary' if index == 0 else 'llm_secondary')
+                          if intent.recognition_source == 'llm'
+                          else source_origin.get(intent.recognition_source, 'rule_fallback'))
+                   for index, kind in enumerate(kinds)}
         evidence = intent.entities.evidence
         # A secondary knowledge task needs grounded current-turn evidence. This
         # is a trust-boundary check over the structured classifier output, not a
