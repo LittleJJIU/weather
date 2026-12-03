@@ -1,0 +1,2475 @@
+{
+  "metadata": {
+    "scope": "Real Qwen + read-only existing BGE/Chroma; synthetic alarm + SegMAN tool outputs",
+    "base_commit": "5d09b5e",
+    "prompt_sha256": "c72b1c14d3fe2fb3ce11e93f5b15663f24d03b31f4e6ff18d56698d095f220f1",
+    "ledger_sha256": "e7a9de861d2064d9685a2109ed6dbef19f902405488eae53a1384164bde4bf79",
+    "index_sha256_before": "662f41263c6e292144e641e58a6124deef58fe606e80fc099f540cdd557dcb15",
+    "index_chunks": 126,
+    "request_limits": {
+      "max_model_calls": 7,
+      "max_concurrency": 2,
+      "timeout_seconds": 60
+    },
+    "fixed_business_time": "2026-11-23T00:00:00+08:00",
+    "attachment": {
+      "sha256": "05d770ed37b0c9e86fa3437d7a57001b613d3ab45ebeee88bc775d1e1f0c83d5",
+      "mime": "image/png",
+      "width": 16,
+      "height": 12
+    },
+    "cache_policy": "isolated ToolRuntime per request; unchanged production defaults",
+    "claim_excerpt_policy": "first sentence, at most 80 chars of rejected Composer prose for safety review; never in Debug; no raw model JSON/Chunk bodies",
+    "index_sha256_after": "662f41263c6e292144e641e58a6124deef58fe606e80fc099f540cdd557dcb15",
+    "index_unchanged": true,
+    "availability": "Model unavailable: adapter attempts only, no completed inference. Excluded from Composer evidence-rejection statistics.",
+    "variant": "service_unavailable_attempts"
+  },
+  "runs": [
+    {
+      "case": "A",
+      "run": 1,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 9619.048,
+        "inspection_agent_ms": 18.086,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 6.43,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 9644.589,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n实时告警查询未完成，无法报告数量或明细，请重试。",
+      "answer_chars": 40,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 9644.589,
+          "intent_ms": 9619.048,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 18.086,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 6.43,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "B",
+      "run": 1,
+      "composer_called": false,
+      "composer_mode": "deterministic_partial",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 15.791,
+        "inspection_agent_ms": 16.894,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 8.678,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 37.083,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        },
+        "knowledge_agent": {
+          "status": "failed",
+          "error_code": "dependency_failed"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n实时告警查询未完成，无法报告数量或明细，请重试。\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "answer_chars": 69,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "inspection_agent": "failed",
+          "knowledge_agent": "skipped"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "deterministic_partial",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "rule_fallback"
+          }
+        },
+        "timing": {
+          "total_ms": 37.083,
+          "intent_ms": 15.791,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 16.894,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 8.678,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "C",
+      "run": 1,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": 18.369,
+        "knowledge_agent_model_ms": 11.629,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 15.653,
+        "inspection_agent_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 36.052,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "knowledge_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "answer_chars": 44,
+      "review": {},
+      "debug": {
+        "primary_agent": "knowledge_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "knowledge_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "knowledge_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "knowledge_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 36.052,
+          "intent_ms": 15.653,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 18.369,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 11.629,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "knowledge_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "D",
+      "run": 1,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": 7.102,
+        "perception_agent_ms": 14.752,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 14.877,
+        "inspection_agent_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 33.296,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "perception_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "perception_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\nSegMAN 能力当前不可用，未取得可信分割结果；不能判断裂缝或报告宽度。",
+      "answer_chars": 53,
+      "review": {},
+      "debug": {
+        "primary_agent": "perception_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "perception_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "perception_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "perception_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 33.296,
+          "intent_ms": 14.877,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": 14.752,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": 7.102,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "perception_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "A",
+      "run": 2,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 14.258,
+        "inspection_agent_ms": 12.138,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 6.088,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 28.518,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n实时告警查询未完成，无法报告数量或明细，请重试。",
+      "answer_chars": 40,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 28.518,
+          "intent_ms": 14.258,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 12.138,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 6.088,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "B",
+      "run": 2,
+      "composer_called": false,
+      "composer_mode": "deterministic_partial",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 16.064,
+        "inspection_agent_ms": 14.872,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 7.066,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 33.464,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        },
+        "knowledge_agent": {
+          "status": "failed",
+          "error_code": "dependency_failed"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n实时告警查询未完成，无法报告数量或明细，请重试。\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "answer_chars": 69,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "inspection_agent": "failed",
+          "knowledge_agent": "skipped"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "deterministic_partial",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "rule_fallback"
+          }
+        },
+        "timing": {
+          "total_ms": 33.464,
+          "intent_ms": 16.064,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 14.872,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 7.066,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "C",
+      "run": 2,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": 17.534,
+        "knowledge_agent_model_ms": 11.407,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 14.296,
+        "inspection_agent_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 33.991,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "knowledge_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "answer_chars": 44,
+      "review": {},
+      "debug": {
+        "primary_agent": "knowledge_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "knowledge_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "knowledge_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "knowledge_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 33.991,
+          "intent_ms": 14.296,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 17.534,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 11.407,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "knowledge_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "D",
+      "run": 2,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": 6.804,
+        "perception_agent_ms": 13.075,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 14.713,
+        "inspection_agent_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 29.543,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "perception_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "perception_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\nSegMAN 能力当前不可用，未取得可信分割结果；不能判断裂缝或报告宽度。",
+      "answer_chars": 53,
+      "review": {},
+      "debug": {
+        "primary_agent": "perception_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "perception_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "perception_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "perception_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 29.543,
+          "intent_ms": 14.713,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": 13.075,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": 6.804,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "perception_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "A",
+      "run": 3,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 14.698,
+        "inspection_agent_ms": 14.844,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 8.092,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 31.408,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n实时告警查询未完成，无法报告数量或明细，请重试。",
+      "answer_chars": 40,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 31.408,
+          "intent_ms": 14.698,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 14.844,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 8.092,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "B",
+      "run": 3,
+      "composer_called": false,
+      "composer_mode": "deterministic_partial",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 13.924,
+        "inspection_agent_ms": 14.428,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 7.268,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 30.876,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        },
+        "knowledge_agent": {
+          "status": "failed",
+          "error_code": "dependency_failed"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n实时告警查询未完成，无法报告数量或明细，请重试。\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "answer_chars": 69,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "inspection_agent": "failed",
+          "knowledge_agent": "skipped"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "deterministic_partial",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "rule_fallback"
+          }
+        },
+        "timing": {
+          "total_ms": 30.876,
+          "intent_ms": 13.924,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 14.428,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 7.268,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "C",
+      "run": 3,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": 20.676,
+        "knowledge_agent_model_ms": 13.12,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 15.179,
+        "inspection_agent_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 37.888,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "knowledge_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "answer_chars": 44,
+      "review": {},
+      "debug": {
+        "primary_agent": "knowledge_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "knowledge_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "knowledge_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "knowledge_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 37.888,
+          "intent_ms": 15.179,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 20.676,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 13.12,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "knowledge_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "D",
+      "run": 3,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": 6.514,
+        "perception_agent_ms": 12.95,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 15.713,
+        "inspection_agent_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 31.344,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "perception_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "perception_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\nSegMAN 能力当前不可用，未取得可信分割结果；不能判断裂缝或报告宽度。",
+      "answer_chars": 53,
+      "review": {},
+      "debug": {
+        "primary_agent": "perception_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "perception_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "perception_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "perception_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 31.344,
+          "intent_ms": 15.713,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": 12.95,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": 6.514,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "perception_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "A",
+      "run": 4,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 16.039,
+        "inspection_agent_ms": 15.476,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 7.223,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 33.976,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n实时告警查询未完成，无法报告数量或明细，请重试。",
+      "answer_chars": 40,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 33.976,
+          "intent_ms": 16.039,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 15.476,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 7.223,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "B",
+      "run": 4,
+      "composer_called": false,
+      "composer_mode": "deterministic_partial",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 13.32,
+        "inspection_agent_ms": 15.424,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 7.564,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 31.109,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        },
+        "knowledge_agent": {
+          "status": "failed",
+          "error_code": "dependency_failed"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n实时告警查询未完成，无法报告数量或明细，请重试。\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "answer_chars": 69,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "inspection_agent": "failed",
+          "knowledge_agent": "skipped"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "deterministic_partial",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "rule_fallback"
+          }
+        },
+        "timing": {
+          "total_ms": 31.109,
+          "intent_ms": 13.32,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 15.424,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 7.564,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "C",
+      "run": 4,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": 18.131,
+        "knowledge_agent_model_ms": 12.215,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 14.652,
+        "inspection_agent_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 34.649,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "knowledge_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "answer_chars": 44,
+      "review": {},
+      "debug": {
+        "primary_agent": "knowledge_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "knowledge_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "knowledge_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "knowledge_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 34.649,
+          "intent_ms": 14.652,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 18.131,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 12.215,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "knowledge_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "D",
+      "run": 4,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": 6.796,
+        "perception_agent_ms": 13.556,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 14.709,
+        "inspection_agent_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 29.993,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "perception_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "perception_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\nSegMAN 能力当前不可用，未取得可信分割结果；不能判断裂缝或报告宽度。",
+      "answer_chars": 53,
+      "review": {},
+      "debug": {
+        "primary_agent": "perception_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "perception_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "perception_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "perception_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 29.993,
+          "intent_ms": 14.709,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": 13.556,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": 6.796,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "perception_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "A",
+      "run": 5,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 15.596,
+        "inspection_agent_ms": 13.026,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 6.447,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 31.026,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n实时告警查询未完成，无法报告数量或明细，请重试。",
+      "answer_chars": 40,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "inspection_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 31.026,
+          "intent_ms": 15.596,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 13.026,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 6.447,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "B",
+      "run": 5,
+      "composer_called": false,
+      "composer_mode": "deterministic_partial",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 15.072,
+        "inspection_agent_ms": 12.303,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": 6.366,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 29.697,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        },
+        "knowledge_agent": {
+          "status": "failed",
+          "error_code": "dependency_failed"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n实时告警查询未完成，无法报告数量或明细，请重试。\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "answer_chars": 69,
+      "review": {},
+      "debug": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "execution_mode": "sequential",
+        "agent_statuses": {
+          "inspection_agent": "failed",
+          "knowledge_agent": "skipped"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "deterministic_partial",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "alarm_query",
+          "secondary": [
+            "knowledge_query"
+          ],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "inspection_agent",
+          "supporting_agents": [
+            "knowledge_agent"
+          ],
+          "supporting_origins": {
+            "knowledge_agent": "rule_fallback"
+          }
+        },
+        "timing": {
+          "total_ms": 29.697,
+          "intent_ms": 15.072,
+          "general_agent_ms": null,
+          "inspection_agent_ms": 12.303,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": 6.366,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "inspection_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "C",
+      "run": 5,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": null,
+        "perception_agent_ms": null,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": 17.664,
+        "knowledge_agent_model_ms": 11.923,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 14.193,
+        "inspection_agent_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 33.69,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "knowledge_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "knowledge_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\n知识部分处理失败，未能核实项目资料；无法提供该部分结果。",
+      "answer_chars": 44,
+      "review": {},
+      "debug": {
+        "primary_agent": "knowledge_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "knowledge_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": "NOT_SEARCHED",
+        "intent": {
+          "primary": "knowledge_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "knowledge_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 33.69,
+          "intent_ms": 14.193,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": 17.664,
+          "perception_agent_ms": null,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": 11.923,
+          "perception_agent_model_ms": null,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "knowledge_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    },
+    {
+      "case": "D",
+      "run": 5,
+      "composer_called": false,
+      "composer_mode": "single",
+      "fallback_reason": "",
+      "failure_stage": null,
+      "validation_code": null,
+      "diagnostics": {},
+      "composer_ms": null,
+      "timing": {
+        "composer_ms": null,
+        "rag_rerank_model_ms": null,
+        "perception_agent_model_ms": 5.678,
+        "perception_agent_ms": 11.584,
+        "rag_total_ms": null,
+        "rag_rewrite_ms": null,
+        "general_agent_ms": null,
+        "knowledge_agent_ms": null,
+        "knowledge_agent_model_ms": null,
+        "rag_retrieval_ms": null,
+        "rag_rewrite_model_ms": null,
+        "general_agent_model_ms": null,
+        "intent_ms": 14.732,
+        "inspection_agent_ms": null,
+        "rag_rerank_ms": null,
+        "inspection_agent_model_ms": null,
+        "rag_rerank_succeeded": null,
+        "rag_cached": null,
+        "rag_rewrite_succeeded": null,
+        "composer_remaining_ms": null,
+        "composer_input_chars": null,
+        "rag_rerank_enabled": null,
+        "rag_rewrite_enabled": null,
+        "total_ms": 27.913,
+        "model_calls": 2,
+        "budget_model_calls": 2,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "perception_agent": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "perception_agent": {
+          "status": "failed",
+          "error_code": "model_unavailable"
+        }
+      },
+      "sources": [],
+      "source_identity_valid": true,
+      "business_fact_checks": {},
+      "answer": "**未完成部分及必要限制**\n\nSegMAN 能力当前不可用，未取得可信分割结果；不能判断裂缝或报告宽度。",
+      "answer_chars": 53,
+      "review": {},
+      "debug": {
+        "primary_agent": "perception_agent",
+        "supporting_agents": [],
+        "execution_mode": "single",
+        "agent_statuses": {
+          "perception_agent": "failed"
+        },
+        "tools_used": [],
+        "tool_executions": [],
+        "composer_mode": "single",
+        "composer_fallback_reason": "",
+        "knowledge_state": null,
+        "intent": {
+          "primary": "perception_query",
+          "secondary": [],
+          "recognition_source": "rule_fallback",
+          "confidence": 0.65
+        },
+        "routing": {
+          "primary_agent": "perception_agent",
+          "supporting_agents": [],
+          "supporting_origins": {}
+        },
+        "timing": {
+          "total_ms": 27.913,
+          "intent_ms": 14.732,
+          "general_agent_ms": null,
+          "inspection_agent_ms": null,
+          "knowledge_agent_ms": null,
+          "perception_agent_ms": 11.584,
+          "general_agent_model_ms": null,
+          "inspection_agent_model_ms": null,
+          "knowledge_agent_model_ms": null,
+          "perception_agent_model_ms": 5.678,
+          "rag_total_ms": null,
+          "rag_rewrite_ms": null,
+          "rag_retrieval_ms": null,
+          "rag_rerank_ms": null,
+          "rag_rewrite_model_ms": null,
+          "rag_rerank_model_ms": null,
+          "composer_remaining_ms": null,
+          "composer_ms": null,
+          "composer_input_chars": null,
+          "rag_rewrite_enabled": null,
+          "rag_rerank_enabled": null,
+          "rag_cached": null,
+          "rag_rewrite_succeeded": null,
+          "rag_rerank_succeeded": null,
+          "model_calls": 2,
+          "budget_model_calls": 2,
+          "model_calls_by_stage": {
+            "intent": 1,
+            "perception_agent": 1
+          },
+          "incomplete_stages": []
+        },
+        "composer_diagnostics": null
+      },
+      "numeric_mm_claim_absent": null,
+      "source_approval_check": {
+        "audited_source_count": 0,
+        "approved_count": 0
+      }
+    }
+  ]
+}

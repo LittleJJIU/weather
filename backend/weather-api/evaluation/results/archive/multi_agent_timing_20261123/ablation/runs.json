@@ -1,0 +1,1703 @@
+{
+  "metadata": {
+    "mode": "live",
+    "scope": "Real Qwen and read-only BGE/Chroma; synthetic alarms",
+    "request_limits": {
+      "max_model_calls": 7,
+      "max_concurrency": 2,
+      "timeout_seconds": 60
+    },
+    "rag_config": {
+      "top_k": 3,
+      "candidate_k": 10,
+      "timeout_seconds": 10.0,
+      "query_max_chars": 500,
+      "rewrite_enabled": true,
+      "rewrite_count": 2,
+      "rewrite_concurrency": 2,
+      "rerank_enabled": true,
+      "rerank_summary_chars": 300
+    },
+    "index_sha256_before": "662f41263c6e292144e641e58a6124deef58fe606e80fc099f540cdd557dcb15",
+    "quality_rubric": "SOP sections 7.1/7.2 or crack guide section 8; metadata proxy, not human blind relevance judgment",
+    "cache_policy": "fresh isolated test ToolRuntime per request",
+    "cold_first_round": true,
+    "ablation_only": true,
+    "rag_groups": {
+      "R1": [
+        true,
+        true
+      ],
+      "R2": [
+        false,
+        true
+      ],
+      "R3": [
+        true,
+        false
+      ],
+      "R4": [
+        false,
+        false
+      ]
+    },
+    "fixed_business_time": "2026-11-23T00:00:00+08:00",
+    "index_sha256_after": "662f41263c6e292144e641e58a6124deef58fe606e80fc099f540cdd557dcb15",
+    "index_unchanged": true
+  },
+  "runs": [
+    {
+      "group": "R2",
+      "case": "D",
+      "run": 1,
+      "timing": {
+        "inspection_agent_ms": 16011.919,
+        "knowledge_agent_model_ms": 30123.454,
+        "intent_ms": 9737.016,
+        "rag_total_ms": 1710.482,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 487.211,
+        "inspection_agent_model_ms": 15968.901,
+        "composer_ms": 2146.88,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": 1163.052,
+        "rag_rerank_ms": 1164.133,
+        "knowledge_agent_ms": 31865.132,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5174,
+        "composer_remaining_ms": 2146.607,
+        "rag_rerank_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 60001.731,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": [
+          "composer_ms"
+        ]
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 515,
+        "knowledge_agent": 946
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "orchestration_timeout",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": true,
+      "rag_calls": 1,
+      "vector_queries": 1,
+      "returned_chunks": 3,
+      "topic_precision": 0.3333333333333333,
+      "sources": [
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 450,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n人工复核应关注裂缝的几何形状、位置和扩展趋势，特别是涉及阴影、拼缝、纹理的区域。\n现场检查：安排专业人员进行现场检查，确认裂缝是否已影响结构安全。\n制定修复计划：根据评估结果，制定相应的修复或加固计划，确保结构安全。\n所有“危险裂缝”必须按照项目经批准的人工复核/处置 SOP 执行。\n若接口失败，不得宣称保存成功。\n若未来开放真实巡检，应新增专门的真机操作/安全 SOP，并完成室内低风险联调、控制权交接和安全验收后再更新本文状态。\n\n参考：巡检 SOP / 正式生效前必须审核（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.019,
+      "rag_model_attempts": [
+        {
+          "stage": "rag_rerank",
+          "success": true,
+          "duration_ms": 1163.007
+        }
+      ],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R3",
+      "case": "D",
+      "run": 1,
+      "timing": {
+        "inspection_agent_ms": 15682.697,
+        "knowledge_agent_model_ms": 24396.488,
+        "intent_ms": 4247.573,
+        "rag_total_ms": 1004.833,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 59.167,
+        "inspection_agent_model_ms": 15649.276,
+        "composer_ms": 10132.384,
+        "rag_rewrite_model_ms": 898.498,
+        "rag_rewrite_ms": 899.255,
+        "rag_rerank_model_ms": null,
+        "rag_rerank_ms": null,
+        "knowledge_agent_ms": 25436.693,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 4979,
+        "composer_remaining_ms": 14613.2,
+        "rag_rerank_succeeded": null,
+        "rag_rerank_enabled": false,
+        "rag_rewrite_enabled": true,
+        "rag_rewrite_succeeded": true,
+        "rag_cached": false,
+        "total_ms": 55520.933,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rewrite": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 518,
+        "knowledge_agent": 820
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_inconsistent_unbound_business_quantity",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": false,
+      "rag_calls": 1,
+      "vector_queries": 3,
+      "returned_chunks": 3,
+      "topic_precision": 0.6666666666666666,
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 463,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议安排人工复核。\n立即检查: 对于所有危险裂缝，应立即安排专业人员进行现场检查，确认裂缝的具体位置、发展情况及潜在风险。\n风险评估: 由专业人员对裂缝进行风险评估，判断是否需要采取紧急措施（如加固、封闭等）。\n避免自行判断：不得自行对裂缝的结构安全进行判断，应严格按照项目批准的处置流程执行。\n模型判定：所有“危险裂缝”为模型判定结果，不等于结构安全鉴定，需人工复核。\n同步告警：同步告警时以 Spring 接口返回与已持久化记录为准，发生接口失败不得宣称保存成功。\n\n参考：巡检 SOP 第 7.1 节（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.015,
+      "rag_model_attempts": [
+        {
+          "stage": "rag_rewrite",
+          "success": true,
+          "duration_ms": 898.455
+        }
+      ],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R4",
+      "case": "D",
+      "run": 1,
+      "timing": {
+        "inspection_agent_ms": 14758.153,
+        "knowledge_agent_model_ms": 21396.179,
+        "intent_ms": 4443.122,
+        "rag_total_ms": 78.999,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 34.209,
+        "inspection_agent_model_ms": 14729.813,
+        "composer_ms": 9386.1,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": null,
+        "rag_rerank_ms": null,
+        "knowledge_agent_ms": 21509.628,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 4627,
+        "composer_remaining_ms": 19273.296,
+        "rag_rerank_succeeded": null,
+        "rag_rerank_enabled": false,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 50114.208,
+        "model_calls": 6,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 480,
+        "knowledge_agent": 702
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_inconsistent_unbound_range_field",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": false,
+      "rag_calls": 1,
+      "vector_queries": 1,
+      "returned_chunks": 3,
+      "topic_precision": 0.3333333333333333,
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 1. 当前系统用什么模型 > 1.1 处理流水线"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 357,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议保留原图并安排人工复核。\n立即检查: 对于危险裂缝，需立即安排专业人员进行现场检查，确认裂缝的具体位置、扩展情况及潜在风险。\n持续监测: 对已处理的裂缝进行持续监测，确保其稳定性和安全性。\n若裂缝可能影响结构安全，需按照现场已有应急规程处理，确保安全。\n\n参考：巡检 SOP 第 7.1 节（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.02,
+      "rag_model_attempts": [],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R2",
+      "case": "D",
+      "run": 2,
+      "timing": {
+        "inspection_agent_ms": 14343.692,
+        "knowledge_agent_model_ms": 40323.012,
+        "intent_ms": 4429.204,
+        "rag_total_ms": 527.815,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 24.583,
+        "inspection_agent_model_ms": 14311.123,
+        "composer_ms": 326.282,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": 457.365,
+        "rag_rerank_ms": 458.069,
+        "knowledge_agent_ms": 40880.522,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5577,
+        "composer_remaining_ms": 326.111,
+        "rag_rerank_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 60000.953,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": [
+          "composer_ms"
+        ]
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 476,
+        "knowledge_agent": 1378
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "orchestration_timeout",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": true,
+      "rag_calls": 1,
+      "vector_queries": 1,
+      "returned_chunks": 3,
+      "topic_precision": 0.3333333333333333,
+      "sources": [
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 406,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议排除误检，安排人工复核。\n立即评估：对所有危险裂缝进行现场评估，确认裂缝是否持续扩大或存在结构安全隐患。\n专业修复：建议联系专业维修团队进行裂缝修复，确保结构安全。\n定义：`DANGER` 类别表示软件规则判定为危险裂缝，不等于结构安全鉴定，需人工复核。\n若接口失败，不得宣称保存成功。\n对于不确定的裂缝，需进一步检查或联系结构安全鉴定部门。\n\n参考：巡检 SOP / 正式生效前必须审核（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.011,
+      "rag_model_attempts": [
+        {
+          "stage": "rag_rerank",
+          "success": true,
+          "duration_ms": 457.331
+        }
+      ],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R3",
+      "case": "D",
+      "run": 2,
+      "timing": {
+        "inspection_agent_ms": 15073.352,
+        "knowledge_agent_model_ms": 29399.985,
+        "intent_ms": 4925.378,
+        "rag_total_ms": 951.793,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 73.858,
+        "inspection_agent_model_ms": 15041.392,
+        "composer_ms": 6965.705,
+        "rag_rewrite_model_ms": 834.808,
+        "rag_rewrite_ms": 835.262,
+        "rag_rerank_model_ms": null,
+        "rag_rerank_ms": null,
+        "knowledge_agent_ms": 30382.55,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5145,
+        "composer_remaining_ms": 9601.126,
+        "rag_rerank_succeeded": null,
+        "rag_rerank_enabled": false,
+        "rag_rewrite_enabled": true,
+        "rag_rewrite_succeeded": true,
+        "rag_cached": false,
+        "total_ms": 57365.643,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rewrite": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 493,
+        "knowledge_agent": 998
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": false,
+      "rag_calls": 1,
+      "vector_queries": 3,
+      "returned_chunks": 3,
+      "topic_precision": 0.6666666666666666,
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 421,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议排除误检，保留原图并联系指定业务负责人开展人工复核。\n采取措施：根据裂缝的严重程度，采取相应的加固或修复措施，确保结构安全。\n若存在结构安全风险，按现场已有应急规程处理。\n对所有标记为“危险裂缝”的告警，应优先安排人工复核，确保裂缝的严重性与结构安全风险得到准确评估。\n若存在结构安全风险，应按照现场已有应急规程进行处理，确保安全。\n模型判定结果仅为筛查线索，不代替结构安全鉴定。\n\n参考：巡检 SOP 第 7.1 节（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.012,
+      "rag_model_attempts": [
+        {
+          "stage": "rag_rewrite",
+          "success": true,
+          "duration_ms": 834.779
+        }
+      ],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R4",
+      "case": "D",
+      "run": 2,
+      "timing": {
+        "inspection_agent_ms": 14914.235,
+        "knowledge_agent_model_ms": 22896.912,
+        "intent_ms": 4488.961,
+        "rag_total_ms": 79.709,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 32.559,
+        "inspection_agent_model_ms": 14883.266,
+        "composer_ms": 10439.688,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": null,
+        "rag_rerank_ms": null,
+        "knowledge_agent_ms": 23008.18,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 4649,
+        "composer_remaining_ms": 17576.437,
+        "rag_rerank_succeeded": null,
+        "rag_rerank_enabled": false,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 52864.517,
+        "model_calls": 6,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 465,
+        "knowledge_agent": 737
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": false,
+      "rag_calls": 1,
+      "vector_queries": 1,
+      "returned_chunks": 3,
+      "topic_precision": 0.3333333333333333,
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 1. 当前系统用什么模型 > 1.1 处理流水线"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 409,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议保留原始图像并安排人工复核。\n安全措施：根据裂缝的严重程度，采取必要的安全措施，如设置警示标志、限制人员进入等。\n修复计划：制定修复计划并安排专业人员进行处理，确保结构安全。\n危险裂缝需联系指定的业务负责人，评估是否需要采取紧急措施或进一步的结构安全鉴定。\n若裂缝已影响结构安全，应按照现场已有应急规程进行处理，包括但不限于临时加固、封闭区域、疏散人员等。\n\n参考：巡检 SOP 第 7.1 节（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.023,
+      "rag_model_attempts": [],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R2",
+      "case": "D",
+      "run": 3,
+      "timing": {
+        "inspection_agent_ms": 15467.387,
+        "knowledge_agent_model_ms": 21228.824,
+        "intent_ms": 4581.383,
+        "rag_total_ms": 817.201,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 21.133,
+        "inspection_agent_model_ms": 15432.389,
+        "composer_ms": 12021.695,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": 749.984,
+        "rag_rerank_ms": 750.677,
+        "knowledge_agent_ms": 22082.654,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 4860,
+        "composer_remaining_ms": 17859.893,
+        "rag_rerank_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 54162.713,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 517,
+        "knowledge_agent": 650
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_model_timeout",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": true,
+      "rag_calls": 1,
+      "vector_queries": 1,
+      "returned_chunks": 3,
+      "topic_precision": 0.3333333333333333,
+      "sources": [
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 414,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议排除误检。\n立即评估裂缝风险：根据裂缝宽度和位置，判断是否对结构安全构成威胁。\n如需进一步分析或处置建议，请联系相关技术或安全团队。\n人工复核：所有“危险裂缝”告警必须按照项目经批准的人工复核/处置 SOP 执行。\n自动等级仅作为筛查线索，不能替代人工判断。\n操作规范：确保所有操作符合项目批准的 SOP，包括设备开关机、安全停机、相机服务和通信失联处置等。\n\n参考：巡检 SOP / 正式生效前必须审核（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.011,
+      "rag_model_attempts": [
+        {
+          "stage": "rag_rerank",
+          "success": true,
+          "duration_ms": 749.933
+        }
+      ],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R3",
+      "case": "D",
+      "run": 3,
+      "timing": {
+        "inspection_agent_ms": 16324.9,
+        "knowledge_agent_model_ms": 20994.642,
+        "intent_ms": 4353.663,
+        "rag_total_ms": 1102.944,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 59.655,
+        "inspection_agent_model_ms": 16294.535,
+        "composer_ms": 10261.495,
+        "rag_rewrite_model_ms": 1003.156,
+        "rag_rewrite_ms": 1003.618,
+        "rag_rerank_model_ms": null,
+        "rag_rerank_ms": null,
+        "knowledge_agent_ms": 22127.372,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 4766,
+        "composer_remaining_ms": 17177.091,
+        "rag_rerank_succeeded": null,
+        "rag_rerank_enabled": false,
+        "rag_rewrite_enabled": true,
+        "rag_rewrite_succeeded": true,
+        "rag_cached": false,
+        "total_ms": 53085.321,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rewrite": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 486,
+        "knowledge_agent": 639
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": false,
+      "rag_calls": 1,
+      "vector_queries": 3,
+      "returned_chunks": 3,
+      "topic_precision": 0.6666666666666666,
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 404,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议保留原始图像并安排人工复核。\n一旦确认为危险裂缝，应立即联系指定的业务负责人，以便进一步评估和处理。\n在必要时，按照现场已有的应急规程进行处理，确保安全。\n危险裂缝不等于结构安全鉴定：虽然系统标记为“危险裂缝”，但这并不等同于结构安全鉴定结果，需结合现场实际情况判断。\n以上建议基于当前的 SOP 和告警记录，确保处理过程符合项目要求和安全标准。\n\n参考：巡检 SOP 第 7.1 节（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.012,
+      "rag_model_attempts": [
+        {
+          "stage": "rag_rewrite",
+          "success": true,
+          "duration_ms": 1003.108
+        }
+      ],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R4",
+      "case": "D",
+      "run": 3,
+      "timing": {
+        "inspection_agent_ms": 15693.677,
+        "knowledge_agent_model_ms": 18182.951,
+        "intent_ms": 4317.864,
+        "rag_total_ms": 66.601,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 21.218,
+        "inspection_agent_model_ms": 15660.486,
+        "composer_ms": 10066.802,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": null,
+        "rag_rerank_ms": null,
+        "knowledge_agent_ms": 18281.587,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 4488,
+        "composer_remaining_ms": 21696.572,
+        "rag_rerank_succeeded": null,
+        "rag_rerank_enabled": false,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 48370.879,
+        "model_calls": 6,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 497,
+        "knowledge_agent": 558
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_inconsistent_unbound_business_quantity",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": false,
+      "rag_calls": 1,
+      "vector_queries": 1,
+      "returned_chunks": 3,
+      "topic_precision": 0.3333333333333333,
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 1. 当前系统用什么模型 > 1.1 处理流水线"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 357,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议保留原图、原始图像并安排人工复核。\n立即评估：对所有危险裂缝进行现场评估，确认裂缝是否持续扩大或存在结构安全隐患。\n专业修复：联系专业维修团队进行裂缝修复，确保结构安全。\n必要时启动应急规程：若裂缝情况严重，需按照现场已有的应急规程进行处理，确保安全。\n\n参考：巡检 SOP 第 7.1 节（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.01,
+      "rag_model_attempts": [],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R2",
+      "case": "D",
+      "run": 4,
+      "timing": {
+        "inspection_agent_ms": 16211.963,
+        "knowledge_agent_model_ms": 28183.347,
+        "intent_ms": 4418.524,
+        "rag_total_ms": 806.397,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 20.245,
+        "inspection_agent_model_ms": 16178.432,
+        "composer_ms": 10323.504,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": 742.027,
+        "rag_rerank_ms": 742.758,
+        "knowledge_agent_ms": 29025.986,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5189,
+        "composer_remaining_ms": 10323.228,
+        "rag_rerank_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 60001.744,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": [
+          "composer_ms"
+        ]
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 546,
+        "knowledge_agent": 936
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "orchestration_timeout",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": true,
+      "rag_calls": 1,
+      "vector_queries": 1,
+      "returned_chunks": 3,
+      "topic_precision": 0.3333333333333333,
+      "sources": [
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 462,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议安排人工复核。\n立即评估风险：由专业人员对裂缝进行详细评估，判断其对结构安全的影响。\n裂缝类型代码为 `DANGER`，表示软件规则判定的危险类别，不等于结构安全鉴定。\n人工复核：所有“危险裂缝”应按照项目经批准的人工复核/处置 SOP 执行，不能仅依赖自动判定。\n设备与系统检查：确保设备（如机器狗）运行正常，通信无异常，相机服务和安全停机机制有效。\n接口与数据同步：同步告警时以 Spring 接口返回与已持久化记录为准，接口失败时不得宣称保存成功。\n\n参考：巡检 SOP / 正式生效前必须审核（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.023,
+      "rag_model_attempts": [
+        {
+          "stage": "rag_rerank",
+          "success": true,
+          "duration_ms": 741.991
+        }
+      ],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R3",
+      "case": "D",
+      "run": 4,
+      "timing": {
+        "inspection_agent_ms": 15917.537,
+        "knowledge_agent_model_ms": 24303.485,
+        "intent_ms": 4472.504,
+        "rag_total_ms": 1173.422,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 80.066,
+        "inspection_agent_model_ms": 15886.143,
+        "composer_ms": 11398.081,
+        "rag_rewrite_model_ms": 1050.734,
+        "rag_rewrite_ms": 1051.16,
+        "rag_rerank_model_ms": null,
+        "rag_rerank_ms": null,
+        "knowledge_agent_ms": 25510.905,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 4990,
+        "composer_remaining_ms": 14090.097,
+        "rag_rerank_succeeded": null,
+        "rag_rerank_enabled": false,
+        "rag_rewrite_enabled": true,
+        "rag_rewrite_succeeded": true,
+        "rag_cached": false,
+        "total_ms": 57308.955,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rewrite": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 503,
+        "knowledge_agent": 837
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_inconsistent_unbound_business_quantity",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": false,
+      "rag_calls": 1,
+      "vector_queries": 3,
+      "returned_chunks": 3,
+      "topic_precision": 0.6666666666666666,
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 408,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议保留原图并安排人工复核。\n评估风险: 根据裂缝宽度和位置，评估是否对结构安全构成威胁，必要时进行加固或维修。\n一旦确认为危险裂缝，应立即联系项目指定的业务负责人，以便启动进一步的评估和处理流程。\n若现场已有应急规程，应按照规程执行，确保安全措施到位。\n避免自行判断：不得自行生成毫米或结构承载能力结论，应严格遵循模型判定结果，并结合人工复核进行最终判断。\n\n参考：巡检 SOP 第 7.1 节（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.012,
+      "rag_model_attempts": [
+        {
+          "stage": "rag_rewrite",
+          "success": true,
+          "duration_ms": 1050.7
+        }
+      ],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R4",
+      "case": "D",
+      "run": 4,
+      "timing": {
+        "inspection_agent_ms": 15310.961,
+        "knowledge_agent_model_ms": 29641.132,
+        "intent_ms": 4866.463,
+        "rag_total_ms": 59.641,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 19.19,
+        "inspection_agent_model_ms": 15279.642,
+        "composer_ms": 9849.004,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": null,
+        "rag_rerank_ms": null,
+        "knowledge_agent_ms": 29729.466,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5003,
+        "composer_remaining_ms": 10076.94,
+        "rag_rerank_succeeded": null,
+        "rag_rerank_enabled": false,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 59773.672,
+        "model_calls": 6,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 503,
+        "knowledge_agent": 1051
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_inconsistent_unbound_business_quantity",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": false,
+      "rag_calls": 1,
+      "vector_queries": 1,
+      "returned_chunks": 3,
+      "topic_precision": 0.3333333333333333,
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 1. 当前系统用什么模型 > 1.1 处理流水线"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 392,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议排除重复记录，安排人工复核。\n采取措施: 根据裂缝的严重程度，采取临时加固、封闭或进一步检测等措施，确保安全。\n联系指定负责人：应联系项目中指定的业务负责人，评估裂缝对结构安全的影响。\n应急处理：如裂缝已影响结构安全，应按照现场已有的应急规程进行处理。\n裂缝宽度与位置：评估裂缝宽度是否超过安全阈值，是否位于关键结构部位。\n\n参考：巡检 SOP 第 7.1 节（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.022,
+      "rag_model_attempts": [],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R2",
+      "case": "D",
+      "run": 5,
+      "timing": {
+        "inspection_agent_ms": 18583.396,
+        "knowledge_agent_model_ms": 32284.309,
+        "intent_ms": 4407.843,
+        "rag_total_ms": 807.502,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 20.162,
+        "inspection_agent_model_ms": 18546.075,
+        "composer_ms": 3871.557,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": 743.815,
+        "rag_rerank_ms": 744.561,
+        "knowledge_agent_ms": 33118.473,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5450,
+        "composer_remaining_ms": 3871.404,
+        "rag_rerank_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 60000.945,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": [
+          "composer_ms"
+        ]
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 631,
+        "knowledge_agent": 1090
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "orchestration_timeout",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": true,
+      "rag_calls": 1,
+      "vector_queries": 1,
+      "returned_chunks": 3,
+      "topic_precision": 0.3333333333333333,
+      "sources": [
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        },
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-1d9923655b75189e5e3d800f40d63816d699cf2ec4d39123d77be151faafe6f6",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 10. 可追溯来源与批准事项 > 正式生效前必须审核"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 515,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n复核时需关注裂缝的几何形状、位置以及是否涉及阴影、拼缝或纹理等复杂情况，必要时需人工介入。\n对于危险裂缝，需尽快安排专业人员进行现场评估，确认裂缝是否影响结构安全。\n在裂缝周围设置警示标识，防止人员或设备靠近。\n所有“危险裂缝”必须按照项目经批准的人工复核/处置 SOP 执行。\n自动等级仅作为筛查线索，不能替代人工复核。\n不得将“危险裂缝”直接等同于结构安全问题，需结合现场检查和进一步评估。\n告警同步时以 Spring 接口返回与已持久化记录为准，接口失败不得宣称保存成功。\n危险裂缝需结合现场检查，评估其对结构安全的影响，必要时联系结构工程师进行进一步评估。\n\n参考：巡检 SOP / 正式生效前必须审核（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.013,
+      "rag_model_attempts": [
+        {
+          "stage": "rag_rerank",
+          "success": true,
+          "duration_ms": 743.774
+        }
+      ],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R3",
+      "case": "D",
+      "run": 5,
+      "timing": {
+        "inspection_agent_ms": 15495.767,
+        "knowledge_agent_model_ms": 30576.6,
+        "intent_ms": 4506.177,
+        "rag_total_ms": 1086.479,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 53.583,
+        "inspection_agent_model_ms": 15459.346,
+        "composer_ms": 7852.352,
+        "rag_rewrite_model_ms": 983.638,
+        "rag_rewrite_ms": 984.142,
+        "rag_rerank_model_ms": null,
+        "rag_rerank_ms": null,
+        "knowledge_agent_ms": 31699.643,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5234,
+        "composer_remaining_ms": 8278.753,
+        "rag_rerank_succeeded": null,
+        "rag_rerank_enabled": false,
+        "rag_rewrite_enabled": true,
+        "rag_rewrite_succeeded": true,
+        "rag_cached": false,
+        "total_ms": 59574.876,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rewrite": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 524,
+        "knowledge_agent": 1044
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_inconsistent_unbound_range_field",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": false,
+      "rag_calls": 1,
+      "vector_queries": 3,
+      "returned_chunks": 3,
+      "topic_precision": 0.6666666666666666,
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-712363511d5145caaa487952ea9f031e0278e4d1bfa3d1bb9c171a241c496d3a",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 8. 使用与复核建议"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 447,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议保留原始图像并安排人工复核。\n立即评估: 对所有危险裂缝进行详细评估，确认其位置、扩展趋势及对结构安全的影响。\n标记与隔离: 在裂缝区域设置明显的警示标志，防止人员或设备误入。\n修复计划: 根据评估结果制定修复计划，优先处理对结构安全影响较大的裂缝。\n若裂缝可能影响结构安全，需按项目已批准的应急规程处理。\n模型判定的“危险裂缝”仅作为筛查线索，不能替代现场检查。\n通过以上步骤，可以确保危险裂缝的及时发现和妥善处理，保障结构安全。\n\n参考：巡检 SOP 第 7.1 节（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.026,
+      "rag_model_attempts": [
+        {
+          "stage": "rag_rewrite",
+          "success": true,
+          "duration_ms": 983.598
+        }
+      ],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    },
+    {
+      "group": "R4",
+      "case": "D",
+      "run": 5,
+      "timing": {
+        "inspection_agent_ms": 13908.765,
+        "knowledge_agent_model_ms": 19164.894,
+        "intent_ms": 4441.78,
+        "rag_total_ms": 56.712,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 17.919,
+        "inspection_agent_model_ms": 13881.414,
+        "composer_ms": 11146.785,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": null,
+        "rag_rerank_ms": null,
+        "knowledge_agent_ms": 19250.723,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 4482,
+        "composer_remaining_ms": 22383.383,
+        "rag_rerank_succeeded": null,
+        "rag_rerank_enabled": false,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 48764.952,
+        "model_calls": 6,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      },
+      "routing": {
+        "primary_agent": "inspection_agent",
+        "supporting_agents": [
+          "knowledge_agent"
+        ],
+        "mode": "sequential"
+      },
+      "agent_answer_chars": {
+        "inspection_agent": 468,
+        "knowledge_agent": 582
+      },
+      "composer_mode": "fallback",
+      "composer_success": false,
+      "composer_fallback_reason": "composer_inconsistent_unsupported_project_requirement",
+      "status": "degraded",
+      "error_code": "partial_failure",
+      "timed_out": false,
+      "rag_calls": 1,
+      "vector_queries": 1,
+      "returned_chunks": 3,
+      "topic_precision": 0.3333333333333333,
+      "sources": [
+        {
+          "document_id": "kb-inspection-sop",
+          "chunk_id": "chunk-fc276c89af0d8193540836eb689b01cdb1efad3a4f7536adf4e534a3bb74a4b3",
+          "title": "机器狗裂缝巡检标准操作流程（SOP）",
+          "section": "机器狗裂缝巡检标准操作流程（SOP） > 7. 告警识别、人工复核与建议处置 > 7.1 区分模型分级与业务结论"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-e3297e6a3df85b77a8324bc3ca0a667d28df4078d0c460b7c7b209cdf89741b7",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 5. 业务数据库中的裂缝类型与字段"
+        },
+        {
+          "document_id": "kb-crack-segmentation-guide",
+          "chunk_id": "chunk-b682279c1132efd447a226f9b388b4d996b7c14a280544302dcfa5d0f4c1c687",
+          "title": "weather 裂缝识别与告警结果说明",
+          "section": "weather 裂缝识别与告警结果说明 > 1. 当前系统用什么模型 > 1.1 处理流水线"
+        }
+      ],
+      "source_identity_valid": true,
+      "answer_chars": 333,
+      "answer": "查询范围：2026-11-20 00:00:00 至 2026-11-23 00:00:00（Asia/Shanghai）。\n共查询到2条危险裂缝告警。\nID=24；危险裂缝；2026-11-22 10:12:00；最小宽度1.5px；最大宽度3.2px；平均宽度2.3px\nID=26；危险裂缝；2026-11-20 09:35:00；最小宽度1.2px；最大宽度2.75px；平均宽度未知\n\n建议保留原图。\n评估风险：根据裂缝的宽度和位置，评估其对结构安全的影响，必要时进行进一步检测。\n采取措施：根据评估结果，采取相应的修复或加固措施，确保结构安全。\n请根据实际情况进行复核和处理，确保安全和合规。\n\n参考：巡检 SOP 第 7.1 节（草案，尚未正式批准）。",
+      "reference_shown": true,
+      "draft_disclosed": true,
+      "background_drain_ms": 0.014,
+      "rag_model_attempts": [],
+      "inspection_evidence_preserved": true,
+      "inspection_fact_checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最小宽度1.5px": true,
+        "最大宽度3.2px": true,
+        "最小宽度1.2px": true,
+        "最大宽度2.75px": true,
+        "平均宽度未知": true
+      }
+    }
+  ]
+}

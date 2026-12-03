@@ -120,8 +120,9 @@ class ConversationRepository:
             {"id": item.id, "sequence": item.sequence, "role": item.role, "content": item.content,
              "createdAt": timestamp(item.created_at), "clientRequestId": request_id,
              "sources": sources if item.role == "assistant" else [],
-             "attachments": self._attachments(item)}
-            for item, request_id, sources in self._with_turn_data(rows)],
+             "attachments": self._attachments(item),
+             **(metadata if item.role == 'assistant' else {})}
+            for item, request_id, sources, metadata in self._with_turn_data(rows)],
             "limit": limit, "hasMore": more,
             "nextBeforeSequence": rows[0].sequence if more else None}
 
@@ -141,7 +142,13 @@ class ConversationRepository:
             turn = turns[row.turn_id]
             response = turn.response if isinstance(turn.response, dict) else {}
             sources = safe_sources(response.get('sources', []))
-            result.append((row, turn.client_request_id, sources))
+            metadata = {
+                'status': response.get('status', 'success'),
+                'error_code': response.get('error_code', ''),
+                'user_message': response.get('user_message'),
+                'retryable': response.get('retryable', False),
+            }
+            result.append((row, turn.client_request_id, sources, metadata))
         return result
 
     def rename(self, conversation_id, title):

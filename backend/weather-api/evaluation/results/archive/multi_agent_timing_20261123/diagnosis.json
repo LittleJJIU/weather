@@ -1,0 +1,1693 @@
+{
+  "scope": "real Qwen + real read-only BGE/Chroma + synthetic alarms; mock separate",
+  "groups": {
+    "R1-A": {
+      "n": 5,
+      "timing": {
+        "general_agent_ms": {
+          "n": 5,
+          "mean": 2337.066,
+          "p50": 1735.687,
+          "p95": 5809.188,
+          "max": 5809.188
+        },
+        "rag_rewrite_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "perception_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "composer_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "intent_ms": {
+          "n": 5,
+          "mean": 1.159,
+          "p50": 0.657,
+          "p95": 3.607,
+          "max": 3.607
+        },
+        "inspection_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_total_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "inspection_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "perception_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_retrieval_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "general_agent_model_ms": {
+          "n": 5,
+          "mean": 1285.681,
+          "p50": 1309.058,
+          "p95": 2079.393,
+          "max": 2079.393
+        },
+        "rag_rewrite_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rerank_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "knowledge_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rerank_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "knowledge_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "composer_remaining_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "total_ms": {
+          "n": 5,
+          "mean": 2343.443,
+          "p50": 1739.264,
+          "p95": 5826.638,
+          "max": 5826.638
+        }
+      },
+      "model_calls_by_stage": {
+        "intent": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "general_agent": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "inspection_agent": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "knowledge_agent": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "rag_rewrite": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "rag_rerank": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "composer": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        }
+      },
+      "timeouts": 0,
+      "sources_present": 0,
+      "source_identity_valid": true,
+      "topic_precision": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "chunks": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "composer_modes": {
+        "single": 5
+      },
+      "fallback_reasons": {
+        "": 5
+      }
+    },
+    "R1-B": {
+      "n": 5,
+      "timing": {
+        "general_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rewrite_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "perception_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "composer_ms": {
+          "n": 5,
+          "mean": 7864.768,
+          "p50": 7852.52,
+          "p95": 8820.403,
+          "max": 8820.403
+        },
+        "intent_ms": {
+          "n": 5,
+          "mean": 4295.193,
+          "p50": 4289.374,
+          "p95": 4643.071,
+          "max": 4643.071
+        },
+        "inspection_agent_model_ms": {
+          "n": 5,
+          "mean": 9507.876,
+          "p50": 9176.858,
+          "p95": 10545.715,
+          "max": 10545.715
+        },
+        "rag_total_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "inspection_agent_ms": {
+          "n": 5,
+          "mean": 9543.314,
+          "p50": 9209.573,
+          "p95": 10582.91,
+          "max": 10582.91
+        },
+        "perception_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_retrieval_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "general_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rewrite_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rerank_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "knowledge_agent_ms": {
+          "n": 5,
+          "mean": 2985.899,
+          "p50": 2792.402,
+          "p95": 3624.11,
+          "max": 3624.11
+        },
+        "rag_rerank_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "knowledge_agent_model_ms": {
+          "n": 5,
+          "mean": 2973.131,
+          "p50": 2779.919,
+          "p95": 3611.619,
+          "max": 3611.619
+        },
+        "composer_remaining_ms": {
+          "n": 5,
+          "mean": 46155.018,
+          "p50": 46304.214,
+          "p95": 46867.077,
+          "max": 46867.077
+        },
+        "total_ms": {
+          "n": 5,
+          "mean": 21710.679,
+          "p50": 21549.283,
+          "p95": 23703.875,
+          "max": 23703.875
+        }
+      },
+      "model_calls_by_stage": {
+        "intent": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "general_agent": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "inspection_agent": {
+          "n": 5,
+          "mean": 2,
+          "p50": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "knowledge_agent": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "rag_rewrite": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "rag_rerank": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "composer": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "timeouts": 0,
+      "sources_present": 0,
+      "source_identity_valid": true,
+      "topic_precision": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "chunks": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "composer_modes": {
+        "fallback": 5
+      },
+      "fallback_reasons": {
+        "composer_inconsistent_missing_width_evidence": 3,
+        "composer_inconsistent_unbound_range_field": 1,
+        "composer_inconsistent_wrong_localized_query_date": 1
+      }
+    },
+    "R1-C": {
+      "n": 5,
+      "timing": {
+        "general_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rewrite_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "perception_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "composer_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "intent_ms": {
+          "n": 5,
+          "mean": 2575.928,
+          "p50": 2571.031,
+          "p95": 2800.95,
+          "max": 2800.95
+        },
+        "inspection_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_total_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "inspection_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "perception_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_retrieval_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "general_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rewrite_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rerank_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "knowledge_agent_ms": {
+          "n": 5,
+          "mean": 16740.182,
+          "p50": 17628.587,
+          "p95": 21838.98,
+          "max": 21838.98
+        },
+        "rag_rerank_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "knowledge_agent_model_ms": {
+          "n": 5,
+          "mean": 16728.181,
+          "p50": 17618.26,
+          "p95": 21824.982,
+          "max": 21824.982
+        },
+        "composer_remaining_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "total_ms": {
+          "n": 5,
+          "mean": 19321.385,
+          "p50": 20306.814,
+          "p95": 24415.708,
+          "max": 24415.708
+        }
+      },
+      "model_calls_by_stage": {
+        "intent": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "general_agent": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "inspection_agent": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "knowledge_agent": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "rag_rewrite": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "rag_rerank": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "composer": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        }
+      },
+      "timeouts": 0,
+      "sources_present": 0,
+      "source_identity_valid": true,
+      "topic_precision": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "chunks": {
+        "n": 5,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "composer_modes": {
+        "single": 5
+      },
+      "fallback_reasons": {
+        "": 5
+      }
+    },
+    "R1-D": {
+      "n": 5,
+      "timing": {
+        "general_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rewrite_ms": {
+          "n": 5,
+          "mean": 911.991,
+          "p50": 951.108,
+          "p95": 1026.596,
+          "max": 1026.596
+        },
+        "perception_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "composer_ms": {
+          "n": 5,
+          "mean": 8405.758,
+          "p50": 8121.075,
+          "p95": 10279.533,
+          "max": 10279.533
+        },
+        "intent_ms": {
+          "n": 5,
+          "mean": 4407.004,
+          "p50": 4436.268,
+          "p95": 4467.422,
+          "max": 4467.422
+        },
+        "inspection_agent_model_ms": {
+          "n": 5,
+          "mean": 15887.88,
+          "p50": 14980.83,
+          "p95": 18534.322,
+          "max": 18534.322
+        },
+        "rag_total_ms": {
+          "n": 5,
+          "mean": 2456.083,
+          "p50": 2311.187,
+          "p95": 3352.461,
+          "max": 3352.461
+        },
+        "inspection_agent_ms": {
+          "n": 5,
+          "mean": 15923.626,
+          "p50": 15012.574,
+          "p95": 18568.944,
+          "max": 18568.944
+        },
+        "perception_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_retrieval_ms": {
+          "n": 5,
+          "mean": 735.689,
+          "p50": 514.612,
+          "p95": 1349.772,
+          "max": 1349.772
+        },
+        "general_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rewrite_model_ms": {
+          "n": 5,
+          "mean": 911.309,
+          "p50": 950.607,
+          "p95": 1025.65,
+          "max": 1025.65
+        },
+        "rag_rerank_ms": {
+          "n": 5,
+          "mean": 760.075,
+          "p50": 778.878,
+          "p95": 921.802,
+          "max": 921.802
+        },
+        "knowledge_agent_ms": {
+          "n": 5,
+          "mean": 22219.361,
+          "p50": 20582.53,
+          "p95": 26626.333,
+          "max": 26626.333
+        },
+        "rag_rerank_model_ms": {
+          "n": 5,
+          "mean": 759.421,
+          "p50": 778.173,
+          "p95": 921.285,
+          "max": 921.285
+        },
+        "knowledge_agent_model_ms": {
+          "n": 5,
+          "mean": 19730.286,
+          "p50": 18742.494,
+          "p95": 23984.415,
+          "max": 23984.415
+        },
+        "composer_remaining_ms": {
+          "n": 5,
+          "mean": 17432.203,
+          "p50": 16951.652,
+          "p95": 20207.246,
+          "max": 20207.246
+        },
+        "total_ms": {
+          "n": 5,
+          "mean": 50974.88,
+          "p50": 52368.074,
+          "p95": 53905.101,
+          "max": 53905.101
+        }
+      },
+      "model_calls_by_stage": {
+        "intent": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "general_agent": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "inspection_agent": {
+          "n": 5,
+          "mean": 2,
+          "p50": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "knowledge_agent": {
+          "n": 5,
+          "mean": 2,
+          "p50": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "rag_rewrite": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "rag_rerank": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "composer": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "timeouts": 0,
+      "sources_present": 5,
+      "source_identity_valid": true,
+      "topic_precision": {
+        "n": 5,
+        "mean": 0.667,
+        "p50": 0.667,
+        "p95": 0.667,
+        "max": 0.6666666666666666
+      },
+      "chunks": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "max": 3
+      },
+      "composer_modes": {
+        "fallback": 5
+      },
+      "fallback_reasons": {
+        "composer_inconsistent_unbound_business_quantity": 4,
+        "composer_inconsistent_unsupported_project_requirement": 1
+      }
+    },
+    "R2-D": {
+      "n": 5,
+      "timing": {
+        "inspection_agent_ms": {
+          "n": 5,
+          "mean": 16123.671,
+          "p50": 16011.919,
+          "p95": 18583.396,
+          "max": 18583.396
+        },
+        "knowledge_agent_model_ms": {
+          "n": 5,
+          "mean": 30428.589,
+          "p50": 30123.454,
+          "p95": 40323.012,
+          "max": 40323.012
+        },
+        "intent_ms": {
+          "n": 5,
+          "mean": 5514.794,
+          "p50": 4429.204,
+          "p95": 9737.016,
+          "max": 9737.016
+        },
+        "rag_total_ms": {
+          "n": 5,
+          "mean": 933.879,
+          "p50": 807.502,
+          "p95": 1710.482,
+          "max": 1710.482
+        },
+        "perception_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_retrieval_ms": {
+          "n": 5,
+          "mean": 114.667,
+          "p50": 21.133,
+          "p95": 487.211,
+          "max": 487.211
+        },
+        "inspection_agent_model_ms": {
+          "n": 5,
+          "mean": 16087.384,
+          "p50": 15968.901,
+          "p95": 18546.075,
+          "max": 18546.075
+        },
+        "composer_ms": {
+          "n": 5,
+          "mean": 5737.984,
+          "p50": 3871.557,
+          "p95": 12021.695,
+          "max": 12021.695
+        },
+        "rag_rewrite_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rewrite_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rerank_model_ms": {
+          "n": 5,
+          "mean": 771.249,
+          "p50": 743.815,
+          "p95": 1163.052,
+          "max": 1163.052
+        },
+        "rag_rerank_ms": {
+          "n": 5,
+          "mean": 772.04,
+          "p50": 744.561,
+          "p95": 1164.133,
+          "max": 1164.133
+        },
+        "knowledge_agent_ms": {
+          "n": 5,
+          "mean": 31394.553,
+          "p50": 31865.132,
+          "p95": 40880.522,
+          "max": 40880.522
+        },
+        "general_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "general_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "perception_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "composer_remaining_ms": {
+          "n": 5,
+          "mean": 6905.449,
+          "p50": 3871.404,
+          "p95": 17859.893,
+          "max": 17859.893
+        },
+        "total_ms": {
+          "n": 5,
+          "mean": 58833.617,
+          "p50": 60000.953,
+          "p95": 60001.744,
+          "max": 60001.744
+        }
+      },
+      "model_calls_by_stage": {
+        "intent": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "general_agent": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "inspection_agent": {
+          "n": 5,
+          "mean": 2,
+          "p50": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "knowledge_agent": {
+          "n": 5,
+          "mean": 2,
+          "p50": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "rag_rewrite": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "rag_rerank": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "composer": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "timeouts": 5,
+      "sources_present": 5,
+      "source_identity_valid": true,
+      "topic_precision": {
+        "n": 5,
+        "mean": 0.333,
+        "p50": 0.333,
+        "p95": 0.333,
+        "max": 0.3333333333333333
+      },
+      "chunks": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "max": 3
+      },
+      "composer_modes": {
+        "fallback": 5
+      },
+      "fallback_reasons": {
+        "composer_model_timeout": 1,
+        "orchestration_timeout": 4
+      }
+    },
+    "R3-D": {
+      "n": 5,
+      "timing": {
+        "inspection_agent_ms": {
+          "n": 5,
+          "mean": 15698.851,
+          "p50": 15682.697,
+          "p95": 16324.9,
+          "max": 16324.9
+        },
+        "knowledge_agent_model_ms": {
+          "n": 5,
+          "mean": 25934.24,
+          "p50": 24396.488,
+          "p95": 30576.6,
+          "max": 30576.6
+        },
+        "intent_ms": {
+          "n": 5,
+          "mean": 4501.059,
+          "p50": 4472.504,
+          "p95": 4925.378,
+          "max": 4925.378
+        },
+        "rag_total_ms": {
+          "n": 5,
+          "mean": 1063.894,
+          "p50": 1086.479,
+          "p95": 1173.422,
+          "max": 1173.422
+        },
+        "perception_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_retrieval_ms": {
+          "n": 5,
+          "mean": 65.266,
+          "p50": 59.655,
+          "p95": 80.066,
+          "max": 80.066
+        },
+        "inspection_agent_model_ms": {
+          "n": 5,
+          "mean": 15666.138,
+          "p50": 15649.276,
+          "p95": 16294.535,
+          "max": 16294.535
+        },
+        "composer_ms": {
+          "n": 5,
+          "mean": 9322.003,
+          "p50": 10132.384,
+          "p95": 11398.081,
+          "max": 11398.081
+        },
+        "rag_rewrite_model_ms": {
+          "n": 5,
+          "mean": 954.167,
+          "p50": 983.638,
+          "p95": 1050.734,
+          "max": 1050.734
+        },
+        "rag_rewrite_ms": {
+          "n": 5,
+          "mean": 954.687,
+          "p50": 984.142,
+          "p95": 1051.16,
+          "max": 1051.16
+        },
+        "rag_rerank_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rerank_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "knowledge_agent_ms": {
+          "n": 5,
+          "mean": 27031.433,
+          "p50": 25510.905,
+          "p95": 31699.643,
+          "max": 31699.643
+        },
+        "general_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "general_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "perception_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "composer_remaining_ms": {
+          "n": 5,
+          "mean": 12752.053,
+          "p50": 14090.097,
+          "p95": 17177.091,
+          "max": 17177.091
+        },
+        "total_ms": {
+          "n": 5,
+          "mean": 56571.146,
+          "p50": 57308.955,
+          "p95": 59574.876,
+          "max": 59574.876
+        }
+      },
+      "model_calls_by_stage": {
+        "intent": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "general_agent": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "inspection_agent": {
+          "n": 5,
+          "mean": 2,
+          "p50": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "knowledge_agent": {
+          "n": 5,
+          "mean": 2,
+          "p50": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "rag_rewrite": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "rag_rerank": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "composer": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "timeouts": 0,
+      "sources_present": 5,
+      "source_identity_valid": true,
+      "topic_precision": {
+        "n": 5,
+        "mean": 0.667,
+        "p50": 0.667,
+        "p95": 0.667,
+        "max": 0.6666666666666666
+      },
+      "chunks": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "max": 3
+      },
+      "composer_modes": {
+        "fallback": 5
+      },
+      "fallback_reasons": {
+        "composer_inconsistent_unbound_business_quantity": 2,
+        "composer_inconsistent_unbound_range_field": 1,
+        "composer_inconsistent_unsupported_project_requirement": 2
+      }
+    },
+    "R4-D": {
+      "n": 5,
+      "timing": {
+        "inspection_agent_ms": {
+          "n": 5,
+          "mean": 14917.158,
+          "p50": 14914.235,
+          "p95": 15693.677,
+          "max": 15693.677
+        },
+        "knowledge_agent_model_ms": {
+          "n": 5,
+          "mean": 22256.414,
+          "p50": 21396.179,
+          "p95": 29641.132,
+          "max": 29641.132
+        },
+        "intent_ms": {
+          "n": 5,
+          "mean": 4511.638,
+          "p50": 4443.122,
+          "p95": 4866.463,
+          "max": 4866.463
+        },
+        "rag_total_ms": {
+          "n": 5,
+          "mean": 68.332,
+          "p50": 66.601,
+          "p95": 79.709,
+          "max": 79.709
+        },
+        "perception_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_retrieval_ms": {
+          "n": 5,
+          "mean": 25.019,
+          "p50": 21.218,
+          "p95": 34.209,
+          "max": 34.209
+        },
+        "inspection_agent_model_ms": {
+          "n": 5,
+          "mean": 14886.924,
+          "p50": 14883.266,
+          "p95": 15660.486,
+          "max": 15660.486
+        },
+        "composer_ms": {
+          "n": 5,
+          "mean": 10177.676,
+          "p50": 10066.802,
+          "p95": 11146.785,
+          "max": 11146.785
+        },
+        "rag_rewrite_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rewrite_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rerank_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "rag_rerank_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "knowledge_agent_ms": {
+          "n": 5,
+          "mean": 22355.917,
+          "p50": 21509.628,
+          "p95": 29729.466,
+          "max": 29729.466
+        },
+        "general_agent_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "general_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "perception_agent_model_ms": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "composer_remaining_ms": {
+          "n": 5,
+          "mean": 18201.326,
+          "p50": 19273.296,
+          "p95": 22383.383,
+          "max": 22383.383
+        },
+        "total_ms": {
+          "n": 5,
+          "mean": 51977.646,
+          "p50": 50114.208,
+          "p95": 59773.672,
+          "max": 59773.672
+        }
+      },
+      "model_calls_by_stage": {
+        "intent": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "general_agent": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "inspection_agent": {
+          "n": 5,
+          "mean": 2,
+          "p50": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "knowledge_agent": {
+          "n": 5,
+          "mean": 2,
+          "p50": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "rag_rewrite": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "rag_rerank": {
+          "n": 5,
+          "mean": 0,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "composer": {
+          "n": 5,
+          "mean": 1,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "timeouts": 0,
+      "sources_present": 5,
+      "source_identity_valid": true,
+      "topic_precision": {
+        "n": 5,
+        "mean": 0.333,
+        "p50": 0.333,
+        "p95": 0.333,
+        "max": 0.3333333333333333
+      },
+      "chunks": {
+        "n": 5,
+        "mean": 3,
+        "p50": 3,
+        "p95": 3,
+        "max": 3
+      },
+      "composer_modes": {
+        "fallback": 5
+      },
+      "fallback_reasons": {
+        "composer_inconsistent_unbound_business_quantity": 2,
+        "composer_inconsistent_unbound_range_field": 1,
+        "composer_inconsistent_unsupported_project_requirement": 2
+      }
+    }
+  },
+  "real_totals": {
+    "requests": 35,
+    "model_attempts": 180,
+    "original_budget_count": 160
+  },
+  "timeout_samples": [
+    {
+      "group": "R2",
+      "run": 1,
+      "timing": {
+        "inspection_agent_ms": 16011.919,
+        "knowledge_agent_model_ms": 30123.454,
+        "intent_ms": 9737.016,
+        "rag_total_ms": 1710.482,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 487.211,
+        "inspection_agent_model_ms": 15968.901,
+        "composer_ms": 2146.88,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": 1163.052,
+        "rag_rerank_ms": 1164.133,
+        "knowledge_agent_ms": 31865.132,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5174,
+        "composer_remaining_ms": 2146.607,
+        "rag_rerank_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 60001.731,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": [
+          "composer_ms"
+        ]
+      },
+      "reason": "orchestration_timeout",
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      }
+    },
+    {
+      "group": "R2",
+      "run": 2,
+      "timing": {
+        "inspection_agent_ms": 14343.692,
+        "knowledge_agent_model_ms": 40323.012,
+        "intent_ms": 4429.204,
+        "rag_total_ms": 527.815,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 24.583,
+        "inspection_agent_model_ms": 14311.123,
+        "composer_ms": 326.282,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": 457.365,
+        "rag_rerank_ms": 458.069,
+        "knowledge_agent_ms": 40880.522,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5577,
+        "composer_remaining_ms": 326.111,
+        "rag_rerank_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 60000.953,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": [
+          "composer_ms"
+        ]
+      },
+      "reason": "orchestration_timeout",
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      }
+    },
+    {
+      "group": "R2",
+      "run": 3,
+      "timing": {
+        "inspection_agent_ms": 15467.387,
+        "knowledge_agent_model_ms": 21228.824,
+        "intent_ms": 4581.383,
+        "rag_total_ms": 817.201,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 21.133,
+        "inspection_agent_model_ms": 15432.389,
+        "composer_ms": 12021.695,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": 749.984,
+        "rag_rerank_ms": 750.677,
+        "knowledge_agent_ms": 22082.654,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 4860,
+        "composer_remaining_ms": 17859.893,
+        "rag_rerank_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 54162.713,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": []
+      },
+      "reason": "composer_model_timeout",
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      }
+    },
+    {
+      "group": "R2",
+      "run": 4,
+      "timing": {
+        "inspection_agent_ms": 16211.963,
+        "knowledge_agent_model_ms": 28183.347,
+        "intent_ms": 4418.524,
+        "rag_total_ms": 806.397,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 20.245,
+        "inspection_agent_model_ms": 16178.432,
+        "composer_ms": 10323.504,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": 742.027,
+        "rag_rerank_ms": 742.758,
+        "knowledge_agent_ms": 29025.986,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5189,
+        "composer_remaining_ms": 10323.228,
+        "rag_rerank_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 60001.744,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": [
+          "composer_ms"
+        ]
+      },
+      "reason": "orchestration_timeout",
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      }
+    },
+    {
+      "group": "R2",
+      "run": 5,
+      "timing": {
+        "inspection_agent_ms": 18583.396,
+        "knowledge_agent_model_ms": 32284.309,
+        "intent_ms": 4407.843,
+        "rag_total_ms": 807.502,
+        "perception_agent_ms": null,
+        "rag_retrieval_ms": 20.162,
+        "inspection_agent_model_ms": 18546.075,
+        "composer_ms": 3871.557,
+        "rag_rewrite_model_ms": null,
+        "rag_rewrite_ms": null,
+        "rag_rerank_model_ms": 743.815,
+        "rag_rerank_ms": 744.561,
+        "knowledge_agent_ms": 33118.473,
+        "general_agent_ms": null,
+        "general_agent_model_ms": null,
+        "perception_agent_model_ms": null,
+        "composer_input_chars": 5450,
+        "composer_remaining_ms": 3871.404,
+        "rag_rerank_succeeded": true,
+        "rag_rerank_enabled": true,
+        "rag_rewrite_enabled": false,
+        "rag_rewrite_succeeded": null,
+        "rag_cached": false,
+        "total_ms": 60000.945,
+        "model_calls": 7,
+        "budget_model_calls": 6,
+        "model_calls_by_stage": {
+          "intent": 1,
+          "inspection_agent": 2,
+          "knowledge_agent": 2,
+          "rag_rerank": 1,
+          "composer": 1
+        },
+        "incomplete_stages": [
+          "composer_ms"
+        ]
+      },
+      "reason": "orchestration_timeout",
+      "agents": {
+        "inspection_agent": "success",
+        "knowledge_agent": "success"
+      }
+    }
+  ],
+  "files": {
+    "live": "live/runs.json",
+    "mock": "mock/runs.json",
+    "ablation": "ablation/runs.json"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "index_sha256": "662f41263c6e292144e641e58a6124deef58fe606e80fc099f540cdd557dcb15",
+  "groups": {
+    "live": {
+      "samples": 20,
+      "source_four_fields_valid": true,
+      "inspection_fact_checks_pass": true,
+      "sources_present": 5
+    },
+    "ablation": {
+      "samples": 15,
+      "source_four_fields_valid": true,
+      "inspection_fact_checks_pass": true,
+      "sources_present": 15
+    },
+    "mock": {
+      "samples": 20,
+      "source_four_fields_valid": true,
+      "inspection_fact_checks_pass": true,
+      "sources_present": 5
+    }
+  }
+}

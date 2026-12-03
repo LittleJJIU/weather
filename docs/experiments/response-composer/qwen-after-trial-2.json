@@ -1,0 +1,121 @@
+{
+  "scope": "Real Qwen with synthetic tools/data",
+  "baseline": false,
+  "cases": [
+    {
+      "question": "最近三天有多少危险裂缝告警？",
+      "variant": "live",
+      "mode": "single",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "**已验证业务事实**\n\n查询范围：2026-11-20 13:46:29 至 2026-11-23 13:46:29（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-23 13:46:29\n本页返回1条明细，总数以上述查询结果为准。\n\n**分析与建议**\n\n最近三天共有 4 条危险裂缝告警。\n\n当前页面显示 1条明细，如需查看更多详情，请告知是否需要进一步查询。",
+      "length": 207,
+      "sources": [],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        }
+      ],
+      "execution": {
+        "model_calls": 3
+      }
+    },
+    {
+      "question": "查询最近三天的危险裂缝告警，并结合项目巡检 SOP 给出处置建议。",
+      "variant": "live",
+      "mode": "fallback",
+      "status": "degraded",
+      "fallback_reason": "composer_inconsistent_unbound_business_quantity",
+      "answer": "**已验证业务事实**\n\n查询范围：2026-11-20 13:46:34 至 2026-11-23 13:46:34（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-23 13:46:34\n本页返回1条明细，总数以上述查询结果为准。\n\n**分析与建议**\n\n类型: 危险裂缝 (DANGER)\n\n立即响应：危险裂缝需立即进行现场核查，确认裂缝的扩展情况及是否影响结构安全。\n\n暂停使用：若裂缝位于关键承重部位或存在进一步扩展风险，应暂停相关区域的使用，并设置警示标识。\n\n专业评估：联系结构工程师或专业检测机构，对裂缝进行详细评估，确定修复方案。\n\n记录与报告：详细记录裂缝的位置、宽度、扩展情况及处理措施，并按项目要求提交报告。\n\n如需进一步分析或处理建议，可联系项目负责人或相关技术支持团队。\n\n现场复测与记录：巡检人员应对照原图核对裂缝边界，记录现场复测结果。\n\n确保复测过程准确无误，避免遗漏或误判。\n\n确认变化：在复测基础上，确认裂缝是否有变化。\n\n若裂缝宽度、长度或形态发生变化，需进一步评估其对结构安全的影响。\n\n专业评估：将复测结果和变化情况提交给专业人员进行评估。\n\n专业人员应根据裂缝的具体情况，判断是否需要采取加固、维修或其他处理措施。\n\n报告与跟踪：根据专业人员的评估结果，形成书面报告，并记录处理措施及后续跟踪计划。\n\n确保所有处理过程有据可查，便于后续管理和维护。\n\n**参考依据**\n\n合成测试资料（非官方文档） / 测试章节\n\n**未完成部分及必要限制**\n\n部分未经证据支持的业务表述已略去；以上以核实结果为准。",
+      "length": 698,
+      "sources": [
+        {
+          "document_id": "fixture-doc",
+          "chunk_id": "fixture-chunk",
+          "title": "合成测试资料（非官方文档）",
+          "section": "测试章节"
+        }
+      ],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "FOUND"
+        }
+      ],
+      "execution": {
+        "model_calls": 6
+      }
+    },
+    {
+      "question": "危险裂缝需要进行哪些人工复核？",
+      "variant": "live",
+      "mode": "single",
+      "status": "degraded",
+      "fallback_reason": "",
+      "answer": "**分析与建议**\n\n裂缝的定位与尺寸测量：确认裂缝的位置、长度、宽度和深度，以评估其对结构安全的影响。\n\n裂缝的形态与分布：观察裂缝的形状（如直线、弯曲、分支等）和分布情况，判断其是否具有扩展趋势或是否与其他裂缝相互关联。\n\n裂缝的成因分析：结合现场环境、施工历史、材料性能等因素，分析裂缝产生的原因，如地基沉降、温度变化、荷载作用等。\n\n结构稳定性评估：根据裂缝的特征和分布情况，评估结构的整体稳定性，判断是否需要进一步的加固或修复措施。\n\n安全风险评估：评估裂缝对人员安全和设备运行的潜在风险，必要时采取临时防护措施。\n\n记录与报告：详细记录裂缝的特征、位置、测量数据等信息，并形成报告，供后续分析和决策参考。\n\n**未完成部分及必要限制**\n\n部分未经证据支持的业务表述已略去；以上以核实结果为准。",
+      "length": 353,
+      "sources": [],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        }
+      ],
+      "execution": {
+        "model_calls": 2
+      }
+    },
+    {
+      "question": "根据这次裂缝检测结果，给出复核与处理建议。",
+      "variant": "live",
+      "mode": "fallback",
+      "status": "degraded",
+      "fallback_reason": "composer_inconsistent_unbound_business_quantity",
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.12 px\n最大宽度：4.88 px\n平均宽度：3.33 px\n裂缝像素数量：123\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度比平均宽度高 1.54 px，可优先复核较宽部分的分割边界，检查是否受到局部误标记影响。\n\n标记区域包含 123 个裂缝像素，占输入图像像素的 1.23%，可结合输入分辨率理解标记规模，再核对边界是否贴合，以确认统计是否稳定。\n\n先对照原图与叠加图复核较宽区域及其边界，再根据图像清晰度决定是否补拍复测。\n\n根据当前提供的信息，裂缝检测结果显示存在普通裂缝，其宽度范围为2.12 px～4.88 px，平均宽度为3.33 px。\n\n裂缝宽度：宽度范围为2.12 px～4.88 px，属于中等范围。\n\n需要评估裂缝的分布是否均匀或集中在某些区域。\n\n建议在更高分辨率下重新检测以提高精度。\n\n进一步检测：建议在更高分辨率下重新检测裂缝，以提高检测的准确性。\n\n评估裂缝影响：根据裂缝宽度和分布情况，评估裂缝对结构安全的影响。\n\n如果裂缝宽度较大或分布不均，建议进行进一步的结构评估。\n\n记录与报告：记录裂缝检测结果，并生成报告供相关方参考。\n\n报告中应包括裂缝的位置、宽度、分布情况以及建议的处理措施。\n\n以上建议基于当前提供的信息，具体处理措施应结合项目具体要求和实际情况。\n\n如果裂缝检测结果与项目要求不符，建议联系相关专业人员进行进一步评估。\n\n**未完成部分及必要限制**\n\n部分未经证据支持的业务表述已略去；以上以核实结果为准。\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。",
+      "length": 736,
+      "sources": [],
+      "raw_excerpt": false,
+      "raw_table": false,
+      "exact_duplicate_sentences": 0,
+      "agents": [
+        {
+          "name": "perception_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": "",
+          "knowledge_state": "NOT_SEARCHED"
+        }
+      ],
+      "execution": {
+        "model_calls": 5
+      }
+    }
+  ]
+}

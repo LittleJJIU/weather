@@ -1,0 +1,40 @@
+{
+  "B": {
+    "requests": 5,
+    "called": 5,
+    "skipped": 0,
+    "timeouts": 0,
+    "llm_success": 0,
+    "success_rate_all_called": 0.0,
+    "success_rate_excluding_timeouts": 0.0,
+    "fallback_reasons": {
+      "composer_inconsistent_unbound_business_quantity": 1,
+      "composer_inconsistent_unsupported_project_requirement": 4
+    },
+    "failure_stages": {
+      "section_content": 5
+    },
+    "upstream_failed_before_composer": 0,
+    "composer_mean_ms": 4145.6942
+  },
+  "D": {
+    "requests": 5,
+    "called": 5,
+    "skipped": 0,
+    "timeouts": 0,
+    "llm_success": 1,
+    "success_rate_all_called": 0.2,
+    "success_rate_excluding_timeouts": 0.2,
+    "fallback_reasons": {
+      "": 1,
+      "composer_inconsistent_unbound_business_quantity": 2,
+      "composer_inconsistent_unsupported_project_requirement": 2
+    },
+    "failure_stages": {
+      "None": 1,
+      "section_content": 4
+    },
+    "upstream_failed_before_composer": 0,
+    "composer_mean_ms": 4397.157000000001
+  }
+}

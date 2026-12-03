@@ -1,0 +1,255 @@
+[
+  {
+    "case": "A",
+    "message": "你好",
+    "query_resolution": {
+      "effective_query": "你好",
+      "is_query": false,
+      "time_range": null,
+      "alarm_type": null,
+      "inherited_time": false,
+      "inherited_type": false,
+      "default_time": false,
+      "clarification": null
+    },
+    "intent": {
+      "primary_intent": "general_chat",
+      "secondary_intents": [],
+      "confidence": 0.95,
+      "entities": {
+        "time_range": null,
+        "alarm_type": null,
+        "device_id": null,
+        "report_id": null,
+        "document_id": null,
+        "location": null,
+        "inherited_time": false,
+        "inherited_type": false
+      },
+      "recognition_source": "llm"
+    },
+    "agents": [
+      "general_agent"
+    ],
+    "supporting_origins": {},
+    "mode": "single",
+    "intent_llm_calls": 1,
+    "recognition_ms": 9299.018
+  },
+  {
+    "case": "B",
+    "message": "你好",
+    "query_resolution": {
+      "effective_query": "你好",
+      "is_query": false,
+      "time_range": null,
+      "alarm_type": null,
+      "inherited_time": false,
+      "inherited_type": false,
+      "default_time": false,
+      "clarification": null
+    },
+    "intent": {
+      "primary_intent": "general_chat",
+      "secondary_intents": [
+        "alarm_query",
+        "knowledge_query"
+      ],
+      "confidence": 0.95,
+      "entities": {
+        "time_range": null,
+        "alarm_type": null,
+        "device_id": null,
+        "report_id": null,
+        "document_id": null,
+        "location": null,
+        "inherited_time": false,
+        "inherited_type": false
+      },
+      "recognition_source": "llm"
+    },
+    "agents": [
+      "general_agent",
+      "inspection_agent",
+      "knowledge_agent"
+    ],
+    "supporting_origins": {
+      "inspection_agent": "llm_secondary",
+      "knowledge_agent": "llm_secondary"
+    },
+    "mode": "parallel",
+    "intent_llm_calls": 1,
+    "recognition_ms": 5684.571
+  },
+  {
+    "case": "C",
+    "message": "危险的呢",
+    "query_resolution": {
+      "effective_query": "查询最近3天危险裂缝告警",
+      "is_query": true,
+      "time_range": {
+        "days": 3
+      },
+      "alarm_type": "DANGER",
+      "inherited_time": true,
+      "inherited_type": false,
+      "default_time": false,
+      "clarification": null
+    },
+    "intent": {
+      "primary_intent": "alarm_query",
+      "secondary_intents": [],
+      "confidence": 0.95,
+      "entities": {
+        "time_range": {
+          "days": 3,
+          "start_time": null,
+          "end_time": null
+        },
+        "alarm_type": "DANGER",
+        "device_id": null,
+        "report_id": null,
+        "document_id": null,
+        "location": null,
+        "inherited_time": true,
+        "inherited_type": false
+      },
+      "recognition_source": "llm"
+    },
+    "agents": [
+      "inspection_agent"
+    ],
+    "supporting_origins": {},
+    "mode": "single",
+    "intent_llm_calls": 1,
+    "recognition_ms": 3795.531
+  },
+  {
+    "case": "D",
+    "message": "你好，查询最近三天危险告警",
+    "query_resolution": {
+      "effective_query": "查询最近3天危险裂缝告警",
+      "is_query": true,
+      "time_range": {
+        "days": 3
+      },
+      "alarm_type": "DANGER",
+      "inherited_time": false,
+      "inherited_type": false,
+      "default_time": false,
+      "clarification": null
+    },
+    "intent": {
+      "primary_intent": "alarm_query",
+      "secondary_intents": [],
+      "confidence": 0.95,
+      "entities": {
+        "time_range": {
+          "days": 3,
+          "start_time": null,
+          "end_time": null
+        },
+        "alarm_type": "DANGER",
+        "device_id": null,
+        "report_id": null,
+        "document_id": null,
+        "location": null,
+        "inherited_time": false,
+        "inherited_type": false
+      },
+      "recognition_source": "llm"
+    },
+    "agents": [
+      "inspection_agent"
+    ],
+    "supporting_origins": {},
+    "mode": "single",
+    "intent_llm_calls": 1,
+    "recognition_ms": 3653.39
+  },
+  {
+    "case": "E",
+    "message": "查询危险告警并根据 SOP 给建议",
+    "query_resolution": {
+      "effective_query": "查询危险裂缝告警",
+      "is_query": true,
+      "time_range": {
+        "days": 7
+      },
+      "alarm_type": "DANGER",
+      "inherited_time": false,
+      "inherited_type": false,
+      "default_time": true,
+      "clarification": null
+    },
+    "intent": {
+      "primary_intent": "alarm_query",
+      "secondary_intents": [
+        "knowledge_query"
+      ],
+      "confidence": 0.65,
+      "entities": {
+        "time_range": {
+          "days": 7,
+          "start_time": null,
+          "end_time": null
+        },
+        "alarm_type": "DANGER",
+        "device_id": null,
+        "report_id": null,
+        "document_id": null,
+        "location": null,
+        "inherited_time": false,
+        "inherited_type": false
+      },
+      "recognition_source": "rule_fallback"
+    },
+    "agents": [
+      "inspection_agent",
+      "knowledge_agent"
+    ],
+    "supporting_origins": {
+      "knowledge_agent": "rule_fallback"
+    },
+    "mode": "sequential",
+    "intent_llm_calls": 1,
+    "recognition_ms": 5183.327
+  },
+  {
+    "case": "F",
+    "message": "不用查告警，解释危险裂缝如何处理",
+    "query_resolution": {
+      "effective_query": "不用查告警，解释危险裂缝如何处理",
+      "is_query": false,
+      "time_range": null,
+      "alarm_type": null,
+      "inherited_time": false,
+      "inherited_type": false,
+      "default_time": false,
+      "clarification": null
+    },
+    "intent": {
+      "primary_intent": "knowledge_query",
+      "secondary_intents": [],
+      "confidence": 0.95,
+      "entities": {
+        "time_range": null,
+        "alarm_type": null,
+        "device_id": null,
+        "report_id": null,
+        "document_id": null,
+        "location": null,
+        "inherited_time": false,
+        "inherited_type": false
+      },
+      "recognition_source": "llm"
+    },
+    "agents": [
+      "knowledge_agent"
+    ],
+    "supporting_origins": {},
+    "mode": "single",
+    "intent_llm_calls": 1,
+    "recognition_ms": 2816.649
+  }
+]

@@ -1,0 +1,482 @@
+{
+  "R1-A": {
+    "samples": 5,
+    "timing": {
+      "total_ms": {
+        "n": 5,
+        "mean": 9.931,
+        "p50": 5.908,
+        "p95": 27.132,
+        "max": 27.132
+      },
+      "intent_ms": {
+        "n": 5,
+        "mean": 1.018,
+        "p50": 0.423,
+        "p95": 3.709,
+        "max": 3.709
+      },
+      "general_agent_ms": {
+        "n": 5,
+        "mean": 5.03,
+        "p50": 3.307,
+        "p95": 11.914,
+        "max": 11.914
+      },
+      "inspection_agent_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "knowledge_agent_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_total_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_rewrite_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_retrieval_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_rerank_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "knowledge_agent_model_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "composer_remaining_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "composer_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      }
+    },
+    "model_calls": {
+      "n": 5,
+      "mean": 1,
+      "p50": 1,
+      "p95": 1,
+      "max": 1
+    },
+    "timeouts": 0,
+    "composer_modes": {
+      "single": 5
+    },
+    "fallback_reasons": {
+      "": 5
+    },
+    "rag_calls": 0,
+    "chunks": {
+      "n": 5,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "topic_precision": {
+      "n": 0,
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "source_identity_valid": true,
+    "answers_with_sources": 0
+  },
+  "R1-B": {
+    "samples": 5,
+    "timing": {
+      "total_ms": {
+        "n": 5,
+        "mean": 15.013,
+        "p50": 13.695,
+        "p95": 21.626,
+        "max": 21.626
+      },
+      "intent_ms": {
+        "n": 5,
+        "mean": 3.17,
+        "p50": 1.795,
+        "p95": 9.76,
+        "max": 9.76
+      },
+      "general_agent_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "inspection_agent_ms": {
+        "n": 5,
+        "mean": 8.847,
+        "p50": 8.894,
+        "p95": 10.504,
+        "max": 10.504
+      },
+      "knowledge_agent_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_total_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_rewrite_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_retrieval_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_rerank_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "knowledge_agent_model_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "composer_remaining_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "composer_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      }
+    },
+    "model_calls": {
+      "n": 5,
+      "mean": 3,
+      "p50": 3,
+      "p95": 3,
+      "max": 3
+    },
+    "timeouts": 0,
+    "composer_modes": {
+      "single": 5
+    },
+    "fallback_reasons": {
+      "": 5
+    },
+    "rag_calls": 0,
+    "chunks": {
+      "n": 5,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "topic_precision": {
+      "n": 0,
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "source_identity_valid": true,
+    "answers_with_sources": 0
+  },
+  "R1-C": {
+    "samples": 5,
+    "timing": {
+      "total_ms": {
+        "n": 5,
+        "mean": 7.358,
+        "p50": 6.761,
+        "p95": 9.955,
+        "max": 9.955
+      },
+      "intent_ms": {
+        "n": 5,
+        "mean": 1.084,
+        "p50": 1.24,
+        "p95": 1.319,
+        "max": 1.319
+      },
+      "general_agent_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "inspection_agent_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "knowledge_agent_ms": {
+        "n": 5,
+        "mean": 3.365,
+        "p50": 3.604,
+        "p95": 4.067,
+        "max": 4.067
+      },
+      "rag_total_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_rewrite_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_retrieval_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "rag_rerank_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "knowledge_agent_model_ms": {
+        "n": 5,
+        "mean": 0.072,
+        "p50": 0.074,
+        "p95": 0.082,
+        "max": 0.082
+      },
+      "composer_remaining_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "composer_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      }
+    },
+    "model_calls": {
+      "n": 5,
+      "mean": 2,
+      "p50": 2,
+      "p95": 2,
+      "max": 2
+    },
+    "timeouts": 0,
+    "composer_modes": {
+      "single": 5
+    },
+    "fallback_reasons": {
+      "": 5
+    },
+    "rag_calls": 0,
+    "chunks": {
+      "n": 5,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "topic_precision": {
+      "n": 0,
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "source_identity_valid": true,
+    "answers_with_sources": 0
+  },
+  "R1-D": {
+    "samples": 5,
+    "timing": {
+      "total_ms": {
+        "n": 5,
+        "mean": 62.761,
+        "p50": 58.767,
+        "p95": 71.621,
+        "max": 71.621
+      },
+      "intent_ms": {
+        "n": 5,
+        "mean": 1.653,
+        "p50": 1.812,
+        "p95": 1.84,
+        "max": 1.84
+      },
+      "general_agent_ms": {
+        "n": 0,
+        "mean": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "inspection_agent_ms": {
+        "n": 5,
+        "mean": 9.263,
+        "p50": 10.177,
+        "p95": 11.059,
+        "max": 11.059
+      },
+      "knowledge_agent_ms": {
+        "n": 5,
+        "mean": 44.452,
+        "p50": 39.604,
+        "p95": 58.944,
+        "max": 58.944
+      },
+      "rag_total_ms": {
+        "n": 5,
+        "mean": 41.809,
+        "p50": 37.267,
+        "p95": 56.032,
+        "max": 56.032
+      },
+      "rag_rewrite_ms": {
+        "n": 5,
+        "mean": 0.569,
+        "p50": 0.538,
+        "p95": 0.922,
+        "max": 0.922
+      },
+      "rag_retrieval_ms": {
+        "n": 5,
+        "mean": 5.988,
+        "p50": 1.483,
+        "p95": 24.15,
+        "max": 24.15
+      },
+      "rag_rerank_ms": {
+        "n": 5,
+        "mean": 0.339,
+        "p50": 0.349,
+        "p95": 0.413,
+        "max": 0.413
+      },
+      "knowledge_agent_model_ms": {
+        "n": 5,
+        "mean": 0.086,
+        "p50": 0.084,
+        "p95": 0.098,
+        "max": 0.098
+      },
+      "composer_remaining_ms": {
+        "n": 5,
+        "mean": 59939.114,
+        "p50": 59943.209,
+        "p95": 59945.109,
+        "max": 59945.109
+      },
+      "composer_ms": {
+        "n": 5,
+        "mean": 1.11,
+        "p50": 1.134,
+        "p95": 1.228,
+        "max": 1.228
+      }
+    },
+    "model_calls": {
+      "n": 5,
+      "mean": 8,
+      "p50": 8,
+      "p95": 8,
+      "max": 8
+    },
+    "timeouts": 0,
+    "composer_modes": {
+      "llm": 5
+    },
+    "fallback_reasons": {
+      "": 5
+    },
+    "rag_calls": 5,
+    "chunks": {
+      "n": 5,
+      "mean": 3,
+      "p50": 3,
+      "p95": 3,
+      "max": 3
+    },
+    "topic_precision": {
+      "n": 5,
+      "mean": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "source_identity_valid": true,
+    "answers_with_sources": 5
+  }
+}

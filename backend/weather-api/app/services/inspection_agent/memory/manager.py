@@ -26,7 +26,7 @@ from ..time_ranges import SHANGHAI, now_shanghai, normalize_range
 from ..token_budget import MemoryMessage
 
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = 2  # Summary coverage is now part of the Redis snapshot.
+SCHEMA_VERSION = 3  # Structured alarm semantics are part of the parser snapshot.
 MEMORY_NAMESPACE = 'weather:inspection:v1:'
 
 
@@ -207,7 +207,8 @@ def get_memory_store():
 class InspectionContext(list):
     """Model-visible messages plus a Python-only authoritative resolution."""
     def __init__(self, messages, query_resolution, summary='', relevant_history=None, user_profile=None,
-                 attachments=None, attachment_chunks=None, attachment_access=None, task_state=None, previous_image_ids=()):
+                 attachments=None, attachment_chunks=None, attachment_access=None, task_state=None, previous_image_ids=(),
+                 previous_query_resolution=None):
         super().__init__(messages)
         self.query_resolution = query_resolution
         self.summary = summary
@@ -218,6 +219,7 @@ class InspectionContext(list):
         self.attachment_access = attachment_access
         self.task_state = task_state
         self.previous_image_ids = tuple(previous_image_ids)
+        self.previous_query_resolution = previous_query_resolution
 
 
 class InspectionMemoryManager:
@@ -287,8 +289,15 @@ class InspectionMemoryManager:
             return False
         if value['status'] == 'completed':
             required = {'message', 'model', 'requestId', 'conversationId'}
-            if (value.get('http_status') != 200 or set(response) not in (required, required | {'sources'})
+            allowed = required | {'sources', 'content', 'status', 'error_code', 'user_message', 'retryable'}
+            if (value.get('http_status') != 200 or not required <= set(response) <= allowed
                     or any(not isinstance(response.get(name), str) for name in required)):
+                return False
+            if ('content' in response and not isinstance(response['content'], str)
+                    or response.get('status', 'success') not in {'success', 'degraded', 'failed', 'clarification', 'unsupported'}
+                    or not isinstance(response.get('error_code', ''), str)
+                    or response.get('user_message') is not None and not isinstance(response['user_message'], str)
+                    or type(response.get('retryable', False)) is not bool):
                 return False
             sources = response.get('sources', [])
             return isinstance(sources, list) and safe_sources(sources) == sources
@@ -320,6 +329,8 @@ class InspectionMemoryManager:
             if parser:
                 if (parser.is_query is not True or parser.clarification is not None
                         or parser.alarm_type not in (None, 'NORMAL', 'DANGER')
+                        or parser.alarm_type_mode not in ('unspecified', 'specific', 'all')
+                        or (parser.alarm_type_mode == 'specific') != (parser.alarm_type is not None)
                         or not isinstance(parser.effective_query, str)
                         or any(type(flag) is not bool for flag in (parser.inherited_time, parser.inherited_type, parser.default_time))
                         or not isinstance(parser.time_range, dict)):
@@ -462,7 +473,8 @@ class InspectionMemoryManager:
         task_state, previous_ids = self.repo.latest_task_state(conversation_id, with_attachment_ids=True)
         return InspectionContext(reference + pairs + [{'role': 'user', 'content': query}],
                                  self.resolution, self.summary, accepted_hits, profile_data,
-                                 task_state=task_state, previous_image_ids=previous_ids)
+                                 task_state=task_state, previous_image_ids=previous_ids,
+                                 previous_query_resolution=self.parser)
 
     def commit_turn(self, conversation_id, turn_id, response, *, task_state=None):
         # This is the commit boundary: SQL success is never undone/reported as a

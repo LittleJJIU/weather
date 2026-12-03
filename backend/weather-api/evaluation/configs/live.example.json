@@ -1,0 +1,19 @@
+{
+  "mode": "live",
+  "isolated_environment": true,
+  "allow_side_effects": false,
+  "base_url": "http://127.0.0.1:8002",
+  "chat_path": "/api/v1/agent/inspection/chat",
+  "token_env": "INSPECTION_EVALUATION_TOKEN",
+  "http_timeout": [3, 60],
+  "thinking_enabled": false,
+  "components": {
+    "llm": "live",
+    "embedding": "live",
+    "rerank": "live",
+    "redis": "isolated_live",
+    "chromadb": "isolated_live",
+    "segman": "isolated_live",
+    "business_api": "isolated_live"
+  }
+}

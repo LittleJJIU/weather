@@ -1,0 +1,25 @@
+{
+  "json_schema_unchanged": true,
+  "composer_model_call_sites": 1,
+  "model_request_parameters": {
+    "temperature": 0.1,
+    "max_tokens": 800,
+    "timeout": [
+      3,
+      12
+    ]
+  },
+  "protected_files_unchanged": {
+    "intent_recognizer.py": true,
+    "collaboration_resolver.py": true,
+    "routing.py": true,
+    "tool_registry.py": true,
+    "tool_runtime.py": true,
+    "tool_results.py": true,
+    "execution.py": true,
+    "agent_profile.py": true,
+    "rag/retrieval.py": true,
+    "request_control.py": true
+  },
+  "source_scope_is_server_computed": true
+}

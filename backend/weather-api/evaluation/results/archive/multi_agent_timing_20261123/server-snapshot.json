@@ -1,0 +1,14 @@
+{
+  "model": "inspection-qwen3-8b",
+  "process_settings": [
+    {
+      "--gpu-memory-utilization": "0.6"
+    }
+  ],
+  "metrics": {
+    "vllm:num_requests_running": 1.0,
+    "vllm:num_requests_waiting": 0.0,
+    "vllm:num_requests_waiting_by_reason": 0.0
+  },
+  "metrics_status": 200
+}

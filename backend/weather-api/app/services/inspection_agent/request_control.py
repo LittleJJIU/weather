@@ -5,6 +5,7 @@ import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from .request_timing import RequestTimings, MODEL_STAGE
 
 
 class RequestLimitError(Exception):
@@ -35,6 +36,7 @@ class RequestControl:
         self._lock = threading.Lock()
         self._closed = False
         self.model_calls = 0
+        self.timing = RequestTimings()
 
     def remaining(self):
         return max(0, self.deadline - time.monotonic())
@@ -59,6 +61,7 @@ class RequestControl:
     def close(self):
         with self._lock:
             self._closed = True
+            self.timing.freeze()
 
 
 _CONTROL = ContextVar('inspection_request_control', default=None)
@@ -83,6 +86,7 @@ def reserve_model_call():
     control = _CONTROL.get()
     if control is not None:
         control.reserve_model()
+        control.timing.model_call(MODEL_STAGE.get())
 
 
 def bounded_timeout(timeout):
@@ -93,3 +97,31 @@ def bounded_timeout(timeout):
     # Transport timeouts plus coordinator wait deadline bound synchronous work.
     remaining = max(0.001, control.remaining())
     return tuple(min(value, remaining) for value in timeout)
+
+
+@contextmanager
+def model_stage(stage):
+    token = MODEL_STAGE.set(stage)
+    try:
+        yield
+    finally:
+        MODEL_STAGE.reset(token)
+
+
+def current_timing():
+    control = _CONTROL.get()
+    return control.timing if control is not None else None
+
+
+@contextmanager
+def timing_phase(field):
+    timing = current_timing()
+    if timing is None:
+        yield
+    else:
+        with timing.phase(field): yield
+
+
+def timing_value(field, value):
+    timing = current_timing()
+    if timing is not None: timing.value(field, value)

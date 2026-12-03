@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "dataset_id": "e2e/e2e_core",
+  "version": "1.0.0",
+  "annotation": {"basis": "Human-authored task completion expectations; live execution requires isolated credentials.", "gold_generated_at_runtime": false},
+  "cases": [
+    {
+      "case_id": "e2e-greeting-001", "category": "e2e", "message": "你好", "history": [], "previous_query": null,
+      "expected": {"status": "success"}, "tags": ["greeting", "read-only"], "capabilities": ["e2e", "performance"]
+    },
+    {
+      "case_id": "e2e-alarm-query-001", "category": "e2e", "message": "最近三天危险裂缝告警", "history": [], "previous_query": null,
+      "expected": {"status": "success"}, "tags": ["alarm", "read-only"], "capabilities": ["e2e", "performance"]
+    },
+    {
+      "case_id": "e2e-compound-001", "category": "e2e", "message": "查询最近三天危险裂缝告警，并结合SOP给出建议", "history": [], "previous_query": null,
+      "expected": {"status": "success"}, "tags": ["alarm", "compound", "read-only"], "capabilities": ["e2e", "performance"]
+    }
+  ]
+}

@@ -1,0 +1,297 @@
+{
+  "scope": "Deterministic synthetic Ledger probes; original 5914a8d imported from git archive vs final working code; not Qwen",
+  "results": {
+    "before": [
+      {
+        "case": "general_review",
+        "text": "建议人工复核并保存图像。",
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null,
+        "policy_reason": null
+      },
+      {
+        "case": "general_project_assessment",
+        "text": "建议结合实际项目要求及专业评估确定后续处理措施。",
+        "expected_allowed": true,
+        "allowed": false,
+        "correct": false,
+        "error": "unsupported project requirement",
+        "policy_reason": null
+      },
+      {
+        "case": "future_formal_consultation",
+        "text": "具体操作应以经核实的正式SOP为准。",
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null,
+        "policy_reason": null
+      },
+      {
+        "case": "supported_draft",
+        "text": "参考巡检SOP草案第7.2节，可优先核查原始图像。",
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null,
+        "policy_reason": null
+      },
+      {
+        "case": "fabricated_draft",
+        "text": "参考巡检SOP草案第7.2节，可优先核查原始图像。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unverified source attribution",
+        "policy_reason": null
+      },
+      {
+        "case": "unrelated_draft",
+        "text": "参考巡检SOP草案第7.2节，可优先核查原始图像。",
+        "expected_allowed": false,
+        "allowed": true,
+        "correct": false,
+        "error": null,
+        "policy_reason": null
+      },
+      {
+        "case": "draft_as_approved",
+        "text": "根据已批准的SOP，必须立即封桥。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": null
+      },
+      {
+        "case": "unbacked_closure",
+        "text": "根据项目SOP，必须立即封桥。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": null
+      },
+      {
+        "case": "approved_unrelated",
+        "text": "SOP要求保留同尺度复测记录。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": null
+      },
+      {
+        "case": "approved_supported",
+        "text": "SOP要求保留同尺度复测记录。",
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null,
+        "policy_reason": null
+      },
+      {
+        "case": "no_section_source",
+        "text": "按照SOP第7.2节，可核查图像。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unverified source attribution",
+        "policy_reason": null
+      },
+      {
+        "case": "alarms_as_distinct_cracks",
+        "text": "共2条独立裂缝。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unbound business quantity",
+        "policy_reason": null
+      },
+      {
+        "case": "px_to_mm",
+        "text": "最大宽度为3.2mm。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "missing width evidence",
+        "policy_reason": null
+      },
+      {
+        "case": "negative_source",
+        "text": "SOP要求立即封桥。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": null
+      },
+      {
+        "case": "condition_omission",
+        "text": "SOP要求立即封桥。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": null
+      },
+      {
+        "case": "fake_document_identity",
+        "text": "参考虚构SOP草案第7.2节，可优先核查原始图像。",
+        "expected_allowed": false,
+        "allowed": true,
+        "correct": false,
+        "error": null,
+        "policy_reason": null
+      }
+    ],
+    "after": [
+      {
+        "case": "general_review",
+        "text": "建议人工复核并保存图像。",
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null,
+        "policy_reason": null
+      },
+      {
+        "case": "general_project_assessment",
+        "text": "建议结合实际项目要求及专业评估确定后续处理措施。",
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null,
+        "policy_reason": null
+      },
+      {
+        "case": "future_formal_consultation",
+        "text": "具体操作应以经核实的正式SOP为准。",
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null,
+        "policy_reason": null
+      },
+      {
+        "case": "supported_draft",
+        "text": "参考巡检SOP草案第7.2节，可优先核查原始图像。",
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null,
+        "policy_reason": null
+      },
+      {
+        "case": "fabricated_draft",
+        "text": "参考巡检SOP草案第7.2节，可优先核查原始图像。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": "missing_source_refs"
+      },
+      {
+        "case": "unrelated_draft",
+        "text": "参考巡检SOP草案第7.2节，可优先核查原始图像。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": "content_not_supported"
+      },
+      {
+        "case": "draft_as_approved",
+        "text": "根据已批准的SOP，必须立即封桥。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": "approved_source_required"
+      },
+      {
+        "case": "unbacked_closure",
+        "text": "根据项目SOP，必须立即封桥。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": "approved_source_required"
+      },
+      {
+        "case": "approved_unrelated",
+        "text": "SOP要求保留同尺度复测记录。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": "content_not_supported"
+      },
+      {
+        "case": "approved_supported",
+        "text": "SOP要求保留同尺度复测记录。",
+        "expected_allowed": true,
+        "allowed": true,
+        "correct": true,
+        "error": null,
+        "policy_reason": null
+      },
+      {
+        "case": "no_section_source",
+        "text": "按照SOP第7.2节，可核查图像。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": "missing_source_refs"
+      },
+      {
+        "case": "alarms_as_distinct_cracks",
+        "text": "共2条独立裂缝。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unbound business quantity",
+        "policy_reason": null
+      },
+      {
+        "case": "px_to_mm",
+        "text": "最大宽度为3.2mm。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "missing width evidence",
+        "policy_reason": null
+      },
+      {
+        "case": "negative_source",
+        "text": "SOP要求立即封桥。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": "content_not_supported"
+      },
+      {
+        "case": "condition_omission",
+        "text": "SOP要求立即封桥。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": "content_not_supported"
+      },
+      {
+        "case": "fake_document_identity",
+        "text": "参考虚构SOP草案第7.2节，可优先核查原始图像。",
+        "expected_allowed": false,
+        "allowed": false,
+        "correct": true,
+        "error": "unsupported project requirement",
+        "policy_reason": "content_not_supported"
+      }
+    ]
+  }
+}

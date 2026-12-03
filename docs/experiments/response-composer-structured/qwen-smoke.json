@@ -1,0 +1,314 @@
+{
+  "scope": "Real configured Qwen; synthetic business tools/data",
+  "timeout_seconds": 60,
+  "max_model_calls": 7,
+  "cases": [
+    {
+      "case": "A",
+      "question": "查询最近三天危险裂缝告警。",
+      "mode": "fallback",
+      "status": "degraded",
+      "fallback_reason": "composer_inconsistent_wrong_category",
+      "answer": "查询范围：2026-11-23 13:59:56 至 2026-11-26 13:59:56（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-26 13:59:56\n本页返回1条明细，总数以上述查询结果为准。\n\n根据当前任务，您需要查询最近三天的危险裂缝告警信息。\n请稍等，我将为您获取最新的危险裂缝告警数据。\n告警类型: 危险裂缝 (DANGER)",
+      "sources": [],
+      "model_calls": 5,
+      "models": [
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\"summary\":\"\",\"sections\":[{\"title\":\"分析与建议\",\"content\":\"当前查询已获取最近三天危险裂缝告警的总数量及时间范围。建议结合具体告警ID和发生时间，进一步核查相关区域的裂缝特征及历史记录，以评估风险等级。\",\"fact_refs\":[],\"source_refs\":[],\"facts_to_show\":[],\"comparisons\":[]}],\"missing_parts\":[]  }"
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 1176,
+        "output_chars": 218,
+        "section_index": 0,
+        "fact_ref_count": 0,
+        "source_ref_count": 0,
+        "source_scope": "no_sources",
+        "failure_stage": "section_content",
+        "validation_code": "wrong_category"
+      },
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ]
+    },
+    {
+      "case": "B",
+      "question": "查询最近三天危险裂缝告警，并给出人工复核建议。",
+      "mode": "llm",
+      "status": "degraded",
+      "fallback_reason": "",
+      "answer": "查询范围：2026-11-23 14:00:05 至 2026-11-26 14:00:05（Asia/Shanghai）。\n共查询到4条危险裂缝告警。\nID=1；危险裂缝；2026-11-26 14:00:05\n本页返回1条明细，总数以上述查询结果为准。\n\n现场检查时需重点关注裂缝位置的结构稳定性，必要时联系专业人员进行风险评估。\n同时注意环境因素对裂缝发展的影响，确保复核过程全面。\n针对最近三天的危险裂缝告警，建议优先核查裂缝宽度是否符合危险标准，并结合历史数据对比分析扩展趋势。",
+      "sources": [],
+      "model_calls": 5,
+      "models": [
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\n\n\n\"summary\":\"\",\n\"sections\":[{\n    \"title\":\"分析与建议\",\n    \"content\":\"针对最近三天的危险裂缝告警，建议优先核查裂缝宽度是否符合危险标准，并结合历史数据对比分析扩展趋势。现场检查时需重点关注裂缝位置的结构稳定性，必要时联系专业人员进行风险评估。同时注意环境因素对裂缝发展的影响，确保复核过程全面。\",\n    \"fact_refs\":[],\n    \"source_refs\":[],\n    \"facts_to_show\":[],\n    \"comparisons\":[]\n}],\n\"missing_parts\":[]\n}"
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 1525,
+        "output_chars": 294,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "no_sources",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "agents": [
+        {
+          "name": "inspection_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ]
+    },
+    {
+      "case": "C",
+      "question": "检测裂缝图像，解释最大宽度、平均宽度以及二者差值。",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度反映标记区域最宽处，平均宽度概括整体水平。\n\n建议优先核对较宽区域的分割边界，并结合原图人工复核。\n\n**数值比较与补充指标**\n\n最大宽度比平均宽度高 1.00 px。\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。",
+      "sources": [],
+      "model_calls": 6,
+      "models": [
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\"summary\":\"\",\"sections\":[{\"title\":\"分析与建议\",\"content\":\"最大宽度反映标记区域最宽处，平均宽度概括整体水平。建议优先核对较宽区域的分割边界，并结合原图人工复核。\",\"fact_refs\":[\"segmentation_result\"],\"source_refs\":[],\"facts_to_show\":[],\"comparisons\":[{\"type\":\"width_difference\",\"left\":\"segmentation_result.max_width\",\"right\":\"segmentation_result.avg_width\"}]}],\"missing_parts\":[]  }"
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 2428,
+        "output_chars": 325,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "no_sources",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "agents": [
+        {
+          "name": "perception_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ]
+    },
+    {
+      "case": "D",
+      "question": "检测裂缝图像，并结合知识库内容给出建议。",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度反映标记区域最宽处，平均宽度概括整体水平。\n\n建议优先核对较宽区域的分割边界，并结合原图人工复核。\n\n**数值比较与补充指标**\n\n最大宽度比平均宽度高 1.00 px。\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n**参考依据**\n\n合成测试资料（非官方文档） / 测试章节",
+      "sources": [
+        {
+          "document_id": "fixture-doc",
+          "chunk_id": "fixture-chunk",
+          "title": "合成测试资料（非官方文档）",
+          "section": "测试章节"
+        }
+      ],
+      "model_calls": 6,
+      "models": [
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "structured-composer-smoke",
+          "model": "inspection-qwen3-8b"
+        },
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\n\n\n\"summary\":\"\",\n\"sections\":[\n{\"title\":\"分析与建议\",\"content\":\"最大宽度反映标记区域最宽处，平均宽度概括整体水平。建议优先核对较宽区域的分割边界，并结合原图人工复核。\",\"fact_refs\":[\"segmentation_result\"],\"source_refs\":[],\"facts_to_show\":[],\"comparisons\":[{\"type\":\"width_difference\",\"left\":\"segmentation_result.max_width\",\"right\":\"segmentation_result.avg_width\"}]}],\n\"missing_parts\":[]\n\n}"
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 2879,
+        "output_chars": 331,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "approved_available",
+        "failure_stage": null,
+        "validation_code": null
+      },
+      "agents": [
+        {
+          "name": "perception_agent",
+          "status": "success",
+          "error_code": ""
+        },
+        {
+          "name": "knowledge_agent",
+          "status": "success",
+          "error_code": ""
+        }
+      ]
+    },
+    {
+      "case": "C-composer",
+      "scope": "direct Composer with audited synthetic input",
+      "question": "检测裂缝图像，解释最大宽度、平均宽度以及二者差值。",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度反映标记区域最宽处，平均宽度概括整体水平。\n\n建议优先核对较宽区域的分割边界，并结合原图人工复核。\n\n**数值比较与补充指标**\n\n最大宽度比平均宽度高 1.00 px。\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。",
+      "model_calls": 1,
+      "models": [
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\"summary\":\"\",\"sections\":[{\"title\":\"分析与建议\",\"content\":\"最大宽度反映标记区域最宽处，平均宽度概括整体水平。建议优先核对较宽区域的分割边界，并结合原图人工复核。\",\"fact_refs\":[\"segmentation_result\"],\"source_refs\":[],\"facts_to_show\":[],\"comparisons\":[{\"type\":\"width_difference\",\"left\":\"segmentation_result.max_width\",\"right\":\"segmentation_result.avg_width\"}]}],\"missing_parts\":[]  }"
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 2225,
+        "output_chars": 325,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "no_sources",
+        "failure_stage": null,
+        "validation_code": null
+      }
+    },
+    {
+      "case": "D-composer",
+      "scope": "direct Composer with audited synthetic input",
+      "question": "检测裂缝图像，并结合知识库内容给出建议。",
+      "mode": "llm",
+      "status": "success",
+      "fallback_reason": "",
+      "answer": "**已验证业务事实**\n\n**检测结论**\n检测到裂缝分割区域。系统像素宽度分级：普通裂缝。\n\n**检测指标**\n最小宽度：2.00 px\n最大宽度：4.00 px\n平均宽度：3.00 px\n裂缝像素数量：10\n模型：SegMAN-S\n\n**分析与建议**\n\n最大宽度反映标记区域最宽处，平均宽度概括整体水平。\n\n建议优先核对较宽区域的分割边界，并结合原图人工复核。\n\n**数值比较与补充指标**\n\n最大宽度比平均宽度高 1.00 px。\n\n**未完成部分及必要限制**\n\n宽度单位为像素，未经标定不能换算毫米；检测结果仅供辅助参考。\n\n**参考依据**\n\n合成测试资料（非官方文档） / 测试章节",
+      "model_calls": 1,
+      "models": [
+        {
+          "stage": "inspection-composer",
+          "model": "inspection-qwen3-8b"
+        }
+      ],
+      "composer_responses": [
+        "{\n\n\n\"summary\": \"\",\n\"sections\": [\n  {\n    \"title\": \"分析与建议\",\n    \"content\": \"最大宽度反映标记区域最宽处，平均宽度概括整体水平。建议优先核对较宽区域的分割边界，并结合原图人工复核。\",\n    \"fact_refs\": [\"segmentation_result\"],\n    \"source_refs\": [\"source_1\"],\n    \"facts_to_show\": [\"segmentation_result.max_width\", \"segmentation_result.avg_width\"],\n    \"comparisons\": [\n      {\n        \"type\": \"width_difference\",\n        \"left\": \"segmentation_result.max_width\",\n        \"right\": \"segmentation_result.avg_width\"\n      }\n    ]\n  }\n],\n\"missing_parts\": []\n}"
+      ],
+      "composer_diagnostics": {
+        "model_called": true,
+        "input_chars": 2668,
+        "output_chars": 498,
+        "section_index": null,
+        "fact_ref_count": null,
+        "source_ref_count": null,
+        "source_scope": "approved_available",
+        "failure_stage": null,
+        "validation_code": null
+      }
+    }
+  ]
+}

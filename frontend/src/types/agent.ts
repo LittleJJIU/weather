@@ -87,6 +87,12 @@ export interface AgentChatResponse {
   warning?: string
   evidence?: AgentEvidence[]
   sources?: AgentKnowledgeSource[]
+  content?: string
+  status?: 'success' | 'degraded' | 'failed' | 'clarification' | 'unsupported'
+  error_code?: string
+  diagnostics?: Record<string, unknown>
+  user_message?: string | null
+  retryable?: boolean
 }
 
 export type AgentModelStatus = 'not-connected' | 'configured' | 'pending' | 'connected' | 'error'

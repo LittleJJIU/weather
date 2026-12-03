@@ -8,6 +8,7 @@ from .task_context import visual_cancelled
 from .query_context import QueryResolution, requires_alarm_query, resolve_query_context
 from .intent_recognizer import _classification_resolution, _NON_REQUEST, _DOCUMENT, _PERCEPTION
 
+TECHNICAL = 'technical_agent'
 GENERAL = 'general_agent'
 KNOWLEDGE = 'knowledge_agent'
 INSPECTION = 'inspection_agent'
@@ -48,7 +49,7 @@ def resolve_routing_query(context, message, now):
     has_files = bool(getattr(context, 'attachments', ()))
     file_scoped = has_files and bool(re.search(FILE_REFERENCE, message, re.I))
     if file_scoped: resolution = QueryResolution(message)
-    clauses = re.split(r'[，,。；;！？?!\n]|并且|同时|然后|并(?=按|根据|依据|查询|查|统计|列出)|(?=按照\s*SOP)', message, flags=re.I)
+    clauses = re.split(r'[，,。；;！？?!\n]|并且|同时|然后|并(?=按|根据|依据|查询|查|统计|列出|检测|分割)|(?=按照\s*SOP)', message, flags=re.I)
     for clause in clauses:
         if has_files and re.search(FILE_REFERENCE, clause, re.I) and not re.search(r'实时|数据库|系统(?:中|里|的)', clause):
             continue  # Counts in private documents/images are not realtime alarm totals.

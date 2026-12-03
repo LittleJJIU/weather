@@ -1,0 +1,256 @@
+{
+  "before": [
+    {
+      "case": "B",
+      "run": 1,
+      "checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "D",
+      "run": 1,
+      "checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "B",
+      "run": 2,
+      "checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "D",
+      "run": 2,
+      "checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "B",
+      "run": 3,
+      "checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "D",
+      "run": 3,
+      "checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "B",
+      "run": 4,
+      "checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "D",
+      "run": 4,
+      "checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "B",
+      "run": 5,
+      "checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "D",
+      "run": 5,
+      "checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true
+      },
+      "sources_valid": true
+    }
+  ],
+  "after": [
+    {
+      "case": "B",
+      "run": 1,
+      "checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "D",
+      "run": 1,
+      "checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "B",
+      "run": 2,
+      "checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "D",
+      "run": 2,
+      "checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "B",
+      "run": 3,
+      "checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "D",
+      "run": 3,
+      "checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "B",
+      "run": 4,
+      "checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "D",
+      "run": 4,
+      "checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "B",
+      "run": 5,
+      "checks": {
+        "共查询到2条危险裂缝告警": true,
+        "ID=24": true,
+        "ID=26": true,
+        "2026-11-22 10:12:00": true,
+        "2026-11-20 09:35:00": true,
+        "最大宽度3.2px": true,
+        "最大宽度2.75px": true
+      },
+      "sources_valid": true
+    },
+    {
+      "case": "D",
+      "run": 5,
+      "checks": {
+        "最小宽度：2.00 px": true,
+        "最大宽度：4.00 px": true,
+        "平均宽度：3.00 px": true,
+        "裂缝像素数量：10": true
+      },
+      "sources_valid": true
+    }
+  ]
+}

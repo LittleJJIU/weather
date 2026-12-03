@@ -1,0 +1,14 @@
+{
+  "mode": "mock",
+  "isolated_environment": true,
+  "thinking_enabled": false,
+  "components": {
+    "llm": "mock",
+    "embedding": "mock",
+    "rerank": "mock",
+    "redis": "in_memory",
+    "chromadb": "temporary",
+    "segman": "mock",
+    "business_api": "mock"
+  }
+}

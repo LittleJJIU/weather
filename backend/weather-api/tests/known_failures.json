@@ -1,0 +1,9 @@
+{
+  "baseline_commit": "f6116140745e554d0f0ea0eac047ba370716ba12",
+  "baseline_tests": 930,
+  "failures": [
+    "tests.integration.test_evidence_tracking.TrackingTests.test_external_and_traversal_paths_cannot_resolve",
+    "tests.integration.test_robot_video.RobotVideoTest.test_tcp_jpeg_worker_decodes_length_prefixed_frames"
+  ],
+  "policy": "These tests remain enabled and failing; this manifest does not skip or downgrade them."
+}
