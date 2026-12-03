@@ -12,6 +12,7 @@
     "test:auth": "node --test tests/auth-session.test.cjs",
     "test:auth-browser": "node tests/auth-browser.cjs",
     "test:settings": "node --test tests/system-settings.test.cjs",
+    "test:tunnel": "node --test tests/tunnel.test.cjs tests/tunnel-environment.test.cjs",
     "test:tracking": "node --test tests/frame-overlays.test.cjs tests/evidence-tracking.test.cjs",
     "test:inspection-browser": "node tests/inspection-browser.cjs",
     "test:simulation": "node --test tests/event-simulation.test.cjs tests/simulation-kinematics.test.cjs tests/simulation-workspace.test.cjs"

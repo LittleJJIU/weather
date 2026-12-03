@@ -170,6 +170,16 @@ class EventSimulationApiTests(unittest.TestCase):
     def create(self, **changes):
         return self.client.post("/api/v1/event-simulations/jobs", json={"event_id": 7, **changes})
 
+    def test_reading_a_job_never_requests_an_exclusive_row_lock(self):
+        job_id = self.create().json()["id"]
+        from sqlalchemy.orm import Query
+        # SQLite ignores FOR UPDATE in generated SQL; fail at the ORM boundary
+        # so the regression is caught without requiring a production MySQL DB.
+        with patch.object(Query, 'with_for_update', side_effect=AssertionError('read acquired a write lock')):
+            response = self.client.get(f'/api/v1/event-simulations/jobs/{job_id}')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['id'], job_id)
+
     def test_delete_cleans_private_files_and_record_with_ownership_and_active_guards(self):
         job_id = self.create().json()["id"]
         url = f"/api/v1/event-simulations/jobs/{job_id}"

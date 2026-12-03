@@ -1,0 +1,32 @@
+.simulation-workspace,
+.simulation-dialog-theme {
+  --sf-page: linear-gradient(145deg, rgba(16, 81, 155, .2), rgba(7, 48, 106, .16));
+  --sf-panel: rgba(15, 50, 110, .72);
+  --sf-panel-solid: #163f7a;
+  --sf-header: rgba(24, 78, 148, .5);
+  --sf-input: #123c77;
+  --sf-stage: #091c3a;
+  --sf-border: rgba(103, 181, 255, .26);
+  --sf-hover: rgba(65, 151, 235, .3);
+  --sf-active: rgba(63, 163, 237, .28);
+  --sf-text: #e4f2ff;
+  --sf-muted: #a2c6e6;
+  --sf-dim: #80abd0;
+  --sf-accent: #55caff;
+  --sf-accent-soft: #9ddfff;
+  --sf-primary: linear-gradient(135deg, #1683cf, #1761ba);
+  --sf-danger: #ff9d9d;
+  --sf-warning: #f2c47e;
+  --sf-success: #83ddcd;
+}
+
+.simulation-workspace select,
+.simulation-dialog-theme select {
+  color-scheme: dark;
+}
+
+.simulation-workspace select option,
+.simulation-dialog-theme select option {
+  color: var(--sf-text);
+  background: var(--sf-input);
+}

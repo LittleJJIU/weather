@@ -1395,5 +1395,6 @@ bash -n deploy/scripts/*.sh
 - [机器狗视频、路线、模拟巡检与 Pi 桥接](docs/robot-patrol-realtime.md)
 - [Traffic Agent 配置与维护](docs/traffic-agent.md)
 - [拥堵规则与证据录像](docs/traffic-congestion.md)
+- [隧道防护与后端 SCI 增强](docs/tunnel-protection.md)
 - [历史仓库迁移报告](docs/integration-report.md)
 - [Windows 配置参考](docs/weather-setup-windows.md)
