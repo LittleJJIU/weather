@@ -1,6 +1,6 @@
 """Existing real Qwen selection, real tool loop/runtime/knowledge adapter; synthetic backends.
 
-PYTHONPATH=. python -m evaluation.runners.rag_choice --phase before --suite core --output FILE
+PYTHONPATH=. python -m evaluation.runners.archive.rag_choice_ablation --phase before --suite core --output FILE
 Never writes production SQL/Java/Chroma or saves full model contexts/headers.
 """
 import argparse

@@ -12,7 +12,10 @@ from evaluation.core.traces import EvaluationTrace
 from evaluation.metrics.classification import classification_metrics
 from evaluation.metrics.latency import latency_metrics
 from evaluation.metrics.ranking import ranking_metrics
-from evaluation.evaluators import tools as tools_evaluator
+from evaluation.evaluators import execution as execution_evaluator
+from evaluation.evaluators import response as response_evaluator
+from evaluation.adapters.mock import collect_mock
+from evaluation.regression import compare as compare_regression
 from tests.__main__ import _normalized_test_id
 
 
@@ -21,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class EvaluationCoreTest(unittest.TestCase):
     def test_versioned_case_dataset_and_filters(self):
-        dataset = load_dataset(ROOT / "evaluation/datasets/intent/intent_core.v1.json")
+        dataset = load_dataset(ROOT / "evaluation/datasets/archive/legacy/intent/intent_core.v1.json")
         self.assertEqual(dataset.version, "1.0.0")
         self.assertEqual(len(dataset.cases), 10)
         selected = filter_cases(dataset.cases, tags=("historical-regression",))
@@ -39,8 +42,7 @@ class EvaluationCoreTest(unittest.TestCase):
     def test_all_dataset_selection_has_every_capability(self):
         dataset = load_dataset_selection("all", ROOT / "evaluation/datasets")
         capabilities = {capability for case in dataset.cases for capability in case.capabilities}
-        self.assertEqual(capabilities, {
-            "intent", "context", "routing", "tools", "rag", "response", "e2e", "performance"})
+        self.assertEqual(capabilities, {"intent", "execution", "rag", "response"})
         self.assertEqual(len(dataset.cases), len({case.case_id for case in dataset.cases}))
 
     def test_modes_and_component_accounting(self):
@@ -94,16 +96,78 @@ class EvaluationCoreTest(unittest.TestCase):
         rows = [
             {"wrong_filter": False}, {"wrong_filter": True}, {"wrong_filter": None},
         ]
-        metric = tools_evaluator.summarize(rows)["wrong_filter_rate"]
+        metric = execution_evaluator.summarize(rows)["wrong_filter_rate"]
         self.assertEqual(metric["numerator"], 1)
         self.assertEqual(metric["denominator"], 2)
         self.assertEqual(metric["value"], .5)
+
+    def test_tool_arguments_distinguish_missing_from_explicit_null(self):
+        self.assertFalse(execution_evaluator._strict_equal({}, {"alarm_type": None}))
+
+    def test_mock_adapter_never_builds_prediction_from_expected(self):
+        case = BaseCase.from_dict({
+            "case_id": "no-oracle-leak", "category": "single_turn", "message": "你好",
+            "capabilities": ["intent"], "expected": {"primary_intent": "general_chat"},
+        })
+        trace = collect_mock(case, {"mode": "mock", "components": {"llm": "mock"}})
+        self.assertEqual(trace.stages["collector"].state, "blocked")
+        self.assertNotIn("intent", trace.stages)
+
+    def test_response_low_judge_score_is_not_a_pass(self):
+        case = BaseCase.from_dict({
+            "case_id": "low-response", "category": "single_turn", "message": "解释",
+            "capabilities": ["response"], "expected": {"minimum_response_score": 3.0},
+        })
+        trace = EvaluationTrace("low-response", "mock", {})
+        trace.final_response = {"content": "不完整"}
+        trace.stage("judge", "executed", value={name: {"score": 2, "reason": "low"}
+                                                for name in response_evaluator.DIMENSIONS})
+        row = response_evaluator.evaluate(case, trace)
+        self.assertFalse(row["quality_pass"])
+        self.assertFalse(row["correct"])
 
     def test_known_failure_comparison_normalizes_subtest_suffix(self):
         class FailedSubtest:
             def id(self):
                 return "pkg.Case.test_method (value='unsafe')"
         self.assertEqual(_normalized_test_id(FailedSubtest()), "pkg.Case.test_method")
+
+    def test_regression_classifies_cases_without_model_calls(self):
+        with tempfile.TemporaryDirectory() as folder:
+            baseline, candidate = Path(folder) / "baseline", Path(folder) / "candidate"
+            baseline.mkdir(); candidate.mkdir()
+            environment = {"mode": "mock", "dataset_id": "x", "dataset_version": "1",
+                "dataset_sha256": "abc", "selected_modules": ["intent"], "selected_cases": 2,
+                "repeats": 1, "components": {"llm": "mock"}}
+            for path in (baseline, candidate):
+                (path / "environment.json").write_text(json.dumps(environment))
+                (path / "metrics.json").write_text(json.dumps({"intent": {"accuracy": {"value": 1}}}))
+            left = [{"case_id": "fixed", "module": "intent", "correct": False, "category": "multi_turn"},
+                    {"case_id": "regressed", "module": "intent", "correct": True, "category": "single_turn"}]
+            right = [{"case_id": "fixed", "module": "intent", "correct": True, "category": "multi_turn"},
+                     {"case_id": "regressed", "module": "intent", "correct": False, "category": "single_turn"}]
+            for path, rows in ((baseline, left), (candidate, right)):
+                (path / "predictions.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+            result = compare_regression(baseline, candidate)
+            self.assertEqual(result["summary"]["fixed"], 1)
+            self.assertEqual(result["summary"]["regressed"], 1)
+
+    def test_regression_does_not_count_unavailable_as_stable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            baseline, candidate = Path(folder) / "baseline", Path(folder) / "candidate"
+            baseline.mkdir(); candidate.mkdir()
+            environment = {"mode": "mock", "dataset_id": "x", "dataset_version": "1",
+                "dataset_sha256": "abc", "selected_modules": ["intent"], "selected_cases": 1,
+                "repeats": 1, "components": {"llm": "mock"}, "model_configuration": {}}
+            for path in (baseline, candidate):
+                (path / "environment.json").write_text(json.dumps(environment))
+                (path / "metrics.json").write_text("{}")
+                (path / "predictions.jsonl").write_text(json.dumps({
+                    "case_id": "missing", "module": "intent", "correct": None,
+                    "category": "single_turn"}) + "\n")
+            result = compare_regression(baseline, candidate)
+            self.assertEqual(result["summary"]["unavailable"], 1)
+            self.assertEqual(result["summary"].get("stable", 0), 0)
 
 
 if __name__ == "__main__":

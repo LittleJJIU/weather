@@ -6,11 +6,15 @@ from pathlib import Path
 from evaluation.adapters.mock import collect_mock
 from evaluation.adapters.inspection_intent import collect_intent
 from evaluation.adapters.http_live import collect_http
+from evaluation.adapters.full_pipeline import collect_full_pipeline
+from evaluation.adapters.rag_live import collect_rag
 from evaluation.core.datasets import filter_cases, load_dataset_selection
 from evaluation.core.environment import environment_metadata
 from evaluation.core.reporting import write_reports
 from evaluation.core.traces import EvaluationTrace
 from evaluation.evaluators import MODULES, load_evaluator
+from evaluation.judges.llm import attach_judgment
+from evaluation.monitor import summarize as summarize_monitor
 
 
 def _collector(case, config):
@@ -18,7 +22,11 @@ def _collector(case, config):
         case = replace(case, history=[], previous_query=None)
     if config["mode"] == "mock":
         return collect_mock(case, config)
-    if set(case.capabilities).intersection({"intent", "context", "routing", "tools"}):
+    if config["mode"] in {"hybrid", "live"} and set(case.capabilities).intersection({"execution", "response"}):
+        return collect_full_pipeline(case, config)
+    if config["mode"] == "live" and case.capabilities == ["rag"]:
+        return collect_rag(case, config)
+    if config["mode"] == "hybrid" and "intent" in case.capabilities:
         return collect_intent(case, config)
     if config["mode"] == "live":
         return collect_http(case, config)
@@ -28,9 +36,15 @@ def _collector(case, config):
 def run_evaluation(dataset_path, config, output, *, modules=("all",), categories=(), tags=(),
                    repeats=1, case_ids=()):
     dataset = load_dataset_selection(dataset_path, Path(__file__).resolve().parents[1] / "datasets")
+    if (config["mode"] in {"hybrid", "live"}
+            and dataset.annotation.get("review_status") == "pending_human_review"):
+        raise ValueError("candidate dataset requires human approval before model evaluation")
     selected_modules = MODULES if "all" in modules else tuple(modules)
     cases = filter_cases(dataset.cases, categories=categories, tags=tags, case_ids=case_ids)
-    predictions, per_module = [], {name: [] for name in selected_modules}
+    if config["mode"] == "hybrid" and any("rag" in case.capabilities for case in cases):
+        raise ValueError("formal RAG evaluation requires live knowledge components")
+    predictions, observations = [], []
+    per_module = {name: [] for name in selected_modules}
     for repetition in range(repeats):
         for case in cases:
             applicable = [name for name in selected_modules if name in case.capabilities]
@@ -46,23 +60,25 @@ def run_evaluation(dataset_path, config, output, *, modules=("all",), categories
                                         dict(config["components"]))
                 trace.stage("collector", state="blocked",
                             error=f"{type(exc).__name__}: {exc}")
+            attach_judgment(case, trace, config)
+            observations.append({"case_id": case.case_id, "repetition": repetition,
+                                 "category": case.category, "trace": trace})
             for name in applicable:
                 evaluator = load_evaluator(name)
                 row = evaluator.evaluate(case, trace)
                 row.update(module=name, repetition=repetition, mode=config["mode"],
                            category=case.category, tags=list(case.tags),
                            components=dict(trace.components), trace=trace.as_dict())
-                if name == "intent":
-                    row["expected_primary"] = case.expected.get("primary_intent")
-                    row["predicted_primary"] = (row.get("semantic") or {}).get("primary_intent")
                 per_module[name].append(row)
                 predictions.append(row)
     metrics = {name: load_evaluator(name).summarize(rows) for name, rows in per_module.items()}
+    monitor = summarize_monitor(observations)
     environment = environment_metadata(config, dataset)
     environment.update(repeats=repeats, selected_modules=list(selected_modules), selected_cases=len(cases))
     write_reports(output, config=config, environment=environment,
-                  module_metrics=metrics, predictions=predictions)
-    return {"metrics": metrics, "predictions": predictions, "environment": environment}
+                  module_metrics=metrics, monitor_metrics=monitor, predictions=predictions)
+    return {"metrics": metrics, "monitor": monitor,
+            "predictions": predictions, "environment": environment}
 
 
 def failed_case_ids(path):

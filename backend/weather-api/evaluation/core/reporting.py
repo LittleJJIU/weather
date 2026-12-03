@@ -7,12 +7,13 @@ def dump_json(path, value):
     Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2, default=str) + "\n")
 
 
-def write_reports(output, *, config, environment, module_metrics, predictions):
+def write_reports(output, *, config, environment, module_metrics, monitor_metrics, predictions):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     dump_json(output / "config.json", config)
     dump_json(output / "environment.json", environment)
     dump_json(output / "metrics.json", module_metrics)
+    dump_json(output / "monitor.json", monitor_metrics)
     with (output / "predictions.jsonl").open("w") as stream:
         for item in predictions:
             stream.write(json.dumps(item, ensure_ascii=False, default=str) + "\n")
@@ -26,6 +27,7 @@ def write_reports(output, *, config, environment, module_metrics, predictions):
     for name, metrics in module_metrics.items():
         rows = [item for item in predictions if item.get("module") == name]
         (reports / (name + ".md")).write_text(_module_markdown(name, metrics, rows))
+    (reports / "monitor.md").write_text(_module_markdown("monitor", monitor_metrics, []))
     (output / "report.md").write_text(
         _system_markdown(environment, module_metrics, predictions, failures))
 
@@ -131,4 +133,7 @@ def write_comparison(output, comparison):
              "| Metric | Baseline | Candidate | Delta |", "|---|---:|---:|---:|"]
     for key, value in comparison["metric_deltas"].items():
         lines.append(f"| {key} | {value['baseline']} | {value['candidate']} | {value['delta']} |")
+    if "summary" in comparison:
+        lines.extend(["", "## Case classification", ""] +
+                     [f"- {key}: {value}" for key, value in comparison["summary"].items()])
     (output / "report.md").write_text("\n".join(lines) + "\n")

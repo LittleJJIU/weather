@@ -56,7 +56,7 @@ def main():
     if args.corpus:
         if args.live_classifier: parser.error('--corpus uses fixed synthetic classifiers, not --live-classifier')
         from evaluation.runners.routing_corpus import evaluate,load_cases
-        cases=Path(__file__).resolve().parents[2]/'evaluation/datasets/routing/routes.v1.json'
+        cases=Path(__file__).resolve().parents[2]/'evaluation/datasets/archive/legacy/routing/routes.v1.json'
         report=evaluate(load_cases(cases))
         args.output.parent.mkdir(parents=True,exist_ok=True)
         args.output.write_text(json.dumps(report,ensure_ascii=False,indent=2))

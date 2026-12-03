@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "dataset_id": "candidates/single_turn",
+  "version": "1.0.0-candidate",
+  "annotation": {
+    "review_status": "pending_human_review",
+    "basis": "Candidate cases derived from reviewed historical regressions and business contracts.",
+    "gold_generated_at_runtime": false,
+    "few_shot_overlap_reviewed": false
+  },
+  "cases": [
+    {
+      "case_id": "single-alarm-unspecified-month-001", "category": "single_turn", "message": "最近一个月的裂缝告警",
+      "history": [], "previous_query": null,
+      "expected": {"primary_intent": "alarm_query", "slots": {"alarm_type": null, "alarm_type_mode": "unspecified", "is_follow_up": false},
+        "agents": ["technical_agent"], "tool_calls": [{"name": "get_recent_alarms", "arguments": {}}], "status": "success"},
+      "tags": ["alarm", "no-type", "historical-regression"], "capabilities": ["intent", "execution"]
+    },
+    {
+      "case_id": "single-alarm-danger-month-001", "category": "single_turn", "message": "本月危险裂缝告警",
+      "history": [], "previous_query": null,
+      "expected": {"primary_intent": "alarm_query", "slots": {"alarm_type": "DANGER", "alarm_type_mode": "specific", "is_follow_up": false},
+        "agents": ["technical_agent"], "status": "success"},
+      "tags": ["alarm", "danger", "calendar-month"], "capabilities": ["intent", "execution"]
+    },
+    {
+      "case_id": "single-knowledge-treatment-001", "category": "single_turn", "message": "危险裂缝应该怎么处理",
+      "history": [], "previous_query": null,
+      "expected": {"primary_intent": "knowledge_query", "agents": ["knowledge_agent"],
+        "reference_answer": "应依据项目批准的裂缝处置 SOP 给出分级处置、现场隔离和复核建议。"},
+      "tags": ["knowledge", "sop"], "capabilities": ["intent", "execution", "response"]
+    },
+    {
+      "case_id": "single-compound-alarm-sop-001", "category": "single_turn", "message": "查询近一个月危险裂缝告警，并结合SOP给出建议",
+      "history": [], "previous_query": null,
+      "expected": {"primary_intent": "alarm_query", "slots": {"alarm_type": "DANGER", "alarm_type_mode": "specific"},
+        "agents": ["technical_agent", "knowledge_agent"], "status": "success"},
+      "tags": ["compound", "alarm", "knowledge"], "capabilities": ["intent", "execution", "response"]
+    }
+  ]
+}

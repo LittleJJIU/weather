@@ -80,7 +80,7 @@ def evaluate(retriever, cases):
 
 
 def main():
-    dataset = json.loads((FIXTURE_ROOT / "synthetic_retrieval.v1.json").read_text(encoding="utf-8"))
+    dataset = json.loads((BACKEND / "evaluation/datasets/archive/legacy/rag/synthetic_retrieval.v1.json").read_text(encoding="utf-8"))
     cases = [{"query": item["message"],
               "expected_section": next(iter(item["expected"].get("gold_sections", [])), None),
               "category": next((tag for tag in item["tags"] if tag not in {"rag", "synthetic"}), "unknown")}

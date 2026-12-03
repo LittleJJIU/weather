@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "dataset_id": "fixtures/evaluation_smoke",
+  "version": "1.0.0",
+  "annotation": {"basis": "Deterministic framework contract only.", "gold_generated_at_runtime": false},
+  "cases": [
+    {
+      "case_id": "smoke-intent-001", "category": "single_turn", "message": "最近一个月裂缝告警",
+      "history": [], "previous_query": null,
+      "expected": {"primary_intent": "alarm_query", "slots": {"alarm_type": null, "alarm_type_mode": "unspecified"}},
+      "tags": ["smoke", "no-type"], "capabilities": ["intent"],
+      "mock_prediction": {"raw_model": {"primary_intent": "alarm_query"}, "parsed_intent": {"primary_intent": "alarm_query"},
+        "validated_intent": {"primary_intent": "alarm_query", "alarm_type": null, "alarm_type_mode": "unspecified"},
+        "final_query": {"alarm_type": null, "alarm_type_mode": "unspecified"}, "elapsed_ms": 12}
+    },
+    {
+      "case_id": "smoke-execution-001", "category": "single_turn", "message": "裂缝告警",
+      "history": [], "previous_query": null,
+      "expected": {"agents": ["technical_agent"], "tool_calls": [{"name": "get_recent_alarms", "arguments": {}}],
+        "business_result": [{"success": true, "total": 1}], "response_facts": ["1条裂缝告警"], "status": "success"},
+      "tags": ["smoke", "no-type"], "capabilities": ["execution"],
+      "mock_prediction": {"execution_plan": {"agents": ["technical_agent"]},
+        "tool_calls": [{"name": "get_recent_alarms", "arguments": {}}],
+        "tool_results": [{"success": true, "total": 1}],
+        "response": {"status": "success", "content": "查询到1条裂缝告警。"}, "elapsed_ms": 20}
+    },
+    {
+      "case_id": "smoke-rag-001", "category": "rag", "message": "SOP",
+      "history": [], "previous_query": null,
+      "expected": {"gold_chunk_ids": ["sop-1"]}, "tags": ["smoke"], "capabilities": ["rag"],
+      "mock_prediction": {"retrieval": {"chunk_ids": ["sop-1", "sop-2"]}, "elapsed_ms": 30}
+    },
+    {
+      "case_id": "smoke-response-001", "category": "single_turn", "message": "怎么处理？",
+      "history": [], "previous_query": null,
+      "expected": {"response_facts": ["隔离现场"], "reference_answer": "隔离现场并按 SOP 复核。"},
+      "tags": ["smoke"], "capabilities": ["response"],
+      "mock_prediction": {"response": {"status": "success", "content": "建议先隔离现场，并按SOP复核。"},
+        "judge": {"correctness": {"score": 5, "reason": "事实正确"}, "completeness": {"score": 4, "reason": "覆盖主要步骤"},
+          "relevance": {"score": 5, "reason": "直接回答"}, "helpfulness": {"score": 4, "reason": "简洁可执行"}}, "elapsed_ms": 18}
+    }
+  ]
+}

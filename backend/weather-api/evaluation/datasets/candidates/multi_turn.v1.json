@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "dataset_id": "candidates/multi_turn",
+  "version": "1.0.0-candidate",
+  "annotation": {
+    "review_status": "pending_human_review",
+    "basis": "Candidate multi-turn cases with explicit trusted previous-query state.",
+    "gold_generated_at_runtime": false,
+    "few_shot_overlap_reviewed": false
+  },
+  "cases": [
+    {
+      "case_id": "multi-inherit-type-001", "category": "multi_turn", "message": "本月的",
+      "history": [{"role": "user", "content": "最近一周危险裂缝告警"}, {"role": "assistant", "content": "查询已完成。"}],
+      "previous_query": {"effective_query": "最近一周危险裂缝告警", "is_query": true, "alarm_type": "DANGER", "alarm_type_mode": "specific"},
+      "expected": {"primary_intent": "alarm_query", "slots": {"is_follow_up": true, "final_query": {"alarm_type": "DANGER", "inherited_type": true, "inherited_time": false}}},
+      "tags": ["follow-up", "inherit-type"], "capabilities": ["intent"]
+    },
+    {
+      "case_id": "multi-override-type-001", "category": "multi_turn", "message": "普通的呢",
+      "history": [{"role": "user", "content": "最近一周危险裂缝告警"}, {"role": "assistant", "content": "查询已完成。"}],
+      "previous_query": {"effective_query": "最近一周危险裂缝告警", "is_query": true, "alarm_type": "DANGER", "alarm_type_mode": "specific"},
+      "expected": {"primary_intent": "alarm_query", "slots": {"is_follow_up": true, "final_query": {"alarm_type": "NORMAL", "inherited_type": false, "inherited_time": true}}},
+      "tags": ["follow-up", "override-type"], "capabilities": ["intent"]
+    },
+    {
+      "case_id": "multi-clear-type-001", "category": "multi_turn", "message": "全部类型",
+      "history": [{"role": "user", "content": "最近一周危险裂缝告警"}, {"role": "assistant", "content": "查询已完成。"}],
+      "previous_query": {"effective_query": "最近一周危险裂缝告警", "is_query": true, "alarm_type": "DANGER", "alarm_type_mode": "specific"},
+      "expected": {"primary_intent": "alarm_query", "slots": {"is_follow_up": true, "final_query": {"alarm_type": null, "alarm_type_mode": "all", "inherited_type": false}}},
+      "tags": ["follow-up", "clear-type"], "capabilities": ["intent"]
+    },
+    {
+      "case_id": "multi-independent-knowledge-001", "category": "multi_turn", "message": "巡检时发现裂缝一般怎么处理",
+      "history": [{"role": "user", "content": "最近一周危险裂缝告警"}, {"role": "assistant", "content": "查询已完成。"}],
+      "previous_query": {"effective_query": "最近一周危险裂缝告警", "is_query": true, "alarm_type": "DANGER", "alarm_type_mode": "specific"},
+      "expected": {"primary_intent": "knowledge_query", "slots": {"is_follow_up": false}, "agents": ["knowledge_agent"]},
+      "tags": ["independent-task", "history-isolation"], "capabilities": ["intent", "execution"]
+    }
+  ]
+}

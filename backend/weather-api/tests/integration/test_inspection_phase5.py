@@ -251,7 +251,7 @@ class CollaborationFlowTest(unittest.TestCase):
     def test_default_new_mechanism_and_fixed_evaluation_corpus(self):
         with patch.dict('os.environ', {}, clear=True): self.assertTrue(orchestrator.routing_enabled())
         from evaluation.runners.routing_corpus import evaluate, load_cases
-        cases = load_cases(Path(__file__).parents[2] / 'evaluation/datasets/routing/routes.v1.json')
+        cases = load_cases(Path(__file__).parents[2] / 'evaluation/datasets/archive/legacy/routing/routes.v1.json')
         self.assertGreaterEqual(len(cases), 50)
         report = evaluate(cases)
         self.assertEqual(report['unexpected_failures'], [])

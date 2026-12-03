@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evaluation.runners.rag_live import (
+from evaluation.runners.archive.rag_ablation_live import (
     BACKEND, ROOT, FIXTURE, CASES, REPORTS, ExistingKnowledgeBase, dump, inventory,
     live_preflight, load_cases,
 )

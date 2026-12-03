@@ -109,7 +109,7 @@ def evaluate(cases):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--cases', default=str(ROOT / 'evaluation/datasets/routing/routes.v1.json'))
+    parser.add_argument('--cases', default=str(ROOT / 'evaluation/datasets/archive/legacy/routing/routes.v1.json'))
     parser.add_argument('--output', required=True)
     args = parser.parse_args()
     report = evaluate(load_cases(args.cases))

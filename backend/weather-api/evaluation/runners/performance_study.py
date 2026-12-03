@@ -96,7 +96,7 @@ def main():
     from tests.integration.test_inspection_rag_retrieval import FakeKnowledgeBase,FakeQwen
     live=args.mode=='live'; before_hash=None
     if live:
-        from evaluation.runners.rag_live import ExistingKnowledgeBase,inventory
+        from evaluation.runners.archive.rag_ablation_live import ExistingKnowledgeBase,inventory
         kb=ExistingKnowledgeBase();index,before_hash=inventory(kb)
     else:
         kb=FakeKnowledgeBase(); index=[]

@@ -15,13 +15,13 @@
         "required": ["case_id", "category", "message", "expected"],
         "properties": {
           "case_id": {"type": "string"},
-          "category": {"enum": ["intent", "context", "routing", "tools", "rag", "response", "e2e", "performance"]},
+          "category": {"enum": ["single_turn", "multi_turn", "rag", "intent", "context", "routing", "tools", "response", "e2e"]},
           "message": {"type": "string"},
           "history": {"type": "array"},
           "previous_query": {"type": ["object", "null"]},
           "expected": {"type": "object"},
           "tags": {"type": "array", "items": {"type": "string"}},
-          "capabilities": {"type": "array", "items": {"type": "string"}}
+          "capabilities": {"type": "array", "items": {"enum": ["intent", "execution", "rag", "response"]}}
         },
         "additionalProperties": true
       }

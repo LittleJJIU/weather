@@ -23,6 +23,9 @@ def environment_metadata(config, dataset):
         "python": platform.python_version(),
         "mode": config["mode"],
         "components": dict(config["components"]),
+        "model_configuration": {key: config[key] for key in
+                                ("model", "models", "judge_model", "thinking_enabled")
+                                if key in config},
         "dataset_id": dataset.dataset_id,
         "dataset_version": dataset.version,
         "dataset_sha256": dataset.sha256,

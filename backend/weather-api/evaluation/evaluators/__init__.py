@@ -1,7 +1,7 @@
-"""Eight Inspection Agent evaluation capabilities."""
+"""Four user-facing Inspection Agent evaluation capabilities."""
 from importlib import import_module
 
-MODULES = ("intent", "context", "routing", "tools", "rag", "response", "e2e", "performance")
+MODULES = ("intent", "execution", "rag", "response")
 
 
 def load_evaluator(name):
