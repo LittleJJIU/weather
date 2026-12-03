@@ -94,16 +94,16 @@ async function fullscreenComparison() {
 
 <template>
   <section ref="workspace" class="event-reconstruction">
-    <header class="event-header">
+    <header class="event-header" :class="{ 'has-event': eventId }">
       <div class="event-heading">
         <div class="eyebrow">仿真工厂 <span>/</span> 事件重建</div>
         <h2 v-if="eventId">{{ source?.title || '事件重建' }} <span>#{{ eventId }}</span></h2>
-        <div v-if="eventId" class="event-meta"><span>{{ source?.device_id || '正在读取设备' }}</span><i></i><span>{{ source?.timestamp?.replace('T', ' ') || '正在读取事件资料' }}</span><i v-if="source?.source_target_id"></i><span v-if="source?.source_target_id">原记录目标 #{{ source.source_target_id }}</span></div>
+        <div v-if="eventId" class="event-meta"><span>{{ source?.device_id || (loading ? '正在读取设备' : '设备资料暂不可用') }}</span><i></i><span>{{ source?.timestamp?.replace('T', ' ') || (loading ? '正在读取事件资料' : '事件资料暂不可用') }}</span><i v-if="source?.source_target_id"></i><span v-if="source?.source_target_id">原记录目标 #{{ source.source_target_id }}</span></div>
       </div>
       <div class="header-actions">
         <ReconstructionHistory :current-id="job?.id || requestedJobId || ''" :auto-restore="!eventId && route.query.eventId === undefined && route.query.jobId === undefined" @select="openHistory" @deleted="deletedHistory" />
-        <span v-if="eventId" class="status-badge" :class="job?.status"><b></b>{{ statusLabel }}</span>
-        <router-link v-if="eventId" to="/">返回实时告警 ↗</router-link>
+        <span v-if="eventId" class="status-badge" :class="job?.status" role="status"><b aria-hidden="true"></b>{{ statusLabel }}</span>
+        <router-link v-if="eventId" class="event-back-link" to="/">返回实时告警 ↗</router-link>
       </div>
     </header>
     <div v-if="!eventId" class="empty-panel">

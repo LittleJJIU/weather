@@ -2,6 +2,7 @@ import signal
 import threading
 import sys
 import os
+import logging
 
 # [CRITICAL] Global Signal Patch for Panda3D/Direct
 # Prevents "signal only works in main thread" crash when running sim in background.
@@ -49,8 +50,14 @@ from app.api.v1 import (
     event_simulations,
     inspection_agent,
     inspection_knowledge_admin,
+    tunnel,
+    tunnel_environment,
+    tunnel_monitoring,
 )
 from app.services.event_simulation.manager import manager as event_simulation_manager
+from app.services.tunnel.live.manager import manager as tunnel_manager
+from app.services.tunnel.live.access_log import TunnelFrameAccessFilter
+logging.getLogger('uvicorn.access').addFilter(TunnelFrameAccessFilter())
 # Register ORM models before initializing the database.
 from app.models import models
 
@@ -80,12 +87,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
     print("info: StreamManager started")
     robot_video_manager.start()
     event_simulation_manager.start()
+    tunnel_manager.start()
     
     # The legacy Redis event subscriber remains disabled.
     
     try:
         yield
     finally:
+        tunnel_manager.close()
         event_simulation_manager.close()
         robot_video_manager.close()
         stream_manager.stop()
@@ -130,6 +139,9 @@ app.include_router(stats.router, prefix="/api/v1/stats", tags=["stats"])
 app.include_router(detect.router, prefix="/api/v1", tags=["detect"])
 app.include_router(settings.router, prefix="/api/v1/settings", tags=["settings"])
 app.include_router(monitor.router, prefix="/api/v1", tags=["monitor"])
+app.include_router(tunnel.router, prefix="/api/v1")
+app.include_router(tunnel_environment.router, prefix="/api/v1")
+app.include_router(tunnel_monitoring.router, prefix="/api/v1")
 
 # serve generated videos/static files
 static_dir = os.path.join(os.path.dirname(__file__), "static")

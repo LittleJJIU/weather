@@ -11,7 +11,10 @@ function errorMessage(error: any) {
   if (status === 401) return '登录已过期，请重新登录。'
   if (status === 403) return '当前账号没有使用事件仿真的权限。'
   const detail = error.response?.data?.detail
-  return typeof detail === 'string' ? detail : '无法连接事件仿真服务，请稍后重试。'
+  if (typeof detail === 'string') return detail
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return '读取重建资料超时，请重新连接。'
+  if (status >= 500) return '事件仿真服务处理失败，请检查后端日志后重试。'
+  return '无法连接事件仿真服务，请检查后端连接后重试。'
 }
 
 export function useEventSimulation(eventId: () => number | null, requestedJobId: () => string | null = () => null) {

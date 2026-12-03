@@ -22,6 +22,7 @@ const routes = [
   { path: '/digital-twin', component: DigitalTwin },
   { path: '/detection-3d', component: Detection3D },
   { path: '/robot-patrol', component: RobotPatrol },
+  { path: '/tunnel', component: () => import('../components/tunnel/TunnelProtection.vue') },
   { path: '/simulation', component: Simulation },
   { path: '/data-center', component: DataCenter },
   { path: '/agent', redirect: '/agent/inspection' },

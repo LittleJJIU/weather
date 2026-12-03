@@ -49,8 +49,12 @@ def owned_job(db: Session, job_id: str, user_id: int):
         job_folder(job_id)
     except ValueError:
         raise HTTPException(404, detail="重建任务不存在。") from None
+    # Status, playback and video routes share this lookup. A streaming response
+    # can keep its request session open for minutes; FOR UPDATE here would lock
+    # the job for that entire time and block every subsequent read of it.
+    # Mutating operations acquire their own lock immediately before the write.
     job = db.query(EventSimulationJob).filter(EventSimulationJob.id == job_id,
-                                              EventSimulationJob.owner_id == user_id).with_for_update().first()
+                                              EventSimulationJob.owner_id == user_id).first()
     if job is None:
         raise HTTPException(404, detail="重建任务不存在。")
     if job.status == "completed":
