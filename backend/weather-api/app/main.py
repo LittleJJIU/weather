@@ -66,6 +66,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
     # Startup
     init_db()
 
+    # Loading BGE-M3 and computing the fixed intent-example matrix use a
+    # separate cold-start budget. Failure never prevents the API from serving;
+    # intent retrieval falls back to N-grams and the breaker later probes it.
+    from app.services.inspection_agent.intent_embedding import IntentExampleRetriever
+    IntentExampleRetriever().start_warmup()
+
     # Capture running loop for thread-safe scheduling
     loop = asyncio.get_running_loop()
     stream_manager.set_main_loop(loop)

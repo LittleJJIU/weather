@@ -52,13 +52,22 @@ class Permit:
     backend: str
 
 
+@dataclass(frozen=True)
+class BreakerConfig:
+    """Minimal breaker contract shared by tools and non-tool backends."""
+    failure_threshold: int = 5
+    recovery_seconds: float = 60.0
+    timeout_seconds: float = 30.0
+
+
 class CircuitBreaker:
-    def __init__(self, redis_client=None, clock=time.monotonic):
+    def __init__(self, redis_client=None, clock=time.monotonic, namespace=BREAKER_NAMESPACE):
         self.client, self.clock = redis_client, clock
+        self.namespace = namespace
         self._lock, self._states = threading.Lock(), {}
 
     def _redis(self, name, spec, op, generation=''):
-        return self.client.eval(BREAKER_SCRIPT, 1, BREAKER_NAMESPACE + name,
+        return self.client.eval(BREAKER_SCRIPT, 1, self.namespace + name,
                                 op, spec.failure_threshold, spec.recovery_seconds,
                                 spec.timeout_seconds + 5, generation, '', uuid4().hex)
 
@@ -108,3 +117,22 @@ class CircuitBreaker:
                     s.update(state='OPEN', opened=self.clock(), generation=uuid4().hex)
             elif outcome == 'neutral' and s['state'] == 'HALF_OPEN':
                 s.update(state='OPEN', opened=self.clock(), generation=uuid4().hex)
+
+    def snapshot(self, name):
+        """Return diagnostic state without acquiring or consuming a probe."""
+        if self.client is not None:
+            try:
+                raw = self.client.hgetall(self.namespace + name)
+                if raw:
+                    decoded = {(key.decode() if isinstance(key, bytes) else key):
+                               (value.decode() if isinstance(value, bytes) else value)
+                               for key, value in raw.items()}
+                    return {'state': decoded.get('state', 'CLOSED'),
+                            'failures': int(decoded.get('failures', 0)), 'backend': 'redis'}
+            except Exception:
+                pass
+        with self._lock:
+            state = self._states.get(name)
+            if state is None:
+                return {'state': 'CLOSED', 'failures': 0, 'backend': 'process'}
+            return {'state': state['state'], 'failures': state['failures'], 'backend': 'process'}

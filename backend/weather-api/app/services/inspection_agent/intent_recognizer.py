@@ -269,9 +269,10 @@ class IntentRecognizer:
 
         retrieval_started = time.monotonic()
         retrieval_config = IntentRetrievalConfig.from_env()
-        retrieved = IntentExampleRetriever().retrieve(message, retrieval_config.top_k)
+        retrieved, embedding_diagnostics = IntentExampleRetriever().retrieve_with_diagnostics(
+            message, retrieval_config.top_k)
         diagnostics['timing']['embedding_ms'] = round((time.monotonic() - retrieval_started) * 1000, 3)
-        diagnostics['embedding_backend'] = retrieved[0].backend if retrieved else None
+        diagnostics.update(embedding_diagnostics)
         diagnostics['retrieved_example_ids'] = [item.example_id for item in retrieved]
         diagnostics['embedding_candidates'] = [
             {'id': item.example_id, 'primary_intent': item.primary_intent,
