@@ -12,6 +12,7 @@ from evaluation.core.traces import EvaluationTrace
 from evaluation.metrics.classification import classification_metrics
 from evaluation.metrics.latency import latency_metrics
 from evaluation.metrics.ranking import ranking_metrics
+from evaluation.monitor import summarize as summarize_monitor
 from evaluation.evaluators import execution as execution_evaluator
 from evaluation.evaluators import response as response_evaluator
 from evaluation.adapters.mock import collect_mock
@@ -92,6 +93,21 @@ class EvaluationCoreTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incompatible"):
                 compare_runs(left, right)
 
+    def test_run_comparison_includes_rag_quality_and_monitor_latency(self):
+        with tempfile.TemporaryDirectory() as folder:
+            left, right = Path(folder) / "left", Path(folder) / "right"
+            left.mkdir(); right.mkdir()
+            environment = {"mode": "live", "dataset_id": "rag", "dataset_version": "1",
+                           "selected_modules": ["rag"], "components": {"rag": "bge"}}
+            for path, recall, latency in ((left, .8, 120.0), (right, .8, 70.0)):
+                (path / "environment.json").write_text(json.dumps(environment))
+                (path / "metrics.json").write_text(json.dumps({"rag": {"recall_at_5": {"value": recall}}}))
+                (path / "monitor.json").write_text(json.dumps({"stage_latency": {
+                    "rag_retrieval_ms": {"mean_ms": latency}}}))
+            result = compare_runs(left, right)
+            self.assertEqual(result["metric_deltas"]["rag.recall_at_5.value"]["delta"], 0)
+            self.assertEqual(result["monitor_deltas"]["stage_latency.rag_retrieval_ms.mean_ms"]["delta"], -50)
+
     def test_wrong_filter_rate_only_scores_executed_no_type_plans(self):
         rows = [
             {"wrong_filter": False}, {"wrong_filter": True}, {"wrong_filter": None},
@@ -168,6 +184,56 @@ class EvaluationCoreTest(unittest.TestCase):
             result = compare_regression(baseline, candidate)
             self.assertEqual(result["summary"]["unavailable"], 1)
             self.assertEqual(result["summary"].get("stable", 0), 0)
+
+    def test_monitor_aggregates_embedding_events_not_process_counters(self):
+        outcomes = [
+            {"embedding_operation": "query", "embedding_outcome": "success",
+             "embedding_backend": "bge-m3", "embedding_latency_ms": 10,
+             "embedding_timed_out": False, "embedding_fallback_used": False,
+             "embedding_recovered": True, "circuit_breaker_state": "CLOSED",
+             "warmup_status": "ready", "timeout_count": 900, "recovery_count": 700},
+            {"embedding_operation": "query", "embedding_outcome": "timeout",
+             "embedding_backend": "ngram", "embedding_latency_ms": 20,
+             "embedding_timed_out": True, "embedding_fallback_used": True,
+             "embedding_recovered": False, "circuit_breaker_state": "OPEN",
+             "warmup_status": "timeout", "timeout_count": 901, "recovery_count": 700},
+            {"embedding_operation": "query", "embedding_outcome": "busy",
+             "embedding_backend": "ngram", "embedding_latency_ms": 5,
+             "embedding_timed_out": False, "embedding_fallback_used": True,
+             "embedding_recovered": False, "circuit_breaker_state": "OPEN",
+             "warmup_status": "scheduled", "timeout_count": 901, "recovery_count": 700,
+             "embedding_events": [{"embedding_operation": "warmup",
+                 "embedding_outcome": "failure", "embedding_backend": "bge-m3",
+                 "embedding_latency_ms": 30, "embedding_timed_out": False,
+                 "embedding_fallback_used": False, "embedding_recovered": False,
+                 "circuit_breaker_state": "OPEN", "warmup_status": "failed"}]},
+        ]
+        observations = []
+        for index, diagnostics in enumerate(outcomes):
+            trace = EvaluationTrace(str(index), "live", {})
+            trace.stage("diagnostics", value=diagnostics)
+            trace.elapsed_ms = 1
+            observations.append({"trace": trace})
+        embedding = summarize_monitor(observations)["intent_embedding"]
+        query = embedding["query"]
+        self.assertEqual(query["actual_requests"], 3)
+        self.assertEqual(query["backend_counts"], {"bge-m3": 1, "ngram": 2})
+        self.assertEqual(query["timeout_rate"]["numerator"], 1)
+        self.assertEqual(query["fallback_rate"]["value"], 2 / 3)
+        self.assertEqual(query["recovery_count"], 1)
+        self.assertEqual(query["latency"]["p95_ms"], 20)
+        self.assertEqual(embedding["background_warmup"]["actual_requests"], 1)
+
+    def test_pattern_fast_path_is_not_embedding_denominator(self):
+        trace = EvaluationTrace("fast", "live", {})
+        trace.stage("diagnostics", value={"recognition_source": "rule_fastpath",
+            "embedding_outcome": None, "embedding_timed_out": None,
+            "embedding_fallback_used": None, "embedding_recovered": None})
+        trace.elapsed_ms = 1
+        result = summarize_monitor([{"trace": trace}])["intent_embedding"]["query"]
+        self.assertEqual(result["actual_requests"], 0)
+        self.assertEqual(result["fallback_rate"]["denominator"], 0)
+        self.assertEqual(result["latency"], "unavailable")
 
 
 if __name__ == "__main__":

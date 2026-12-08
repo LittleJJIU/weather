@@ -145,8 +145,14 @@ class ConversationRepository:
             metadata = {
                 'status': response.get('status', 'success'),
                 'error_code': response.get('error_code', ''),
-                'user_message': response.get('user_message'),
+                # Old rows keep their audit payload, but technical warning text
+                # is not projected back into the ordinary-user presentation.
+                'user_message': None,
                 'retryable': response.get('retryable', False),
+                'completion_status': response.get('completion_status') or {
+                    'clarification': 'clarification', 'unsupported': 'unsupported',
+                    'failed': 'unavailable',
+                }.get(response.get('status'), 'completed'),
             }
             result.append((row, turn.client_request_id, sources, metadata))
         return result

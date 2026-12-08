@@ -82,7 +82,7 @@ class ResponseQualityTest(unittest.TestCase):
         for result in (base, self.compose(data, base), self.compose(data, base, invalid=True)):
             self.assertEqual(result.status, 'degraded')
             self.assertIn('4条危险裂缝告警', result.content)
-            self.assertIn('知识', result.content)
+            self.assertIn('资料', result.content)
             self.assertIn('未', result.content)
             self.assertNotIn('参考依据', result.content)
             self.assertNotIn(raw['chunks'][0]['title'], result.content)
@@ -153,8 +153,9 @@ class ResponseQualityTest(unittest.TestCase):
             self.assertEqual(result.status, 'degraded')
             self.assertFalse(result.sources)
             self.assertIn('4条危险裂缝告警', result.content)
-            self.assertEqual(result.user_message, '知识解释未能完成，已保留本轮取得的可信业务结果。')
-            self.assertNotIn('知识部分处理失败', result.content)
+            self.assertEqual(result.user_message, '')
+            self.assertEqual(result.completion_status, 'partial')
+            self.assertIn('未能核实所需资料', result.content)
             self.assertNotIn('参考依据', result.content)
         finally: flow.doCleanups()
 

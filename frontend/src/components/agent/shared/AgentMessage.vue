@@ -67,12 +67,12 @@ const markdownBlocks = (text: string): MarkdownBlock[] => {
         </div>
       </div>
       <small v-if="message.status === 'local'" class="message-state">仅本地保存 · 未发送至模型</small>
-      <small v-else-if="message.status === 'pending'" class="message-state">等待响应</small>
+      <small v-else-if="message.status === 'pending'" class="message-state">正在处理…</small>
       <small v-else-if="message.status === 'error'" class="message-state error">{{ message.error || '请求失败' }}
         <button v-if="retryEnabled && message.role === 'user'" class="retry-button" @click="$emit('retry', message.id)">重试</button>
       </small>
       <small v-else-if="message.status === 'unknown' || message.status === 'failed'" class="message-state error">
-        {{ message.error || (message.status === 'unknown' ? '结果尚未确认' : '执行已失败') }}
+        {{ message.status === 'unknown' ? '暂未获取到回答' : (message.error || '本次请求未完成') }}
         <button v-if="retryEnabled && message.role === 'user' && message.metadata?.retryable !== false" class="retry-button" @click="$emit('retry', message.id)">
           {{ message.status === 'unknown' ? '恢复结果' : '重新执行' }}
         </button>

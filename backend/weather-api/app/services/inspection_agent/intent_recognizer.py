@@ -192,6 +192,9 @@ class IntentRecognizer:
         diagnostics = {'model_intent': None, 'confidence': None, 'llm_confidence': None,
                        'recognition_source': None, 'pattern_candidates': [], 'matched_rule': None,
                        'embedding_backend': None, 'embedding_candidates': [],
+                       'embedding_outcome': None, 'embedding_timed_out': None,
+                       'embedding_fallback_used': None, 'embedding_recovered': None,
+                       'embedding_operation': None,
                        'retrieved_example_ids': [], 'validation_status': 'not_reached',
                        'fallback_reason': None, 'timing': {},
                        'task_inherited': False, 'inherited_task_type': None, 'clarification_reason': None}

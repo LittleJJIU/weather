@@ -8,6 +8,41 @@ def _rate(numerator, denominator, scope):
                        missing="unavailable when the producing component exposes no value")
 
 
+def _embedding_summary(events, *, available):
+    if not available:
+        return {"status": "unavailable",
+                "reason": "intent embedding operation events were not exposed"}
+    backends, outcomes, breakers = {}, {}, {}
+    for event in events:
+        backend = event.get("embedding_backend")
+        outcome = event.get("embedding_outcome")
+        state = event.get("circuit_breaker_state")
+        if backend: backends[backend] = backends.get(backend, 0) + 1
+        if outcome: outcomes[outcome] = outcomes.get(outcome, 0) + 1
+        if state: breakers[state] = breakers.get(state, 0) + 1
+    latencies = [event.get("embedding_latency_ms") for event in events
+                 if isinstance(event.get("embedding_latency_ms"), (int, float))]
+    fallback_count = sum(event.get("embedding_fallback_used") is True for event in events)
+    timeout_count = sum(event.get("embedding_timed_out") is True for event in events)
+    recovered = sum(event.get("embedding_recovered") is True for event in events)
+    degraded = {name: count for name, count in outcomes.items() if name != "success"}
+    return {
+        "status": "available",
+        "actual_requests": len(events),
+        "backend_counts": backends,
+        "latency": latency_metrics(latencies) if latencies else "unavailable",
+        "fallback_rate": _rate(fallback_count, len(events), "intent embedding operation events"),
+        "timeout_rate": _rate(timeout_count, len(events), "intent embedding operation events"),
+        "degradation_reasons": degraded,
+        "circuit_breaker_states": breakers,
+        "recovery_count": recovered,
+        "final_circuit_breaker_state": next((event.get("circuit_breaker_state")
+            for event in reversed(events) if event.get("circuit_breaker_state")), "unavailable"),
+        "final_warmup_status": next((event.get("warmup_status")
+            for event in reversed(events) if event.get("warmup_status")), "unavailable"),
+    }
+
+
 def summarize(observations):
     traces = [item["trace"] for item in observations]
     model_calls = [call for trace in traces for call in trace.model_calls]
@@ -34,6 +69,18 @@ def summarize(observations):
         stage = trace.stages.get("diagnostics")
         if stage and stage.state == "executed" and isinstance(stage.value, dict):
             intent_diagnostics.append(stage.value)
+    embedding_instrumented = any("embedding_outcome" in item for item in intent_diagnostics)
+    embedding_events = []
+    for item in intent_diagnostics:
+        if item.get("embedding_outcome"):
+            embedding_events.append(item)
+        for event in item.get("embedding_events", ()):
+            if isinstance(event, dict) and event.get("embedding_outcome"):
+                embedding_events.append(event)
+    query_embedding_events = [item for item in embedding_events
+                              if item.get("embedding_operation", "query") == "query"]
+    warmup_embedding_events = [item for item in embedding_events
+                               if item.get("embedding_operation") == "warmup"]
     fast_paths = sum(item.get("recognition_source") == "rule_fastpath" for item in intent_diagnostics)
     fallbacks = sum(item.get("recognition_source") in {
         "rule_fallback", "embedding_fallback", "hybrid_fallback"} for item in intent_diagnostics)
@@ -58,6 +105,13 @@ def summarize(observations):
             "embedding_backends": backends or None,
             "recognition_sources": sources or None,
             "llm_intent_calls": sum(call.get("stage") == "intent" for call in model_calls),
+        },
+        "intent_embedding": {
+            "query": _embedding_summary(query_embedding_events, available=embedding_instrumented),
+            "background_warmup": _embedding_summary(
+                warmup_embedding_events,
+                available=any("embedding_events" in item for item in intent_diagnostics)),
+            "note": "per-operation events only; process cumulative counters are not summed",
         },
         "token_usage": {"input_total": sum(input_tokens) if input_tokens else None,
                         "output_total": sum(output_tokens) if output_tokens else None,

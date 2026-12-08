@@ -155,9 +155,12 @@ def collect_full_pipeline(case, config):
                                              "results": _value(chunks)})
     trace.agent_calls = [{"name": item.agent_name, "status": item.status,
                           "task_id": getattr(item, "task_id", "")} for item in outcome.task_results]
-    trace.final_response = {"status": outcome.status, "content": outcome.content,
+    trace.final_response = {"status": outcome.status, "completion_status": outcome.completion_status,
+                            "content": outcome.content,
                             "error_code": outcome.error_code, "sources": _value(outcome.sources)}
-    trace.stage("diagnostics", value={"timing": _value(outcome.timing), "events": events})
+    diagnostics = _value(getattr(context, "intent_diagnostics", {}))
+    diagnostics.update(timing=_value(outcome.timing), events=events)
+    trace.stage("diagnostics", value=diagnostics)
     timing = outcome.timing or {}
     calls = timing.get("model_calls_by_stage", {})
     trace.model_calls = [{"stage": stage, "input_tokens": None, "output_tokens": None,

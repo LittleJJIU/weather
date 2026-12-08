@@ -12,6 +12,7 @@ export interface InspectionMessage {
   attachments?: AgentAttachment[]
   status?: 'success' | 'degraded' | 'failed' | 'clarification' | 'unsupported'; error_code?: string
   user_message?: string | null; retryable?: boolean
+  completion_status?: 'completed' | 'partial' | 'unavailable' | 'clarification' | 'unsupported'
 }
 export interface InspectionDetail extends InspectionConversation {
   messages: InspectionMessage[]; hasMore: boolean; nextBeforeSequence: number | null
@@ -48,6 +49,8 @@ export async function chatInspection(body: AgentChatRequest, signal?: AbortSigna
   if (data.status !== undefined && !['success', 'degraded', 'failed', 'clarification', 'unsupported'].includes(data.status))
     throw new Error('巡检模型返回无效响应，请重试。')
   if (data.retryable !== undefined && typeof data.retryable !== 'boolean')
+    throw new Error('巡检模型返回无效响应，请重试。')
+  if (data.completion_status !== undefined && !['completed', 'partial', 'unavailable', 'clarification', 'unsupported'].includes(data.completion_status))
     throw new Error('巡检模型返回无效响应，请重试。')
   const sources = normalizeSources(data.sources)
   if (sources === null) throw new Error('巡检模型返回无效响应，请重试。')
@@ -94,17 +97,26 @@ function normalizeSources(value: unknown): AgentKnowledgeSource[] | null {
 }
 
 export function inspectionErrorMessage(error: unknown): string {
-  const failure = error as { response?: { status?: number; data?: { detail?: { message?: unknown; user_message?: unknown } } }; code?: string }
-  if (failure.response?.status === 401) return '登录已失效，请重新登录。'
-  const detail = failure.response?.data?.detail
-  const safeText = (value: string) => value.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 300)
-  if (typeof detail?.user_message === 'string' && detail.user_message.trim()) return safeText(detail.user_message)
-  if (typeof detail?.message === 'string') return safeText(detail.message)
-  if (failure.response?.status === 404) return '会话不存在、已删除或不可访问，请选择其他会话。'
-  if (failure.response?.status === 409) return '会话正在处理请求，请稍后恢复结果。'
-  if (failure.response?.status === 422) return '消息或上下文超出限制，请缩短问题或新建对话。'
-  if (failure.response?.status === 503) return '巡检服务暂不可用，请稍后恢复请求结果。'
-  if (failure.code === 'ECONNABORTED') return '请求超时，结果尚未确认，请使用原请求恢复结果。'
-  return '网络请求未完成，结果尚未确认，请恢复请求结果。'
+  const failure = error as { response?: { status?: number; data?: { detail?: { code?: unknown; retryable?: unknown } } }; code?: string }
+  const status = failure.response?.status, detail = failure.response?.data?.detail
+  const code = typeof detail?.code === 'string' ? detail.code : ''
+  if (status === 401) return '登录已失效，请重新登录。'
+  if (code === 'attachment_format') return '文件格式不受支持，请更换后重试。'
+  if (code === 'attachment_quota') return '文件过大、数量过多或存储空间不足，请调整附件后重试。'
+  if (code === 'attachment_timeout') return '文件上传超时，请重新上传。'
+  if (code === 'attachment_unavailable') return '文件已删除、过期或不可用，请重新上传。'
+  if (code === 'attachment_invalid' || code === 'attachment_filename') return '无法处理该文件，请检查文件名、格式和内容。'
+  if (code === 'attachment_scope') return '当前会话无权使用该文件，请重新上传。'
+  if (status === 403) return '当前账号没有执行此操作的权限。'
+  if (status === 404) return '会话或文件不存在，可能已被删除。'
+  if (status === 409) return code === 'conversation_busy'
+    ? '该会话正在处理另一条请求，请稍后恢复结果。' : '当前状态已发生变化，请刷新后重试。'
+  if (status === 413) return '文件过大，请选择更小的文件。'
+  if (status === 415) return '文件格式不受支持，请更换后重试。'
+  if (status === 422) return '提交内容不符合要求，请检查消息、附件或查询条件。'
+  if (failure.code === 'ECONNABORTED') return '请求等待超时，结果尚未确认，请恢复回答。'
+  if (!status || status === 408 || status === 429) return '暂未确认请求结果，请稍后恢复回答。'
+  if (status >= 500 && detail?.retryable === true) return '服务暂时不可用，可稍后重试。'
+  if (status >= 500) return '服务暂时不可用，请稍后重试。'
+  return '请求未能完成，请检查网络后重试。'
 }

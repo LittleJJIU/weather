@@ -219,8 +219,9 @@ class MultiAgentTest(unittest.TestCase):
             KNOWLEDGE: [RuntimeError('private-secret')]})
         self.assertEqual(result.status, 'degraded')
         self.assertEqual(result.agent_results[1].status, 'failed')
-        self.assertEqual(result.user_message, '知识解释未能完成，已保留本轮取得的可信业务结果。')
-        self.assertNotIn('知识部分处理失败', result.content)
+        self.assertEqual(result.user_message, '')
+        self.assertEqual(result.completion_status, 'partial')
+        self.assertNotIn('Agent', result.content)
         self.assertNotIn('private-secret', json.dumps(result.trace))
 
     def test_alarm_numbers_and_sop_claims_cannot_be_fabricated_by_model_prose(self):

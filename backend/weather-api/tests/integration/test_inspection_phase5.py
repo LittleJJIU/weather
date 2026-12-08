@@ -199,7 +199,8 @@ class ComposerContractTest(unittest.TestCase):
         base = replace(base, status='degraded')
         result = ResponseComposer(lambda *_a, **_k: (self.response(), 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
         self.assertEqual(result.composer_mode, 'llm'); self.assertEqual(result.status, 'degraded')
-        self.assertIn('知识部分处理失败', result.content); self.assertIn('3.33 px', result.content)
+        self.assertEqual(result.completion_status, 'completed')
+        self.assertNotIn('未能核实所需资料', result.content); self.assertIn('3.33 px', result.content)
         result = ResponseComposer(lambda *_a, **_k: (self.response('所有任务全部成功。'), 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
         self.assertEqual(result.composer_mode, 'fallback')
 

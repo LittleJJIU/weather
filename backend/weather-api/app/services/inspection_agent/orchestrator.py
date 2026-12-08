@@ -69,6 +69,7 @@ class OrchestrationResult:
     task_results: tuple = ()
     user_message: str = ''
     retryable: bool = False
+    completion_status: str = 'completed'
 
 
 # Private bounded diagnostics only. There is deliberately no user-facing API.
@@ -288,9 +289,11 @@ class AgentOrchestrator:
             route = asdict(decision);route.pop('attachment_metadata',None)
             events.append({'event':'routing',**route})
             if not plan.tasks:
-                outcome=OrchestrationResult('clarification' if decision.mode=='clarify' else 'unsupported',
+                public_status = 'clarification' if decision.mode=='clarify' else 'unsupported'
+                outcome=OrchestrationResult(public_status,
                     plan.clarification or '当前请求没有已接入的能力，未执行相关操作。',
-                    model='inspection-context-resolver', routing=decision, composer_mode='deterministic')
+                    model='inspection-context-resolver', routing=decision, composer_mode='deterministic',
+                    completion_status=public_status)
             else:
                 while len(completed)<len(plan.tasks):
                     control.check()
@@ -357,13 +360,15 @@ class AgentOrchestrator:
                         'success':event['result'].get('success') is True,'handler_executed':event['handler_executed'],
                         'cached':event.get('cached',False),'error_code':_code(event['result'].get('code')) if event['result'].get('success') is not True else ''})
         events.append({'event':'composer','mode':outcome.composer_mode,'fallback_reason':outcome.composer_fallback_reason,
+                       'completion_status':outcome.completion_status,
                        'completion':deepcopy(outcome.completion_diagnostics)})
         events.append({'event':'collaboration','primary_intent':intent.primary_intent.value if intent else None,
             'secondary_intents':[v.value for v in intent.secondary_intents] if intent else [],
             'primary_agent':decision.primary_agent if decision else None,'supporting_agents':list(decision.supporting_agents) if decision else [],
             'collaboration_reason':decision.collaboration_reason if decision else '', 'execution_mode':decision.mode if decision else '',
             'agents_status':{name: ('failed' if any(r.status=='failed' for r in results if r.agent_name==name) else 'degraded' if any(r.status=='degraded' for r in results if r.agent_name==name) else 'success') for name in dict.fromkeys(r.agent_name for r in results)},'composer_mode':outcome.composer_mode,'final_status':outcome.status})
-        events.append({'event':'final_result','status':outcome.status,'error_code':outcome.error_code,'model_calls':control.model_calls,
+        events.append({'event':'final_result','status':outcome.status,'completion_status':outcome.completion_status,
+                       'error_code':outcome.error_code,'model_calls':control.model_calls,
                        'sources_count':len(outcome.sources),'duration_ms':round((time.monotonic()-started)*1000,3)})
         safe_trace=tuple(deepcopy(events))
         if trace is not None:trace.extend(deepcopy(events))
@@ -381,15 +386,18 @@ class AgentOrchestrator:
         return deterministic_compose(decision, results, message)
 
 
-def run_legacy_agent(messages, request_id, user, token, trace=None, source_collector=None):
+def run_legacy_agent(messages, request_id, user, token, trace=None, source_collector=None, cancel_event=None):
     # Explicit deprecated adapter for standalone loop callers and protocol tests.
     # HTTP chat uses run_agent below, which always invokes the task engine.
-    result = execute_agent(
-        messages, request_id, user, token,
-        AgentPolicy('inspection_compat', tuple(name for name in TOOLS if name in {'get_recent_alarms', 'search_inspection_knowledge'})),
-        dependencies=ExecutionDependencies(complete_turn, TokenBudgetManager,
-                                           get_tool_runtime, now_shanghai, TOOLS, SYSTEM_PROMPT),
-        trace=trace, raise_errors=True)
+    from .request_control import request_scope
+    control = RequestControl(OrchestrationLimits(), cancel_event)
+    with request_scope(control):
+        result = execute_agent(
+            messages, request_id, user, token,
+            AgentPolicy('inspection_compat', tuple(name for name in TOOLS if name in {'get_recent_alarms', 'search_inspection_knowledge'})),
+            dependencies=ExecutionDependencies(complete_turn, TokenBudgetManager,
+                                               get_tool_runtime, now_shanghai, TOOLS, SYSTEM_PROMPT),
+            trace=trace, raise_errors=True)
     if source_collector is not None and result.evidence['knowledge_execution']['executions']:
         source_collector[:] = result.sources
     return result.content, result.model
@@ -399,11 +407,12 @@ def run_legacy_agent(messages, request_id, user, token, trace=None, source_colle
 CoordinatorAgent = AgentOrchestrator
 
 
-def run_agent(messages, request_id, user, token, trace=None, source_collector=None):
+def run_agent(messages, request_id, user, token, trace=None, source_collector=None, cancel_event=None):
     """Non-multi-agent API compatibility; execution still uses the task engine."""
     context = messages if isinstance(messages, InspectionContext) else InspectionContext(deepcopy(list(messages)), None)
     message = context[-1]['content'] if context else ''
-    outcome = AgentOrchestrator().run(message, request_id, user, token, context_loader=lambda: context, trace=trace)
+    outcome = AgentOrchestrator().run(message, request_id, user, token,
+        context_loader=lambda: context, trace=trace, cancel_event=cancel_event)
     if outcome.status == 'failed':
         from app.services.inspection_llm import fail
         code = outcome.error_code or 'orchestration_error'

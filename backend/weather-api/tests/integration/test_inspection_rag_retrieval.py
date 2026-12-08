@@ -36,11 +36,12 @@ class FakeKnowledgeBase:
 
     def __init__(self):
         self.calls = []
+        self.batch_calls = []
         self.fail = False
+        self.fail_batch = False
         self.delay = 0
 
-    def search(self, query, top_k):
-        self.calls.append((query, top_k))
+    def _rows(self, query):
         if self.delay:
             time.sleep(self.delay)
         if self.fail:
@@ -52,6 +53,16 @@ class FakeKnowledgeBase:
         if query == "补充查询2":
             return [row("b", 0.1)]
         return [row("a", 0.2), row("b", 0.4), row("c", 0.6)]
+
+    def search(self, query, top_k):
+        self.calls.append((query, top_k))
+        return self._rows(query)
+
+    def search_batch(self, queries, top_k):
+        self.batch_calls.append((tuple(queries), top_k))
+        if self.fail_batch:
+            raise KnowledgeBaseUnavailable()
+        return [self._rows(query) for query in queries]
 
 
 class FakeQwen:
@@ -82,7 +93,8 @@ class RetrievalTest(unittest.TestCase):
         finally:
             retriever.close()
         self.assertEqual([item["chunk_id"] for item in results], ["a", "b", "c"])
-        self.assertEqual(kb.calls, [("巡检流程", 10)])
+        self.assertEqual(kb.batch_calls, [(("巡检流程",), 10)])
+        self.assertEqual(kb.calls, [])
         required = {"chunk_id", "document_id", "title", "section", "page", "content",
                     "vector_score", "vector_distance", "rank", "source", "document_version",
                     "knowledge_status", "approval_status"}
@@ -100,7 +112,9 @@ class RetrievalTest(unittest.TestCase):
             retriever.close()
         self.assertEqual([item["chunk_id"] for item in results], ["c", "b", "a"])
         self.assertAlmostEqual(results[0]["vector_score"], 0.95)
-        self.assertEqual({query for query, _ in kb.calls}, {"原查询", "补充查询1", "补充查询2"})
+        self.assertEqual(kb.batch_calls,
+                         [(("原查询", "补充查询1", "补充查询2"), 10)])
+        self.assertEqual(kb.calls, [])
 
     def test_rewrite_failure_falls_back_to_original(self):
         retriever, kb, client = self.make(rewrite_enabled=True)
@@ -110,7 +124,7 @@ class RetrievalTest(unittest.TestCase):
         finally:
             retriever.close()
         self.assertTrue(results)
-        self.assertEqual(kb.calls, [("原查询", 10)])
+        self.assertEqual(kb.batch_calls, [(("原查询",), 10)])
 
     def test_rewrite_accepts_qwen_query_object_variant(self):
         retriever, kb, client = self.make(rewrite_enabled=True)
@@ -120,7 +134,20 @@ class RetrievalTest(unittest.TestCase):
         finally:
             retriever.close()
         self.assertTrue(results)
-        self.assertEqual(len(kb.calls), 3)
+        self.assertEqual(kb.batch_calls,
+                         [(("原查询", "补充查询1", "补充查询2"), 10)])
+
+    def test_batch_failure_retries_only_original_within_budget(self):
+        retriever, kb, _ = self.make(rewrite_enabled=True)
+        kb.fail_batch = True
+        try:
+            results = retriever.search("原查询")
+        finally:
+            retriever.close()
+        self.assertTrue(results)
+        self.assertEqual(kb.batch_calls,
+                         [(("原查询", "补充查询1", "补充查询2"), 10)])
+        self.assertEqual(kb.calls, [("原查询", 10)])
 
     def test_rerank_reorders_without_mutating_content_or_metadata(self):
         retriever, _, _ = self.make(rerank_enabled=True)
@@ -204,7 +231,8 @@ class RetrievalTest(unittest.TestCase):
         self.addCleanup(retriever.close)
         results = retriever.search('原查询')
         self.assertEqual(len(client.calls), 2)  # Rewrite and rerank, not real Qwen.
-        self.assertEqual({query for query, _ in kb.calls}, {'原查询', '补充查询1', '补充查询2'})
+        self.assertEqual(kb.batch_calls,
+                         [(('原查询', '补充查询1', '补充查询2'), config.candidate_k)])
         self.assertEqual([item['chunk_id'] for item in results], ['b', 'c', 'a'])
 
     def test_service_can_explicitly_use_vector_only(self):
@@ -215,5 +243,5 @@ class RetrievalTest(unittest.TestCase):
         retriever = InspectionKnowledgeRetriever(kb, config, client)
         self.addCleanup(retriever.close)
         self.assertEqual([item['chunk_id'] for item in retriever.search('原查询')], ['a', 'b', 'c'])
-        self.assertEqual(kb.calls, [('原查询', config.candidate_k)])
+        self.assertEqual(kb.batch_calls, [(('原查询',), config.candidate_k)])
         self.assertEqual(client.calls, [])

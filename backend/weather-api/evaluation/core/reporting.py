@@ -117,11 +117,14 @@ def compare_runs(baseline, candidate):
         raise ValueError("incompatible evaluation runs: " + ", ".join(mismatches))
     deltas = compare_metrics(json.loads((baseline / "metrics.json").read_text()),
                              json.loads((candidate / "metrics.json").read_text()))
+    left_monitor = json.loads((baseline / "monitor.json").read_text()) if (baseline / "monitor.json").exists() else {}
+    right_monitor = json.loads((candidate / "monitor.json").read_text()) if (candidate / "monitor.json").exists() else {}
+    monitor_deltas = compare_metrics(left_monitor, right_monitor)
     return {"compatible": True, "baseline": str(baseline), "candidate": str(candidate),
             "component_changes": {key: [left_env["components"].get(key), right_env["components"].get(key)]
                                   for key in left_env["components"]
                                   if left_env["components"].get(key) != right_env["components"].get(key)},
-            "metric_deltas": deltas}
+            "metric_deltas": deltas, "monitor_deltas": monitor_deltas}
 
 
 def write_comparison(output, comparison):
@@ -133,6 +136,11 @@ def write_comparison(output, comparison):
              "| Metric | Baseline | Candidate | Delta |", "|---|---:|---:|---:|"]
     for key, value in comparison["metric_deltas"].items():
         lines.append(f"| {key} | {value['baseline']} | {value['candidate']} | {value['delta']} |")
+    if comparison.get("monitor_deltas"):
+        lines.extend(["", "## Monitor deltas", "",
+                      "| Metric | Baseline | Candidate | Delta |", "|---|---:|---:|---:|"])
+        for key, value in comparison["monitor_deltas"].items():
+            lines.append(f"| {key} | {value['baseline']} | {value['candidate']} | {value['delta']} |")
     if "summary" in comparison:
         lines.extend(["", "## Case classification", ""] +
                      [f"- {key}: {value}" for key, value in comparison["summary"].items()])

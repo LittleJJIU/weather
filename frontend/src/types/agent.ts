@@ -93,6 +93,7 @@ export interface AgentChatResponse {
   diagnostics?: Record<string, unknown>
   user_message?: string | null
   retryable?: boolean
+  completion_status?: 'completed' | 'partial' | 'unavailable' | 'clarification' | 'unsupported'
 }
 
 export type AgentModelStatus = 'not-connected' | 'configured' | 'pending' | 'connected' | 'error'

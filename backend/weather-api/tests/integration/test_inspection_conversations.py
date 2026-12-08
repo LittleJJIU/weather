@@ -183,7 +183,7 @@ class InspectionConversationsTest(unittest.TestCase):
 
     def test_model_uses_only_persisted_history_and_limits_recent_messages(self):
         ident, captured = self.create(), []
-        def model(messages, *_):
+        def model(messages, *_, **__):
             captured.append(messages)
             return '服务端回答', 'qwen-test'
         with patch.object(api, 'run_agent', side_effect=model):
@@ -257,7 +257,7 @@ class InspectionConversationsTest(unittest.TestCase):
 
     def test_concurrent_requests_cannot_overlap_or_misalign_turns(self):
         ident, entered, finish = self.create(), threading.Event(), threading.Event()
-        def model(messages, *_):
+        def model(messages, *_, **__):
             entered.set()
             if not finish.wait(8):
                 raise RuntimeError('test worker did not release')
@@ -296,7 +296,7 @@ class InspectionConversationsTest(unittest.TestCase):
             if first and row is None and not lock:
                 barrier.wait(timeout=8)
             return row
-        def model(*_):
+        def model(*_, **__):
             if not finish.wait(8):
                 raise RuntimeError('test worker did not release')
             return '唯一回答', 'qwen-test'

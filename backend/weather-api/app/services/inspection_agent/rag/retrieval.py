@@ -234,6 +234,34 @@ class InspectionKnowledgeRetriever:
         except Exception as exc:
             raise RetrievalUnavailable("知识库检索服务不可用。") from exc
 
+    def _vector_search_batch(self, queries, candidate_k, timeout):
+        future = self._search_executor.submit(
+            self.knowledge_base.search_batch, list(queries), candidate_k)
+        try:
+            batches = future.result(timeout=timeout)
+            if not isinstance(batches, list) or len(batches) != len(queries):
+                raise RetrievalUnavailable("知识库批量检索返回无效结果。")
+            return batches
+        except FutureTimeout as exc:
+            future.cancel()
+            raise RetrievalUnavailable("知识库批量检索超时。") from exc
+        except KnowledgeBaseError as exc:
+            raise RetrievalUnavailable("知识库批量检索服务不可用。") from exc
+        except RetrievalUnavailable:
+            raise
+        except Exception as exc:
+            raise RetrievalUnavailable("知识库批量检索服务不可用。") from exc
+
+    def _original_fallback(self, query, candidate_k, timeout):
+        future = self._search_executor.submit(self.knowledge_base.search, query, candidate_k)
+        try:
+            return future.result(timeout=timeout)
+        except FutureTimeout as exc:
+            future.cancel()
+            raise RetrievalUnavailable("知识库原始查询回退超时。") from exc
+        except Exception as exc:
+            raise RetrievalUnavailable("知识库原始查询回退不可用。") from exc
+
     @staticmethod
     def _normalize(item):
         required = ("chunk_id", "document_id", "title", "section", "page", "content",
@@ -274,22 +302,18 @@ class InspectionKnowledgeRetriever:
                 queries = self.rewriter.rewrite(
                     query, self.config.rewrite_count, self._llm_executor)
 
-        # Search the original first, which also safely performs lazy embedding
-        # model initialization before supplemental queries use bounded concurrency.
         with timing_phase("rag_retrieval_ms"):
-            batches = [self._vector_search(queries[0], candidate_k)]
-            supplemental = queries[1:]
-            if supplemental:
-                workers = min(self.config.rewrite_concurrency, len(supplemental))
-                with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="rag-rewrite-search") as pool:
-                    futures = [pool.submit(self._vector_search, value, candidate_k)
-                               for value in supplemental]
-                    for future in futures:
-                        try:
-                            batches.append(future.result(timeout=self.config.timeout_seconds))
-                        except Exception as exc:
-                            logger.warning("Supplemental Inspection RAG query failed: %s",
-                                           type(exc).__name__)
+            deadline = time.monotonic() + self.config.timeout_seconds
+            try:
+                batches = self._vector_search_batch(
+                    queries, candidate_k, max(0.001, deadline - time.monotonic()))
+            except RetrievalUnavailable as batch_error:
+                remaining = deadline - time.monotonic()
+                if len(queries) == 1 or remaining <= 0:
+                    raise
+                logger.warning("Batch Inspection RAG retrieval failed; retrying original query: %s",
+                               type(batch_error).__name__)
+                batches = [self._original_fallback(query, candidate_k, remaining)]
 
         by_chunk = {}
         discovery = 0

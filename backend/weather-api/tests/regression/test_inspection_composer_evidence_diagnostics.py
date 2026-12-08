@@ -134,7 +134,8 @@ class ComposerEvidenceDiagnosticsTest(unittest.TestCase):
         self.assertEqual(result.composer_diagnostics['source_scope'],'no_sources')
         self.assertEqual(result.sources,[])
         self.assertIn('ID=24',result.content)
-        self.assertIn('知识部分处理失败',result.content)
+        self.assertIn('未能核实所需资料',result.content)
+        self.assertEqual(result.completion_status,'partial')
 
     def test_source_less_document_citation_in_prose_is_rejected(self):
         data,base=inputs()

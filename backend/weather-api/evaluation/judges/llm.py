@@ -7,7 +7,8 @@ SYSTEM = """你是独立评测裁判。只评价给定回答，不补充答案�
 四个维度各给 1-5 整数分及简短理由：correctness、completeness、relevance、helpfulness。
 Correctness 必须以实际工具证据、批准知识来源和人工参考答案为准；存在客观业务矛盾时给 1 分，
 不能因表达流畅或其他维度较高而提高。Completeness 检查明确需求是否全部完成；Relevance 检查
-是否直接回答问题；Helpfulness 同时考虑自然、简洁、用户可理解、可行动性和避免无必要技术术语。"""
+是否直接回答问题；Helpfulness 同时考虑自然、简洁、用户可理解、可行动性、避免无必要技术术语，
+并检查是否暴露内部 Agent、工具、重试、熔断、降级或校验细节，以及是否出现重复警告。"""
 
 
 def attach_judgment(case, trace, config):

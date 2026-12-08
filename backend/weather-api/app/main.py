@@ -70,31 +70,37 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
     # separate cold-start budget. Failure never prevents the API from serving;
     # intent retrieval falls back to N-grams and the breaker later probes it.
     from app.services.inspection_agent.intent_embedding import IntentExampleRetriever
-    IntentExampleRetriever().start_warmup()
+    intent_retriever = IntentExampleRetriever()
+    intent_retriever.start_warmup()
 
-    # Capture running loop for thread-safe scheduling
-    loop = asyncio.get_running_loop()
-    stream_manager.set_main_loop(loop)
+    try:
+        # Capture running loop for thread-safe scheduling
+        loop = asyncio.get_running_loop()
+        stream_manager.set_main_loop(loop)
 
-    # 传入 DB session，从数据库读取设备配置
-    from app.core.database import SessionLocal
-    db = SessionLocal()
-    try:
-        stream_manager.start(db)
+        # 传入 DB session，从数据库读取设备配置
+        from app.core.database import SessionLocal
+        db = SessionLocal()
+        try:
+            stream_manager.start(db)
+        finally:
+            db.close()
+        print("info: StreamManager started")
+        robot_video_manager.start()
+        event_simulation_manager.start()
+
+        # The legacy Redis event subscriber remains disabled.
+
+        try:
+            yield
+        finally:
+            event_simulation_manager.close()
+            robot_video_manager.close()
+            stream_manager.stop()
     finally:
-        db.close()
-    print("info: StreamManager started")
-    robot_video_manager.start()
-    event_simulation_manager.start()
-    
-    # The legacy Redis event subscriber remains disabled.
-    
-    try:
-        yield
-    finally:
-        event_simulation_manager.close()
-        robot_video_manager.close()
-        stream_manager.stop()
+        # shutdown(wait=False) cancels queued work and fences late results. It
+        # intentionally does not claim to terminate running PyTorch inference.
+        intent_retriever.close()
 
 app = FastAPI(title="MetaWebSystem API", lifespan=lifespan)
 app.include_router(robot_video_router, prefix="/robot-video", tags=["robot-video"])

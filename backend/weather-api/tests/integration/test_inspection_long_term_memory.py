@@ -135,7 +135,7 @@ class LongTermMemoryApiTest(unittest.TestCase):
             'preferences': ['偏好中文报告'], 'project_context': ['北桥项目'],
             'long_term_needs': ['每周趋势']}, 1, '2026-11-03T00:00:00+00:00', '', 0)
         captured = []
-        with patch.object(api, 'run_agent', side_effect=lambda messages, *_: (
+        with patch.object(api, 'run_agent', side_effect=lambda messages, *_, **__: (
                 captured.append(messages) or '回答', 'mock-qwen')):
             response = self.chat(ident, '请给巡检建议', 'long-memory-context')
         self.assertEqual(response.status_code, 200, response.text)

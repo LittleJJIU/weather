@@ -493,31 +493,48 @@ class KnowledgeBase:
             sum(item["chunk_count"] for item in documents),
             self.embedding_model, self.persist_path)
 
-    def search(self, query, top_k=5, doc_type=None):
-        if not isinstance(query, str) or not query.strip():
-            raise ValueError("query 不能为空。")
+    def search_batch(self, queries, top_k=10, doc_type=None):
+        if (not isinstance(queries, (list, tuple)) or not queries
+                or any(not isinstance(query, str) or not query.strip() for query in queries)):
+            raise ValueError("queries 不能为空。")
         if type(top_k) is not int or not 1 <= top_k <= 20:
             raise ValueError("top_k 必须为 1 到 20 的整数。")
         if doc_type is not None and doc_type not in ALLOWED_DOCUMENT_TYPES:
             raise ValueError("doc_type 无效。")
         collection = self._require_collection()
-        if collection.count() == 0:
-            return []
-        vector = self._embed([query.strip()])[0]
+        count = collection.count()
+        if count == 0:
+            return [[] for _ in queries]
+        clean_queries = [query.strip() for query in queries]
+        vectors = self._embed(clean_queries)
         try:
             result = collection.query(
-                query_embeddings=[vector], n_results=min(top_k, collection.count()),
+                query_embeddings=vectors, n_results=min(top_k, count),
                 where={"doc_type": {"$eq": doc_type}} if doc_type else None,
                 include=["documents", "metadatas", "distances"])
-            rows = []
-            for content, metadata, distance in zip(
-                    (result.get("documents") or [[]])[0],
-                    (result.get("metadatas") or [[]])[0],
-                    (result.get("distances") or [[]])[0]):
-                item = dict(metadata)
-                item["page"] = None if item.get("page") == -1 else item.get("page")
-                item.update(content=content, distance=float(distance), score=1.0 - float(distance))
-                rows.append(item)
-            return rows
+            documents = result.get("documents") or []
+            metadatas = result.get("metadatas") or []
+            distances = result.get("distances") or []
+            if not (len(documents) == len(metadatas) == len(distances) == len(clean_queries)):
+                raise ValueError("invalid batch result")
+            batches = []
+            for query_documents, query_metadatas, query_distances in zip(
+                    documents, metadatas, distances):
+                if not (len(query_documents) == len(query_metadatas) == len(query_distances)):
+                    raise ValueError("invalid batch rows")
+                rows = []
+                for content, metadata, distance in zip(
+                        query_documents, query_metadatas, query_distances):
+                    item = dict(metadata)
+                    item["page"] = None if item.get("page") == -1 else item.get("page")
+                    item.update(content=content, distance=float(distance), score=1.0 - float(distance))
+                    rows.append(item)
+                batches.append(rows)
+            return batches
         except Exception as exc:
             raise KnowledgeBaseUnavailable("知识库检索失败。") from exc
+
+    def search(self, query, top_k=5, doc_type=None):
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("query 不能为空。")
+        return self.search_batch([query], top_k, doc_type)[0]

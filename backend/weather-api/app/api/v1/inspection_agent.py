@@ -108,6 +108,7 @@ class ChatResponse(BaseModel):
     diagnostics: Optional[ChatDebugSummary] = None
     user_message: Optional[str] = None
     retryable: bool = False
+    completion_status: Literal['completed', 'partial', 'unavailable', 'clarification', 'unsupported'] = 'completed'
     conversationId: str
     requestId: str
     model: str
@@ -162,6 +163,7 @@ class MessageResponse(BaseModel):
     error_code: str = ''
     user_message: Optional[str] = None
     retryable: bool = False
+    completion_status: Literal['completed', 'partial', 'unavailable', 'clarification', 'unsupported'] = 'completed'
 
 
 class ConversationDetail(ConversationResponse):
@@ -439,6 +441,7 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
             response.headers['X-Inspection-Memory'] = memory.mode
             return receipt
         with memory.session(current_user.id, ident):
+            lease_cancel = memory.lease.lost if memory.lease is not None else None
             turn_id, receipt = repo.reserve(ident, body.clientRequestId, body.message, body.attachmentIds)
             if receipt is not None:
                 response.headers['X-Inspection-Memory'] = memory.mode
@@ -463,7 +466,8 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                 outcome = None
                 if routing_enabled():
                     outcome = AgentOrchestrator().run(
-                        body.message, body.clientRequestId, current_user, token, context_loader=load_context)
+                        body.message, body.clientRequestId, current_user, token,
+                        context_loader=load_context, cancel_event=lease_cancel)
                     if outcome.status == 'failed':
                         status = failure_http_status(outcome.error_code)
                         user_message = outcome.user_message or '本次请求未能完成，请稍后重新执行。'
@@ -483,11 +487,19 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                         raise error(503, 'perception_routing_disabled',
                             '附件已安全保存；图像检测需要管理员启用 Inspection 多 Agent 路由。当前未执行视觉推理。', body.clientRequestId)
                     message, model = run_agent(
-                        messages, body.clientRequestId, current_user, token, None, sources)
+                        messages, body.clientRequestId, current_user, token, None, sources,
+                        cancel_event=lease_cancel)
                     outcome = getattr(messages, 'orchestration_outcome', None)
                     if outcome is not None:
                         task_state = outcome.task_state
                         memory.resolution = outcome.query_resolution
+                # A lost Redis lease is a cooperative cancellation signal. SQL
+                # remains authoritative: persist one failed turn and never
+                # publish a success/cache snapshot from the stale owner.
+                if lease_cancel is not None and lease_cancel.is_set():
+                    raise error(failure_http_status('orchestration_cancelled'),
+                        'orchestration_cancelled', '会话执行许可已失效，本次请求已取消，请重试。',
+                        body.clientRequestId)
             except HTTPException as failure:
                 memory.cache_turn(SimpleNamespace(**repo.failed(ident, turn_id, failure)))
                 failure.headers = {**(failure.headers or {}), 'X-Inspection-Memory': memory.mode}
@@ -501,8 +513,13 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
             result = ChatResponse(message=message, content=message,
                                   status=outcome.status if outcome is not None else 'success',
                                   error_code=outcome.error_code if outcome is not None else '',
-                                  user_message=(outcome.user_message or None) if outcome is not None else None,
+                                  # Internal degradation diagnostics remain in
+                                  # traces/debug. A successful HTTP response is
+                                  # represented by its answer and completion status,
+                                  # not a second user-facing warning channel.
+                                  user_message=None,
                                   retryable=outcome.retryable if outcome is not None else False,
+                                  completion_status=getattr(outcome, 'completion_status', 'completed') if outcome is not None else 'completed',
                                   conversationId=ident,
                                   requestId=body.clientRequestId, model=model,
                                   sources=sources, **({'attachments': attachment_metadata} if body.attachmentIds else {})).dict(exclude_unset=True)
