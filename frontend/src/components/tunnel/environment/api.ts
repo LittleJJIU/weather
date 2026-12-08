@@ -1,0 +1,10 @@
+import request from '../../../utils/request';
+import type { History, Section, SectionInput, Sensor, SensorInput, Snapshot } from './types';
+const base = '/api/v1/tunnel/environment';
+export const getSnapshot = (signal: AbortSignal): Promise<Snapshot> => request.get(`${base}/snapshot`,{signal});
+export const getHistory = (id: string, hours: number, signal: AbortSignal): Promise<History> => request.get(`${base}/sensors/${id}/history`,{params:{hours},signal});
+export const saveSection = (value: SectionInput, id=''): Promise<Section> => id ? request.put(`${base}/sections/${id}`,value) : request.post(`${base}/sections`,value);
+export const saveSensor = (value: SensorInput, id=''): Promise<Sensor> => id ? request.put(`${base}/sensors/${id}`,value) : request.post(`${base}/sensors`,value);
+export const deleteSection = (id: string) => request.delete(`${base}/sections/${id}`);
+export const deleteSensor = (id: string) => request.delete(`${base}/sensors/${id}`);
+export const importReadings = (value: unknown) => request.post(`${base}/readings`,value);

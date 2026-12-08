@@ -429,3 +429,17 @@ ssh -L 5611:192.168.123.14:5611 pi@192.168.12.1
 登录后不要再输入命令。刷 `Connection refused` 说明 Nano 上 5611 没有在听。
 
 `example_tcpJpegStreamBoth` 上半是 video0、下半是 video1。当前映射：左相机 `bottom-left`，右相机 `top-left`（每路一张图）。
+
+## 隧道防护
+
+SCI 增强已纳入 Weather 后端，权重位于 `backend/weather-api/models/tunnel/sci/`，
+无需下载项目根目录的 SCI 源码或安装新环境。使用原有方式重启 8002 后端，刷新前端后进入“隧道防护”。
+
+`backend/weather-api/.env` 可按需配置 `TUNNEL_SCI_DEVICE=auto`、`TUNNEL_YOLO_DEVICE=auto`（默认自动选择 CUDA / CPU），或设为 `cpu`。修改设备参数后重启后端。网页“接入配置 → 检测设置”支持实时调整检测置信度，默认 25%；接口未传阈值时使用 `TUNNEL_YOLO_CONFIDENCE=0.25`，网页选择优先。
+界面支持视频、图片和摄像头，点击“开始增强”使用真实后端推理。
+YOLO26s 权重已独立存放于 `backend/weather-api/models/tunnel/yolo26s/best.pt`，识别人员、安全帽和反光衣，不依赖训练目录。选择视频源后，可直接点击“开始检测”，也可单独启停增强。检测器始终输入原始帧；仅检测时跳过 SCI，停止增强不会停止检测。监测页在对应画面显示检测框，接入配置页的增强对照不显示检测框。首次检测会按需加载模型。
+实现组织、接口限制与验证方式见 [隧道防护说明](docs/tunnel-protection.md)。
+
+环境监测复用现有业务数据库。重启 8002 后端后自动创建区段、测点和读数表，管理员在“接入配置 → 环境设备”配置并上报实际读数；没有读数时显示“暂无数据”。数据格式与权限见 [隧道环境监测](docs/tunnel-environment.md)。
+
+“防护监测”支持最多9路后台视频源、独立调度和正式告警。默认两列四格，新增来源后向下滚动查看；“接入配置”集中管理视频源、处理参数、区域规则、调度和环境设备，不重复放置监测画面。重启后端自动创建 `tunnel_cameras`、`tunnel_alerts`；管理员为隧道单独登记 RTSP 或上传视频后可逐路启动，不使用数据中心的智能监控设备。任务与证据不依赖前端持续打开，配置和运行意图持久保存。沿用单个 Weather API 进程启动方式，详见 [隧道多路监测与正式告警](docs/tunnel-monitoring.md)。

@@ -111,6 +111,7 @@ const navs = [
   { path: '/', label: '智能监控', icon: 'DataAnalysis' },
   { path: '/monitor', label: '智能感知', icon: 'View' },
   { path: '/robot-patrol', label: '机器狗巡检', icon: 'VideoCamera' },
+  { path: '/tunnel', label: '隧道防护', icon: 'Lock' },
   { path: '/simulation', label: '仿真工厂', icon: 'Cpu' },
   { path: '/data-center', label: '数据中心', icon: 'Platform' },
   { path: '/agent', label: '智能体', icon: 'ChatDotRound' },
@@ -540,7 +541,7 @@ onUnmounted(() => {
     .nav-icon { display: none; }
 }
 
-/* Six navigation entries: keep the title centered and move navigation below it
+/* Keep the title centered and move navigation below it
    when the wings no longer have enough room. */
 .agent-page .meta-main { overflow: hidden; }
 .meta-main-layout { min-height: 0; }

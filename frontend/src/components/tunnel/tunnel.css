@@ -1,0 +1,308 @@
+.tunnel-page {
+  --tn-panel: rgba(15,50,110,.72);
+  --tn-border: rgba(103,181,255,.26);
+  --tn-blue: #55caff;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 24px 20px;
+  box-sizing: border-box;
+  color: #e4f2ff;
+  background: linear-gradient(145deg,rgba(16,81,155,.2),rgba(7,48,106,.16));
+  overflow: hidden;
+}
+.tunnel-page * {
+  box-sizing: border-box
+}
+.tunnel-page h1,.tunnel-page h2,.tunnel-page p {
+  margin: 0
+}
+.tunnel-page svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0
+}
+.tunnel-page button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  border: 1px solid var(--tn-border);
+  background: rgba(35,100,172,.25);
+  color: #c5e7ff;
+  border-radius: 5px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap
+}
+.tunnel-page button:hover:not(:disabled) {
+  background: rgba(65,151,235,.3);
+  border-color: #63c6ff
+}
+.tunnel-page button:disabled {
+  opacity: .42;
+  cursor: not-allowed
+}
+.tunnel-page button:focus-visible,.tunnel-page input:focus-visible,.tunnel-page select:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 3px
+}
+.tunnel-page .tn-primary {
+  background: linear-gradient(135deg,#1683cf,#1761ba);
+  color: #fff;
+  border-color: #4ab5f9
+}
+.tunnel-page select,.tunnel-page input[type=text],.tunnel-page input[type=number],.tn-region-editor>input {
+  border: 1px solid #4279ad;
+  background: #123c77;
+  color: #e3f1ff;
+  border-radius: 5px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12px;
+  min-width: 0
+}
+.tunnel-page input[type=checkbox],.tunnel-page input[type=range] {
+  accent-color: #4abfff
+}
+.tn-header {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  min-height: 42px;
+  flex-shrink: 0
+}
+.tn-heading {
+  display: flex;
+  gap: 10px;
+  align-items: center
+}
+.tn-heading>svg {
+  color: #7dd3fc;
+  width: 23px;
+  height: 23px
+}
+.tn-heading h1 {
+  font-size: 21px;
+  font-weight: 600;
+  white-space: nowrap
+}
+.tn-tabs {
+  display: flex;
+  gap: 24px;
+  align-self: stretch;
+  align-items: stretch
+}
+.tunnel-page .tn-tabs>button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: #9ebfdf;
+  padding: 8px 2px;
+  font-size: 14px;
+  gap: 8px
+}
+.tunnel-page .tn-tabs>button.active {
+  color: #7ddfff;
+  border-bottom-color: #48caff
+}
+.tunnel-page .tn-tabs>button:hover {
+  background: none
+}
+.tn-header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px
+}
+.tn-header-actions>button {
+  padding: 7px
+}
+.tn-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #a7bfd9;
+  font-size: 11px
+}
+.tn-status:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7892aa
+}
+.tn-status.online:before {
+  background: #6ee7cf
+}
+.tn-panel {
+  background: var(--tn-panel);
+  border: 1px solid var(--tn-border);
+  border-radius: 9px;
+  min-width: 0;
+  overflow: hidden;
+  box-shadow: 0 5px 18px rgba(0,24,67,.1)
+}
+.tn-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #7b3c3340;
+  border: 1px solid #d88b7466;
+  border-radius: 6px;
+  padding: 8px 12px;
+  color: #ffcfba;
+  font-size: 12px;
+  flex-shrink: 0
+}
+.tn-error>button {
+  margin-left: auto;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font-size: 18px
+}
+.tn-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 49px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--tn-border);
+  flex-shrink: 0
+}
+.tn-panel-title h2 {
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px
+}
+.tn-panel-title h2:before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: #56c8ff
+}
+.tn-panel-title>span {
+  margin-left: auto;
+  color: #9ac2e5;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 45%
+}
+.tn-panel-title>button {
+  margin-left: auto;
+  padding: 4px 8px;
+  font-size: 11px
+}
+.tn-panel-title small {
+  font-size: 11px;
+  color: #8bb9dd;
+  font-weight: 400
+}
+.tn-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px 15px;
+  font-size: 12px;
+  color: #bdd9ee
+}
+.tn-field select {
+  width: 145px
+}
+.tn-field input {
+  width: 85px
+}
+.tn-rule {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 17px 15px;
+  font-size: 12px;
+  color: #c0def3
+}
+.tn-rule input {
+  width: 15px;
+  height: 15px;
+  cursor: pointer
+}
+.tn-divider {
+  border-top: 1px solid var(--tn-border);
+  margin-top: 19px
+}
+.tn-region-editor {
+  padding: 12px;
+  margin: 12px;
+  border: 1px solid #56b4f566;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #17518c50
+}
+.tn-region-actions {
+  display: flex;
+  gap: 7px
+}
+.tn-region-actions>button {
+  flex: 1;
+  padding: 6px
+}
+.tn-drawing-count {
+  font-size: 11px;
+  color: #9bc8e8
+}
+.tn-region-list {
+  padding: 0 15px 12px
+}
+.tn-region-list>div:not(.tn-empty-small) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--tn-border)
+}
+.tn-region-list i {
+  width: 7px;
+  height: 7px;
+  background: #fbbf24;
+  border-radius: 2px
+}
+.tn-region-list i.work {
+  background: #4abfff
+}
+.tn-region-list span {
+  flex: 1;
+  font-size: 12px;
+  overflow-wrap: anywhere
+}
+.tn-region-list small {
+  display: block;
+  font-size: 10px;
+  margin-top: 5px;
+  color: #90b8db
+}
+.tn-region-list button {
+  padding: 4px 7px;
+  font-size: 10px
+}
+.tn-empty-small {
+  padding: 18px;
+  text-align: center;
+  color: #83add0;
+  font-size: 12px
+}
+@media(max-width:1200px) { .tunnel-page { padding:14px;gap:12px }.tn-header { gap:20px }.tn-status { font-size:10px }.tn-tabs { gap:18px } }
+@media(max-width:1000px) { .tn-header-actions .tn-status { display:none }.tn-heading h1 { font-size:18px }.tn-header { gap:16px }.tn-tabs { gap:14px }.tn-tabs>button { font-size:12px!important } }
+@media(max-width:760px) { .tunnel-page { min-height:100%;height:auto;overflow:visible }.tn-header { flex-wrap:wrap;gap:12px }.tn-header-actions { display:none }.tn-tabs { gap:15px } }

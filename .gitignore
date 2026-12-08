@@ -1,4 +1,6 @@
 # Local environments and secrets
+training/
+artifacts/
 .env
 .venv/
 venv/
@@ -67,6 +69,12 @@ backend/weather-api/camera_rules.json.tmp
 *.pth
 *.ckpt
 *.onnx
+
+# Small SCI runtime weights are part of the standalone tunnel module.
+!backend/weather-api/models/tunnel/sci/*.pt
+!backend/weather-api/models/tunnel/yolo26s/best.pt
+# Original upstream checkout stays local; deployment uses the bundled module.
+/SCI/
 
 # Original detector delivery/training bundle; runtime uses weather-api/models.
 detector/
