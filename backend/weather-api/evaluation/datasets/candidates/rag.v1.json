@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "dataset_id": "candidates/rag",
+  "version": "1.0.0-candidate",
+  "annotation": {
+    "review_status": "pending_human_review",
+    "basis": "Candidate RAG questions; chunk IDs require reviewer confirmation against the frozen index inventory.",
+    "gold_generated_at_runtime": false,
+    "few_shot_overlap_reviewed": false
+  },
+  "cases": [
+    {
+      "case_id": "rag-crack-danger-treatment-001", "category": "rag", "message": "危险裂缝的分级处置要求是什么？",
+      "history": [], "previous_query": null,
+      "expected": {"gold_chunk_ids": [], "reference_answer": "待人工绑定批准文档中的处置条款。"},
+      "tags": ["rag", "pending-gold"], "capabilities": ["rag", "response"]
+    },
+    {
+      "case_id": "rag-inspection-sop-001", "category": "rag", "message": "裂缝巡检 SOP 要求记录哪些信息？",
+      "history": [], "previous_query": null,
+      "expected": {"gold_chunk_ids": [], "reference_answer": "待人工绑定批准 SOP 的记录字段。"},
+      "tags": ["rag", "pending-gold"], "capabilities": ["rag", "response"]
+    },
+    {
+      "case_id": "rag-go1-safety-001", "category": "rag", "message": "机器狗巡检前需要做哪些安全检查？",
+      "history": [], "previous_query": null,
+      "expected": {"gold_chunk_ids": [], "reference_answer": "待人工绑定设备安全文档。"},
+      "tags": ["rag", "pending-gold"], "capabilities": ["rag", "response"]
+    }
+  ]
+}

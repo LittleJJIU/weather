@@ -42,7 +42,7 @@ def main():
  from app.services.inspection_agent.tool_registry import TOOLS,ALARM_TOOL,SEGMENT_TOOL
  from app.services.inspection_agent.segmentation_client import SegmentationClient
  from app.services.inspection_agent.time_ranges import SHANGHAI
- from evaluation.runners.rag_live import ExistingKnowledgeBase,inventory
+ from evaluation.runners.archive.rag_ablation_live import ExistingKnowledgeBase,inventory
  from tests.fixtures.inspection_phase5_fixtures import FlowFixture,IMAGE
  from tests.integration.test_inspection_agent_tools import USER
  from tests.unit.test_inspection_routing import context_for

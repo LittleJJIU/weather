@@ -7,12 +7,13 @@ def dump_json(path, value):
     Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2, default=str) + "\n")
 
 
-def write_reports(output, *, config, environment, module_metrics, predictions):
+def write_reports(output, *, config, environment, module_metrics, monitor_metrics, predictions):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     dump_json(output / "config.json", config)
     dump_json(output / "environment.json", environment)
     dump_json(output / "metrics.json", module_metrics)
+    dump_json(output / "monitor.json", monitor_metrics)
     with (output / "predictions.jsonl").open("w") as stream:
         for item in predictions:
             stream.write(json.dumps(item, ensure_ascii=False, default=str) + "\n")
@@ -26,6 +27,7 @@ def write_reports(output, *, config, environment, module_metrics, predictions):
     for name, metrics in module_metrics.items():
         rows = [item for item in predictions if item.get("module") == name]
         (reports / (name + ".md")).write_text(_module_markdown(name, metrics, rows))
+    (reports / "monitor.md").write_text(_module_markdown("monitor", monitor_metrics, []))
     (output / "report.md").write_text(
         _system_markdown(environment, module_metrics, predictions, failures))
 
@@ -115,11 +117,14 @@ def compare_runs(baseline, candidate):
         raise ValueError("incompatible evaluation runs: " + ", ".join(mismatches))
     deltas = compare_metrics(json.loads((baseline / "metrics.json").read_text()),
                              json.loads((candidate / "metrics.json").read_text()))
+    left_monitor = json.loads((baseline / "monitor.json").read_text()) if (baseline / "monitor.json").exists() else {}
+    right_monitor = json.loads((candidate / "monitor.json").read_text()) if (candidate / "monitor.json").exists() else {}
+    monitor_deltas = compare_metrics(left_monitor, right_monitor)
     return {"compatible": True, "baseline": str(baseline), "candidate": str(candidate),
             "component_changes": {key: [left_env["components"].get(key), right_env["components"].get(key)]
                                   for key in left_env["components"]
                                   if left_env["components"].get(key) != right_env["components"].get(key)},
-            "metric_deltas": deltas}
+            "metric_deltas": deltas, "monitor_deltas": monitor_deltas}
 
 
 def write_comparison(output, comparison):
@@ -131,4 +136,12 @@ def write_comparison(output, comparison):
              "| Metric | Baseline | Candidate | Delta |", "|---|---:|---:|---:|"]
     for key, value in comparison["metric_deltas"].items():
         lines.append(f"| {key} | {value['baseline']} | {value['candidate']} | {value['delta']} |")
+    if comparison.get("monitor_deltas"):
+        lines.extend(["", "## Monitor deltas", "",
+                      "| Metric | Baseline | Candidate | Delta |", "|---|---:|---:|---:|"])
+        for key, value in comparison["monitor_deltas"].items():
+            lines.append(f"| {key} | {value['baseline']} | {value['candidate']} | {value['delta']} |")
+    if "summary" in comparison:
+        lines.extend(["", "## Case classification", ""] +
+                     [f"- {key}: {value}" for key, value in comparison["summary"].items()])
     (output / "report.md").write_text("\n".join(lines) + "\n")

@@ -16,8 +16,8 @@ const fromServer = (item: api.InspectionMessage): AgentMessage => ({
   id: 'sql-' + item.id, role: item.role, content: item.content, status: 'completed',
   createdAt: Date.parse(item.createdAt), clientRequestId: item.clientRequestId,
   metadata: { sequence: item.sequence, businessStatus: item.status || 'success',
+    completionStatus: item.completion_status || ({ clarification: 'clarification', unsupported: 'unsupported', failed: 'unavailable' } as Record<string, string>)[item.status || ''] || 'completed',
     errorCode: item.error_code || '', retryable: item.retryable === true },
-  warning: item.user_message || undefined,
   sources: item.sources || [], attachments: item.attachments || [],
 })
 
@@ -54,7 +54,9 @@ export function createInspectionServerState() {
   const draft = computed(() => drafts.value[currentId.value ?? 'new'] ?? '')
   const activeOutbox = computed(() => currentId.value ? outbox.value[currentId.value] : undefined)
   const pending = computed(() => creating.value || activeOutbox.value?.status === 'pending')
-  const requestError = computed(() => activeOutbox.value?.error || failure.value)
+  // Request failures belong to the message. The page banner is reserved for
+  // session loading, authentication and other global failures.
+  const requestError = computed(() => failure.value)
   const retryMessageId = computed(() => activeOutbox.value && activeOutbox.value.status !== 'pending' &&
     (activeOutbox.value.status === 'unknown' || activeOutbox.value.retryable === true)
     ? 'request-' + activeOutbox.value.requestId : undefined)

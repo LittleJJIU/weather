@@ -42,7 +42,8 @@ class RoutingDebugSummary(DiagnosticModel):
     supporting_agents: List[AgentName]
     supporting_origins: Dict[AgentName, Literal[
         'llm_primary', 'llm_secondary', 'context_inheritance', 'rule_fastpath',
-        'rule_fallback', 'server_realtime_guard', 'server_private_document_scope', 'contract_prerequisite']]
+        'rule_fallback', 'embedding_fallback', 'hybrid_fallback', 'server_realtime_guard',
+        'server_private_document_scope', 'contract_prerequisite']]
 
 
 Milliseconds = confloat(strict=True, ge=0, allow_inf_nan=False)

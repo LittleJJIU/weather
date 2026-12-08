@@ -33,7 +33,7 @@ from evaluation.metrics.ranking import percentile, quality
 BACKEND = Path(__file__).resolve().parents[2]
 ROOT = BACKEND.parents[1]
 FIXTURE = BACKEND / 'evaluation/datasets/rag'
-CASES = FIXTURE / 'live_retrieval.v1.json'
+CASES = BACKEND / 'evaluation/datasets/archive/legacy/rag/live_retrieval.v1.json'
 QUESTION_SPEC = FIXTURE / 'live_question_spec.v1.json'
 ANNOTATION_REVIEW = FIXTURE / 'live_annotation_review.v1.json'
 INDEX_INVENTORY = FIXTURE / 'live_index_inventory.v1.json'

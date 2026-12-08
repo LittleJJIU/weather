@@ -4,7 +4,7 @@ import json
 import statistics
 from pathlib import Path
 
-from evaluation.runners.rag_live import (BACKEND, ROOT, FIXTURE, REPORTS, CASES,
+from evaluation.runners.archive.rag_ablation_live import (BACKEND, ROOT, FIXTURE, REPORTS, CASES,
     QUESTION_SPEC, ANNOTATION_REVIEW, INDEX_INVENTORY, dump, load_cases)
 
 
@@ -106,18 +106,18 @@ def main():
         '## 文件与复现', '',
         f"完整测量目录：`{args.run.relative_to(ROOT) if args.run.is_absolute() else args.run}`；其中 run-config.json、retrieval-detail.json、retrieval-summary.json、retrieval-results.csv 分别保存配置、逐题完整记录、汇总与 CSV。", '',
         '```bash', 'cd backend/weather-api',
-        'OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 PYTHONPATH=. python -m evaluation.runners.rag_live --repeats 3',
+        'OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 PYTHONPATH=. python -m evaluation.runners.archive.rag_ablation_live --repeats 3',
         '```', '', '既有合成 Fixture 评测脚本保持不变；它的历史成绩没有计入本报告。']
     REPORTS.mkdir(parents=True, exist_ok=True)
     (REPORTS / 'evaluation-report.md').write_text('\n'.join(lines)+'\n', encoding='utf-8')
     # Stable report-level outputs retain the complete timestamped/source run too.
     for filename in ('retrieval-summary.json','retrieval-results.csv'):
         (REPORTS / filename).write_bytes((args.run / filename).read_bytes())
-    sources = [BACKEND / 'evaluation/runners/rag_live.py',
+    sources = [BACKEND / 'evaluation/runners/archive/rag_ablation_live.py',
                BACKEND / 'evaluation/runners/rag_agent_live.py',
                BACKEND / 'evaluation/runners/e2e_authenticated_live.py',
                BACKEND / 'evaluation/runners/e2e_recovery_live.py',
-               BACKEND / 'evaluation/runners/rag_report.py',
+               BACKEND / 'evaluation/runners/archive/rag_ablation_report.py',
                BACKEND / 'tests/unit/test_inspection_rag_real_metrics.py',
                CASES, QUESTION_SPEC, ANNOTATION_REVIEW, INDEX_INVENTORY,
                BACKEND / 'app/services/inspection_agent/rag/retrieval.py',

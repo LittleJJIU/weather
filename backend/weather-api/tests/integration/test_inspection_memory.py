@@ -80,7 +80,8 @@ class InspectionMemoryTest(unittest.TestCase):
         self.assertEqual(MemorySettings().compression_trigger, 15)
         self.assertEqual(MemorySettings().retained_turns, 4)
         self.assertEqual(MemorySettings().summary_target_chars, 800)
-        for args in ({'ttl': 0}, {'working_messages': 9}, {'renew_seconds': 16}, {'socket_timeout': 0},
+        self.assertEqual((MemorySettings().lock_seconds, MemorySettings().renew_seconds), (120, 40))
+        for args in ({'ttl': 0}, {'working_messages': 9}, {'renew_seconds': 61}, {'socket_timeout': 0},
                      {'compression_trigger': 14}, {'retained_turns': 3},
                      {'compression_batch_messages': 3}, {'summary_target_chars': 100}):
             with self.assertRaises(ValueError):
@@ -317,8 +318,8 @@ class InspectionMemoryTest(unittest.TestCase):
             if name != 'lock':
                 self.assertGreater(client.ttl(key), 86390)
         with self.memory_store.lock(keys):
-            self.assertGreater(client.pttl(keys['lock']), 20000)
-            self.assertLessEqual(client.pttl(keys['lock']), 30000)
+            self.assertGreater(client.pttl(keys['lock']), 110000)
+            self.assertLessEqual(client.pttl(keys['lock']), 120000)
         self.assertFalse(client.exists(keys['lock']))
 
     def test_heartbeat_renews_and_old_owner_cannot_release_or_renew_new_owner(self):
@@ -336,7 +337,7 @@ class InspectionMemoryTest(unittest.TestCase):
     def test_expired_redis_lock_never_bypasses_durable_processing_reservation(self):
         ident, entered, finish = self.create(), threading.Event(), threading.Event()
         keys = memory_keys(1, ident)
-        def model(*_):
+        def model(*_, **__):
             entered.set()
             if not finish.wait(5):
                 raise RuntimeError('worker not released')
@@ -359,6 +360,32 @@ class InspectionMemoryTest(unittest.TestCase):
         with patch.object(api, 'run_agent', return_value=('下一轮', 'qwen')):
             self.assertEqual(self.chat(ident).status_code, 200)
         self.assertEqual(self.memory_store.client.get(keys['version']), '4')
+
+    def test_lost_lease_cancels_request_and_persists_only_failed_sql_turn(self):
+        ident = self.create()
+
+        def lose_lease(*_args, **kwargs):
+            cancel = kwargs.get('cancel_event')
+            self.assertIsNotNone(cancel)
+            cancel.set()
+            return '不应提交的回答', 'mock-qwen'
+
+        with patch.object(api, 'run_agent', side_effect=lose_lease):
+            result = self.chat(ident, '长任务', 'lease-lost')
+        self.assertEqual(result.status_code, 502, result.text)
+        self.assertEqual(result.json()['detail']['code'], 'orchestration_cancelled')
+        with self.sessions() as db:
+            conversation = db.query(Conversation).filter_by(id=ident).one()
+            turn = db.query(Turn).filter_by(conversation_id=ident).one()
+            self.assertIsNone(conversation.active_request_id)
+            self.assertEqual(conversation.message_count, 0)
+            self.assertEqual(turn.status, 'failed')
+            self.assertEqual(db.query(Message).count(), 0)
+        keys = memory_keys(1, ident)
+        # Conversation creation publishes the empty SQL snapshot. Losing the
+        # lease must not advance or replace it with the stale answer.
+        self.assertEqual(self.memory_store.client.get(keys['version']), '0')
+        self.assertIsNone(self.memory_store.client.hget(keys['receipts'], digest('lease-lost')))
 
     def test_stale_writer_cannot_replace_a_newer_snapshot(self):
         keys = memory_keys(1, 'version-unit')

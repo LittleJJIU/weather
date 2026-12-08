@@ -7,7 +7,7 @@ manifests, environment templates, and top-level resources.
 - `models/`: model metadata and local runtime weights.
 - `scripts/`: operator administration, diagnostics, maintenance and simulation commands.
 - `tests/`: deterministic unit, integration and historical regression tests.
-- `evaluation/`: versioned datasets, Mock/Hybrid/Live adapters, eight capability evaluators and reports.
+- `evaluation/`: versioned datasets, Mock/Hybrid/Live adapters, four capability evaluators and reports.
 - `tools/`: standalone media and RTSP utilities.
 - `datasets/` and `uploads/`: local runtime data; not source code.
 - `run_server.py`: Weather API entry point.
@@ -55,6 +55,15 @@ Inspection's phase-one OpenAI tool loop is in `app/services/inspection_agent/`.
 Its only tool reads authorized crack alarms from Spring Boot. See the
 [experiment report](../../docs/experiments/inspection-agent-phase1.md) for the
 schema, time defaults, role settings, traces, tests, and live integration status.
+
+Inspection intent recognition runs Input Guard → trusted six-message context →
+full-request Pattern fast path → isolated BGE-M3 Top-K examples → one JSON-Schema
+LLM call → Python grounding validation. Model/Schema failures use the already
+computed Pattern and example candidates; they never bypass request limits,
+attachment authorization or deterministic tool planning. BGE failure falls back
+to local character bigram/trigram retrieval. `patrol_query` is recognized as a
+read-only intent but remains an unsupported capability until its device access
+contract and Spring response schema are verified.
 
 ## 多摄像头自动调度
 

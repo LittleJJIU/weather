@@ -12,9 +12,9 @@
 
 ```bash
 cd backend/weather-api
-PYTHONPATH=. python -m evaluation.runners.rag_live
+PYTHONPATH=. python -m evaluation.runners.archive.rag_ablation_live
 # 单组、重复测量、显式超时覆盖（不改 .env）
-PYTHONPATH=. python -m evaluation.runners.rag_live --groups A C --repeats 3 --timeout 10
+PYTHONPATH=. python -m evaluation.runners.archive.rag_ablation_live --groups A C --repeats 3 --timeout 10
 ```
 
 `--prepare` 会重新生成待审题集和清单，不能在已冻结运行中使用。模型采样沿用服务现有适配器（辅助调用 temperature=0.1），不声称完全确定性。

@@ -228,9 +228,14 @@ class DebugApiTest(unittest.TestCase):
         self.assertEqual(self.run.call_count, before)
 
     def test_receipts_history_role_revocation_and_replay(self):
+        self.result = replace(self.result, status='degraded', completion_status='completed',
+                              user_message='Agent fallback private diagnostic')
         first = self.env.chat(user='admin', request_id='receipt-debug')
         self.assertEqual(first.status_code, 200, first.text)
         self.assertIn('debug', first.json())
+        self.assertEqual(first.json()['completion_status'], 'completed')
+        self.assertIsNone(first.json()['user_message'])
+        self.assertNotIn('private diagnostic', first.text)
         cid = first.json()['conversationId']
         with self.env.sessions() as db:
             turn = db.query(InspectionTurn).filter_by(client_request_id='receipt-debug').one()
@@ -239,12 +244,16 @@ class DebugApiTest(unittest.TestCase):
         raw = self.env.memory_store.client.hget(key, digest('receipt-debug'))
         self.assertIsNotNone(raw)  # Test an actual cached receipt, not absence.
         self.assertNotIn('debug', json.loads(raw)['response'])
+        self.assertEqual(json.loads(raw)['response']['completion_status'], 'completed')
         detail = self.env.client.get(sql_fixtures.ROOT + '/conversations/' + cid,
                                      headers=self.env.headers['admin'])
         self.assertEqual(detail.status_code, 200)
         self.assertNotIn('debug', detail.json())
         for message in detail.json()['messages']:
             self.assertNotIn('debug', message)
+        assistant = next(message for message in detail.json()['messages'] if message['role'] == 'assistant')
+        self.assertEqual(assistant['completion_status'], 'completed')
+        self.assertIsNone(assistant['user_message'])
         repeat = self.env.chat(cid, user='admin', request_id='receipt-debug')
         self.assertNotIn('debug', repeat.json())
         self.assertEqual(self.run.call_count, 1)

@@ -7,5 +7,5 @@
 从 `backend/weather-api` 运行：
 
 ```bash
-PYTHONPATH=. python -m evaluation.runners.rag_synthetic
+PYTHONPATH=. python -m evaluation.runners.archive.rag_synthetic_legacy
 ```

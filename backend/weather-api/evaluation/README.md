@@ -1,223 +1,167 @@
-# Inspection Agent evaluation
+# Inspection Agent unified evaluation
 
-`evaluation/` measures model and system behavior. It is independent from
-`tests/`, which checks software correctness, and `scripts/`, which contains
-operator diagnostics and maintenance commands.
+`evaluation/` measures model/system behavior. `tests/` remains responsible for
+deterministic correctness, permissions, safety, idempotency and historical bug
+contracts. Evaluation code is not imported by the production request path.
 
-## Layout
+## Structure
 
 ```text
 evaluation/
-├── core/          # versioned cases, loaders, traces, environment and reports
-├── adapters/      # Mock, Hybrid Intent and isolated HTTP Live boundaries
-├── datasets/      # versioned evaluation gold; never Mock fixtures
-├── evaluators/    # intent/context/routing/tools/rag/response/e2e/performance
-├── metrics/       # classification, ranking, task and latency metrics
-├── judges/        # deterministic response judges
-├── configs/       # Mock/Hybrid/Live and ablation configuration
-├── runners/       # unified runner plus migrated specialized studies
+├── core/                 # cases, datasets, traces, environment and reports
+├── adapters/             # Mock, Hybrid intent, full Live pipeline and Live RAG
+├── datasets/
+│   ├── candidates/       # pending human review: single-turn, multi-turn, RAG
+│   ├── archive/legacy/   # previous capability datasets, retained for history
+│   └── rag/              # frozen index review material and synthetic documents
+├── evaluators/           # intent, execution, rag, response
+├── judges/               # deterministic checks and independent LLM judge
+├── metrics/              # classification, ranking, rate and latency functions
+├── monitor.py            # shared metrics over already-collected traces
+├── regression.py         # offline baseline/candidate regression classification
+├── configs/              # Mock/Hybrid/Live; historical ablations are archived
+├── runners/
+│   └── archive/          # historical RAG ablation runners
 └── results/
-    ├── archive/   # preserved historical experiments
-    └── runs/      # ignored local runs
+    ├── archive/          # preserved historical runs
+    └── runs/             # ignored local outputs
 ```
 
-The implementation uses functions and dataclasses. It deliberately avoids an
-inheritance-heavy evaluator framework.
+## Four evaluators
 
-## Modes
+1. **IntentEvaluator** scores Accuracy, Macro-F1 and Slot Accuracy. Slots include
+   time semantics, alarm type/mode, follow-up state and the final normalized
+   query, so single-turn and multi-turn context behavior share one protocol.
+2. **ExecutionEvaluator** scores Route Accuracy, exact Tool Call Accuracy, Task
+   Success Rate and Wrong Filter Rate. Tool arguments use strict structural
+   equality: a missing key differs from a key explicitly set to `null`.
+   Task success requires every labeled route/tool/result/fact/status check; a
+   successful status alone is insufficient.
+3. **RAGEvaluator** scores Hit@3, Hit@5, Recall@3, Recall@5 and MRR@5 over the
+   complete production chain. `RetrievalConfig` and `.env.example` default to
+   Rewrite=true and Rerank=true. The adapter rejects a formal run if either is
+   disabled. Historical ablation code/results remain archived but are not part
+   of the daily suite.
+4. **ResponseEvaluator** uses an independent no-tool LLM judge for Correctness,
+   Completeness, Relevance and Helpfulness (1–5). The overall score is their
+   arithmetic mean. Deterministic business-fact failure forces Correctness to 1
+   and marks the quality gate failed, regardless of the other scores. Judge
+   reasons remain in per-case predictions for human review.
 
-- **Mock**: model and business boundaries are deterministic doubles. Results
-  validate contracts and orchestration, not model accuracy.
-- **Hybrid**: the configured real LLM is used while business tools are fixed or
-  simulated. This is the default mode for live intent evaluation.
-- **Live**: real models and services in an explicitly configured isolated
-  environment. The CLI requires both `isolated_environment=true` and
-  `--allow-live`.
+## Metric formulas
 
-Every prediction stores the effective mode for LLM, Embedding, Rerank, Redis,
-ChromaDB, SegMAN and business APIs. Metrics from different modes are written to
-different runs and are never aggregated. Side-effecting cases require both an
-isolated config and `allow_side_effects=true`; committed Live examples disable
-side effects.
+- Intent Accuracy = correctly predicted primary intents / samples with both labels;
+  Macro-F1 is the unweighted mean of per-intent F1; Slot Accuracy = correct
+  reviewed slots / reviewed slots reached by the pipeline.
+- Route Accuracy and Tool Call Accuracy = exact matches / applicable executed
+  cases. Tool matching includes ordered names and strict argument structures.
+  Task Success Rate = cases passing every applicable route, tool, result, fact
+  and status check / cases with sufficient end-to-end evidence. Wrong Filter
+  Rate = no-type alarm queries carrying an unintended type filter / executed
+  reviewed no-type alarm queries.
+- Hit@K = cases with at least one gold chunk in Top-K / eligible RAG cases;
+  Recall@K = total gold chunks retrieved in Top-K / total gold chunks; MRR@5 is
+  the mean reciprocal rank of the first gold chunk, with zero when absent.
+- Each Response dimension is the arithmetic mean of its 1–5 judge scores.
+  Overall = `(Correctness + Completeness + Relevance + Helpfulness) / 4` per
+  completely judged response, then averaged. A deterministic fact failure
+  forces Correctness to 1 and fails the quality gate.
 
-## Commands
+Every metric output includes its numerator, denominator or scoring population,
+scope, aggregation and missing-value policy. A stage not reached is unavailable,
+not an incorrect or correct prediction.
 
-Run one capability:
+## Monitor
+
+The Monitor consumes the same request trace; it never sends another request.
+It reuses request timing/debug data and reports mean/P50/P95/P99 total and stage
+latency, Pattern fast-path and fallback rates, embedding backend/source
+distribution, LLM calls, tokens, cache hits, timeout/error/degradation rates. Values
+not exposed by an upstream component are `null`/`unavailable`, never estimated.
+
+## Data review state
+
+Formal candidates are:
+
+- `datasets/candidates/single_turn.v1.json`
+- `datasets/candidates/multi_turn.v1.json`
+- `datasets/candidates/rag.v1.json`
+
+All currently have `review_status=pending_human_review`. Hybrid/Live execution
+is rejected until reviewers verify labels, bind RAG gold chunks, check Few-shot
+separation and change the status. Runtime model output never creates gold.
+
+## Smoke command
+
+Smoke uses a dedicated deterministic fixture, not formal gold, and Mock consumes
+only explicit `mock_prediction`; it cannot fall back to `expected`:
 
 ```bash
 PYTHONPATH=. python -m evaluation run \
-  --module intent \
-  --dataset evaluation/datasets/intent/intent_core.v1.json \
-  --mode mock \
-  --config evaluation/configs/mock.json
+  --module all \
+  --dataset tests/fixtures/evaluation_smoke.v1.json \
+  --mode mock --config evaluation/configs/mock.json \
+  --output /tmp/inspection-evaluation-smoke
 ```
 
-Run all capabilities and all versioned datasets. One collected trace is reused
-by every applicable evaluator, so a full run does not repeat model calls merely
-to compute another metric:
+After human approval, a real intent pilot can use Hybrid. Full Execution,
+Response and RAG acceptance uses an explicitly authorized isolated Live config:
+
+Hybrid runs the real recognizer/Agent/composer models with deterministic,
+in-process read-only business tools. It never executes device control or writes.
+Formal RAG is Live-only because retrieval scores must use the real knowledge
+index, Embedding and Rerank components.
 
 ```bash
 PYTHONPATH=. python -m evaluation run \
-  --module all --dataset all --mode mock \
-  --config evaluation/configs/mock.json
-```
-
-Hybrid real-model intent evaluation with filtering and repeated sampling:
-
-```bash
-PYTHONPATH=. python -m evaluation run \
-  --module intent,context,routing,tools,performance \
-  --dataset evaluation/datasets/intent/intent_core.v1.json \
+  --module intent,execution,response \
+  --dataset evaluation/datasets/approved \
   --mode hybrid --config evaluation/configs/hybrid.json \
-  --tags alarm,no-type --repeat 5
+  --repeat 3 --output evaluation/results/runs/hybrid-candidate
 ```
-
-Other supported options:
-
-```text
---category intent,context
---tags alarm,historical-regression
---ablation no_history
---failed-from evaluation/results/runs/<run-id>
---output evaluation/results/runs/<run-id>
-```
-
-Live execution is opt-in:
 
 ```bash
-INSPECTION_EVALUATION_TOKEN=... PYTHONPATH=. python -m evaluation run \
-  --module e2e --dataset evaluation/datasets/e2e/e2e_core.v1.json \
-  --mode live --config /private/isolated-live.json --allow-live
+PYTHONPATH=. python -m evaluation run \
+  --module all --dataset evaluation/datasets/candidates \
+  --mode live --config /private/isolated-live.json --allow-live \
+  --repeat 3 --output evaluation/results/runs/candidate
 ```
 
-Compare compatible baseline and candidate runs:
+Filtering and reruns remain supported through `--category`, `--tags`,
+`--failed-from`, `--repeat` and the non-RAG `--ablation no_history` option.
+
+## Regression
+
+Regression reads completed outputs and never invokes an LLM:
 
 ```bash
 PYTHONPATH=. python -m evaluation compare \
   --baseline evaluation/results/runs/baseline \
   --candidate evaluation/results/runs/candidate \
+  --absolute-threshold 0.02 --relative-threshold 0.05 \
   --output evaluation/results/runs/comparison
 ```
 
-Comparison requires the same mode, dataset version and selected modules. It
-generates `comparison.json` and a Markdown delta table.
+Before comparison it requires identical dataset ID/version/hash, sample set,
+mode, component configuration, selected modules, selected case count and repeat
+count. It reports metric deltas, scenario changes, Fixed Cases, Regressed Cases,
+Persistent Failures and Stable Cases.
+Cases lacking an executed/scored stage are listed as Unavailable and are never
+counted as stable, correct or incorrect.
 
-## Case protocol
-
-Every dataset has `schema_version`, `dataset_id`, `version`, annotation
-metadata, and a list of cases. `BaseCase` provides:
-
-```json
-{
-  "case_id": "intent-alarm-unspecified-month-001",
-  "category": "intent",
-  "message": "最近一个月的裂缝告警",
-  "history": [],
-  "previous_query": null,
-  "expected": {},
-  "tags": ["alarm", "historical-regression"],
-  "capabilities": ["intent", "context", "routing", "tools", "performance"]
-}
-```
-
-Each capability owns its `expected` extension: Intent uses intent/entities/time
-semantics, Context uses `final_query`, Routing uses agents/dependencies, Tools
-uses tool calls and safety decisions, RAG uses gold chunks/sections, Response
-uses required facts and visible-quality constraints, E2E uses task status, and
-Performance scores the shared trace.
-
-Gold is human-authored or bound to reviewed source evidence. It is never
-generated by the evaluated model at runtime. Few-shot overlap is recorded in
-dataset annotation. Historical defect cases carry `historical-regression`.
-Mock factories stay under `tests/fixtures/`, never `evaluation/datasets/`.
-
-## Stage protocol
-
-Traces preserve these independently when available:
+## Outputs
 
 ```text
-raw_model → parsed_intent → validated_intent → final_query
-          → execution_plan → agent/tool calls → retrieval → final_response
+config.json                 experiment configuration
+environment.json            Git/model/component/dataset/repeat identity
+metrics.json                four evaluator summaries
+monitor.json                shared operational metrics
+predictions.jsonl           raw/parsed/final/plan/tool/response/judge evidence
+failures.jsonl              failed or first-error-stage samples
+report.md                   system report
+modules/{intent,execution,rag,response,monitor}.md
 ```
 
-Every stage is `not_reached`, `executed`, `failed`, or `blocked`. A stage that
-was not reached is excluded from that metric denominator; it is not counted as
-correct or incorrect. `first_error_stage` distinguishes model, parsing,
-validation, planning, tool, retrieval and response failures.
-
-## Metric definitions
-
-Every rate is serialized with `value`, `numerator`, `denominator`, applicable
-`scope`, aggregation and missing-value policy.
-
-- Accuracy: exactly correct eligible predictions / eligible predictions.
-- Precision/Recall/F1: per class, plus macro F1; missing predictions excluded
-  and counted separately.
-- Hit@K: eligible queries with at least one labeled result in Top-K / eligible
-  queries with non-empty gold.
-- MRR: mean reciprocal rank over eligible queries; misses contribute zero.
-- RAG generation quality: answers containing all reviewed response facts /
-  RAG answers with labeled response facts.
-- Source faithfulness: citations resolved to retrieved evidence / answers exposing
-  both retrieval results and citations.
-- Long-term memory accuracy: memory contexts satisfying reviewed, user-scoped
-  expectations / cases where that memory stage executed.
-- Task success: responses with expected business status / executed E2E cases.
-- Wrong filter rate: no-type cases receiving an unsupported type filter /
-  executed no-type tool plans.
-- Redundant Agent call rate: unrequested Agent calls / executed Agent calls in
-  scoreable routing cases.
-- Latency: mean and nearest-rank p50/p95/p99 over completed samples only.
-- Token/cache metrics: only calls exposing those fields enter the denominator;
-  unavailable upstream usage remains `null`.
-- Timeout/degradation rates: affected requests / evaluated requests.
-
-Mock scores are always labeled Mock and must not be presented as real-model
-accuracy.
-
-## Reports
-
-Each run writes:
-
-```text
-config.json
-environment.json
-metrics.json
-predictions.jsonl
-failures.jsonl
-report.md
-modules/<capability>.md
-```
-
-Environment metadata includes Git commit/dirty state, model component modes,
-Prompt source hash and dataset ID/version/hash. Predictions contain per-stage
-values, final query, plan, tool/Agent calls, response, latency and model-call
-metadata. Large local runs are ignored; promotion to `results/archive/` is an
-explicit review step.
-
-## Migrated resources
-
-- Phase-five routing corpus → `datasets/routing/routes.v1.json`
-- Synthetic RAG corpus/docs → `datasets/rag/synthetic_retrieval.v1.json` and
-  `datasets/rag/documents/synthetic/`
-- Source-reviewed RAG corpus → `datasets/rag/live_retrieval.v1.json`
-- Historical studies from `scripts/evaluation/results/` → `results/archive/`
-- Existing specialized live studies → `runners/`
-- Service connectivity probes → `scripts/diagnostics/`
-
-The specialized runners remain available for historical reproducibility, while
-new experiments should use `python -m evaluation`.
-
-## Software tests
-
-```bash
-PYTHONPATH=. python -m tests --suite unit
-PYTHONPATH=. python -m tests --suite regression
-PYTHONPATH=. python -m tests --suite integration
-```
-
-The integration suite intentionally still executes the two failures recorded in
-`tests/known_failures.json`; they are not skipped or weakened. Live integration
-scripts under `tests/integration/live/` require explicit invocation.
-CI adds `--enforce-known-failures`, which accepts exactly those two ordinary
-failures and rejects any added failure or unexplained disappearance.
+Every rate records numerator, denominator, scope, aggregation and missing-value
+policy. Mock, Hybrid and Live results are never aggregated or presented as the
+same accuracy population.

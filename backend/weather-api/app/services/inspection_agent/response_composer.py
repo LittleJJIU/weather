@@ -121,10 +121,17 @@ def _render_alarm_result(value):
 
 
 _FAILURES = {
-    INSPECTION: '实时告警查询未完成，无法报告数量或明细，请重试。',
-    PERCEPTION: 'SegMAN 能力当前不可用，未取得可信分割结果；不能判断裂缝或报告宽度。',
-    KNOWLEDGE: '知识部分处理失败，未能核实项目资料；无法提供该部分结果。',
-    GENERAL: '通用对话未完成，请重试。',
+    INSPECTION: '实时告警暂时无法查询，因此无法提供告警数量或明细，请稍后重试。',
+    PERCEPTION: '本次图片未能完成检测，因此无法判断裂缝情况或提供宽度结果，请稍后重试。',
+    KNOWLEDGE: '本次未能核实所需资料，因此无法提供对应说明。',
+    GENERAL: '本次未能形成可用回答，请稍后重试。',
+}
+_TASK_FAILURES = {
+    'alarm_query': _FAILURES[INSPECTION],
+    'perception_query': _FAILURES[PERCEPTION],
+    'knowledge_query': _FAILURES[KNOWLEDGE],
+    'document_analysis': '本次未能完成文档分析，请稍后重试。',
+    'general_chat': _FAILURES[GENERAL],
 }
 _MISSING_SOP = '本轮未取得已批准的项目 SOP 来源，项目处置要求尚未核实；相关建议仅为一般参考。'
 
@@ -255,7 +262,7 @@ def _compact_advice(analysis, ledger):
     return selected, safety
 
 
-def _sections(facts, analysis, ledger, limitations, measurements=(), limitation_title='未完成部分及必要限制'):
+def _sections(facts, analysis, ledger, limitations, measurements=(), limitation_title='必要说明'):
     if _compact_alarm_answer(ledger):
         unfinished, notes = [], []
         for text in dict.fromkeys(limitations):
@@ -275,7 +282,7 @@ def _sections(facts, analysis, ledger, limitations, measurements=(), limitation_
         parts = list(facts)
         if analysis or safety or notes:
             parts.append('\n'.join(dict.fromkeys([*analysis, *safety, *notes])))
-        if unfinished: parts.append('**未完成部分**\n\n' + '\n'.join(dict.fromkeys(unfinished)))
+        if unfinished: parts.append('\n'.join(dict.fromkeys(unfinished)))
         if measurements: parts.append('**事实比较与补充信息**\n\n' + '\n'.join(measurements))
         labels = _sources_content(ledger)
         if labels:
@@ -284,7 +291,7 @@ def _sections(facts, analysis, ledger, limitations, measurements=(), limitation_
             parts.append('参考：' + label + '。')
         return '\n\n'.join(parts)
     sections = []
-    for title, values in [('已验证业务事实', facts), ('分析与建议', analysis),
+    for title, values in [('结果', facts), ('分析与建议', analysis),
                           ('事实比较与补充信息', measurements),
                           (limitation_title, list(dict.fromkeys(limitations))),
                           ('参考依据', _sources_content(ledger))]:
@@ -360,9 +367,9 @@ def deterministic_compose(decision, results, message=''):
     if not any(item.status in {'success', 'degraded'} for item in results):
         from .orchestrator import OrchestrationResult
         failures = dict.fromkeys(_FAILURES.get(item.agent_name, '部分业务任务失败，未取得有效结果。') for item in results)
-        return OrchestrationResult('failed', '**未完成部分及必要限制**\n\n' + '\n'.join(failures),
+        return OrchestrationResult('failed', '\n'.join(failures),
             error_code=results[0].error_code if results else 'agent_execution_error',
-            routing=decision, agent_results=tuple(results))
+            routing=decision, agent_results=tuple(results), completion_status='unavailable')
     from .orchestrator import OrchestrationResult
     data = ComposerInput.from_audited(message, decision, results)
     ledger = EvidenceLedger.build(data)
@@ -380,7 +387,8 @@ def deterministic_compose(decision, results, message=''):
         content = '\n\n'.join([content, *limitations, *_sources_content(ledger)])
         degraded = result.status != 'success' or bool(limitations)
         return OrchestrationResult('degraded' if degraded else 'success', content, deepcopy(result.sources),
-            result.model, 'partial_failure' if degraded else '', decision, tuple(results), completion_diagnostics=diagnostics)
+            result.model, 'partial_failure' if degraded else '', decision, tuple(results), completion_diagnostics=diagnostics,
+            completion_status='partial' if degraded else 'completed')
     facts, analysis, limitations, sources = [], [], [], []
     seen, rejected, omitted = set(), False, False
     knowledge_analysis = []
@@ -441,23 +449,21 @@ def deterministic_compose(decision, results, message=''):
         limitations.append('部分请求尚未接入对应工具，未执行这些操作。')
     if 'approved_project_source' in diagnostics['evidence_gaps'] and KNOWLEDGE not in diagnostics['evidence_gaps']:
         limitations.append(_MISSING_SOP)
-    if rejected:
-        limitations.append('部分未经证据支持的业务表述已略去；以上以核实结果为准。')
-    if omitted:
-        limitations.append('部分较长的补充说明已省略。')
     if not analysis and omitted:
-        limitations.append('知识说明尚未形成可用的综合建议，请重试。')
+        limitations.append('本次未能形成有依据的知识说明，请稍后重试。')
         rejected = True
     if 'segmentation_result' in ledger.facts: limitations.append(NOTICE)
     content = ('\n\n'.join(analysis) if len(results) == 1 and results[0].agent_name == GENERAL
                and not facts and not sources and not limitations else _sections(facts, analysis, ledger, limitations))
     degraded = (any(item.status != 'success' for item in results) or bool(decision.unsupported_intents)
                 or bool(diagnostics['evidence_gaps']) or rejected)
+    completion = 'partial' if (decision.unsupported_intents or diagnostics['evidence_gaps'] or rejected) else 'completed'
     return OrchestrationResult('degraded' if degraded else 'success', content, sources,
         '+'.join(dict.fromkeys(item.model for item in results if item.model)),
         ('alarm_query_incomplete' if decision.requires_alarm and 'alarm_result' not in ledger.facts else
          'segmentation_unavailable' if decision.requires_perception and 'segmentation_result' not in ledger.facts else
-         'partial_failure') if degraded else '', decision, tuple(results), completion_diagnostics=diagnostics)
+         'partial_failure') if degraded else '', decision, tuple(results), completion_diagnostics=diagnostics,
+        completion_status=completion)
 
 
 @dataclass(frozen=True)
@@ -722,25 +728,23 @@ class ResponseComposer:
         good = any(item.status in {'success','degraded','skipped'} for item in final_results)
         degraded = any(item.status not in {'success','skipped'} for item in final_results) or bool(plan.unsupported_intents) or incomplete_calculation or missing_sop
         status = 'failed' if not good else 'degraded' if degraded else 'success'
+        explicit_failed = [item for item in final_results if item.status == 'failed'
+                           and by_id[item.task_id].origin != 'contract_prerequisite']
+        for item in explicit_failed:
+            text = _TASK_FAILURES.get(by_id[item.task_id].task_type, '请求中的一项任务未能完成，请稍后重试。')
+            if text not in limits: limits.append(text)
+        incomplete = bool(explicit_failed or plan.unsupported_intents or incomplete_calculation or missing_sop)
+        completion_status = 'unavailable' if not good else 'partial' if incomplete else 'completed'
         content = ('\n\n'.join(dict.fromkeys(analysis)) if not authority and not sources and not limits and not supplemental
                    else _sections([authority] if authority else [], list(dict.fromkeys(analysis)), ledger, limits, supplemental,
                                   limitation_title='必要说明'))
-        failed_types = [by_id[item.task_id].task_type for item in final_results if item.status == 'failed']
-        if status == 'degraded':
-            if any(kind in {'knowledge_query', 'document_analysis'} for kind in failed_types):
-                user_message = '知识解释未能完成，已保留本轮取得的可信业务结果。'
-            else:
-                user_message = '部分明确请求未能完成，已保留本轮取得的可信结果。'
-        elif status == 'failed':
-            user_message = '本次请求未能完成，请稍后重新执行。'
-        else:
-            user_message = ''
+        user_message = '本次请求未能完成，请稍后重试。' if completion_status == 'unavailable' else ''
         base = OrchestrationResult(status, content or user_message or '未取得可用结果。', sources,
             '+'.join(dict.fromkeys(item.model for item in results if item.model)),
             (next((item.error_code for item in final_results if item.error_code), 'partial_failure') if status!='success' else ''), decision, tuple(final_results), composer_mode='deterministic',
             completion_diagnostics={'evidence_gaps':[item.task_type for item in final_results if item.status=='failed'],
                                     'semantic_completeness':'unverified','model_missing_parts_count':0},
-            user_message=user_message, retryable=status == 'failed')
+            user_message=user_message, retryable=status == 'failed', completion_status=completion_status)
         texts = [item for item in final_results if item.content.strip() and item.status in {'success','degraded'}
                  and not by_id[item.task_id].tool_name]
         if plan.composition_mode == 'synthesis' and len(texts) >= 2:
@@ -891,8 +895,10 @@ class ResponseComposer:
                         rendered.append(line); seen.add(key)
             stage('result_construction')
             if not rendered and not has_fact_requests: raise InconsistentAnswer('empty synthesis')
-            limitations = [_FAILURES.get(name, '部分任务未完成。') for name, status in data.execution_status
-                           if status not in {'success', 'degraded'}]
+            limitations = ([_TASK_FAILURES.get(getattr(item, 'task_type', ''),
+                            _FAILURES.get(item.agent_name, '请求中的一项任务未能完成。'))
+                            for item in data.agent_results if item.status == 'failed']
+                           if base.completion_status == 'partial' else [])
             # Validate even suppressed model limitations; never hide unsafe claims.
             stage('missing_parts')
             for value in missing:
@@ -911,9 +917,12 @@ class ResponseComposer:
             diagnostics['model_missing_parts_count'] = len(missing)
             diagnostics['semantic_completeness'] = 'model_reported_missing' if missing else 'unverified'
             degraded = base.status != 'success' or bool(missing) or bool(diagnostics['evidence_gaps'])
+            completion_status = ('partial' if (base.completion_status == 'partial' or missing)
+                                 else base.completion_status)
             return finish(replace(base, content=content, composer_mode='llm',
                 status='degraded' if degraded else 'success', error_code=base.error_code or ('answer_incomplete' if degraded else ''),
                 completion_diagnostics=diagnostics,
+                completion_status=completion_status,
                 model='+'.join(dict.fromkeys(filter(None, [base.model, model])))))
         except RequestLimitError as error:
             reason = safe_composer_reason(error.code)

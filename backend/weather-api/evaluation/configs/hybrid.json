@@ -5,10 +5,10 @@
   "thinking_enabled": false,
   "components": {
     "llm": "live",
-    "embedding": "configured_read_only",
-    "rerank": "configured_read_only",
+    "embedding": "not_used",
+    "rerank": "not_used",
     "redis": "in_memory",
-    "chromadb": "temporary_or_read_only",
+    "chromadb": "not_used",
     "segman": "mock",
     "business_api": "mock"
   }

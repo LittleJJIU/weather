@@ -22,8 +22,8 @@ class MemorySettings:
     semantic_max_distance: float = 0.65
     profile_reconcile_candidates: int = 12
     receipt_limit: int = 64
-    lock_seconds: float = 30
-    renew_seconds: float = 10
+    lock_seconds: float = 120
+    renew_seconds: float = 40
     connect_timeout: float = 0.5
     socket_timeout: float = 1
     require_redis: bool = False
@@ -61,8 +61,8 @@ class MemorySettings:
             semantic_max_distance=float(os.getenv('INSPECTION_MEMORY_SEMANTIC_MAX_DISTANCE', '0.65')),
             profile_reconcile_candidates=int(os.getenv('INSPECTION_PROFILE_RECONCILE_CANDIDATES', '12')),
             receipt_limit=int(os.getenv('INSPECTION_MEMORY_RECEIPTS', '64')),
-            lock_seconds=float(os.getenv('INSPECTION_MEMORY_LOCK_SECONDS', '30')),
-            renew_seconds=float(os.getenv('INSPECTION_MEMORY_RENEW_SECONDS', '10')),
+            lock_seconds=float(os.getenv('INSPECTION_MEMORY_LOCK_SECONDS', '120')),
+            renew_seconds=float(os.getenv('INSPECTION_MEMORY_RENEW_SECONDS', '40')),
             connect_timeout=float(os.getenv('INSPECTION_REDIS_CONNECT_TIMEOUT', '0.5')),
             socket_timeout=float(os.getenv('INSPECTION_REDIS_SOCKET_TIMEOUT', '1')),
             require_redis=os.getenv('INSPECTION_MEMORY_REQUIRE_REDIS', 'false').lower() == 'true',

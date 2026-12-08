@@ -199,7 +199,8 @@ class ComposerContractTest(unittest.TestCase):
         base = replace(base, status='degraded')
         result = ResponseComposer(lambda *_a, **_k: (self.response(), 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
         self.assertEqual(result.composer_mode, 'llm'); self.assertEqual(result.status, 'degraded')
-        self.assertIn('知识部分处理失败', result.content); self.assertIn('3.33 px', result.content)
+        self.assertEqual(result.completion_status, 'completed')
+        self.assertNotIn('未能核实所需资料', result.content); self.assertIn('3.33 px', result.content)
         result = ResponseComposer(lambda *_a, **_k: (self.response('所有任务全部成功。'), 'mock')).compose(data, base, RequestControl(OrchestrationLimits()))
         self.assertEqual(result.composer_mode, 'fallback')
 
@@ -251,7 +252,7 @@ class CollaborationFlowTest(unittest.TestCase):
     def test_default_new_mechanism_and_fixed_evaluation_corpus(self):
         with patch.dict('os.environ', {}, clear=True): self.assertTrue(orchestrator.routing_enabled())
         from evaluation.runners.routing_corpus import evaluate, load_cases
-        cases = load_cases(Path(__file__).parents[2] / 'evaluation/datasets/routing/routes.v1.json')
+        cases = load_cases(Path(__file__).parents[2] / 'evaluation/datasets/archive/legacy/routing/routes.v1.json')
         self.assertGreaterEqual(len(cases), 50)
         report = evaluate(cases)
         self.assertEqual(report['unexpected_failures'], [])

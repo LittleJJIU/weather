@@ -68,6 +68,19 @@ def collect_intent(case, config):
         validated = _jsonable(intent)
         validated["recognition_source"] = intent.recognition_source
         trace.stage("validated_intent", value=validated)
+        diagnostics = _jsonable(getattr(context, "intent_diagnostics", {}))
+        trace.stage("diagnostics", value=diagnostics)
+        trace.stage("pattern", value={
+            "candidates": diagnostics.get("pattern_candidates", []),
+            "matched_rule": diagnostics.get("matched_rule")})
+        trace.stage("embedding", value={
+            "backend": diagnostics.get("embedding_backend"),
+            "candidates": diagnostics.get("embedding_candidates", []),
+            "retrieved_example_ids": diagnostics.get("retrieved_example_ids", [])})
+        trace.stage("validation", value={"status": diagnostics.get("validation_status")})
+        trace.stage("fallback", value={
+            "reason": diagnostics.get("fallback_reason"),
+            "recognition_source": diagnostics.get("recognition_source")})
         if intent.recognition_source == "llm":
             resolution = merge_query_context(intent, case.message, previous, now)
         else:

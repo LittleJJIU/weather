@@ -43,12 +43,15 @@ class GreetingFastpathTest(unittest.TestCase):
                  ('再见前请检测图片','perception_query'), ('hello','general_chat'),
                  ('你好呀','general_chat'), ('不用查告警，解释危险裂缝如何处理','knowledge_query')]
         for text, primary in cases:
-            self.assertFalse(is_pure_greeting(text))
             with patch.object(inspection_llm,'_complete',return_value=reply(model_data(primary))) as model:
                 result = IntentRecognizer().recognize(text,context=context_for(text),now=NOW)
-            model.assert_called_once()
+            fastpath = is_pure_greeting(text) or (primary == 'alarm_query' and '告警' in text)
+            if fastpath:
+                model.assert_not_called()
+            else:
+                model.assert_called_once()
             self.assertEqual(result.primary_intent,primary)
-            self.assertEqual(result.recognition_source,'llm')
+            self.assertEqual(result.recognition_source,'rule_fastpath' if fastpath else 'llm')
 
     def test_resolver_does_not_invent_alarm_tasks_for_greetings(self):
         registry=get_agent_registry(); resolver=CollaborationResolver(registry)
@@ -117,7 +120,7 @@ class GreetingFastpathTest(unittest.TestCase):
         cases=[('A','你好',[], 'general_chat',[],('general_agent',),1),
                ('B','你好',[old],'general_chat',['alarm_query'],('general_agent',),1),
                ('C','危险的呢',[old],'alarm_query',[],('technical_agent',),1),
-               ('D','你好，查询最近三天危险告警',[],'alarm_query',[],('technical_agent',),1),
+               ('D','你好，查询最近三天危险告警',[],'alarm_query',[],('technical_agent',),0),
                ('E','查询危险告警并根据 SOP 给建议',[],'alarm_query',['knowledge_query'],('technical_agent','knowledge_agent'),3),
                ('F','不用查告警，解释危险裂缝如何处理',[],'knowledge_query',[],('knowledge_agent',),2)]
         for ident,message,history,primary,secondary,agents,calls in cases:

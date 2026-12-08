@@ -47,7 +47,12 @@ class InspectionServer {
     for (const [role, content] of [['user', body.message], ['assistant', data.message]]) {
       row.messages.push({ id: ++this.sequence, sequence: ++row.messageCount, role, content,
         createdAt: now, clientRequestId: body.clientRequestId,
-        sources: role === 'assistant' ? (data.sources || []) : [] })
+        sources: role === 'assistant' ? (data.sources || []) : [],
+        ...(role === 'assistant' ? {
+          status: data.status, error_code: data.error_code,
+          user_message: data.user_message, retryable: data.retryable,
+          completion_status: data.completion_status,
+        } : {}) })
     }
     row.updatedAt = now
     const result = { ...data, conversationId: row.id, requestId: body.clientRequestId }

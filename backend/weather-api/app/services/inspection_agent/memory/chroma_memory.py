@@ -10,6 +10,7 @@ import logging
 import os
 import re
 import tempfile
+import threading
 import time
 from contextlib import contextmanager
 from functools import wraps
@@ -121,24 +122,28 @@ class ChineseEmbeddingFunction:
         self.device = device or os.getenv('INSPECTION_EMBEDDING_DEVICE', 'cpu')
         self.local_only = os.getenv('INSPECTION_EMBEDDING_LOCAL_ONLY', 'true').lower() == 'true'
         self.model = None
+        self._load_lock = threading.Lock()
 
     def _load(self):
         if self.model is not None:
             return
-        try:
-            from sentence_transformers import SentenceTransformer
-            model_name = self.model_name
-            model_path = Path(model_name).expanduser()
-            if self.local_only and not model_path.exists():
-                # sentence-transformers 2.7 has no local_files_only constructor
-                # argument. Resolve strictly from the HF cache before loading.
-                from huggingface_hub import snapshot_download
-                model_name = snapshot_download(model_name, local_files_only=True)
-            elif model_path.exists():
-                model_name = str(model_path)
-            self.model = SentenceTransformer(model_name, device=self.device)
-        except Exception:
-            raise ArchiveUnavailable() from None
+        with self._load_lock:
+            if self.model is not None:
+                return
+            try:
+                from sentence_transformers import SentenceTransformer
+                model_name = self.model_name
+                model_path = Path(model_name).expanduser()
+                if self.local_only and not model_path.exists():
+                    # sentence-transformers 2.7 has no local_files_only constructor
+                    # argument. Resolve strictly from the HF cache before loading.
+                    from huggingface_hub import snapshot_download
+                    model_name = snapshot_download(model_name, local_files_only=True)
+                elif model_path.exists():
+                    model_name = str(model_path)
+                self.model = SentenceTransformer(model_name, device=self.device)
+            except Exception:
+                raise ArchiveUnavailable() from None
 
     def __call__(self, input):
         try:

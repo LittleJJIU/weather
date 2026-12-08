@@ -31,7 +31,7 @@ jobs:
         run: >-
           PYTHONPATH=. python -m evaluation run
           --module all
-          --dataset evaluation/datasets/intent/intent_core.v1.json
+          --dataset tests/fixtures/evaluation_smoke.v1.json
           --mode mock
           --config evaluation/configs/mock.json
           --output /tmp/inspection-evaluation-smoke

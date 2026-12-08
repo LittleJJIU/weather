@@ -4,7 +4,8 @@ from datetime import datetime
 from pathlib import Path
 
 from evaluation.core.config import load_config
-from evaluation.core.reporting import compare_runs, write_comparison
+from evaluation.core.reporting import write_comparison
+from evaluation.regression import compare as compare_regression
 from evaluation.evaluators import MODULES
 from evaluation.runners.runner import failed_case_ids, run_evaluation
 
@@ -35,13 +36,16 @@ def parser():
     compare.add_argument("--baseline", type=Path, required=True)
     compare.add_argument("--candidate", type=Path, required=True)
     compare.add_argument("--output", type=Path, required=True)
+    compare.add_argument("--absolute-threshold", type=float, default=0.0)
+    compare.add_argument("--relative-threshold", type=float, default=0.0)
     return root
 
 
 def main(argv=None):
     args = parser().parse_args(argv)
     if args.command == "compare":
-        result = compare_runs(args.baseline, args.candidate)
+        result = compare_regression(args.baseline, args.candidate, {
+            "absolute": args.absolute_threshold, "relative": args.relative_threshold})
         write_comparison(args.output, result)
         print(args.output)
         return 0

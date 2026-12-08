@@ -4,18 +4,19 @@ from typing import Any, Dict, List, Optional
 
 
 CAPABILITIES = frozenset({
-    "intent", "context", "routing", "tools", "rag", "response", "e2e", "performance",
+    "intent", "execution", "rag", "response",
 })
+
+LEGACY_CAPABILITIES = {
+    "context": "intent", "routing": "execution", "tools": "execution",
+    "e2e": "execution", "performance": None,
+}
 
 CAPABILITY_FIELDS = {
     "intent": ("primary_intent",),
-    "context": ("final_query", "memory_context"),
-    "routing": ("agents",),
-    "tools": ("tool_calls",),
+    "execution": (),
     "rag": (),
     "response": (),
-    "e2e": (),
-    "performance": (),
 }
 
 
@@ -40,7 +41,11 @@ class BaseCase:
         missing = [name for name in ("case_id", "category", "message", "expected") if name not in value]
         if missing:
             raise ValueError("case missing fields: " + ", ".join(missing))
-        capabilities = value.get("capabilities") or [value["category"]]
+        capabilities = []
+        for item in value.get("capabilities") or [value["category"]]:
+            mapped = LEGACY_CAPABILITIES.get(item, item)
+            if mapped and mapped not in capabilities:
+                capabilities.append(mapped)
         if any(item not in CAPABILITIES for item in capabilities):
             raise ValueError("unknown evaluation capability")
         history = value.get("history", [])

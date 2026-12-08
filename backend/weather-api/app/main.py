@@ -60,44 +60,44 @@ from app.services.tunnel.live.access_log import TunnelFrameAccessFilter
 logging.getLogger('uvicorn.access').addFilter(TunnelFrameAccessFilter())
 # Register ORM models before initializing the database.
 from app.models import models
-
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator:
-    """
-    Manage lifecycle events:
-    1. Init DB
-    2. Start Background Stream Threads
-    3. Start robot video manager
-    4. Pass main loop to Stream Manager (for WS broadcast)
-    """
-    # Startup
     init_db()
 
-    # Capture running loop for thread-safe scheduling
-    loop = asyncio.get_running_loop()
-    stream_manager.set_main_loop(loop)
+    from app.services.inspection_agent.intent_embedding import IntentExampleRetriever
 
-    # 传入 DB session，从数据库读取设备配置
-    from app.core.database import SessionLocal
-    db = SessionLocal()
+    intent_retriever = IntentExampleRetriever()
+    intent_retriever.start_warmup()
+
     try:
-        stream_manager.start(db)
+        loop = asyncio.get_running_loop()
+        stream_manager.set_main_loop(loop)
+
+        from app.core.database import SessionLocal
+
+        db = SessionLocal()
+        try:
+            stream_manager.start(db)
+        finally:
+            db.close()
+
+        print("info: StreamManager started")
+
+        robot_video_manager.start()
+        event_simulation_manager.start()
+        tunnel_manager.start()
+
+        try:
+            yield
+        finally:
+            tunnel_manager.close()
+            event_simulation_manager.close()
+            robot_video_manager.close()
+            stream_manager.stop()
+
     finally:
-        db.close()
-    print("info: StreamManager started")
-    robot_video_manager.start()
-    event_simulation_manager.start()
-    tunnel_manager.start()
-    
-    # The legacy Redis event subscriber remains disabled.
-    
-    try:
-        yield
-    finally:
-        tunnel_manager.close()
-        event_simulation_manager.close()
-        robot_video_manager.close()
-        stream_manager.stop()
+        # 释放 Intent Embedding 线程池资源
+        intent_retriever.close()
 
 app = FastAPI(title="MetaWebSystem API", lifespan=lifespan)
 app.include_router(robot_video_router, prefix="/robot-video", tags=["robot-video"])

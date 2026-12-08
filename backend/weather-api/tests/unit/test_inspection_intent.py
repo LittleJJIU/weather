@@ -80,7 +80,7 @@ class IntentRecognitionTest(unittest.TestCase):
             with self.subTest(message=message):
                 result, model = self.recognize(message, model_data(expected))
                 self.assertEqual(result.primary_intent, expected)
-                if message == '你好':
+                if message in {'你好', '最近三天危险告警有多少'}:
                     self.assertEqual(result.recognition_source, 'rule_fastpath')
                     self.assertEqual(result.confidence, 1.0)
                     model.assert_not_called()
@@ -183,7 +183,7 @@ class IntentRecognitionTest(unittest.TestCase):
         with patch.object(inspection_llm, '_complete', side_effect=ValueError('invalid classification')):
             result = self.recognizer.recognize(question, now=NOW)
         self.assertEqual(result.primary_intent, 'alarm_query')
-        self.assertEqual(result.recognition_source, 'rule_fallback')
+        self.assertEqual(result.recognition_source, 'rule_fastpath')
         self.assertEqual(result.entities.time_range.days, 3)
         self.assertEqual(result.entities.alarm_type, 'DANGER')
 
@@ -214,7 +214,7 @@ class IntentRecognitionTest(unittest.TestCase):
                     self.assertEqual(result.primary_intent, primary)
                     self.assertEqual(result.secondary_intents, secondary)
                     self.assertEqual(result.recognition_source,
-                                     'rule_fastpath' if message == '你好' else 'rule_fallback')
+                                     'rule_fastpath' if message in {'你好', '最近三天危险告警有多少'} else 'rule_fallback')
 
     def test_failure_follow_up_keeps_server_resolution(self):
         for failure in (requests.Timeout(), requests.ConnectionError(), HTTPException(503), ValueError()):

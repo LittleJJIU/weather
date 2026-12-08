@@ -289,12 +289,13 @@ class InspectionMemoryManager:
             return False
         if value['status'] == 'completed':
             required = {'message', 'model', 'requestId', 'conversationId'}
-            allowed = required | {'sources', 'content', 'status', 'error_code', 'user_message', 'retryable'}
+            allowed = required | {'sources', 'content', 'status', 'error_code', 'user_message', 'retryable', 'completion_status'}
             if (value.get('http_status') != 200 or not required <= set(response) <= allowed
                     or any(not isinstance(response.get(name), str) for name in required)):
                 return False
             if ('content' in response and not isinstance(response['content'], str)
                     or response.get('status', 'success') not in {'success', 'degraded', 'failed', 'clarification', 'unsupported'}
+                    or response.get('completion_status', 'completed') not in {'completed', 'partial', 'unavailable', 'clarification', 'unsupported'}
                     or not isinstance(response.get('error_code', ''), str)
                     or response.get('user_message') is not None and not isinstance(response['user_message'], str)
                     or type(response.get('retryable', False)) is not bool):

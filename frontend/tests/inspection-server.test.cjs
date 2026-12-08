@@ -31,6 +31,9 @@ test('chat message UI does not render RAG source metadata', () => {
   assert.doesNotMatch(component, /v-html/)
   assert.match(component, /inlineMarkdown/)
   assert.match(component, /markdown-ordered/)
+  assert.match(component, /正在处理…/)
+  assert.match(component, /暂未获取到回答/)
+  assert.doesNotMatch(component, /请求 ID|错误码|Agent 调用失败/)
 })
 const { createPinia, setActivePinia, disposePinia, useAuthStore, useInspectionAgentStore } = mod.exports
 function commit(config, body) { return response(config, server.commit(config, body,
@@ -196,8 +199,35 @@ test('422 and 503 have distinct failed versus recoverable UI state', async () =>
     store.setDraft('问题'); await store.sendMessage()
     assert.equal(store.currentConversation.messages.at(-1).status, state)
     assert.equal(Boolean(store.retryMessageId), status === 503)
-    assert.ok(store.requestError)
+    assert.equal(store.requestError, '')
+    assert.ok(store.currentConversation.messages.at(-1).error)
   }
+})
+
+test('completed historical response does not restore internal degradation warning', async () => {
+  const store = useInspectionAgentStore(); await store.initialize(); await store.newConversation()
+  handler = (config, body) => response(config, server.commit(config, body, {
+    message: '告警查询已完成。', model: 'mock', status: 'degraded', completion_status: 'completed',
+    user_message: 'Embedding fallback internal detail', requestId: body.clientRequestId,
+    conversationId: body.conversationId,
+  }))
+  store.setDraft('查询告警'); await store.sendMessage()
+  const assistant = store.currentConversation.messages.at(-1)
+  assert.equal(assistant.metadata.completionStatus, 'completed')
+  assert.equal(assistant.warning, undefined)
+  assert.equal(store.requestError, '')
+})
+
+test('error mapping never forwards unconstrained backend detail text', async () => {
+  const store = useInspectionAgentStore(); await store.initialize(); await store.newConversation()
+  handler = () => { throw { response: { status: 500, data: { detail: {
+    code: 'private_database_error', message: 'SQL stack private-secret', user_message: 'Agent breaker private-secret',
+  } } } } }
+  store.setDraft('问题'); await store.sendMessage()
+  const text = store.currentConversation.messages.at(-1).error
+  assert.equal(text, '服务暂时不可用，请稍后重试。')
+  assert.doesNotMatch(text, /SQL|Agent|private-secret/)
+  assert.equal(store.requestError, '')
 })
 
 function titleClock(t) {

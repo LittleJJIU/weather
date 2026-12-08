@@ -28,7 +28,7 @@ class KnowledgeInvalidationTest(unittest.TestCase):
         retriever_patch.start(); self.addCleanup(retriever_patch.stop)
         self.path = self.write_document('cache.md', 'same-version', '旧资料需要人工复核。' * 20, 'cache-doc')
         self.kb.import_file(self.path)
-        self.search_spy = patch.object(self.kb, 'search', wraps=self.kb.search)
+        self.search_spy = patch.object(self.kb, 'search_batch', wraps=self.kb.search_batch)
         self.search = self.search_spy.start(); self.addCleanup(self.search_spy.stop)
 
     def execute(self):

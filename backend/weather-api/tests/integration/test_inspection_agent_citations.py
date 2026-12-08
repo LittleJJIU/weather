@@ -121,7 +121,7 @@ class CitationPersistenceTest(unittest.TestCase):
                   "version": "1.0", "excerpt": "旧版摘录"}
         self.assertEqual(api.KnowledgeSource(**legacy).dict(), source)
 
-        def cited(_messages, _request_id, _user, _token, _trace, sources):
+        def cited(_messages, _request_id, _user, _token, _trace, sources, **_kwargs):
             sources.append(dict(source))
             return "依据检索内容回答。", "qwen-test"
 

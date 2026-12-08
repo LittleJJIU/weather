@@ -43,7 +43,8 @@ def load_dataset_selection(value, datasets_root=None):
     if str(value) == "all":
         if datasets_root is None:
             raise ValueError("datasets_root is required for all")
-        paths = sorted(Path(datasets_root).rglob("*.v*.json"))
+        paths = sorted(path for path in Path(datasets_root).rglob("*.v*.json")
+                       if "archive" not in path.parts)
     else:
         candidate = Path(value)
         paths = sorted(candidate.rglob("*.v*.json")) if candidate.is_dir() else [candidate]
@@ -66,8 +67,11 @@ def load_dataset_selection(value, datasets_root=None):
             identifiers.add(case.case_id)
             cases.append(case)
     digest = hashlib.sha256("".join(item.sha256 for item in datasets).encode()).hexdigest()
+    annotation = {"datasets": [item.dataset_id for item in datasets]}
+    if any(item.annotation.get("review_status") == "pending_human_review" for item in datasets):
+        annotation["review_status"] = "pending_human_review"
     return Dataset("suite/all", "+".join(item.version for item in datasets),
-                   {"datasets": [item.dataset_id for item in datasets]}, cases,
+                   annotation, cases,
                    Path(datasets_root or paths[0].parent).resolve(), digest)
 
 

@@ -2,7 +2,9 @@ import math
 import os
 import tempfile
 import threading
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +13,7 @@ from chromadb.config import Settings
 
 from app.services.inspection_agent.memory.chroma_memory import (
     CHECKPOINT_COLLECTION,
+    ChineseEmbeddingFunction,
     EPISODIC_COLLECTION,
     PROFILE_COLLECTION,
 )
@@ -30,8 +33,10 @@ from app.services.inspection_agent.rag import (
 class DeterministicEmbedding:
     def __init__(self, model_name="test-bge-v1"):
         self.model_name = model_name
+        self.calls = []
 
     def __call__(self, input):
+        self.calls.append(list(input))
         return [[float(len(text) % 17), float(sum(map(ord, text)) % 23),
                  float(text.count("裂缝") + 1), 1.0] for text in input]
 
@@ -160,6 +165,44 @@ review_status: "待技术负责人审核"
                             for chunk in chunks))
         results = self.kb.search("裂缝像素如何解释", top_k=2)
         self.assertTrue(results and all(math.isfinite(item["distance"]) for item in results))
+
+    def test_batch_search_embeds_and_queries_all_rewrites_once(self):
+        path = self.write_document("batch.md", "1", "裂缝批量检索资料。" * 30)
+        self.kb.import_file(path)
+        self.embedding.calls.clear()
+        collection_type = type(self.kb._collection)
+        original_query = collection_type.query
+        with patch.object(collection_type, "query", autospec=True,
+                          side_effect=original_query) as query:
+            batches = self.kb.search_batch(["原始问题", "改写一", "改写二"], top_k=10)
+        self.assertEqual(self.embedding.calls, [["原始问题", "改写一", "改写二"]])
+        self.assertEqual(query.call_count, 1)
+        self.assertEqual(len(batches), 3)
+        self.assertTrue(all(batch for batch in batches))
+
+    def test_shared_embedding_model_initialization_is_thread_safe(self):
+        created = []
+
+        class Matrix:
+            def __init__(self, values): self.values = values
+            def tolist(self): return self.values
+
+        class Model:
+            def encode(self, values, normalize_embeddings=True):
+                self.assert_normalized = normalize_embeddings
+                return Matrix([[1.0, float(len(value))] for value in values])
+
+        def construct(*_args, **_kwargs):
+            time.sleep(0.02)
+            created.append(1)
+            return Model()
+
+        embedding = ChineseEmbeddingFunction(model_name=str(self.root), device="cpu")
+        with patch("sentence_transformers.SentenceTransformer", side_effect=construct):
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                results = list(executor.map(lambda index: embedding(input=[str(index)]), range(16)))
+        self.assertEqual(len(created), 1)
+        self.assertEqual(len(results), 16)
 
     def test_update_shorter_removes_stale_chunks_and_delete_is_scoped(self):
         first = self.write_document("first.md", "1", "第一份资料。" * 100, "doc-first")

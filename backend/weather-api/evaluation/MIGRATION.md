@@ -21,11 +21,11 @@ found by basename. Import and patch targets were updated to their package path.
 
 | Previous file | New file |
 |---|---|
-| `tests/evaluate_inspection_rag_real.py` | `evaluation/runners/rag_live.py` |
-| `tests/evaluate_inspection_rag_retrieval.py` | `evaluation/runners/rag_synthetic.py` |
+| `tests/evaluate_inspection_rag_real.py` | `evaluation/runners/archive/rag_ablation_live.py` |
+| `tests/evaluate_inspection_rag_retrieval.py` | `evaluation/runners/archive/rag_synthetic_legacy.py` |
 | `tests/evaluate_inspection_rag_real_agent.py` | `evaluation/runners/rag_agent_live.py` |
 | `tests/evaluate_inspection_rag_authenticated.py` | `evaluation/runners/e2e_authenticated_live.py` |
-| `tests/report_inspection_rag_real.py` | `evaluation/runners/rag_report.py` |
+| `tests/report_inspection_rag_real.py` | `evaluation/runners/archive/rag_ablation_report.py` |
 | `tests/verify_inspection_business.py` | `evaluation/runners/e2e_business_live.py` |
 | `tests/verify_inspection_flow.py` | `evaluation/runners/flow_live.py` |
 | `tests/verify_inspection_live_memory.py` | `evaluation/runners/context_memory_live.py` |
@@ -47,8 +47,8 @@ runs use `python -m evaluation` and its shared collection/reporting path.
 
 | Previous location | New location |
 |---|---|
-| `tests/fixtures/inspection_phase5_routes.json` | `evaluation/datasets/routing/routes.v1.json` |
-| `tests/fixtures/inspection_rag_retrieval/*` | `evaluation/datasets/rag/synthetic_retrieval.v1.json`, `documents/synthetic/`, and `configs/baselines/` |
+| `tests/fixtures/inspection_phase5_routes.json` | `evaluation/datasets/archive/legacy/routing/routes.v1.json` |
+| `tests/fixtures/inspection_rag_retrieval/*` | `evaluation/datasets/archive/legacy/rag/synthetic_retrieval.v1.json`, `documents/synthetic/`, and `configs/baselines/` |
 | `tests/fixtures/inspection_rag_real_eval/*` | versioned files under `evaluation/datasets/rag/` |
 | `scripts/evaluation/results/*` | `evaluation/results/archive/*` |
 
@@ -71,3 +71,8 @@ rewritten to make their old command references look current.
 `evaluation/core`, `adapters`, `evaluators`, `metrics`, `judges`, `configs`,
 the unified runner, versioned capability datasets, and their unit tests are new.
 They do not participate in the production request path.
+
+The later four-module consolidation moved prior capability datasets under
+`datasets/archive/legacy/`, archived RAG ablation runners under
+`runners/archive/`, and introduced pending-review single-turn, multi-turn and
+RAG candidate datasets.

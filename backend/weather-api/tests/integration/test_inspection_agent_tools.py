@@ -541,7 +541,7 @@ class ToolWireAPITest(unittest.TestCase):
         self.assertEqual(response.json()['message'], '模型回答')
         self.assertEqual(
             set(response.json()),
-            {'message', 'content', 'status', 'error_code', 'user_message', 'retryable',
+            {'message', 'content', 'status', 'error_code', 'user_message', 'retryable', 'completion_status',
              'conversationId', 'requestId', 'model', 'sources'},
         )
         self.assertEqual(response.json()['sources'], [])
