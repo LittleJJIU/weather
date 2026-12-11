@@ -46,6 +46,7 @@ from app.robot_video.manager import manager as robot_video_manager
 # Auth dependencies
 from app.api.v1 import (
     agent,
+    agent_workflows,
     auth,
     event_simulations,
     inspection_agent,
@@ -55,6 +56,9 @@ from app.api.v1 import (
     tunnel_monitoring,
 )
 from app.services.event_simulation.manager import manager as event_simulation_manager
+from app.agent.workflows.runner import runner as investigation_runner
+from app.agent.chat_jobs import chat_jobs
+from app.api.v1 import agent_conversations
 from app.services.tunnel.live.manager import manager as tunnel_manager
 from app.services.tunnel.live.access_log import TunnelFrameAccessFilter
 logging.getLogger('uvicorn.access').addFilter(TunnelFrameAccessFilter())
@@ -86,10 +90,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator:
         robot_video_manager.start()
         event_simulation_manager.start()
         tunnel_manager.start()
+        investigation_runner.start()
+        chat_jobs.start()
 
         try:
             yield
         finally:
+            await chat_jobs.close()
+            await investigation_runner.close()
             tunnel_manager.close()
             event_simulation_manager.close()
             robot_video_manager.close()
@@ -135,6 +143,8 @@ app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(inspection_agent.router, prefix="/api/v1")
 app.include_router(inspection_knowledge_admin.router, prefix="/api/v1")
 app.include_router(agent.router, prefix="/api/v1/agent", tags=["agent"])
+app.include_router(agent_workflows.router, prefix="/api/v1/agent", tags=["agent"])
+app.include_router(agent_conversations.router, prefix="/api/v1/agent", tags=["agent"])
 app.include_router(stats.router, prefix="/api/v1/stats", tags=["stats"])
 app.include_router(detect.router, prefix="/api/v1", tags=["detect"])
 app.include_router(settings.router, prefix="/api/v1/settings", tags=["settings"])

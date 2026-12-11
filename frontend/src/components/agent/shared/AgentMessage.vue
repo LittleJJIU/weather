@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { User, ChatDotRound } from '@element-plus/icons-vue'
-import { ref } from 'vue'
-import type { AgentMediaPreview, AgentMessage } from '../../../types/agent'
+import { computed, ref } from 'vue'
+import type { AgentAttachment, AgentMediaPreview, AgentMessage } from '../../../types/agent'
 import AgentAttachmentList from './AgentAttachmentList.vue'
-defineProps<{ message: AgentMessage; label: string; retryEnabled?: boolean }>()
-defineEmits<{ (event: 'retry', id: string): void; (event: 'preview', value: AgentMediaPreview): void }>()
+const props = defineProps<{ message: AgentMessage; label: string; retryEnabled?: boolean }>()
+const emit = defineEmits<{ (event: 'retry', id: string): void; (event: 'preview', value: AgentMediaPreview): void }>()
+const citedEvidence = computed(() => {
+  const attachment = props.message.evidence?.[0]
+  if (!attachment || !props.message.citedFrames?.length) return
+  const frames = attachment.frames.filter(frame => props.message.citedFrames?.includes(frame.index))
+  if (frames.length) return { attachment, frames }
+})
+function previewEvidence(attachment: AgentAttachment, timestamp?: number) {
+  emit('preview', { attachment, timestamp, investigationRunId: props.message.investigationRunId })
+}
 const expanded = ref<Record<string, boolean>>({})
 const time = (timestamp: number) => new Date(timestamp).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 type InlinePart = { text: string; strong: boolean }
@@ -48,16 +57,26 @@ const markdownBlocks = (text: string): MarkdownBlock[] => {
           <p v-else class="markdown-paragraph" :class="{ 'detection-metrics': block.items[0]?.[0]?.text === '检测指标', 'reference-note': message.role === 'assistant' && block.type === 'reference' }"><template v-for="(part, partIndex) in block.items[0]" :key="partIndex"><strong v-if="part.strong">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template></p>
         </template>
       </div>
+      <slot name="result" />
       <AgentAttachmentList :attachments="message.attachments || []" :inline-derived="message.role === 'assistant'" @preview="$emit('preview', $event)" />
+      <div v-if="citedEvidence" class="evidence-list" aria-label="结论引用的录像时间点">
+        <strong>结论引用</strong>
+        <div class="evidence-times cited-evidence-times">
+          <button v-for="frame in citedEvidence.frames" :key="frame.index" type="button"
+            @click="previewEvidence(citedEvidence.attachment, frame.timestampSeconds)">
+            帧 {{ frame.index }} · {{ frame.timestampSeconds.toFixed(3) }}s
+          </button>
+        </div>
+      </div>
       <div v-if="message.evidence?.length" class="evidence-list" aria-label="本次复核依据">
         <div v-for="(item, index) in message.evidence" :key="item.id" class="evidence-source">
-          <button type="button" class="evidence-title" @click="$emit('preview', { attachment: item })">附件{{ index + 1 }} · {{ item.name }} · 查看原件</button>
+          <button type="button" class="evidence-title" @click="previewEvidence(item)">附件{{ index + 1 }} · {{ item.name }} · 查看原件</button>
           <p>{{ item.note }}</p>
           <p v-if="item.frames.length && item.analyzedFrameCount !== undefined">已分析 {{ item.analyzedFrameCount }} / {{ item.frames.length }} 个采样点</p>
           <p v-if="item.ruleSource">规则来源：{{ { event_snapshot: '事发时快照', current_reference: '当前配置参考（非历史快照）', unavailable: '未关联规则' }[item.ruleSource] || item.ruleSource }}</p>
           <div class="evidence-times">
             <button v-for="frame in item.frames.slice(0, expanded[item.id] ? undefined : 12)" :key="frame.index" type="button"
-              @click="$emit('preview', { attachment: item, timestamp: frame.timestampSeconds })">
+              @click="previewEvidence(item, frame.timestampSeconds)">
               帧{{ String(frame.index).padStart(2, '0') }} · {{ frame.timestampSeconds.toFixed(3) }}s
             </button>
             <button v-if="item.frames.length > 12" type="button" @click="expanded[item.id] = !expanded[item.id]">
@@ -77,6 +96,7 @@ const markdownBlocks = (text: string): MarkdownBlock[] => {
           {{ message.status === 'unknown' ? '恢复结果' : '重新执行' }}
         </button>
       </small>
+      <small v-if="message.source === 'imported'" class="message-state">本地导入</small>
       <small v-if="message.warning" class="message-state error">{{ message.warning }}</small>
     </div>
   </article>
@@ -109,6 +129,7 @@ time { font-size: 11px; opacity: .75; }
 .evidence-title { border: 0; padding: 0; color: var(--meta-primary); background: transparent; text-align: left; overflow-wrap: anywhere; }
 .evidence-source p { color: var(--meta-text-sub); line-height: 1.6; margin: 6px 0; }
 .evidence-times { display: flex; flex-wrap: wrap; gap: 5px; }
+.cited-evidence-times { margin-top: 6px; }
 .evidence-times button { background: transparent; border: 1px solid var(--meta-border); border-radius: 4px; padding: 4px 6px; color: var(--meta-text-main); }
 @media (max-width: 600px) { .message-body { max-width: calc(100% - 44px); } .message-bubble { padding: 12px; } }
 </style>

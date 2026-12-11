@@ -19,7 +19,7 @@ class AgentRuntime:
         self.active = set()
         self.recent = {}
 
-    async def run(self, user_id, operation):
+    def submit(self, user_id, operation):
         now = time.monotonic()
         with self.lock:
             self.recent = {key: dates for key, dates in self.recent.items() if dates and dates[-1] > now - 60}
@@ -43,11 +43,14 @@ class AgentRuntime:
                     self.active.discard(user_id)
 
         try:
-            future = self.executor.submit(work)
+            return self.executor.submit(work)
         except RuntimeError:
             with self.lock:
                 self.active.discard(user_id)
             raise AgentError("unavailable", "智能体服务暂时不可用。", 503) from None
+
+    async def run(self, user_id, operation):
+        future = self.submit(user_id, operation)
         # Client cancellation must not free admission while blocking I/O is
         # still running, nor enqueue unbounded background requests.
         return await asyncio.shield(asyncio.wrap_future(future))

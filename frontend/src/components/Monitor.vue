@@ -213,9 +213,12 @@ import { ref, onMounted, computed, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import axios from 'axios';
 import { FrameOverlays, passesDetectionThreshold } from '../utils/frameOverlays';
+import { rememberTrafficBrowserFrame } from '../utils/trafficBrowserEvidence';
+import { useAuthStore } from '../store/auth';
 
 const route = useRoute();
 const router = useRouter();
+const auth = useAuthStore();
 
 const camId = computed(() => {
     const c = route.query.cam;
@@ -489,18 +492,21 @@ function redrawCameraDetections() {
     const image = streamImageRef.value;
     if (!canvas || !image) return;
     sizeCanvasToElement(canvas, image);
+    const camera = camId.value || activeStreamCamId.value;
+    const frame = frameOverlays.get(camera, image.currentSrc || image.src);
     if (!isDetecting.value) {
         clearDetectionCanvas();
+        if (frame) rememberTrafficBrowserFrame(auth.sessionKey, 'monitor', camera, frame, {}, false);
         return;
     }
-    const frame = frameOverlays.get(camId.value || activeStreamCamId.value, image.currentSrc || image.src);
-    drawDetections(
+    const counts = drawDetections(
         canvas,
         frame?.detections || [],
         Number(frame?.image_width) || liveFrameWidth.value,
         Number(frame?.image_height) || liveFrameHeight.value,
         frame?.detection_settings || detectionProfile.value,
     );
+    if (frame && counts) rememberTrafficBrowserFrame(auth.sessionKey, 'monitor', camera, frame, counts);
 }
 
 async function runDetectFrame() {
@@ -550,9 +556,11 @@ function drawDetections(
     sourceHeight: number,
     profile = detectionProfile.value,
 ) {
-    const ctx = canvas.getContext('2d')!;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || canvas.width < 2 || canvas.height < 2) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!detections.length) return;
+    const counts: Record<string, number> = Object.create(null);
+    if (!detections.length) return counts;
 
     // 计算 object-fit:contain 下画面的实际渲染区域。
     const vw = sourceWidth || canvas.width;
@@ -577,6 +585,7 @@ function drawDetections(
         const cy1 = offsetY + y1 * scale;
         const cw2 = (x2 - x1) * scale;
         const ch2 = (y2 - y1) * scale;
+        if (![cx1, cy1, cw2, ch2].every(Number.isFinite) || cw2 <= 0 || ch2 <= 0) continue;
 
         const className = det.class_name ?? det.class ?? det.label ?? 'object';
         const score = Number(det.score ?? det.conf ?? 0);
@@ -586,6 +595,8 @@ function drawDetections(
         const color = profile.class_colors?.[className] || '#00eaff';
         ctx.strokeStyle = color;
         ctx.strokeRect(cx1, cy1, cw2, ch2);
+        const key = String(className).toLowerCase();
+        counts[key] = (counts[key] ?? 0) + 1;
 
         const labelParts: string[] = [];
         if (profile.show_labels !== false) labelParts.push(className);
@@ -599,6 +610,7 @@ function drawDetections(
         ctx.fillStyle = '#000';
         ctx.fillText(label, cx1 + 3, cy1 - 3);
     }
+    return counts;
 }
 
 watch(curSourceMode, configureDetectionSource);

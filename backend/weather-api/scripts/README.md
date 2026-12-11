@@ -10,6 +10,13 @@ python -m scripts.admin.create_db
 python -m scripts.admin.init_admin
 ```
 
+事件重建支持手动视频的已有库迁移（仅扩展任务来源，不删除旧记录）：
+
+```powershell
+python -m scripts.admin.migrate_event_simulation_sources         # 查看待执行 SQL
+python -m scripts.admin.migrate_event_simulation_sources --apply # 执行一次；可重复运行
+```
+
 创建普通用户（需已配置 MySQL 和 SECRET_KEY；用户名交互输入，密码隐藏输入并确认）：
 
 ```bash

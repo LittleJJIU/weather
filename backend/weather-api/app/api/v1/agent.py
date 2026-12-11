@@ -2,22 +2,27 @@ import time
 import asyncio
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request
+from fastapi.responses import FileResponse, Response
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.auth import get_current_user
+from app.agent.chat_jobs import ChatJobView, chat_jobs
 from app.agent.registry import ToolContext, audit
 from app.agent.runtime import runtime
 from app.agent.media import media_store
 from app.agent.schemas import ChatRequest, ChatResponse
 from app.agent.service import TrafficAgent
 from app.agent.tools.traffic import build_traffic_registry
+from app.agent.workflows.diagnostic_media import diagnostic_frames
+from app.agent.workflows.investigation import enabled as investigations_enabled
 from app.llm.client import LLMClient
 from app.llm.config import LLMConfig
 from app.llm.errors import AgentError
 from app.models.schemas import UserResponse
 
 router = APIRouter()
+CHAT_RESPONSE_GRACE_SECONDS = 2
 
 
 def authorize(user, config):
@@ -27,6 +32,13 @@ def authorize(user, config):
 
 def as_http_error(error):
     return HTTPException(error.status_code, detail={"code": error.code, "message": error.message})
+
+
+def _chat_components(user_id, body, config):
+    context = ToolContext(user_id, frozenset({"traffic.read"}), body.clientRequestId,
+                          browser_frames=tuple(body.diagnosticBrowserFrames))
+    agent = TrafficAgent(LLMClient(config), build_traffic_registry(), media_store=media_store)
+    return agent, context
 
 
 @router.get("/status")
@@ -39,6 +51,9 @@ def agent_status(user: UserResponse = Depends(get_current_user)):
                 "toolsEnabled": config.enabled and config.tools_enabled,
                 "timeoutSeconds": config.timeout_seconds, "maxMessageChars": 4000,
                 "reviewTimeoutSeconds": config.review_timeout_seconds,
+                "investigationsEnabled": investigations_enabled(),
+                "chatJobsEnabled": True,
+                "serverConversations": True,
                 "maxOutputTokens": config.max_tokens, "thinkingTokenBudget": config.thinking_token_budget,
                 "attachments": {**media_store.capabilities(), "maxImagesPerRequest": config.max_images_per_request,
                                 "sampleStride": config.video_frame_stride},
@@ -133,9 +148,15 @@ async def chat(body: ChatRequest, user: UserResponse = Depends(get_current_user)
         authorize(user, config)
         permission_granted = True
         config.require_enabled()
-        context = ToolContext(user.id, frozenset({"traffic.read"}), body.clientRequestId)
-        agent = TrafficAgent(LLMClient(config), build_traffic_registry(), media_store=media_store)
-        return await runtime.run(user.id, lambda: agent.chat(body, context))
+        agent, context = _chat_components(user.id, body, config)
+        deadline = config.review_timeout_seconds if body.attachmentIds else config.timeout_seconds
+        return await asyncio.wait_for(
+            runtime.run(user.id, lambda: agent.chat(body, context)),
+            timeout=deadline + CHAT_RESPONSE_GRACE_SECONDS,
+        )
+    except asyncio.TimeoutError:
+        outcome = "chat_deadline"
+        raise as_http_error(AgentError(outcome, "Traffic 服务端处理超时，未能在本次问答时限内返回结果。", 504)) from None
     except AgentError as exc:
         outcome = exc.code
         raise as_http_error(exc) from None
@@ -151,3 +172,47 @@ async def chat(body: ChatRequest, user: UserResponse = Depends(get_current_user)
         audit.info("chat user_id=%s request_id=%s permission_granted=%s model=%s outcome=%s duration_ms=%s",
                    user.id, body.clientRequestId, permission_granted, config.model if config and config.enabled else "disabled",
                    outcome, int((time.monotonic() - started) * 1000))
+
+
+@router.get("/diagnostics/frames/{frame_id}")
+def diagnostic_frame(frame_id: str = Path(..., regex=r"^[a-f0-9]{32}$"),
+                     user: UserResponse = Depends(get_current_user)):
+    try:
+        authorize(user, LLMConfig.from_env())
+        jpeg = diagnostic_frames.get(user.id, frame_id)
+        if jpeg is None:
+            raise AgentError("diagnostic_frame_unavailable", "诊断帧已过期或不可用。可重新排查获取当前画面。", 404)
+        return Response(jpeg, media_type="image/jpeg",
+                        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+    except AgentError as exc:
+        raise as_http_error(exc) from None
+
+
+@router.post("/chat/requests", response_model=ChatJobView, status_code=202)
+def submit_chat(body: ChatRequest, response: Response, user: UserResponse = Depends(get_current_user)):
+    try:
+        config = LLMConfig.from_env()
+        authorize(user, config)
+        config.require_enabled()
+        timeout = config.review_timeout_seconds if body.attachmentIds else config.timeout_seconds
+        if body.investigationEventId:
+            timeout = 45 * 60
+        response.headers["Cache-Control"] = "no-store"
+        return chat_jobs.submit(user.id, body, timeout + CHAT_RESPONSE_GRACE_SECONDS)
+    except AgentError as exc:
+        raise as_http_error(exc) from None
+    except SQLAlchemyError:
+        raise as_http_error(AgentError("chat_storage_unavailable", "暂时无法保存或读取问答任务。", 503)) from None
+
+
+@router.get("/chat/requests/{request_id}", response_model=ChatJobView)
+def get_chat_request(response: Response, request_id: str = Path(..., regex=r"^[A-Za-z0-9_-]{1,80}$"),
+                     user: UserResponse = Depends(get_current_user)):
+    try:
+        authorize(user, LLMConfig.from_env())
+        response.headers["Cache-Control"] = "no-store"
+        return chat_jobs.get(user.id, request_id)
+    except AgentError as exc:
+        raise as_http_error(exc) from None
+    except SQLAlchemyError:
+        raise as_http_error(AgentError("chat_storage_unavailable", "暂时无法读取问答任务。", 503)) from None

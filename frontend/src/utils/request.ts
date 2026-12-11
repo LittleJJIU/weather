@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { expireSession, needsRefresh, refreshAccessToken, sessionEpoch, sessionIdentity } from './authSession'
+import { expireSession, jwtExpired, needsRefresh, refreshAccessToken, sessionEpoch, sessionIdentity } from './authSession'
 
 const service = axios.create({ baseURL: '', timeout: 5000, withCredentials: true })
 const authEndpoint = (url = '') => /\/auth\/(login|refresh|logout)$/.test(url)
@@ -11,7 +11,16 @@ export async function attachAccessToken(config: any) {
     config._authEpoch = epoch
     let token = localStorage.getItem('token') || ''
     const identity = sessionIdentity(token)
-    if (token && needsRefresh(token)) token = await refreshAccessToken(token)
+    if (token && needsRefresh(token)) {
+        try {
+            token = await refreshAccessToken(token)
+        } catch (error) {
+            const timedOut = axios.isAxiosError(error) && ['ECONNABORTED', 'ETIMEDOUT'].includes(error.code ?? '')
+            if (!timedOut || jwtExpired(token) || localStorage.getItem('token') !== token) throw error
+            // Proactive refresh can fail while the existing access token is still valid.
+            // The server still checks that token, and any 401 follows the normal refresh path.
+        }
+    }
     if (sessionEpoch() !== epoch || (identity && sessionIdentity(token) !== identity)) throw new axios.CanceledError('登录会话已改变')
     if (token) config.headers.Authorization = 'Bearer ' + token
     return config

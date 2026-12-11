@@ -4,7 +4,7 @@
 .event-header.has-event { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:9px 20px; }
 .has-event .event-heading { display:contents; }
 .has-event .eyebrow { grid-column:1 / -1; }
-.has-event h2 { grid-column:1; grid-row:2; margin:0; }
+.has-event h2 { grid-column:1; grid-row:2; margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .has-event .event-meta { grid-column:1 / -1; grid-row:3; }
 .has-event .header-actions { grid-column:2; grid-row:2; }
 .eyebrow { font-size:11px; color:var(--sf-muted); letter-spacing:.5px; }
@@ -14,6 +14,7 @@ h2 span { font-size:17px; color:var(--sf-muted); margin-left:8px; font-weight:40
 .event-meta { display:flex; align-items:center; flex-wrap:wrap; gap:10px; color:var(--sf-muted); font-size:11px; }
 .event-meta i { width:3px; height:3px; border-radius:50%; background:var(--sf-dim); }
 .header-actions { display:flex; align-items:center; gap:16px; flex-shrink:0; position:relative; }
+.upload-video-button { display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap }.upload-video-button svg { width:15px;height:15px }.primary-upload { background:var(--sf-primary);border-color:var(--sf-accent) }.empty-actions { display:flex;align-items:center;gap:12px }.empty-symbol svg { width:30px;height:30px }
 .event-back-link { border-left:1px solid var(--sf-border); padding-left:16px; white-space:nowrap; }
 a { color:var(--sf-muted); font-size:12px; text-decoration:none; }
 a:hover { color:var(--sf-accent-soft); }
@@ -80,6 +81,7 @@ input[type=range] { width:100%; accent-color:var(--sf-accent); height:4px; curso
 .source-panel :deep(.evidence-toolbar button) { color:var(--sf-muted); background:var(--sf-input); border-color:var(--sf-border); }
 .source-panel :deep(.evidence-toolbar) { font-size:9px; gap:5px; }
 .source-placeholder { min-height:170px; display:flex; gap:12px; align-items:center; justify-content:center; flex-direction:column; color:var(--sf-muted); font-size:11px; padding:16px; text-align:center; }
+.source-playback-error { margin:0;padding:10px 14px;color:var(--sf-warning);font-size:11px;line-height:1.7;border-top:1px solid var(--sf-border) }
 .analysis-empty { padding:19px 20px; }
 .analysis-empty p { font-size:11px; color:var(--sf-muted); line-height:1.9; margin:18px 0 28px; }
 .analysis-empty>span { font-size:10px; color:var(--sf-dim); }

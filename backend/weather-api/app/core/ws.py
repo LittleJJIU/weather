@@ -1,6 +1,7 @@
 """Independent WebSocket senders with a bounded latest-frame mailbox."""
 import asyncio
 import threading
+import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -26,6 +27,7 @@ class ConnectionManager:
         self._handoff_lock = threading.Lock()
         self._handoff = OrderedDict()
         self._handoff_scheduled = False
+        self._preview_receipts = OrderedDict()
 
     async def connect(self, websocket: WebSocket):
         await websocket.accept()
@@ -64,6 +66,27 @@ class ConnectionManager:
                 except RuntimeError:
                     self._handoff_scheduled = False
                     self._handoff.clear()
+                    return False
+            return True
+
+    def preview_receipt(self, camera_id, generation):
+        with self._handoff_lock:
+            receipt = self._preview_receipts.get((camera_id, generation), {})
+            return dict(receipt)
+
+    def _record_preview(self, message, outcome, subscribers=None):
+        generation = message.get("stream_generation")
+        if message.get("type") != "frame_update" or not generation:
+            return
+        key = (str(message["cam_id"]), generation)
+        receipt = {"at": time.time(), "frame_id": message["frame_id"], "captured_at": message["timestamp"]}
+        if subscribers is not None:
+            receipt["subscribers"] = subscribers
+        with self._handoff_lock:
+            self._preview_receipts.setdefault(key, {})[outcome] = receipt
+            self._preview_receipts.move_to_end(key)
+            while len(self._preview_receipts) > self.MAX_PENDING:
+                self._preview_receipts.popitem(last=False)
 
     def _start_flush(self):
         with self._handoff_lock:
@@ -77,6 +100,7 @@ class ConnectionManager:
             await self.broadcast(message)
 
     async def broadcast(self, message: dict):
+        self._record_preview(message, "dispatch", len(self._clients))
         for connection, state in list(self._clients.items()):
             if message.get("type") == "frame_update" and message.get("cam_id") is not None:
                 key = ("frame", str(message["cam_id"]))
@@ -92,13 +116,16 @@ class ConnectionManager:
                 state.sender = asyncio.create_task(self._drain(connection, state))
 
     async def _drain(self, connection, state):
+        message = {}
         try:
             while state.pending and self._clients.get(connection) is state:
                 _, message = state.pending.popitem(last=False)
                 await asyncio.wait_for(connection.send_json(message), timeout=self.SEND_TIMEOUT_SECONDS)
+                self._record_preview(message, "sent")
         except asyncio.CancelledError:
             raise
         except Exception:
+            self._record_preview(message, "send_failed")
             self.disconnect(connection)
             try:
                 await asyncio.wait_for(connection.close(code=1011), timeout=1)

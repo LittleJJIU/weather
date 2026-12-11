@@ -1,11 +1,7 @@
-import type { AgentAttachment, AgentChatRequest, AgentChatResponse, AgentChatTransport } from '../../types/agent'
+import type { AgentAttachment, AgentChatRequest, AgentChatResponse } from '../../types/agent'
 import request from '../../utils/request'
 
 export type TrafficChatRequest = AgentChatRequest & { workspace: 'traffic' }
-
-export interface TrafficAgentApi {
-  chat: (request: TrafficChatRequest) => ReturnType<AgentChatTransport>
-}
 
 export interface TrafficAgentStatus {
   enabled: boolean
@@ -13,6 +9,9 @@ export interface TrafficAgentStatus {
   toolsEnabled: boolean
   timeoutSeconds: number
   reviewTimeoutSeconds?: number
+  investigationsEnabled?: boolean
+  chatJobsEnabled?: boolean
+  serverConversations?: boolean
   maxMessageChars: number
   status: 'configured' | 'disabled'
   attachments?: { maxFiles: number; maxFileBytes: number; maxVideoSeconds: number; retentionHours: number; accept: string }
@@ -30,9 +29,12 @@ export function getTrafficReviewDraft(eventId: string, signal?: AbortSignal): Pr
   return request.get<Draft, Draft>(`/api/v1/agent/events/${encodeURIComponent(eventId)}/review`, { signal, timeout: 10000 })
 }
 
-export async function getTrafficAttachment(attachmentId: string, signal?: AbortSignal): Promise<Blob> {
+export async function getTrafficAttachment(attachmentId: string, signal?: AbortSignal, investigationRunId?: string): Promise<Blob> {
+  const path = investigationRunId
+    ? `/api/v1/agent/workflows/runs/${encodeURIComponent(investigationRunId)}/evidence`
+    : `/api/v1/agent/attachments/${encodeURIComponent(attachmentId)}/content`
   try {
-    return await request.get<Blob, Blob>(`/api/v1/agent/attachments/${encodeURIComponent(attachmentId)}/content`, {
+    return await request.get<Blob, Blob>(path, {
       responseType: 'blob', signal, timeout: 30000,
     })
   } catch (cause) {
@@ -50,6 +52,12 @@ export function getTrafficAgentStatus(signal?: AbortSignal): Promise<TrafficAgen
   return request.get<TrafficAgentStatus, TrafficAgentStatus>('/api/v1/agent/status', { signal })
 }
 
+export function getTrafficDiagnosticFrame(frameId: string, signal?: AbortSignal): Promise<Blob> {
+  return request.get<Blob, Blob>(`/api/v1/agent/diagnostics/frames/${encodeURIComponent(frameId)}`, {
+    signal, responseType: 'blob', timeout: 10000,
+  })
+}
+
 export function chatTraffic(body: TrafficChatRequest, signal?: AbortSignal, timeoutSeconds = 300) {
   // Separate timeout for Thinking; other business requests retain their 5s limit.
   return request.post<AgentChatResponse, AgentChatResponse>(
@@ -59,9 +67,20 @@ export function chatTraffic(body: TrafficChatRequest, signal?: AbortSignal, time
 }
 
 export function trafficErrorMessage(error: unknown): string {
-  const value = (error && typeof error === 'object' ? error : {}) as { response?: { data?: { detail?: { message?: unknown } } }; code?: string }
+  const value = (error && typeof error === 'object' ? error : {}) as {
+    response?: { data?: { detail?: { message?: unknown } } }; code?: string; config?: { url?: string }
+  }
   const message = value.response?.data?.detail?.message
   if (typeof message === 'string' && message.length <= 300) return message
-  if (value.code === 'ECONNABORTED') return '等待模型响应超时，请稍后重试。'
+  if (value.code === 'investigation_wait_timeout') return '复核仍在后台处理，可以重试获取结果或查看复核记录。'
+  if (value.code === 'chat_job_connection') return '暂时无法查询问答进度。点击重试可以继续获取同一次结果。'
+  if (value.code === 'chat_job_waiting') return '问答已提交，点击重试可以继续查看进度。'
+  if (value.code === 'ECONNABORTED' || value.code === 'ETIMEDOUT') {
+    const path = value.config?.url?.split('?')[0]
+    if (path?.endsWith('/auth/refresh')) return 'Weather 登录续期请求超时，登录服务响应后可重试本条消息。'
+    if (path?.endsWith('/auth/me')) return '检查 Weather 登录状态超时，请重新检查服务。'
+    if (path?.endsWith('/agent/chat')) return '等待 Traffic 问答接口响应超时，请稍后重试。'
+    return '等待 Traffic 服务响应超时，请稍后重试。'
+  }
   return 'Traffic 服务暂时无法连接，请稍后重试。'
 }

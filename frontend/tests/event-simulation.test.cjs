@@ -65,6 +65,20 @@ test('event entry submits only event ID, authenticates media, and switches views
   await state.selectView('overview');assert.equal(state.view.value,'overview')
   assert.equal(calls.filter(c=>c.url.endsWith('/jobs')).length,1)
 })
+
+test('an uploaded task opens its private source and replay without creating an event task',async()=>{
+  const normal=handler,id='a'.repeat(32)
+  handler=config=>config.url.endsWith(`/jobs/${id}/source`)
+    ?Promise.resolve(response(config,{event_id:null,source_kind:'upload',title:'road.mp4',ready:true,video_url:`/api/v1/event-simulations/jobs/${id}/source/video`}))
+    :config.url.endsWith(`/jobs/${id}`)?Promise.resolve(response(config,{...job(),event_id:null,source_kind:'upload',source_name:'road.mp4'})):normal(config)
+  mount(null,id);await tick()
+  assert.equal(state.job.value.source_kind,'upload')
+  assert.equal(state.source.value.title,'road.mp4')
+  assert.ok(state.sourceUrl.value);assert.ok(state.resultUrl.value)
+  assert.equal(state.playback.value.event_id,null)
+  assert.ok(!calls.some(c=>c.method==='post'))
+  assert.ok(calls.some(c=>c.url===`/api/v1/event-simulations/jobs/${id}/source/video`))
+})
 test('late source response cannot overwrite another selected event',async()=>{
   const normal=handler;let release
   handler=config=>config.url.endsWith('/source/7')?new Promise(resolve=>{release=()=>resolve(response(config,{event_id:7,ready:true,video_url:'/api/v1/event-simulations/source/7/video'}))}):normal(config)

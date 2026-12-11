@@ -25,12 +25,13 @@ def list_jobs(db: Session, owner_id: int, *, offset: int, limit: int,
     total = query.count()
     # Select only history fields. Large result JSON and worker artifacts stay private.
     rows = query.outerjoin(Event, Event.id == EventSimulationJob.event_id).with_entities(
-        EventSimulationJob.id, EventSimulationJob.event_id, EventSimulationJob.status,
+        EventSimulationJob.id, EventSimulationJob.event_id, EventSimulationJob.source_kind,
+        EventSimulationJob.source_name, EventSimulationJob.status,
         EventSimulationJob.progress, EventSimulationJob.created_at, EventSimulationJob.updated_at,
         Event.title, Event.device_id).order_by(
             EventSimulationJob.created_at.desc(), EventSimulationJob.id.desc()).offset(offset).limit(limit).all()
-    items = [JobHistoryItem(id=row.id, event_id=row.event_id,
-                            title=row.title or f"事件 #{row.event_id}", device_id=row.device_id,
+    items = [JobHistoryItem(id=row.id, event_id=row.event_id, source_kind=row.source_kind,
+                            title=(row.source_name or '上传视频') if row.source_kind == 'upload' else row.title or f"事件 #{row.event_id}", device_id=row.device_id,
                             status=row.status, progress=row.progress,
                             created_at=row.created_at, updated_at=row.updated_at) for row in rows]
     return JobHistoryPage(items=items, total=total, offset=offset, limit=limit,
@@ -78,6 +79,8 @@ def response(job):
         }
     return JobResponse(id=job.id,
                        event_id=job.event_id,
+                       source_kind=job.source_kind,
+                       source_name=job.source_name,
                        algorithm_version=job.algorithm_version,
                        status=job.status,
                        stage=job.stage,
@@ -93,6 +96,12 @@ def response(job):
 
 def create_job(db: Session, event_id: int, owner_id: int, retry: bool = False):
     public, private = event_source(find_event(db, event_id))
+    return submit_source(db, public, private, owner_id, retry=retry)
+
+
+def submit_source(db: Session, public, private, owner_id: int, retry: bool = False,
+                  prepared_id=None):
+    event_id = public.event_id
     if not public.ready:
         raise HTTPException(409, detail=public.message)
     try:
@@ -121,9 +130,11 @@ def create_job(db: Session, event_id: int, owner_id: int, retry: bool = False):
                                                EventSimulationJob.status.in_(["queued", "running"
                                                                               ])).count() >= 3:
             raise HTTPException(429, detail="当前账号已有3个待处理任务，请等待完成。")
-        job = EventSimulationJob(id=uuid.uuid4().hex,
+        job = EventSimulationJob(id=prepared_id or uuid.uuid4().hex,
                                  owner_id=owner_id,
                                  event_id=event_id,
+                                 source_kind=public.source_kind,
+                                 source_name=public.source_name,
                                  fingerprint=fingerprint,
                                  algorithm_version=ALGORITHM_VERSION,
                                  status="queued",
@@ -134,7 +145,11 @@ def create_job(db: Session, event_id: int, owner_id: int, retry: bool = False):
                                  created_at=datetime.now(),
                                  updated_at=datetime.now())
         folder = job_folder(job.id)
-        folder.mkdir(parents=True, exist_ok=False)
+        if prepared_id:
+            if not folder.is_dir():
+                raise HTTPException(409, detail='上传文件已不可用，请重新上传。')
+        else:
+            folder.mkdir(parents=True, exist_ok=False)
         atomic_json(folder / "input.json", {**inputs, "job_id": job.id, "fingerprint": fingerprint})
         db.add(job)
         db.commit()

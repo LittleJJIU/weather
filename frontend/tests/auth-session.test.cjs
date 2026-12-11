@@ -55,6 +55,21 @@ test('concurrent expired requests share one refresh and preserve request ids', a
   assert.equal(refreshes, 1); assert.equal(calls.filter(c => c.url === '/chat').length, 8)
   assert.equal(new Set(calls.filter(c => c.url === '/chat').map(c => JSON.parse(c.data).clientRequestId)).size, 8)
 })
+test('a proactive renewal timeout still allows an unexpired access token', async () => {
+  const old = token(1, 30)
+  storage.set('token', old)
+  const original = handler
+  handler = async config => {
+    if (config.url.endsWith('/auth/refresh')) throw new axios.AxiosError('timeout', 'ECONNABORTED', config)
+    return original(config)
+  }
+  await request.post('/api/v1/agent/chat', { clientRequestId: 'retry' })
+  assert.equal(calls[0].headers.Authorization, 'Bearer ' + old)
+  const expired = token(1, -1)
+  storage.set('token', expired)
+  await assert.rejects(request.post('/api/v1/agent/chat', {}), { code: 'ECONNABORTED' })
+  assert.equal(calls.length, 1)
+})
 test('parallel 401s refresh once, retry once and never loop', async () => {
   const auth = useAuthStore(); await auth.ensureSession(); refreshes = 0
   const original = handler; let attempts = 0

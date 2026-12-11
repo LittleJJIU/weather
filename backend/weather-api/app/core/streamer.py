@@ -16,7 +16,7 @@ import os
 import random
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Dict, List, Optional
 
@@ -29,7 +29,11 @@ from app.core.preview_overlay import PreviewOverlay
 from app.core.ws import manager as ws_manager
 from app.core.rules import AnomalyDetector, anomaly_config
 from app.core.detection_settings import get_detection_profile
+from app.core.traffic_diagnostics import (
+    CameraDiagnostics, FRAME_FRESH_SECONDS, STATS_INTERVAL_SECONDS, class_counts, visible_detections,
+)
 from app.core.event_clips import EventClipRecorder
+from app.models.traffic_situation import TrafficCongestionSample
 from app.core.event_types import (
     CONGESTION_WARNING,
     ILLEGAL_LANE_CHANGE,
@@ -488,6 +492,7 @@ class StreamManager:
         self.stream_info: Dict[str, dict] = {}
         # Latest unannotated JPEG for the camera-rule editor preview.
         self.latest_frames: Dict[str, bytes] = {}
+        self.diagnostics: Dict[str, CameraDiagnostics] = {}
         self.running = False
         self.lock = threading.Lock()
         self.main_loop = None
@@ -530,6 +535,7 @@ class StreamManager:
             self.streams.clear()
             self.stream_info.clear()
             self.latest_frames.clear()
+            self.diagnostics.clear()
         print("[StreamManager] Stopped.")
 
     def reload_streams(self, db):
@@ -540,7 +546,8 @@ class StreamManager:
         """
         devices = self._load_devices(db)
         new_ids = {d["cam_id"] for d in devices}
-        old_ids = set(self.streams.keys())
+        with self.lock:
+            old_ids = set(self.streams)
 
         # 构建新设备配置索引
         new_dev_map = {d["cam_id"]: d for d in devices}
@@ -548,11 +555,11 @@ class StreamManager:
         # 检测 model_type 变更的设备（需要重启）
         changed_ids = set()
         for cid in old_ids & new_ids:
-            old_model = self.stream_info.get(cid, {}).get("model_type", "2d")
-            new_model = new_dev_map[cid].get("model_type", "2d")
-            if old_model != new_model:
+            old_config = self.stream_info.get(cid, {})
+            if any(old_config.get(field) != new_dev_map[cid].get(field)
+                   for field in ("model_type", "video_path", "is_sim")):
                 changed_ids.add(cid)
-                print(f"[StreamManager] Model changed for {cid}: {old_model} -> {new_model}")
+                print(f"[StreamManager] Stream configuration changed for {cid}")
 
         # Refresh live metadata after comparing restart-sensitive fields.
         # Camera workers read ai_enabled from this mapping on every frame, so
@@ -563,7 +570,14 @@ class StreamManager:
                     self.stream_info[cid].update(new_dev_map[cid])
 
         # 检测流已断开（cap 为 None，worker 已退出）的设备
-        dead_ids = {cid for cid in old_ids & new_ids if self.streams.get(cid) is None}
+        dead_ids = set()
+        for cid in old_ids & new_ids:
+            observation = self.get_diagnostics(cid)
+            if self.streams.get(cid) is None and (
+                observation is None or observation.snapshot(time.time())["stages"].get("capture", {}).get("status")
+                not in {"opening", "waiting_source"}
+            ):
+                dead_ids.add(cid)
         if dead_ids:
             print(f"[StreamManager] Dead streams detected, restarting: {dead_ids}")
 
@@ -584,6 +598,9 @@ class StreamManager:
         for dev in devices:
             if dev["cam_id"] not in old_ids or dev["cam_id"] in (changed_ids | dead_ids):
                 self._start_device_stream(dev)
+        with self.lock:
+            for cid in self.diagnostics.keys() - new_ids:
+                self.diagnostics.pop(cid, None)
 
     # ---------- 内部逻辑 ----------
 
@@ -673,6 +690,14 @@ class StreamManager:
         video_path = dev["video_path"]
         is_sim = dev.get("is_sim", False)
         model_type = dev.get("model_type", "2d")   # 从设备配置读取，默认 2D
+        is_rtsp = bool(video_path and video_path.lower().startswith("rtsp://"))
+        source = "simulation" if is_sim or video_path == "simulation" else (
+            "rtsp" if is_rtsp else "file" if video_path else "missing"
+        )
+        diagnostics = CameraDiagnostics(source, model_type)
+        diagnostics.record("capture", "opening" if source != "missing" else "source_missing")
+        with self.lock:
+            self.diagnostics[cam_id] = diagnostics
 
         if is_sim or video_path == "simulation":
             print(f"[StreamManager] Initializing sim stream: {cam_id}")
@@ -681,7 +706,7 @@ class StreamManager:
                 self.stream_info[cam_id] = dev
             t = threading.Thread(
                 target=self._camera_worker,
-                args=(cam_id, "simulation", model_type, video_path),
+                args=(cam_id, "simulation", model_type, video_path, dev, diagnostics),
                 daemon=True,
                 name=f"stream-{cam_id}",
             )
@@ -693,7 +718,6 @@ class StreamManager:
             print(f"[StreamManager] Skip {cam_id}: no video_path configured.")
             return
 
-        is_rtsp = video_path.lower().startswith("rtsp://")
         if is_rtsp:
             # RTSP 流：不等待立即可用，在 worker 内部重试连接
             print(f"[StreamManager] RTSP stream {cam_id}: {video_path}")
@@ -702,7 +726,7 @@ class StreamManager:
                 self.stream_info[cam_id] = dev
             t = threading.Thread(
                 target=self._camera_worker,
-                args=(cam_id, "rtsp", model_type, video_path),
+                args=(cam_id, "rtsp", model_type, video_path, dev, diagnostics),
                 daemon=True,
                 name=f"stream-{cam_id}",
             )
@@ -717,22 +741,30 @@ class StreamManager:
                 print(f"[StreamManager] Opened stream {cam_id}: {video_path}")
                 t = threading.Thread(
                     target=self._camera_worker,
-                    args=(cam_id, cap, model_type, video_path),
+                    args=(cam_id, cap, model_type, video_path, dev, diagnostics),
                     daemon=True,
                     name=f"stream-{cam_id}",
                 )
                 t.start()
                 self._threads.append(t)
             else:
+                diagnostics.record("capture", "open_failed")
                 print(f"[StreamManager] ERROR: Cannot open {video_path} for {cam_id}")
 
-    def _camera_worker(self, cam_id: str, cap, model_type: str = "2d", video_path: str = ""):
+    def _camera_worker(self, cam_id: str, cap, model_type: str = "2d", video_path: str = "",
+                       worker_info=None, diagnostics=None):
         """单路摄像头的帧读取、推理、广播主循环"""
         is_rtsp = (cap == "rtsp")
         src_label = video_path if is_rtsp else os.path.basename(video_path or "")
         print(f"[StreamWorker] Started: {cam_id} (model: {model_type}, src: {src_label})")
 
-        worker_info = self.stream_info.get(cam_id)
+        if worker_info is None:
+            worker_info = self.stream_info.get(cam_id)
+        if diagnostics is None:
+            diagnostics = self.get_diagnostics(cam_id) or CameraDiagnostics(
+                "rtsp" if is_rtsp else "simulation" if cap == "simulation" else "file", model_type)
+        if self.stream_info.get(cam_id) is not worker_info:
+            return
         local_perception = PerceptionEngine()
         tracker = create_tracker()
         print(f"[StreamWorker] {cam_id} tracker: {tracker.name}")
@@ -746,6 +778,7 @@ class StreamManager:
             tracking_low_confidence=getattr(tracker, "low_confidence_threshold", None),
         )
         inf_worker.start()
+        diagnostics.scheduler = inf_worker.scheduler
 
         # DEMO 模式：使用全局共享模拟器（单例）
         demo_sim = _get_demo_simulator() if DEMO_MODE else None
@@ -777,6 +810,7 @@ class StreamManager:
                             return
                         self.streams[cam_id] = cap
                     break
+                diagnostics.record("capture", "waiting_source")
                 time.sleep(5)
                 print(f"[StreamWorker] {cam_id} RTSP still waiting ...")
 
@@ -795,6 +829,7 @@ class StreamManager:
         fps_start_time = time.time()
         frame_count = 0
         last_stats_write = time.time()
+        last_stats_attempt = 0.0
         stream_start_time = time.time()  # 推流开始时间
 
         # Scheduling retains only one pending frame and one completed result per camera.
@@ -802,11 +837,9 @@ class StreamManager:
         last_observation_time = None
         last_inference_outcome = "waiting"
         inference_signature = None
+        last_inference_frame_id = None
         ai_enabled = self.stream_info.get(cam_id, {}).get("ai_enabled", True)
         previous_ai_enabled = None
-        # The first emitted frame and each playback-cycle boundary must clear
-        # any overlay retained by the browser from an older stream state.
-        force_clear_detections = True
         # Display overlays follow the current image. Only real observations
         # update the tracker, traffic statistics and anomaly rules.
         clip_detections = []
@@ -840,13 +873,17 @@ class StreamManager:
             final_detections = []
             triggered_events = []
             display_frame = None
+            raw_preview = None
             inference_fresh = False
             should_infer = False
+            overlay_status = "waiting_inference"
+            active_stage = "capture"
             try:
                 # --- 1. 读帧 ---
                 if cap == "simulation":
                     frame = sim_engine.get_frame()
                     if frame is None:
+                        diagnostics.record("capture", "waiting_source")
                         time.sleep(0.1)
                         continue
                 else:
@@ -864,6 +901,7 @@ class StreamManager:
 
                     if not ret:
                         if is_rtsp:
+                            diagnostics.record("capture", "reconnecting")
                             print(f"[StreamWorker] {cam_id} RTSP dropped, reconnecting ...")
                             cap.release()
                             cap = None
@@ -882,10 +920,16 @@ class StreamManager:
                                     print(f"[StreamWorker] {cam_id} RTSP reconnected")
                                     break
                             if not cap:
+                                diagnostics.record("capture", "reconnect_failed")
+                                with self.lock:
+                                    if self.stream_info.get(cam_id) is worker_info:
+                                        self.streams[cam_id] = None
                                 print(f"[StreamWorker] {cam_id} RTSP reconnect failed, stopping")
                                 break
                             continue
                         elif loop_mode:
+                            diagnostics.record("capture", "rewinding")
+                            diagnostics.record("inference", "warming")
                             cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                             stream_start_time = time.time()
                             last_valid_inference = None
@@ -896,14 +940,15 @@ class StreamManager:
                             clip_recorder.reset_prebuffer()
                             clip_detections = []
                             preview_overlay.clear()
-                            force_clear_detections = True
                             continue
                         else:
+                            diagnostics.record("capture", "ended")
                             print(f"[StreamWorker] {cam_id} stream ended")
                             break
 
                 captured_at = time.time()
                 frame_count += 1
+                diagnostics.record("capture", "reading", at=captured_at, success=True, frame_id=frame_count)
 
                 # 计算实际 FPS
                 if frame_count % 10 == 0:
@@ -914,9 +959,13 @@ class StreamManager:
                     fps_start_time = now
 
                 # --- 2. 缩放 + 编码 ---
+                active_stage = "preview"
                 small_frame = cv2.resize(frame, (640, 360))
-                _, buffer = cv2.imencode('.jpg', small_frame)
+                encoded, buffer = cv2.imencode('.jpg', small_frame)
+                if not encoded:
+                    raise ValueError("Preview JPEG encoding failed")
                 jpg_bytes = buffer.tobytes()
+                raw_preview = jpg_bytes
 
                 ai_enabled = self.stream_info.get(cam_id, {}).get("ai_enabled", True)
                 profile = get_detection_profile(cam_id)
@@ -935,35 +984,56 @@ class StreamManager:
                     preview_overlay.clear()
                     last_valid_inference = None
                     last_observation_time = None
-                    force_clear_detections = True
+                    last_inference_outcome = "warming"
+                    diagnostics.record("inference", "warming")
                     inference_signature = signature
                 display_frame = small_frame.copy()
+                active_stage = "inference"
                 if should_infer:
                     inf_worker.process_frame(frame_count, jpg_bytes, captured_at=captured_at)
                     inference_result = inf_worker.get_result()
                     if inference_result is not None:
                         last_inference_outcome = inference_result.status
-                        if inference_result.status == "ok":
+                        observation_time = inference_result.frame.captured_at
+                        if last_inference_outcome == "ok" and not 0 <= captured_at - observation_time <= FRAME_FRESH_SECONDS:
+                            last_inference_outcome = "stale"
+                        if last_inference_outcome == "ok":
                             # Analyze the exact inference image without replaying
                             # it over the newer live preview.
                             matched = cv2.imdecode(np.frombuffer(inference_result.frame.jpeg, np.uint8), cv2.IMREAD_COLOR)
                             if matched is not None:
-                                observation_time = inference_result.frame.captured_at
-                                if last_observation_time is not None and not 0 < observation_time - last_observation_time <= 3:
+                                if (last_observation_time is not None
+                                        and not 0 < observation_time - last_observation_time <= FRAME_FRESH_SECONDS):
                                     tracker.reset()
                                     rule_engine.deactivate()
                                 last_observation_time = observation_time
                                 last_valid_inference = time.monotonic()
                                 has_new_inference = True
+                                last_inference_frame_id = inference_result.frame.frame_id
                                 final_detections = [detection for detection in tracker.update(
                                     inference_result.detections, frame=matched
                                 ) if detection.get("observed", True)]
+                                diagnostics.record("inference", "ok", success=True,
+                                                   frame_id=inference_result.frame.frame_id,
+                                                   captured_at=observation_time,
+                                                   jpeg=inference_result.frame.jpeg,
+                                                   service_counts=inference_result.service_counts,
+                                                   detector_counts=class_counts(inference_result.detections),
+                                                   tracking_only_counts=class_counts(
+                                                       item for item in inference_result.detections if item.get("tracking_only")
+                                                   ),
+                                                   tracked_counts=class_counts(final_detections))
                                 preview_overlay.observe(matched, final_detections, observation_time)
+                            else:
+                                diagnostics.record("inference", "invalid_frame")
+                                last_inference_outcome = "invalid_frame"
                         else:
+                            diagnostics.record("inference", last_inference_outcome,
+                                               frame_id=inference_result.frame.frame_id, captured_at=observation_time)
                             clip_detections = []
                             preview_overlay.clear()
-                            force_clear_detections = True
                 else:
+                    diagnostics.record("inference", "ai_disabled" if not ai_enabled else "no_classes")
                     inf_worker.get_result()
                     if previous_ai_enabled is not False:
                         inf_worker.reset_stream(enabled=False)
@@ -973,27 +1043,30 @@ class StreamManager:
                     last_observation_time = None
                     clip_detections = []
                     preview_overlay.clear()
-                    force_clear_detections = True
                 previous_ai_enabled = should_infer
                 inference_fresh = (
                     should_infer and last_valid_inference is not None
-                    and time.monotonic() - last_valid_inference <= 3
+                    and time.monotonic() - last_valid_inference <= FRAME_FRESH_SECONDS
+                    and last_observation_time is not None and 0 <= captured_at - last_observation_time <= FRAME_FRESH_SECONDS
                     and last_inference_outcome == "ok"
                 )
                 if not inference_fresh:
+                    overlay_status = "waiting_inference" if should_infer else "disabled"
                     clip_detections = []
                     preview_overlay.clear()
-                    force_clear_detections = True
                 else:
                     try:
                         clip_detections = preview_overlay.render(display_frame, captured_at)
+                        overlay_status = "ready"
                     except Exception:
+                        overlay_status = "failed"
                         preview_overlay.clear()
                         clip_detections = []
                         if time.monotonic()-last_overlay_warning >= 30:
                             logger.warning("Preview tracking failed for camera %s", cam_id, exc_info=True)
                             last_overlay_warning = time.monotonic()
 
+                active_stage = "rules"
                 clip_recorder.configure(
                     anomaly_config.get("event_clip_pre_seconds", 5.0),
                     anomaly_config.get("event_clip_post_seconds", 5.0),
@@ -1001,18 +1074,22 @@ class StreamManager:
                 clip_recorder.add_frame(frame, clip_detections, captured_at=captured_at,
                                         detection_frame_size=(640, 360))
 
-                if (
-                    ai_enabled
-                    and has_new_inference
-                    and clip_recorder.pre_roll_ready()
-                ):
+                if ai_enabled and has_new_inference and clip_recorder.pre_roll_ready():
                     triggered_events = rule_engine.update(
                         final_detections,
                         observation_time,
                         frame_size=(display_frame.shape[1], display_frame.shape[0]),
                     )
+                    analytics = rule_engine.analytics_configured
+                    diagnostics.record("rules", "evaluated" if analytics else "no_lane",
+                                       success=analytics, captured_at=observation_time,
+                                       lane_vehicle_count=rule_engine.current_vehicle_count if analytics else None,
+                                       events=len(triggered_events) if analytics else None)
                 else:
                     triggered_events = []
+                    if not should_infer or not inference_fresh or has_new_inference:
+                        diagnostics.record("rules", "disabled" if not should_infer else
+                                           "waiting_inference" if not inference_fresh else "waiting_pre_roll")
 
                 # --- 6. 处理事件快照 ---
                 # The displayed frame enters the compressed pre-roll before
@@ -1022,20 +1099,31 @@ class StreamManager:
                                                      settings=anomaly_config)
 
             except Exception as e:
+                diagnostics.record(active_stage, "failed")
+                if active_stage in ("capture", "preview", "inference"):
+                    inference_fresh = False
+                    clip_detections = []
+                    preview_overlay.clear()
+                    overlay_status = "failed"
                 print(f"[StreamWorker] Error in {cam_id}: {e}")
                 triggered_events = []
-                force_clear_detections = True
                 if display_frame is None:
                     display_frame = np.zeros((360, 640, 3), dtype=np.uint8)
 
             if self.stream_info.get(cam_id) is not worker_info:
                 break
             # 保存事件到 DB
-            rule_engine.save_events(triggered_events)
+            if triggered_events:
+                event_saved = rule_engine.save_events(triggered_events)
+                diagnostics.record("event_store", "written" if event_saved else "write_failed",
+                                   success=bool(event_saved), count=len(triggered_events))
 
             # 每60秒写一条 traffic_stats 记录
             now_ts = time.time()
-            if now_ts - last_stats_write >= 60 and inference_fresh:
+            if (now_ts - last_stats_write >= STATS_INTERVAL_SECONDS
+                    and now_ts - last_stats_attempt >= 5 and inference_fresh):
+                last_stats_attempt = now_ts
+                write_stage = "traffic_stats"
                 try:
                     from app.core.database import SessionLocal
                     g = rule_engine.get_global_stats()
@@ -1049,18 +1137,42 @@ class StreamManager:
                         )
                         db_s.add(stat)
                         db_s.commit()
+                        last_stats_write = now_ts
+                        diagnostics.record(write_stage, "written", success=True)
+                        write_stage = "congestion_sample"
+                        monitor = rule_engine.congestion_monitor
+                        observed_at = monitor.last_time
+                        if (not DEMO_MODE and rule_engine.analytics_configured and monitor.metric_profile
+                                and observed_at is not None and 0 <= now_ts - observed_at <= monitor.MAX_OBSERVATION_GAP):
+                            db_s.add(TrafficCongestionSample(
+                                device_id=cam_id,
+                                observed_at=datetime.fromtimestamp(observed_at, timezone.utc).replace(tzinfo=None),
+                                score=rule_engine.congestion_metrics["score"],
+                                profile=monitor.metric_profile,
+                                policy=monitor.metric_policy,
+                            ))
+                            db_s.commit()
+                            diagnostics.record(write_stage, "written", success=True, captured_at=observed_at)
+                        else:
+                            diagnostics.record(write_stage, "demo_mode" if DEMO_MODE else
+                                               "no_lane" if not rule_engine.analytics_configured else "no_fresh_observation")
                     finally:
                         db_s.close()
-                    last_stats_write = now_ts
                 except Exception as e:
+                    diagnostics.record(write_stage, "write_failed")
                     print(f"[StreamWorker] Stats write error: {e}")
 
             # --- 7. 编码并广播 ---
-            _, buffer = cv2.imencode(
+            encoded, buffer = cv2.imencode(
                 '.jpg', display_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 60]
             )
+            if not encoded:
+                diagnostics.record("preview", "failed")
+                continue
             jpeg_bytes = buffer.tobytes()
             with self.lock:
+                if self.stream_info.get(cam_id) is not worker_info:
+                    break
                 self.latest_frames[cam_id] = jpeg_bytes
             b64_img = base64.b64encode(jpeg_bytes).decode('utf-8')
 
@@ -1114,6 +1226,7 @@ class StreamManager:
                 "ai_enabled": self.stream_info.get(cam_id, {}).get("ai_enabled", True),
                 "inference_status": "ok" if inference_fresh else ("disabled" if not should_infer else "stale"),
                 "frame_id": frame_count,
+                "stream_generation": diagnostics.generation,
                 "timestamp": captured_at,
                 "detections": clip_detections,
                 # Preview-only predictions must be replaced with every image;
@@ -1127,10 +1240,14 @@ class StreamManager:
                 "latest_events": ws_events,
                 "stats": broadcast_stats,
             }
-            self._broadcast_safe(payload)
+            handed_off = self._broadcast_safe(payload)
+            diagnostics.record("preview", overlay_status, success=raw_preview is not None,
+                               jpeg=raw_preview,
+                               captured_at=captured_at, frame_id=frame_count, handed_off=handed_off,
+                               basis_frame_id=last_inference_frame_id if inference_fresh else None,
+                               overlay_counts=class_counts(clip_detections),
+                               visible_counts=class_counts(visible_detections(clip_detections, payload["detection_settings"])))
             inf_worker.note_preview()
-            force_clear_detections = False
-
             # Pace against absolute deadlines: rounded OS sleeps must not
             # accumulate into a progressively slower video clock.
             next_frame_at += target_duration
@@ -1142,15 +1259,23 @@ class StreamManager:
 
         clip_recorder.close()
         inf_worker.running = False
+        owns_capture = False
+        with self.lock:
+            if self.stream_info.get(cam_id) is worker_info:
+                owns_capture = self.streams.get(cam_id) is cap
+                self.streams[cam_id] = None
+        if owns_capture and cap not in (None, "simulation"):
+            cap.release()
         print(f"[StreamWorker] Stopped: {cam_id}")
 
     def _broadcast_safe(self, payload):
         """线程安全广播"""
         try:
             if self.main_loop and self.main_loop.is_running():
-                ws_manager.broadcast_threadsafe(payload, self.main_loop)
+                return ws_manager.broadcast_threadsafe(payload, self.main_loop)
         except Exception:
             pass
+        return False
 
     def set_main_loop(self, loop):
         self.main_loop = loop
@@ -1159,6 +1284,10 @@ class StreamManager:
         with self.lock:
             frame = self.latest_frames.get(cam_id)
             return bytes(frame) if frame is not None else None
+
+    def get_diagnostics(self, cam_id: str) -> Optional[CameraDiagnostics]:
+        with self.lock:
+            return self.diagnostics.get(cam_id)
 
 
 stream_manager = StreamManager()

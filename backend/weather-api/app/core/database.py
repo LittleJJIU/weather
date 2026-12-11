@@ -76,9 +76,13 @@ def init_db():
     from app.models import inspection  # noqa: F401
     from app.services.inspection_agent import knowledge_revision  # noqa: F401
     from app.models import event_simulation  # noqa: F401
+    from app.models import traffic_agent
+    from app.models import traffic_situation
     from app.models import tunnel_environment  # noqa: F401
     from app.models import tunnel_monitoring  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    traffic_agent.ensure_investigation_schema(engine)
+    traffic_situation.ensure_congestion_sample_schema(engine)
     # create_all() does not add columns to an existing table.  Keep upgrades
     # compatible with databases created before event video evidence existed.
     columns = {column["name"] for column in inspect(engine).get_columns("events")}

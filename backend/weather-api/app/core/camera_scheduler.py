@@ -77,6 +77,7 @@ class CameraResult:
     frame: CameraFrame
     status: str
     detections: list = field(default_factory=list)
+    service_counts: Optional[dict] = None
 
     def __getitem__(self, index):
         # Retain the previous worker tuple interface for external callers.
@@ -319,7 +320,8 @@ class CameraScheduler:
                         else:
                             camera.errors += 1
                         camera.result = CameraResult(frame, camera.outcome,
-                                                     payload.get("detections", []) if success and not stale else [])
+                                                     payload.get("detections", []) if success and not stale else [],
+                                                     payload.get("service_counts") if success and not stale else None)
                     elif self.cameras.get(key) is not camera:
                         self._close(camera)
                     if ended - self.last_log >= 30:
@@ -336,13 +338,15 @@ class CameraScheduler:
                 self._thread_exiting = False
                 self.condition.notify_all()
 
-    def snapshot(self):
+    def snapshot(self, camera_id=None):
         with self.condition:
             now = self.clock()
             settings = self.settings_provider()
             profiles, rates, budget = self._allocation(now, settings)
             rows = []
             for key, camera in self.cameras.items():
+                if camera_id is not None and key != camera_id:
+                    continue
                 recent = [stamp for stamp in camera.completed if now - stamp <= 10]
                 preview_recent = [stamp for stamp in camera.previews if now - stamp <= 10]
                 rate = rates.get(key, 0.)
