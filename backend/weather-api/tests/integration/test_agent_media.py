@@ -354,7 +354,7 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
         client.complete.side_effect = [{'role': 'assistant', 'content': first},
             {'role': 'assistant', 'content': '内部观察B：[附件1-帧02]局部画面。'},
             {'role': 'assistant', 'content': '统一总结：[附件1-帧01]与[附件1-帧02]共同支持整体观察。'}]
-        response = TrafficAgent(client, ToolRegistry())._review(ChatRequest(clientRequestId='summary', message='总结视频'),
+        response = TrafficAgent(client, ToolRegistry()).review_video(ChatRequest(clientRequestId='summary', message='总结视频'),
             prepared, time.monotonic(), time.monotonic() + 10)
         self.assertEqual(client.complete.call_count, 3)
         observation = client.complete.call_args_list[0].args[0]
@@ -376,7 +376,7 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
                 client = Mock(config=LLMConfig('http://127.0.0.1:4000/v1', 'test', enabled=True))
                 client.complete.side_effect = [{'role': 'assistant', 'content': '仅最后一段可见，局部判断A'},
                     {'role': 'assistant', 'content': '局部判断B'}, last]
-                response = TrafficAgent(client, ToolRegistry())._review(ChatRequest(clientRequestId='failed-summary', message='总结'),
+                response = TrafficAgent(client, ToolRegistry()).review_video(ChatRequest(clientRequestId='failed-summary', message='总结'),
                     prepared, time.monotonic(), time.monotonic() + 10)
                 self.assertIn('尚未生成完整分析总结', response.message)
                 self.assertNotIn('局部判断', response.message)
@@ -393,7 +393,7 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
         client.complete.side_effect = [{'role': 'assistant', 'content': '[附件1-帧01]可见车辆。'},
                                        AgentError('timeout', '安全超时', 504)]
         agent = TrafficAgent(client, ToolRegistry())
-        response = agent._review(ChatRequest(clientRequestId='batch-review', message='复核'), prepared,
+        response = agent.review_video(ChatRequest(clientRequestId='batch-review', message='复核'), prepared,
                                  time.monotonic(), time.monotonic() + 10)
         self.assertIn('未完成', response.message)
         self.assertNotIn('可见车辆', response.message)

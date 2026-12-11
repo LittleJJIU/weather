@@ -134,6 +134,10 @@ def input_fingerprint(private):
         "device":
         device
     }
-    digest = hashlib.sha256(json.dumps(value, sort_keys=True,
+    identity = value
+    if private.get('source_kind') == 'upload':
+        # A randomly allocated private folder and display name are not content identity.
+        identity = {**value, 'video': 'uploaded-video', 'title': '', 'source_name': ''}
+    digest = hashlib.sha256(json.dumps(identity, sort_keys=True,
                                        ensure_ascii=False).encode()).hexdigest()
     return digest, value

@@ -8,7 +8,17 @@
 
 服务器可配置 `EVENT_SIMULATION_DEVICE=cpu` 和 `EVENT_SIMULATION_TIMEOUT_SECONDS=1800`。默认离线YOLO使用CPU，避免额外CUDA模型挤占实时检测显存；三维渲染仍使用已有MetaDrive/Panda3D图形环境。可在有计算余量时由维护人员将设备配置为 `0`。任务总超时支持300～3600秒，模型初始化另有180秒看护。
 
-输入仅接受数据库事件关联的本地MP4证据录像，不接受前端提供的文件路径、模型路径、命令或远程URL。首版支持不超过30秒、128MB、可完整读取的事件录像；录像尚未保存时可在页面重新读取。不能完整准备的录像会停止，不会只截取前30秒生成整段事件结果。自动标定无法求解时显示“证据不足”，不填造相机参数。
+输入支持数据库事件关联的本地MP4证据录像，也支持在“事件重建”右上角点击“上传视频”选择本地录像。手动视频支持MP4、30秒以内、最大128 MiB，提交前验证解码及时间信息；不支持损坏录像和可变帧率。上传原片保留不变，浏览器原片预览取决于编码支持，重建导出仍使用已有H.264链路。不能完整准备的录像会停止，不会只截取前30秒生成整段结果。自动标定无法求解时显示“证据不足”，不填造相机参数。不接受前端提供的文件路径、模型路径、命令或远程URL。
+
+已有数据库需要先运行一次增量迁移，然后重启后端：
+
+```powershell
+cd E:\system\weather\backend\weather-api
+python -B -m scripts.admin.migrate_event_simulation_sources
+python -B -m scripts.admin.migrate_event_simulation_sources --apply
+```
+
+迁移只将任务的事件编号改为可空，并增加来源类型及文件名；保留旧记录和文件。新数据库由当前ORM结构创建。手动视频不会生成虚假的交通告警，也不要求事件编号。
 
 ## 流程与结果
 
@@ -22,11 +32,15 @@
 
 页面右上角“重建记录”从数据库读取当前账号的已有任务，支持事件编号、状态筛选及分页。选择记录会带入事件与准确的任务编号，直接读取原结果或运行进度。同一事件的多次重建可以分别查看。
 
+手动上传任务同样进入该记录列表，显示文件名及“手动上传”。任务仅关联上传者，不配置原告警目标、不将任意车辆标为事件目标。相同内容和运行配置的重复上传复用当前账号已有任务；失败或取消后的重试建立独立输入副本，删除旧尝试不会损坏新任务。
+
+新增 `POST /api/v1/event-simulations/uploads` 接收 multipart 文件；`GET /jobs/{job_id}/source` 和 `GET /jobs/{job_id}/source/video` 读取所属任务原片；`POST /jobs/{job_id}/retry` 复用现有队列重试。来源和原片接口逐次检查任务归属，视频支持认证Range读取。上传/校验最多两个并发，重建继续使用原有每账号3个、全局10个待处理任务及串行执行限制。
+
 记录列表内可删除某次重建，确认后清理该任务目录中的视频、轨迹、中间产物和日志，以及数据库任务记录。运行或排队中的任务先取消，进程结束后再清理。后端校验任务所属账号及目录边界，拒绝链接和目录联接；清理失败时保留“清理中”记录供再次删除。删除当前任务后打开列表内下一条记录，列表为空时回到初始界面并清除最近选择。删除接口为 `DELETE /api/v1/event-simulations/jobs/{job_id}`。
 
 最近的仿真模式、事件编号与任务编号按已验证账号保存在浏览器持久存储中，兼容迁移旧版标签页记录。关闭浏览器或重启系统后重新登录，可恢复最近选择。进入“事件重建”时若没有本地选择，会从服务端历史自动打开最近一次任务。显式事件和任务链接优先。记录仅含导航标识，退出和换账号清空当前内存上下文，结果接口继续验证所属账号。原始事件或录像被移除时，已有重建产物仍可打开。网络错误保留原任务供重试，查看历史不提交新的重建。
 
-结果位于项目根目录的 `.runtime/weather-api/event-simulations/jobs/<任务编号>/`。其中 `presentation/oblique.mp4`、`overview.mp4` 和 `follow.mp4` 是导出视频，`reconstruction/scenario.json`、`trajectory_states.json` 等为几何和轨迹产物，`tracking/` 为检测跟踪中间结果。数据库 `event_simulation_jobs` 表保存任务所属账号、事件编号、状态和结果索引。重建记录接口为 `GET /api/v1/event-simulations/jobs`，仅返回当前账号的分页摘要。
+结果位于项目根目录的 `.runtime/weather-api/event-simulations/jobs/<任务编号>/`。其中 `presentation/oblique.mp4`、`overview.mp4` 和 `follow.mp4` 是导出视频，`reconstruction/scenario.json`、`trajectory_states.json` 等为几何和轨迹产物，`tracking/` 为检测跟踪中间结果。手动视频原片位于 `source/original.mp4`，随对应任务删除一并清理。数据库 `event_simulation_jobs` 表保存所属账号、可空事件编号、来源类型、文件名、状态和结果索引。重建记录接口为 `GET /api/v1/event-simulations/jobs`，仅返回当前账号的分页摘要。
 
 已匹配目标暂时不可见时，跟随画面保留镜头并提示目标不可见，不切换到其他车辆冒充原目标；没有可靠关联时使用普通车辆跟随及全景提示。
 
@@ -62,7 +76,7 @@
 
 ## 验证
 
-在 `backend/weather-api` 中运行 `python -B -m unittest discover -s tests -p "test_event_simulation*.py"`，在 `frontend` 中运行 `npm run test:simulation` 和 `npm run build`。这些验证不连接生产数据库，也不启动完整视频重建。
+在 `backend/weather-api` 中运行 `python -B -m unittest tests.integration.test_event_simulation tests.integration.test_event_simulation_uploads tests.unit.test_event_simulation_playback`，在 `frontend` 中运行 `npm run test:simulation` 和 `npm run build`。验证使用隔离数据库和短视频，不启动完整视频重建。
 
 短时网页验证：先启动前端，再运行 `node tests/event-simulation-browser.cjs --run`。默认访问 `http://127.0.0.1:5177`，使用隔离的API数据和现有Edge/Playwright检查WebGL渲染、相机操作、时间轴、车辆选择及响应式布局；通过 `EVENT_REPLAY_ORIGIN` 可修改前端地址，通过 `EVENT_REPLAY_FIXTURE` 与 `EVENT_REPLAY_VIDEO` 可传入本地测试轨迹JSON与MP4，接口仍为测试替身，不访问业务库。截图位于 `.runtime/browser-check/event-reconstruction/`。
 

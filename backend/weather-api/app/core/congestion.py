@@ -1,4 +1,6 @@
 """Camera/lane-scoped image congestion heuristic; no uncalibrated km/h."""
+import hashlib
+import json
 import math
 
 import cv2
@@ -24,6 +26,8 @@ class CongestionMonitor:
 
     def reset(self):
         self.signature = None
+        self.metric_profile = None
+        self.metric_policy = None
         self.masks = {}
         self.candidates = {}
         self.recoveries = {}
@@ -50,6 +54,15 @@ class CongestionMonitor:
         if (self.signature != signature or (self.last_time is not None
                 and (timestamp < self.last_time or timestamp - self.last_time > self.MAX_OBSERVATION_GAP))):
             self.reset()
+        if self.signature != signature:
+            # Changing any watched geometry, scene or threshold starts a new
+            # measurement profile. Keep historical comparisons within a profile.
+            self.metric_profile = hashlib.sha256(
+                json.dumps(["image-congestion-v1", signature], separators=(",", ":")).encode()
+            ).hexdigest()
+            self.metric_policy = hashlib.sha256(
+                json.dumps(["image-congestion-v1", signature[:2]], separators=(",", ":")).encode()
+            ).hexdigest()
         self.signature, self.last_time = signature, timestamp
         occupancy_limit = cfg["congestion_occupancy_percent"] / 100.0
         slow_limit = cfg["congestion_slow_ratio_percent"] / 100.0

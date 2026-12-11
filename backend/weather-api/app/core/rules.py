@@ -843,18 +843,21 @@ class AnomalyDetector:
     # ---------------------------------------------------------
     # Persistence
     # ---------------------------------------------------------
-    def save_events(self, events: List[Event]):
+    def save_events(self, events: List[Event]) -> bool:
         """
         Persist events to DB & publish to Redis.
         """
-        if not events: return
+        if not events:
+            return True
 
         # 1. DB Save
         db: Session = SessionLocal()
+        committed = False
         try:
             for e in events:
                 db.add(e)
             db.commit()
+            committed = True
             for e in events:
                 db.refresh(e)
         except Exception as err:
@@ -907,6 +910,7 @@ class AnomalyDetector:
                 
             except Exception as r_err:
                 print(f"Redis Write Error: {r_err}")
+        return committed
 
     # --- Aggregation & Persistence ---
     

@@ -104,6 +104,7 @@ async function remove(conversation: AgentConversation) {
           <Expand v-if="collapsed" /><Fold v-else />
         </button>
         <AgentWorkspaceSwitch :workspace="config.workspace" />
+        <slot name="header-actions" />
         <span v-if="modelStatus" class="model-status" :class="{ connected }" :title="modelStatus"><span></span>{{ modelStatus }}</span>
       </header>
       <div class="session-heading"><ChatDotRound /><span>{{ conversation?.title || '新对话' }}</span></div>
@@ -118,7 +119,9 @@ async function remove(conversation: AgentConversation) {
       </p>
       <AgentChat :config="config" :conversation="conversation" :ready="ready" :retry-enabled="remote && canRetry"
         :has-more="hasMoreMessages" :loading-history="loadingHistory" @load-older="emit('load-older')"
-        @retry="retry" @suggestion="composer?.fillPrompt($event)" @preview="emit('preview', $event)" />
+        @retry="retry" @suggestion="composer?.fillPrompt($event)" @preview="emit('preview', $event)">
+        <template #message-result="scope"><slot name="message-result" v-bind="scope" /></template>
+      </AgentChat>
       <AgentComposer ref="composer" :model-value="draft" :ready="ready && sendEnabled" :attachment-label="config.attachmentLabel"
         :submit-disabled="sendBlocked"
         :remote="remote" :sending="sending" :placeholder="placeholder"

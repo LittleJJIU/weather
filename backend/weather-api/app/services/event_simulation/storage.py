@@ -21,6 +21,18 @@ def job_folder(job_id: str) -> Path:
     return ROOT / "jobs" / job_id
 
 
+def upload_video_path(job_id: str) -> Path:
+    folder = job_folder(job_id)
+    path = folder / 'source' / 'original.mp4'
+    if path.resolve().parent != (ROOT / 'jobs').resolve() / job_id / 'source':
+        raise ValueError('Upload path escapes private task storage')
+    for container in (ROOT, ROOT / 'jobs', folder, path.parent, path):
+        if container.is_symlink() or (container.exists() and getattr(
+                container.lstat(), 'st_file_attributes', 0) & REPARSE_POINT):
+            raise ValueError('Upload refuses links and junctions')
+    return path
+
+
 def remove_job_files(job_id: str) -> None:
     """Remove only a validated private job tree, rejecting redirected paths."""
     folder = job_folder(job_id).absolute()

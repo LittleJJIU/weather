@@ -1,14 +1,23 @@
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '../auth'
 import { getUserInfo } from '../../api/auth'
-import type { AgentAttachment, AgentEvidence, AgentChatTransport, AgentConversation, AgentMessage, AgentModelStatus, WorkspaceType } from '../../types/agent'
+import { readTrafficSituations } from '../../types/trafficSituation'
+import { readTrafficDiagnostics } from '../../types/trafficDiagnostic'
+import type { AgentAttachment, AgentEvidence, AgentConversation, AgentMessage, WorkspaceType } from '../../types/agent'
 
 const VERSION = 1
 const NEW_DRAFT = 'new'
-const makeId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+export const makeId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const isTime = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 8.64e15
 const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value !== NEW_DRAFT
+const isRequestId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value)
+
+interface PendingSubmission {
+  conversationId: string
+  title: string
+  message: AgentMessage
+}
 
 function readAttachments(value: unknown): AgentAttachment[] {
   if (!Array.isArray(value)) return []
@@ -58,13 +67,25 @@ function readConversation(value: unknown, workspace: WorkspaceType): AgentConver
       throw new Error('Invalid message')
     }
     messageIds.add(item.id)
+    const chatJob = workspace === 'traffic' && item.role === 'user' && item.chatJob === true &&
+      typeof item.clientRequestId === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(item.clientRequestId)
     return {
       id: item.id, role: item.role as AgentMessage['role'], content: item.content,
       createdAt: item.createdAt, type: item.type as AgentMessage['type'],
-      // A browser reload cannot resume an in-flight model request.
-      status: item.status === 'pending' ? 'error' : item.status as AgentMessage['status'],
+      // Only a server-backed Traffic request can resume after reload.
+      chatJob: chatJob || undefined,
+      status: item.status === 'pending' && !chatJob ? 'error' : item.status as AgentMessage['status'],
       clientRequestId: typeof item.clientRequestId === 'string' ? item.clientRequestId : undefined,
-      error: item.status === 'pending' ? '上次请求未完成，可重试。' : typeof item.error === 'string' ? item.error.slice(0, 300) : undefined,
+      investigationRunId: workspace === 'traffic' && typeof item.investigationRunId === 'string' &&
+        /^[a-f0-9]{32}$/.test(item.investigationRunId) ? item.investigationRunId : undefined,
+      citedFrames: workspace === 'traffic' && Array.isArray(item.citedFrames)
+        ? item.citedFrames.slice(0, 32).filter(id => Number.isSafeInteger(id) && id > 0 && id <= 600) : undefined,
+      situations: workspace === 'traffic' && item.role === 'assistant'
+        ? readTrafficSituations(item.situations, item.situation) : undefined,
+      trafficDiagnostics: workspace === 'traffic' && item.role === 'assistant'
+        ? readTrafficDiagnostics(item.trafficDiagnostics) : undefined,
+      error: item.status === 'pending' && !chatJob ? '上次请求未完成，可重试。'
+        : typeof item.error === 'string' ? item.error.slice(0, 300) : undefined,
       warning: typeof item.warning === 'string' ? item.warning.slice(0, 300) : undefined,
       attachments: readAttachments(item.attachments), evidence: readEvidence(item.evidence),
     }
@@ -76,10 +97,7 @@ function readConversation(value: unknown, workspace: WorkspaceType): AgentConver
   }
 }
 
-export function createConversationState(workspace: WorkspaceType, transport?: {
-  chat: AgentChatTransport
-  errorMessage: (error: unknown) => string
-}) {
+export function createConversationState(workspace: WorkspaceType) {
   const auth = useAuthStore()
   const conversations = ref<AgentConversation[]>([])
   const currentId = ref<string | null>(null)
@@ -87,10 +105,11 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
   const attachmentDrafts = ref<Record<string, AgentAttachment[]>>(Object.create(null))
   const ready = ref(false)
   const storageNotice = ref('')
-  const requestErrors = ref<Record<string, string>>(Object.create(null))
-  const connectionStatus = ref<AgentModelStatus>(transport ? 'configured' : 'not-connected')
-  const modelStatus = computed<AgentModelStatus>(() => conversations.value.some(conversation =>
-    conversation.messages.some(message => message.status === 'pending')) ? 'pending' : connectionStatus.value)
+  const serverMode = ref(false)
+  const legacyConversations = ref<AgentConversation[]>([])
+  const importedConversationIds = ref<string[]>([])
+  const pendingSubmission = ref<PendingSubmission | null>(null)
+  const savedSelection = ref<string | null>(null)
   const verifiedToken = ref('')
   let storageKey: string | null = null
   let initializing: Promise<void> | null = null
@@ -107,14 +126,6 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
   const draftKey = () => currentId.value ?? NEW_DRAFT
   const draft = computed(() => drafts.value[draftKey()] ?? '')
   const draftAttachments = computed(() => attachmentDrafts.value[draftKey()] ?? [])
-  const pending = computed(() => currentConversation.value?.messages.some(item => item.status === 'pending') ?? false)
-  const requestError = computed(() => currentId.value ? requestErrors.value[currentId.value] ?? '' : '')
-  // Retry only the latest failed user message, never an earlier turn after new
-  // messages have been sent. Reuse its message and request IDs without appending.
-  const retryMessageId = computed(() => {
-    const last = currentConversation.value?.messages.at(-1)
-    return !pending.value && last?.role === 'user' && last.status === 'error' ? last.id : undefined
-  })
 
   function reset() {
     conversations.value = []
@@ -122,8 +133,11 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
     drafts.value = Object.create(null)
     attachmentDrafts.value = Object.create(null)
     storageNotice.value = ''
-    requestErrors.value = Object.create(null)
-    connectionStatus.value = transport ? 'configured' : 'not-connected'
+    serverMode.value = false
+    legacyConversations.value = []
+    importedConversationIds.value = []
+    pendingSubmission.value = null
+    savedSelection.value = null
   }
 
   function loadIdentity() {
@@ -138,29 +152,40 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
         throw new Error('Invalid storage')
       }
       const restored = data.conversations.map(item => readConversation(item, workspace))
-      if (transport) {
-        for (const conversation of restored) {
-          for (const message of conversation.messages) {
-            if (message.status === 'pending') message.status = 'error'
-          }
-          if (conversation.messages.at(-1)?.status === 'error') {
-            requestErrors.value[conversation.id] = '上次请求未完成，可重试最后一条消息。'
-          }
-        }
-      }
       const ids = new Set(restored.map(item => item.id))
       if (ids.size !== restored.length) throw new Error('Duplicate conversation')
       const restoredDrafts: Record<string, string> = Object.create(null)
-      for (const key of [NEW_DRAFT, ...ids]) {
+      const cachedKeys = data.serverMode === true
+        ? new Set([...Object.keys(data.drafts), ...Object.keys(isRecord(data.attachmentDrafts) ? data.attachmentDrafts : {})]
+          .filter(key => /^[A-Za-z0-9_-]{1,80}$/.test(key))) : ids
+      for (const key of [NEW_DRAFT, ...cachedKeys]) {
         if (Object.hasOwn(data.drafts, key) && typeof data.drafts[key] === 'string') {
           Object.defineProperty(restoredDrafts, key, { value: data.drafts[key].slice(0, 20000), writable: true, enumerable: true, configurable: true })
         }
       }
       conversations.value = restored.sort((a, b) => b.updatedAt - a.updatedAt)
       currentId.value = typeof data.currentId === 'string' && ids.has(data.currentId) ? data.currentId : null
+      savedSelection.value = typeof data.currentId === 'string' && /^(?:local:)?[A-Za-z0-9_-]{1,80}$/.test(data.currentId)
+        ? data.currentId : null
+      if (Array.isArray(data.importedConversationIds)) {
+        importedConversationIds.value = data.importedConversationIds.filter(id =>
+          typeof id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(id))
+      }
+      const pending = data.pendingSubmission
+      if (data.serverMode === true && isRecord(pending) && isRequestId(pending.conversationId) &&
+          typeof pending.title === 'string' && isRecord(pending.message)) {
+        const message = pending.message
+        if (isRequestId(message.id) && isRequestId(message.clientRequestId) && isTime(message.createdAt) &&
+            typeof message.content === 'string' && message.content.length <= 4000 && message.content.trim()) {
+          pendingSubmission.value = { conversationId: pending.conversationId, title: pending.title.slice(0, 80),
+            message: { id: message.id, role: 'user', type: 'text', status: 'pending', chatJob: true,
+              clientRequestId: message.clientRequestId, createdAt: message.createdAt, content: message.content,
+              attachments: readAttachments(message.attachments) } }
+        }
+      }
       drafts.value = restoredDrafts
       if (workspace === 'traffic' && isRecord(data.attachmentDrafts)) {
-        for (const key of [NEW_DRAFT, ...ids]) {
+        for (const key of [NEW_DRAFT, ...cachedKeys]) {
           if (Object.hasOwn(data.attachmentDrafts, key)) attachmentDrafts.value[key] = readAttachments(data.attachmentDrafts[key])
         }
       }
@@ -203,14 +228,53 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
   function persist() {
     if (!storageKey) return
     try {
+      const cached = serverMode.value
+        ? [...legacyConversations.value, ...conversations.value.filter(item => !item.serverOwned && !item.localArchiveId).map(item => ({
+          ...item, messages: [],
+        }))]
+        : conversations.value
       localStorage.setItem(storageKey, JSON.stringify({
-        version: VERSION, conversations: conversations.value, currentId: currentId.value, drafts: drafts.value,
+        version: VERSION, conversations: cached, currentId: currentId.value, drafts: drafts.value,
+        ...(serverMode.value ? { serverMode: true, importedConversationIds: importedConversationIds.value,
+          pendingSubmission: pendingSubmission.value } : {}),
         ...(workspace === 'traffic' ? { attachmentDrafts: attachmentDrafts.value } : {}),
       }))
       storageNotice.value = ''
     } catch {
       storageNotice.value = '本地保存失败（存储空间不足或浏览器限制），当前内容仍在内存中，刷新后可能丢失。'
     }
+  }
+
+  function activateServerMode() {
+    if (serverMode.value) return
+    serverMode.value = true
+    legacyConversations.value = conversations.value.filter(item => item.messages.length > 0)
+    const archive = legacyConversations.value.map(item => ({
+      ...item, id: `local:${item.id}`, localArchiveId: item.id, title: `${item.title}（本地）`,
+    }))
+    conversations.value = [...conversations.value.filter(item => item.messages.length === 0), ...archive]
+    if (currentId.value && legacyConversations.value.some(item => item.id === currentId.value)) {
+      currentId.value = `local:${currentId.value}`
+    }
+    if (!conversations.value.some(item => item.id === currentId.value)) currentId.value = null
+  }
+
+  function discardSentDraft(id: string, original: string) {
+    if (drafts.value[id]?.trim() === original) delete drafts.value[id]
+    persist()
+  }
+
+  function rememberSubmission(conversation: AgentConversation, message: AgentMessage) {
+    pendingSubmission.value = {
+      conversationId: conversation.id, title: conversation.title,
+      message: { ...message },
+    }
+    persist()
+  }
+
+  function clearSubmission(requestId: string) {
+    if (pendingSubmission.value?.message.clientRequestId === requestId) pendingSubmission.value = null
+    persist()
   }
 
   function setDraft(value: string) {
@@ -236,27 +300,40 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
   function newConversation() {
     if (!ready.value) return
     currentId.value = null
+    savedSelection.value = null
     // Keep the unfinished new-conversation draft as well as all saved histories.
     persist()
   }
   function selectConversation(id: string) {
     if (!ready.value || !conversations.value.some(item => item.id === id)) return
     currentId.value = id
+    savedSelection.value = id
     persist()
   }
   function renameConversation(id: string, title: string) {
     const conversation = conversations.value.find(item => item.id === id)
     if (!ready.value || !conversation || !title.trim()) return
-    conversation.title = title.trim().slice(0, 80)
+    const name = title.trim().slice(0, 80)
+    const archived = legacyConversations.value.find(item => item.id === conversation.localArchiveId)
+    if (archived) archived.title = name
+    conversation.title = archived ? `${name}（本地）` : name
     persist()
   }
   function deleteConversation(id: string) {
     if (!ready.value) return
+    const archivedId = conversations.value.find(item => item.id === id)?.localArchiveId
+    if (archivedId) {
+      legacyConversations.value = legacyConversations.value.filter(item => item.id !== archivedId)
+      importedConversationIds.value = importedConversationIds.value.filter(item => item !== archivedId)
+    }
+    if (pendingSubmission.value?.conversationId === id) pendingSubmission.value = null
     conversations.value = conversations.value.filter(item => item.id !== id)
     delete drafts.value[id]
     delete attachmentDrafts.value[id]
-    delete requestErrors.value[id]
-    if (currentId.value === id) currentId.value = conversations.value[0]?.id ?? null
+    if (currentId.value === id) {
+      currentId.value = conversations.value[0]?.id ?? null
+      savedSelection.value = currentId.value
+    }
     persist()
   }
   function sendLocalMessage() {
@@ -284,7 +361,8 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
     conversation.messages.push(message)
     conversation.updatedAt = timestamp
     conversations.value.sort((a, b) => b.updatedAt - a.updatedAt)
-    delete drafts.value[conversation.id]
+    if (serverMode.value) drafts.value[conversation.id] = content
+    else delete drafts.value[conversation.id]
     // Keep visible attachment chips for explicit follow-up questions; users can
     // remove them, and a new conversation has its own independent attachments.
     if (attachments.length) attachmentDrafts.value[conversation.id] = attachments
@@ -293,81 +371,13 @@ export function createConversationState(workspace: WorkspaceType, transport?: {
     return { conversation, message: conversation.messages[conversation.messages.length - 1] }
   }
 
-  async function dispatch(conversation: AgentConversation, message: AgentMessage) {
-    if (!transport || conversation.messages.some(item => item.status === 'pending')) return
-    const tokenAtStart = auth.sessionKey
-    const userAtStart = userId.value
-    // Match backend limits: newest 20 user/assistant messages, 4000 chars each,
-    // 5000 total including this turn. Never send system/tool/error messages.
-    let budget = 5000 - message.content.length
-    const history: { role: 'user' | 'assistant'; content: string }[] = []
-    const contextMessages: AgentMessage[] = []
-    const previous = conversation.messages.slice(0, conversation.messages.indexOf(message))
-    for (const item of previous.reverse()) {
-      if ((item.role !== 'user' && item.role !== 'assistant') ||
-          (item.type && item.type !== 'text') || item.status === 'error' || item.status === 'pending' || !item.content.trim()) continue
-      if (history.length >= 20 || item.content.length > 4000 || item.content.length > budget) break
-      history.unshift({ role: item.role, content: item.content })
-      contextMessages.push(item)
-      budget -= item.content.length
-    }
-    message.clientRequestId ??= makeId()
-    message.status = 'pending'
-    delete requestErrors.value[conversation.id]
-    persist()
-    // Deletion, logout or identity changes must discard late responses. A
-    // selected conversation can change while its own request is in flight.
-    const isCurrentOwner = () => auth.sessionKey === tokenAtStart && userId.value === userAtStart &&
-      conversations.value.includes(conversation)
-    try {
-      const response = await transport.chat({
-        workspace, message: message.content, history,
-        conversationId: conversation.backendConversationId,
-        clientRequestId: message.clientRequestId,
-      })
-      if (!isCurrentOwner()) return
-      message.status = 'completed'
-      // Older local-only messages are now actually sent as context. Update
-      // their label only after a successful model response.
-      for (const item of contextMessages) if (item.status === 'local') item.status = 'completed'
-      conversation.backendConversationId = response.conversationId
-      conversation.messages.push({
-        id: makeId(), role: 'assistant', type: 'text', content: response.message,
-        createdAt: Date.now(), status: 'completed', clientRequestId: message.clientRequestId,
-      })
-      connectionStatus.value = 'connected'
-    } catch (error) {
-      if (!isCurrentOwner()) return
-      message.status = 'error'
-      requestErrors.value[conversation.id] = transport.errorMessage(error)
-      connectionStatus.value = 'error'
-    } finally {
-      if (isCurrentOwner()) {
-        conversation.updatedAt = Date.now()
-        conversations.value.sort((a, b) => b.updatedAt - a.updatedAt)
-        persist()
-      }
-    }
-  }
-
-  async function sendMessage() {
-    if (pending.value) return
-    const sent = sendLocalMessage()
-    if (sent) await dispatch(sent.conversation, sent.message)
-  }
-
-  async function retryMessage(id: string) {
-    if (!ready.value || retryMessageId.value !== id || !currentConversation.value) return
-    const conversation = currentConversation.value
-    await dispatch(conversation, conversation.messages.at(-1)!)
-  }
-
   return {
     conversations, currentId, currentConversation, draft, ready, storageNotice,
     initialize, setDraft, newConversation, selectConversation, renameConversation,
     deleteConversation, sendLocalMessage,
-    sendMessage, retryMessage, pending, requestError, retryMessageId, modelStatus,
     persist, userId,
+    serverMode, legacyConversations, importedConversationIds, savedSelection, activateServerMode, discardSentDraft,
+    pendingSubmission, rememberSubmission, clearSubmission,
     draftAttachments, setAttachments, createDraftConversation,
   }
 }

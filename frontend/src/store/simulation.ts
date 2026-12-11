@@ -32,7 +32,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       if (saved?.version !== 1) return
       mode.value = saved.mode === 'reconstruction' ? 'reconstruction' : 'generate'
       eventId.value = Number.isSafeInteger(saved.eventId) ? parseSimulationEventId(String(saved.eventId)) : null
-      jobId.value = eventId.value ? parseSimulationJobId(saved.jobId) : null
+      jobId.value = parseSimulationJobId(saved.jobId)
       if (!persistent) persist()
     } catch { /* Invalid or inaccessible storage is never treated as a task result. */ }
   }, { immediate: true, flush: 'sync' })
@@ -41,9 +41,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     const restored: LocationQueryRaw = { ...query,
       mode: query.mode === undefined ? mode.value : query.mode === 'reconstruction' ? 'reconstruction' : 'generate' }
     // An explicit event link always takes precedence, including an invalid ID.
-    if (query.eventId === undefined && eventId.value) {
-      restored.eventId = String(eventId.value)
-      if (query.jobId === undefined && jobId.value) restored.jobId = jobId.value
+    if (query.eventId === undefined && query.jobId === undefined) {
+      if (eventId.value) restored.eventId = String(eventId.value)
+      if (jobId.value) restored.jobId = jobId.value
     }
     return restored
   }
@@ -63,11 +63,14 @@ export const useSimulationStore = defineStore('simulation', () => {
       if (eventId.value !== id) jobId.value = null
       eventId.value = id
     }
-    if (query.jobId !== undefined) jobId.value = eventId.value ? parseSimulationJobId(query.jobId) : null
+    if (query.jobId !== undefined) {
+      if (query.eventId === undefined) eventId.value = null
+      jobId.value = parseSimulationJobId(query.jobId)
+    }
     persist()
   }
 
-  function rememberJob(id: number, job: string) {
+  function rememberJob(id: number | null, job: string) {
     if (!owner.value || eventId.value !== id || !parseSimulationJobId(job)) return
     jobId.value = job
     persist()

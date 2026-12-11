@@ -2,7 +2,9 @@ export type SimulationView = 'oblique' | 'overview' | 'follow'
 export type EventSimulationStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'needs_evidence' | 'deleting'
 
 export interface EventSimulationSource {
-  event_id: number
+  event_id: number | null
+  source_kind?: 'event' | 'upload'
+  source_name?: string | null
   title: string
   event_type: string
   event_status: string
@@ -19,7 +21,9 @@ export interface EventSimulationSource {
 
 export interface EventSimulationJob {
   id: string
-  event_id: number
+  event_id: number | null
+  source_kind?: 'event' | 'upload'
+  source_name?: string | null
   algorithm_version: string
   status: EventSimulationStatus
   stage: string
@@ -35,7 +39,8 @@ export interface EventSimulationJob {
 
 export interface SimulationHistoryItem {
   id: string
-  event_id: number
+  event_id: number | null
+  source_kind?: 'event' | 'upload'
   title: string
   device_id: string | null
   status: EventSimulationStatus
@@ -64,7 +69,7 @@ export interface ReplayVehicle {
 export interface SimulationPlayback {
   schema_version: 1
   job_id: string
-  event_id: number
+  event_id: number | null
   times: number[]
   duration_seconds: number
   bounds_m: [[number, number], [number, number]]

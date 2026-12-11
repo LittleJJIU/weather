@@ -1,3 +1,6 @@
+import type { SituationInput, TrafficSituation } from './trafficSituation'
+import type { TrafficBrowserFrame, TrafficDiagnostic } from './trafficDiagnostic'
+
 export type WorkspaceType = 'traffic' | 'inspection'
 export type MessageRole = 'user' | 'assistant' | 'system'
 export type MessageStatus = 'local' | 'pending' | 'completed' | 'error' | 'unknown' | 'failed'
@@ -33,7 +36,7 @@ export interface AgentKnowledgeSource {
   section: string
 }
 
-export interface AgentMediaPreview { attachment: AgentAttachment; timestamp?: number }
+export interface AgentMediaPreview { attachment: AgentAttachment; timestamp?: number; investigationRunId?: string }
 
 export interface AgentMessage {
   id: string
@@ -42,7 +45,13 @@ export interface AgentMessage {
   createdAt: number
   type?: 'text' | 'image' | 'tool-result'
   status?: MessageStatus
+  chatJob?: boolean
+  source?: 'traffic' | 'imported'
   clientRequestId?: string
+  investigationRunId?: string
+  citedFrames?: number[]
+  situations?: TrafficSituation[]
+  trafficDiagnostics?: TrafficDiagnostic[]
   metadata?: Record<string, unknown>
   error?: string
   warning?: string
@@ -60,16 +69,24 @@ export interface AgentConversation {
   updatedAt: number
   // Local id is never replaced by the backend conversationId.
   backendConversationId?: string
+  serverOwned?: boolean
+  localArchiveId?: string
   messageCount?: number
 }
 
 export interface AgentChatRequest {
   workspace: WorkspaceType
   conversationId?: string // Backend conversation id, NOT the local conversation id.
+  conversationTitle?: string
+  messageId?: string
+  investigationEventId?: number
   clientRequestId: string // Retain the same value when retrying a failed request.
   message: string
   history?: { role: 'user' | 'assistant'; content: string }[]
   attachmentIds?: string[]
+  situationScopes?: SituationInput[]
+  diagnosticDevices?: string[]
+  diagnosticBrowserFrames?: TrafficBrowserFrame[]
 }
 
 export interface AgentChatResponse {
@@ -83,9 +100,15 @@ export interface AgentChatResponse {
   toolsUsed?: string[]
   latencyMs?: number
   model?: string
+  modelInvoked?: boolean
   truncated?: boolean
   warning?: string
   evidence?: AgentEvidence[]
+  situation?: TrafficSituation | null
+  situations?: TrafficSituation[]
+  trafficDiagnostics?: TrafficDiagnostic[]
+  investigationRunId?: string
+  citedFrames?: number[]
   sources?: AgentKnowledgeSource[]
   content?: string
   status?: 'success' | 'degraded' | 'failed' | 'clarification' | 'unsupported'
@@ -95,10 +118,6 @@ export interface AgentChatResponse {
   retryable?: boolean
   completion_status?: 'completed' | 'partial' | 'unavailable' | 'clarification' | 'unsupported'
 }
-
-export type AgentModelStatus = 'not-connected' | 'configured' | 'pending' | 'connected' | 'error'
-
-export type AgentChatTransport = (request: AgentChatRequest) => Promise<AgentChatResponse>
 
 export interface AgentWorkspaceConfig {
   workspace: WorkspaceType

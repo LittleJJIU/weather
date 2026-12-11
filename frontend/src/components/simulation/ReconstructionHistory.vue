@@ -30,7 +30,8 @@ let deletionController = new AbortController()
 async function remove(item: SimulationHistoryItem) {
   if (deletingId.value) return
   const active = item.status === 'queued' || item.status === 'running'
-  if (!window.confirm(`删除事件 #${item.event_id} 的这次重建记录和全部重建文件？此操作无法恢复。${active ? '\n正在处理的任务会先取消。' : ''}`)) return
+  const name = item.event_id ? `事件 #${item.event_id}` : item.title
+  if (!window.confirm(`删除${name}的这次重建记录和全部重建文件？此操作无法恢复。${active ? '\n正在处理的任务会先取消。' : ''}`)) return
   const identity = auth.sessionKey
   const signal = deletionController.signal
   deletingId.value = item.id
@@ -153,10 +154,10 @@ onBeforeUnmount(() => {
       <div v-else class="history-list">
         <div v-for="item in page.items" :key="item.id" class="history-row">
         <button class="history-item" :aria-current="currentId === item.id ? 'true' : undefined" @click="select(item)">
-          <span class="history-description"><strong>#{{ item.event_id }} · {{ item.title }}</strong><small>{{ item.device_id || '设备资料已移除' }} · {{ item.created_at.replace('T', ' ').slice(0, 19) }}</small></span>
+          <span class="history-description"><strong><template v-if="item.event_id">#{{ item.event_id }} · </template>{{ item.title }}</strong><small>{{ item.source_kind === 'upload' ? '手动上传' : item.device_id || '事件录像' }} · {{ item.created_at.replace('T', ' ').slice(0, 19) }}</small></span>
           <span class="history-status" :class="item.status">{{ labels[item.status] }}{{ item.status === 'running' ? ` ${item.progress}%` : '' }}</span>
         </button>
-        <button class="history-delete" :aria-label="`删除事件 #${item.event_id} 的重建记录`" :disabled="!!deletingId" @click="remove(item)">{{ deletingId === item.id ? '清理中…' : '删除' }}</button>
+        <button class="history-delete" :aria-label="`删除${item.event_id ? '事件 #' + item.event_id : item.title} 的重建记录`" :disabled="!!deletingId" @click="remove(item)">{{ deletingId === item.id ? '清理中…' : '删除' }}</button>
         </div>
       </div>
       <footer><span>共 {{ page.total }} 条</span><div><button :disabled="loading || !page.offset" @click="load(Math.max(0, page.offset - page.limit))">上一页</button><button :disabled="loading || !page.has_more" @click="load(page.offset + page.limit)">下一页</button></div></footer>

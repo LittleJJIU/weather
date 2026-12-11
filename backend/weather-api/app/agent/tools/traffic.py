@@ -1,4 +1,5 @@
 """Fixed projections/queries; no media paths, IPs, plates or event free text."""
+import json
 from datetime import datetime, timedelta
 from functools import lru_cache
 from typing import Literal, Optional
@@ -10,8 +11,12 @@ from sqlalchemy.orm import sessionmaker
 from app.core.database import engine
 from app.core.event_types import EVENT_TITLE_ALIASES, ILLEGAL_LANE_CHANGE, ILLEGAL_PARKING, TRAFFIC_STATE_EVENT_TITLES, VIOLATION_EVENT_TITLES
 from app.models.models import Device, Event, SimulationRecord, TrafficStats
-from app.agent.registry import Tool, ToolRegistry
+from app.agent.registry import Tool, ToolOutput, ToolRegistry
 from app.agent.schemas import StrictModel
+from app.agent.workflows.situation import SITUATION_TOOL, analyze_situation
+from app.agent.workflows.situation_contracts import SituationRequest
+from app.agent.workflows.diagnostic_contracts import DiagnosticRequest
+from app.agent.workflows.diagnostics import DIAGNOSTIC_TOOL, diagnose_pipeline
 
 
 class DeviceArgs(StrictModel):
@@ -59,7 +64,7 @@ def _query_session():
     return _query_sessions()()
 
 
-def build_traffic_registry(session_factory=None):
+def build_traffic_registry(session_factory=None, stream_manager=None, ws_manager=None):
     session_factory = session_factory or _query_session
     registry = ToolRegistry()
 
@@ -111,10 +116,24 @@ def build_traffic_registry(session_factory=None):
                                "status": r.status, "created_at": r.created_at.isoformat()} for r in rows],
                     "returned": len(rows), "limit": args.limit}
 
+    def situation(args, context):
+        with session_factory() as db:
+            return json.loads(analyze_situation(db, args).json())
+
+    def diagnostic(args, context):
+        from app.core.streamer import stream_manager as active_streams
+        from app.core.ws import manager as active_websockets
+        with session_factory() as db:
+            result = diagnose_pipeline(db, args, stream_manager or active_streams, ws_manager or active_websockets,
+                                       allow_visual=context.allow_diagnostic_visual, browser_frames=context.browser_frames)
+            return ToolOutput(json.loads(result.report.json(exclude_none=True)), result.jpeg)
+
     for name, description, schema, handler in [
         ("list_traffic_devices", "查询交通设备名称、状态与位置的有限列表，不含连接配置。", DeviceArgs, devices),
         ("get_traffic_events", "查询近1至168小时的交通事件时间、级别与状态，结果为有限记录。", EventArgs, events),
         ("get_traffic_summary", "查询近1至1440分钟流量采样均值、速度与拥堵程度。", SummaryArgs, summary),
+        (SITUATION_TOOL, "查询指定摄像头和绝对起止时间的拥堵态势，可选另一个摄像头或时段做比较。每段不超过7天，时间精确到分钟。", SituationRequest, situation),
+        (DIAGNOSTIC_TOOL, "诊断摄像头取流、AI 检测和跟踪、预览叠加及 WebSocket、规则、告警和统计入库。devices 用名称或编号，不指定返回有界总览。target_class 用模型类别名，如 person；include_timeline 查看状态变化；仅历史问题提供 start/end。visual 默认 none，需核对检测输入用 matched，需看当前原始预览用 preview，必须指定一台摄像头。", DiagnosticRequest, diagnostic),
         ("list_traffic_simulations", "查询最近的交通仿真结果概要，不启动仿真。", SimulationArgs, simulations),
     ]:
         registry.register(Tool(name, description, schema, "traffic.read", handler))

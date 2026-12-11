@@ -1,5 +1,5 @@
 """Internal attachment limits and prepared model-input containers."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".webm"}
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
@@ -33,3 +33,4 @@ class PreparedMedia:
     common: list
     batches: list
     evidence: list
+    target_motion: dict = field(default_factory=dict)

@@ -75,7 +75,9 @@ onBeforeUnmount(() => observer?.disconnect())
         <div v-else class="message-list" aria-live="polite" aria-relevant="additions">
           <AgentMessageView v-for="(message, index) in conversation.messages" :key="message.id" :message="message" :label="config.label"
             :retry-enabled="retryEnabled && conversation.messages.slice(index + 1).every(item => item.role !== 'user')" @retry="$emit('retry', $event)"
-            @preview="emit('preview', $event)" />
+            @preview="emit('preview', $event)">
+            <template #result><slot name="message-result" :message="message" /></template>
+          </AgentMessageView>
         </div>
       </div>
     </div>

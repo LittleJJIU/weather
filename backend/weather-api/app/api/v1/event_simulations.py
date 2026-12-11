@@ -2,13 +2,15 @@
 from pathlib import Path
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Path as PathParameter, Query, Request, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Path as PathParameter, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.v1.auth import get_current_user
 from app.core.database import get_db
 from app.services.event_simulation import service
+from app.services.event_simulation import uploads
 from app.services.event_simulation.contracts import CreateJob, EventSource, JobResponse, JobHistoryPage, JobStatus
 from app.services.event_simulation.source import event_source
 from app.services.event_simulation.playback import load_playback
@@ -102,6 +104,46 @@ def history(response: Response,
     response.headers["Cache-Control"] = "private, no-store"
     return service.list_jobs(db, user.id, offset=offset, limit=limit,
                              status=status, event_id=event_id)
+
+
+@router.post('/uploads', response_model=JobResponse)
+async def upload(response: Response, file: UploadFile = File(...), user=Depends(allowed_user), db: Session = Depends(get_db)):
+    response.headers['Cache-Control'] = 'private, no-store'
+    identity = None
+    try:
+        with uploads.reserve_slot():
+            identity, name = await uploads.receive(file)
+            public, private = await run_in_threadpool(uploads.prepared_source, identity, name)
+            job = await run_in_threadpool(service.submit_source, db, public, private, user.id, False, identity)
+            return service.response(job)
+    finally:
+        await file.close()
+        if identity:
+            await run_in_threadpool(uploads.discard_if_unreferenced, db, identity)
+
+
+@router.get('/jobs/{job_id}/source', response_model=EventSource)
+def job_source(job_id: str, response: Response, user=Depends(allowed_user), db: Session = Depends(get_db)):
+    response.headers['Cache-Control'] = 'private, no-store'
+    job = service.owned_job(db, job_id, user.id)
+    return uploads.source_for_job(db, job)[0]
+
+
+@router.get('/jobs/{job_id}/source/video')
+def uploaded_video(job_id: str, request: Request, user=Depends(allowed_user), db: Session = Depends(get_db)):
+    job = service.owned_job(db, job_id, user.id)
+    public, private = uploads.source_for_job(db, job)
+    if not public.ready:
+        raise HTTPException(409, detail=public.message)
+    return video_response(Path(private['video']), request)
+
+
+@router.post('/jobs/{job_id}/retry', response_model=JobResponse)
+def retry(job_id: str, user=Depends(allowed_user), db: Session = Depends(get_db)):
+    job = service.owned_job(db, job_id, user.id)
+    if job.source_kind == 'event':
+        return service.response(service.create_job(db, job.event_id, user.id, retry=True))
+    return service.response(uploads.retry_upload(db, job))
 
 
 @router.get("/jobs/{job_id}", response_model=JobResponse)

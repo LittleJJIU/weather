@@ -46,6 +46,20 @@ test('browser restart restores validated per-user persistent context after tab s
   assert.equal(workspace.restoreQuery({}).mode, 'reconstruction')
 })
 
+test('manual upload tasks restore without an event and do not inherit a previous event', async () => {
+  remember()
+  const manual='b'.repeat(32)
+  assert.deepEqual(workspace.restoreQuery({mode:'reconstruction',jobId:manual}),{mode:'reconstruction',jobId:manual})
+  workspace.rememberRoute({mode:'reconstruction',jobId:manual})
+  workspace.rememberJob(null,manual)
+  assert.equal(workspace.eventId,null)
+  assert.deepEqual(workspace.restoreQuery({}),{mode:'reconstruction',jobId:manual})
+  disposePinia(pinia);await initialize()
+  assert.deepEqual(workspace.restoreQuery({}),{mode:'reconstruction',jobId:manual})
+  workspace.forgetSelection(manual)
+  assert.deepEqual(workspace.restoreQuery({}),{mode:'reconstruction'})
+})
+
 test('legacy tab selection migrates and explicit job links select exact older results', async () => {
   tab.set('weather:simulation:v1:user:1',JSON.stringify({version:1,mode:'reconstruction',eventId:7,jobId:id}))
   disposePinia(pinia);await initialize()

@@ -79,9 +79,11 @@ def run(job_id):
                                   folder / "reconstruction",
                                   config,
                                   scale_override=scale)
-            publish("target_matching", 80, "正在关联事件目标车辆")
+            manual = inputs.get('source_kind') == 'upload'
+            publish("target_matching", 80, "正在整理车辆轨迹" if manual else "正在关联事件目标车辆")
             size = [loaded[1]["source"]["width"], loaded[1]["source"]["height"]]
-            target = match_target(inputs["guidance"], loaded[4], reconstructed["vehicles"], size)
+            target = ({'status': 'not_requested', 'vehicle_ids': [], 'note': ''} if manual else
+                      match_target(inputs["guidance"], loaded[4], reconstructed["vehicles"], size))
             target["event_source_track_id"] = inputs.get("source_target_id")
             write_json(folder / "reconstruction" / "event_target.json", target)
             context = {
@@ -110,7 +112,7 @@ def run(job_id):
             if runtime_signature()[0] != inputs["runtime_signature"]:
                 raise ValueError("Reconstruction configuration changed during execution")
             warnings = ["三维位置、尺寸、速度和距离为视频估计结果。"]
-            if target["status"] != "matched":
+            if not manual and target["status"] != "matched":
                 warnings.append(target["note"])
             if not reconstructed["policy"]["calibration_checks_passed"]:
                 warnings.append("相机标定的部分一致性检查未通过，当前结果用于估计回放。")

@@ -16,7 +16,9 @@ class CreateJob(BaseModel):
 
 
 class EventSource(BaseModel):
-    event_id: int
+    event_id: Optional[int]
+    source_kind: Literal['event', 'upload'] = 'event'
+    source_name: Optional[str] = None
     title: str
     event_type: str
     event_status: str
@@ -33,7 +35,9 @@ class EventSource(BaseModel):
 
 class JobResponse(BaseModel):
     id: str
-    event_id: int
+    event_id: Optional[int]
+    source_kind: Literal['event', 'upload'] = 'event'
+    source_name: Optional[str] = None
     algorithm_version: str
     status: JobStatus
     stage: str
@@ -49,7 +53,8 @@ class JobResponse(BaseModel):
 
 class JobHistoryItem(BaseModel):
     id: str
-    event_id: int
+    event_id: Optional[int]
+    source_kind: Literal['event', 'upload'] = 'event'
     title: str
     device_id: Optional[str] = None
     status: JobStatus

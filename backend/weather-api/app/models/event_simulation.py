@@ -11,7 +11,9 @@ class EventSimulationJob(Base):
 
     id = Column(String(32), primary_key=True)
     owner_id = Column(Integer, nullable=False, index=True)
-    event_id = Column(Integer, nullable=False, index=True)
+    event_id = Column(Integer, nullable=True, index=True)
+    source_kind = Column(String(16), nullable=False, default='event', server_default='event')
+    source_name = Column(String(160), nullable=True)
     fingerprint = Column(String(64), nullable=False, index=True)
     algorithm_version = Column(String(50), nullable=False)
     status = Column(String(24), nullable=False, default="queued", index=True)

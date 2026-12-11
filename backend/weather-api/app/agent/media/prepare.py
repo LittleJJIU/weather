@@ -16,11 +16,16 @@ from .types import MediaBatch, PreparedMedia
 
 
 def prepare_media(store, user_id, identifiers, deadline, *, max_images=6, frames_per_batch=160, frame_stride=None):
+    return prepare_resolved_media(store, [store.resolve(user_id, ident) for ident in identifiers], deadline,
+                                  max_images=max_images, frames_per_batch=frames_per_batch, frame_stride=frame_stride)
+
+
+def prepare_resolved_media(store, resolved, deadline, *, max_images=6, frames_per_batch=160, frame_stride=None):
+    """Prepare sources already resolved and bound by the caller."""
     stride = store.limits.frame_stride if frame_stride is None else frame_stride
     if type(stride) is not int or not 1 <= stride <= 30:
         raise media_error("configuration_error", "视频采样步长须为1至30的整数。", 503)
-    resolved = [store.resolve(user_id, ident) for ident in identifiers]
-    common, batches, evidence = [], [], []
+    common, batches, evidence, target_motion = [], [], [], {}
     for number, (attachment, path, event) in enumerate(resolved, 1):
         if time.monotonic() >= deadline:
             raise media_error("timeout", "附件处理超时，请缩小附件后重试。", 504)
@@ -151,7 +156,9 @@ def prepare_media(store, user_id, identifiers, deadline, *, max_images=6, frames
                     item.note += "原片已经烧录的历史标注仍保留。"
             common.append({"type": "text", "text": item.note})
             if tracking.get("mode") == "tracked":
-                item.note += "；" + motion_note(motion_context(item.frames, target_frames, number, image_size, rules))
+                motion = motion_context(item.frames, target_frames, number, image_size, rules)
+                target_motion[attachment.id] = motion
+                item.note += "；" + motion_note(motion)
         evidence.append(item)
     if not batches:
         batches = [MediaBatch([], {}, [])]
@@ -161,4 +168,4 @@ def prepare_media(store, user_id, identifiers, deadline, *, max_images=6, frames
         count = sum(part["type"] == "image_url" for part in common + batch.content)
         if count > max_images:
             raise media_error(message=f"本次请求图片超过{max_images}张，请减少附件。", status=422)
-    return PreparedMedia(common, batches, evidence)
+    return PreparedMedia(common, batches, evidence, target_motion)

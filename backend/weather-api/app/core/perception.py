@@ -309,9 +309,11 @@ class PerceptionEngine:
             source_height = int(image_meta.get("height") or MODEL_INPUT_H)
 
             detections = []
+            service_counts = {}
             for d in data.get("detections", []):
                 box = d.get("bbox", d.get("box", [0, 0, 0, 0]))
                 label = d.get("class_name", d.get("label", "unknown"))
+                service_counts[label] = service_counts.get(label, 0) + 1
                 score = float(d.get("score", d.get("conf", 0.0)))
                 if label not in inference_classes:
                     continue
@@ -351,6 +353,7 @@ class PerceptionEngine:
             self._resources = data.get("resources", self._resources)
             return {
                 "detections": detections,
+                "service_counts": service_counts,
                 "status": "ok",
                 "warmup": warmup,
                 "resources": self._resources,
@@ -374,7 +377,7 @@ class PerceptionEngine:
         client = _get_monodino_client()
         if client is None:
             return {"detections": [], "timestamp": time.time(),
-                    "model": "Unavailable", "error": "MonoDINO client is not installed"}
+                    "model": "Unavailable", "status": "unavailable", "error": "MonoDINO client is not installed"}
 
         orig_calib = get_calib_for_video(video_path)
 
@@ -390,9 +393,11 @@ class PerceptionEngine:
 
             result = client.detect_numpy(frame, calib=calib)
             detections = []
+            service_counts = {}
             for d in result.get("detections", []):
                 box = d["bbox_2d"]
                 label = d["class_name"]
+                service_counts[label] = service_counts.get(label, 0) + 1
                 score = float(d["score"])
                 if score < CONF_THRESHOLD:
                     continue
@@ -408,6 +413,7 @@ class PerceptionEngine:
 
             return {
                 "detections":   detections,
+                "service_counts": service_counts,
                 "timestamp":    time.time(),
                 "model":        "MonoDINO-3D",
                 "inference_ms": result.get("inference_time_ms"),

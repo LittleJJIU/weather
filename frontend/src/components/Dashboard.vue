@@ -310,7 +310,7 @@
                          <div class="ed-explore-actions">
                              <button class="ed-act-btn smart-review" :disabled="!currentEvent.video_path && !currentEvent.snapshot_path"
                                title="带入证据与问题，在 Traffic 智能体中确认发送" @click="reviewCurrentEvent">
-                                 <component :is="IconMap.ChatDotRound" style="width:16px;" />智能复核
+                                 <component :is="IconMap.ChatDotRound" style="width:16px;" />事件复核
                              </button>
                              <button class="ed-act-btn smart-review" :disabled="!currentEvent.video_path"
                                :title="currentEvent.video_path ? '在仿真工厂中重建事件录像' : '该记录没有视频，暂不可进行3D仿真'"
@@ -389,6 +389,8 @@ import { useRouter } from 'vue-router';
 import axios from 'axios';
 import { VIOLATION_TYPES, violationValues } from '../constants/trafficEvents';
 import { FrameOverlays, passesDetectionThreshold } from '../utils/frameOverlays';
+import { rememberTrafficBrowserFrame } from '../utils/trafficBrowserEvidence';
+import { useAuthStore } from '../store/auth';
 import EvidenceVideo from './media/EvidenceVideo.vue';
 import { eventSimulationLocation } from '../api/eventSimulation';
 
@@ -399,6 +401,7 @@ const latestFlowRate = ref(0);
 const statsClock = ref(Date.now());
 
 const router = useRouter();
+const auth = useAuthStore();
 
 // Overlay Canvas Refs
 const overlayCanvases = ref<HTMLCanvasElement[]>([]);
@@ -1096,8 +1099,9 @@ function paintCameraOverlay(idx: number, image: HTMLImageElement) {
     const cam = camFeeds.value[idx];
     if (!cam) return;
     const frame = frameOverlays.get(cam.id, image.currentSrc || image.src);
-    drawDetectionsOverlay(idx, frame?.detections || [], frame?.detection_settings,
+    const counts = drawDetectionsOverlay(idx, frame?.detections || [], frame?.detection_settings,
         Number(frame?.image_width) || 640, Number(frame?.image_height) || 360);
+    if (frame && counts) rememberTrafficBrowserFrame(auth.sessionKey, 'dashboard', cam.id, frame, counts);
 }
 
 // [Scheme B] Helper to Draw Detections
@@ -1116,6 +1120,7 @@ const drawDetectionsOverlay = (
 
     // Get display dimensions
     const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
     // Match canvas internal resolution to display resolution for crisp drawing
     if (canvas.width !== rect.width || canvas.height !== rect.height) {
         canvas.width = rect.width;
@@ -1132,6 +1137,7 @@ const drawDetectionsOverlay = (
     const offsetX = (canvas.width - renderW) / 2;
     const offsetY = (canvas.height - renderH) / 2;
 
+    const counts: Record<string, number> = Object.create(null);
     detections.forEach((det: any) => {
         // det: [x1, y1, x2, y2, conf, label] (Wait, check perception.py format)
         // Perception returns: {'track_id': tid, 'bbox': [x1,y1,x2,y2], 'class': cls, 'conf': score} IF tracking
@@ -1149,6 +1155,7 @@ const drawDetectionsOverlay = (
              score = Number(det[4] || 0);
         } else {
              // Dict (Tracker output)
+             if (!Array.isArray(det.bbox)) return;
              [x1, y1, x2, y2] = det.bbox;
              cls = det.class_name ?? det.class ?? det.label ?? 'object';
              score = Number(det.score ?? det.conf ?? 0);
@@ -1171,11 +1178,14 @@ const drawDetectionsOverlay = (
         const sy1 = offsetY + y1 * scale;
         const sw = (x2 - x1) * scale;
         const sh = (y2 - y1) * scale;
+        if (![sx1, sy1, sw, sh].every(Number.isFinite) || sw <= 0 || sh <= 0) return;
 
         // Draw Box
         ctx.strokeStyle = color;
         ctx.lineWidth = 2;
         ctx.strokeRect(sx1, sy1, sw, sh);
+        const key = String(cls).toLowerCase();
+        counts[key] = (counts[key] ?? 0) + 1;
 
         // Draw Label Background
         if (label) {
@@ -1187,6 +1197,7 @@ const drawDetectionsOverlay = (
             ctx.fillText(label, sx1 + 4, sy1 - 4);
         }
     });
+    return counts;
 };
 
 onUnmounted(() => { // Clean up

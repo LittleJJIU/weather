@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useAuthStore } from '../../store/auth'
 import { useSimulationStore } from '../../store/simulation'
-import { cancelEventSimulation, createEventSimulation, getEventSimulation, getSimulationSource, getSimulationPlayback, simulationMedia } from '../../api/eventSimulation'
+import { cancelEventSimulation, createEventSimulation, getEventSimulation, getSimulationSource, getSimulationJobSource, retrySimulationJob, getSimulationPlayback, simulationMedia } from '../../api/eventSimulation'
 import type { EventSimulationJob, EventSimulationSource, SimulationPlayback, SimulationView } from '../../types/eventSimulation'
 
 const activeStatuses = new Set(['queued', 'running'])
@@ -67,7 +67,7 @@ export function useEventSimulation(eventId: () => number | null, requestedJobId:
   }
 
   async function acceptJob(value: EventSimulationJob, current: number) {
-    if (current !== revision || value.event_id !== eventId()) return
+    if (current !== revision || eventId() !== null && value.event_id !== eventId()) return
     job.value = value
     workspace.rememberJob(value.event_id, value.id)
     if (value.status === 'completed') {
@@ -86,7 +86,7 @@ export function useEventSimulation(eventId: () => number | null, requestedJobId:
     try {
       const value = await getSimulationPlayback(currentJob.id, controller.signal)
       if (current !== revision) return
-      if (value.schema_version !== 1 || value.job_id !== currentJob.id || value.event_id !== eventId()
+      if (value.schema_version !== 1 || value.job_id !== currentJob.id || value.event_id !== currentJob.event_id
           || !Array.isArray(value.times) || value.times.length < 2 || !Array.isArray(value.vehicles)) throw new Error('Invalid replay data')
       playback.value = value
     } catch (cause: any) {
@@ -105,8 +105,8 @@ export function useEventSimulation(eventId: () => number | null, requestedJobId:
     }
   }
 
-  async function readSource(id: number, current: number) {
-    const value = await getSimulationSource(id, controller.signal)
+  async function readSource(id: number | null, current: number, jobId?: string) {
+    const value = await (jobId ? getSimulationJobSource(jobId, controller.signal) : getSimulationSource(id!, controller.signal))
     if (current !== revision) return null
     source.value = value
     sourceError.value = ''
@@ -126,15 +126,20 @@ export function useEventSimulation(eventId: () => number | null, requestedJobId:
   async function load(retry = false) {
     const id = eventId()
     reset()
-    if (!id || !auth.token) return
-    workspace.rememberEvent(id)
     const explicitJob = requestedJobId()
-    const savedJob = explicitJob || workspace.jobFor(id)
+    if ((!id && !explicitJob) || !auth.token) return
+    if (id) workspace.rememberEvent(id)
+    const savedJob = explicitJob || (id ? workspace.jobFor(id) : null)
     const current = revision
     loading.value = true
     try {
       let valueJob: EventSimulationJob
-      if (savedJob && !retry) {
+      if (savedJob && retry && !id) {
+        valueJob = await retrySimulationJob(savedJob, controller.signal)
+        void readSource(null, current, valueJob.id).catch(() => {
+          if (current === revision) sourceError.value = '原始录像读取失败。'
+        })
+      } else if (savedJob && !retry) {
         try {
           valueJob = await getEventSimulation(savedJob, controller.signal)
         } catch (cause: any) {
@@ -147,19 +152,19 @@ export function useEventSimulation(eventId: () => number | null, requestedJobId:
           throw cause
         }
         if (current !== revision) return
-        if (valueJob.event_id !== id) {
+        if (id !== null && valueJob.event_id !== id) {
           workspace.forgetJob(id, savedJob)
           error.value = '保存的重建任务与当前事件不一致，请重新连接。'
           return
         }
         // Completed results remain usable when the original event/video was removed.
-        void readSource(id, current).catch(() => {
+        void readSource(id, current, valueJob.source_kind === 'upload' || !id ? valueJob.id : undefined).catch(() => {
           if (current === revision) sourceError.value = '原始事件或录像暂不可用，可继续查看重建结果。'
         })
       } else {
         const value = await readSource(id, current)
         if (current !== revision || !value?.ready || !value.video_url) return
-        valueJob = await createEventSimulation(id, retry, controller.signal)
+        valueJob = await createEventSimulation(id!, retry, controller.signal)
       }
       await acceptJob(valueJob, current)
     } catch (cause) {

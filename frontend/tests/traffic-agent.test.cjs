@@ -99,6 +99,33 @@ test('Traffic sends only to Weather with its own timeout and bounded conversatio
   assert.ok(calls.every(c => c.url.startsWith('/api/v1/')))
 })
 
+test('Traffic distinguishes a chat timeout from a login renewal timeout', async () => {
+  const store = useTrafficAgentStore()
+  await store.initialize()
+  queueTimeout('/api/v1/auth/refresh')
+  store.setDraft('为什么摄像头1画面没有检测框')
+  await store.sendMessage()
+  assert.match(store.error, /登录续期请求超时/)
+  queueTimeout('/api/v1/agent/chat')
+  await store.retryMessage(store.currentConversation.messages.at(-1).id)
+  assert.match(store.error, /Traffic 问答接口响应超时/)
+
+  function queueTimeout(url) {
+    chatHandler = async () => { throw new axios.AxiosError('timeout', 'ECONNABORTED', { url }) }
+  }
+})
+
+test('Traffic displays direct diagnostic replies without marking the model connected', async () => {
+  const store = useTrafficAgentStore()
+  await store.initialize()
+  chatHandler = async (config, body) => response(config, { ...successful(config, body).data,
+    message: '当前 AI 推理已关闭。', modelInvoked: false })
+  store.setDraft('为什么摄像头1画面没有检测框')
+  await store.sendMessage()
+  assert.equal(store.currentConversation.messages.at(-1).content, '当前 AI 推理已关闭。')
+  assert.equal(store.connected, false)
+})
+
 test('upstream failure keeps login and manual retry reuses the same request id', async () => {
   chatHandler = async () => { throw { response: { status: 502, data: { detail: { code: 'upstream_auth_error', message: '模型授权失败' } } } } }
   const store = useTrafficAgentStore()

@@ -3,7 +3,7 @@ import json
 import logging
 import time
 from dataclasses import dataclass
-from typing import Callable, FrozenSet, Type
+from typing import Callable, FrozenSet, Optional, Type
 
 from pydantic import BaseModel, ValidationError
 
@@ -17,6 +17,14 @@ class ToolContext:
     user_id: int
     permissions: FrozenSet[str]
     request_id: str
+    allow_diagnostic_visual: bool = True
+    browser_frames: tuple = ()
+
+
+@dataclass(frozen=True)
+class ToolOutput:
+    data: dict
+    jpeg: Optional[bytes] = None
 
 
 @dataclass(frozen=True)
@@ -44,6 +52,9 @@ class ToolRegistry:
         }} for tool in self._tools.values() if tool.permission in context.permissions]
 
     def execute(self, name, arguments, context, *, deadline):
+        return self.execute_with_media(name, arguments, context, deadline=deadline)[0]
+
+    def execute_with_media(self, name, arguments, context, *, deadline):
         started = time.monotonic()
         outcome = "ok"
         # Unknown model-provided names are never written to logs.
@@ -61,10 +72,11 @@ class ToolRegistry:
             result = tool.handler(args, context)
             if time.monotonic() >= deadline:
                 raise AgentError("timeout", "业务数据查询超时。", 504)
-            encoded = json.dumps(result, ensure_ascii=False, allow_nan=False)
+            output = result if isinstance(result, ToolOutput) else ToolOutput(result)
+            encoded = json.dumps(output.data, ensure_ascii=False, allow_nan=False)
             if len(encoded.encode("utf-8")) > 24000:
                 raise AgentError("tool_result_limit", "查询结果过大，请缩小查询范围。")
-            return encoded
+            return encoded, output.jpeg
         except AgentError as exc:
             outcome = exc.code
             raise

@@ -135,6 +135,7 @@ class CameraLoopSchedulingTests(unittest.TestCase):
                 self.count += 1
                 return True, np.full((24, 32, 3), self.count * 10, dtype=np.uint8)
             def grab(self): pass
+            def release(self): pass
         class Perception:
             def process_single_frame(self, *args, **kwargs):
                 time.sleep(.012)

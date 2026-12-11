@@ -32,7 +32,7 @@ watch(() => props.selection, async selection => {
   controller = abort
   loading.value = true
   try {
-    const blob = await getTrafficAttachment(selection.attachment.id, abort.signal)
+    const blob = await getTrafficAttachment(selection.attachment.id, abort.signal, selection.investigationRunId)
     if (current !== revision || auth.sessionKey !== token) return
     if (selection.attachment.kind === 'text') {
       const value = await blob.text()
@@ -60,7 +60,7 @@ onBeforeUnmount(clear)
     <p v-else-if="error" role="alert">{{ error }}</p>
     <template v-else>
       <EvidenceVideo v-if="url && selection?.attachment.kind === 'video'" :src="url"
-        :event-id="selection.attachment.eventId" :initial-time="selection.timestamp"
+        :event-id="selection.investigationRunId ? undefined : selection.attachment.eventId" :initial-time="selection.timestamp"
         @error="error = '浏览器无法播放此编码，可下载原文件核对。'" />
       <img v-else-if="url" :src="url" alt="复核图片附件" />
       <pre v-else>{{ text }}</pre>

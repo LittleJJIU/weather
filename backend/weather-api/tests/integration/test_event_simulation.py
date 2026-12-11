@@ -46,10 +46,10 @@ class AsgiClient:
     def __init__(self, app):
         self.app = app
 
-    async def request(self, method, path, payload=None, headers=None):
+    async def request(self, method, path, payload=None, headers=None, raw_content=None):
         location = urlsplit(path)
         messages, sent = [], False
-        encoded = json.dumps(payload).encode() if payload is not None else b""
+        encoded = raw_content if raw_content is not None else json.dumps(payload).encode() if payload is not None else b""
 
         async def receive():
             nonlocal sent

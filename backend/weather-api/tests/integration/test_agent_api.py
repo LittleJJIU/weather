@@ -16,6 +16,7 @@ from app.agent.tools.traffic import DeviceArgs
 from app.llm.config import LLMConfig
 from app.llm.errors import AgentError
 from app.models.schemas import UserResponse
+from tests.integration.asgi import request as asgi_request
 
 
 def config(**values):
@@ -101,27 +102,8 @@ class AgentApiTests(unittest.IsolatedAsyncioTestCase):
         app.include_router(api.router, prefix='/api/v1/agent')
         if role is not None:
             app.dependency_overrides[api.get_current_user] = lambda: UserResponse(id=1, username='test', role=role)
-        data = json.dumps(payload or {}).encode()
-        sent = False
-        messages = []
-
-        async def receive():
-            nonlocal sent
-            if not sent:
-                sent = True
-                return {'type': 'http.request', 'body': data, 'more_body': False}
-            await asyncio.Future()
-
-        async def send(message):
-            messages.append(message)
-
-        await app({'type': 'http', 'asgi': {'version': '3.0'}, 'http_version': '1.1',
-                   'method': method, 'scheme': 'http', 'path': path, 'raw_path': path.encode(),
-                   'query_string': b'', 'root_path': '', 'headers': [(b'content-type', b'application/json')],
-                   'client': ('127.0.0.1', 1), 'server': ('test', 80)}, receive, send)
-        status = next(m['status'] for m in messages if m['type'] == 'http.response.start')
-        body = json.loads(b''.join(m.get('body', b'') for m in messages if m['type'] == 'http.response.body'))
-        return status, body
+        status, body = await asgi_request(app, method, path, payload)
+        return status, json.loads(body)
 
     async def test_missing_login_and_disallowed_role_never_call_model(self):
         with patch.object(api.LLMConfig, 'from_env', return_value=config()), patch.object(api, 'LLMClient') as client:
@@ -145,6 +127,16 @@ class AgentApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_inspection_workspace_is_rejected(self):
         status, _ = await self.request('POST', '/api/v1/agent/chat', {'workspace': 'inspection', 'message': 'hi', 'clientRequestId': 'r1'})
         self.assertEqual(status, 422)
+
+    async def test_chat_returns_gateway_independent_http_timeout(self):
+        async def unresponsive(*args):
+            await asyncio.Event().wait()
+
+        with patch.object(api.LLMConfig, 'from_env', return_value=config(timeout_seconds=.01)), patch.object(
+                api, 'CHAT_RESPONSE_GRACE_SECONDS', 0), patch.object(api.runtime, 'run', side_effect=unresponsive):
+            status, body = await self.request('POST', '/api/v1/agent/chat', {'message': 'hi', 'clientRequestId': 'r1'})
+        self.assertEqual(status, 504)
+        self.assertEqual(body['detail']['code'], 'chat_deadline')
 
     async def test_worker_admission_survives_client_cancellation(self):
         runtime = AgentRuntime()

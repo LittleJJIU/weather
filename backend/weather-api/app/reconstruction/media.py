@@ -60,6 +60,13 @@ def probe_video(path, max_seconds=30):
         (b <= a for (a, b) in zip(times, times[1:]))):
         raise ValueError('Video timestamps are not strictly increasing')
     relative = [t - times[0] for t in times]
+    # Container averages can include an inaccurate final sample duration (for
+    # example 30.09 fps for an otherwise exact 30 fps stream). Use decoded PTS
+    # to recover the cadence, but still check every frame for variable timing.
+    if len(relative) > 1:
+        fps = (len(relative) - 1) / relative[-1]
+        if not 0 < fps <= 120:
+            raise ValueError('Decoded video frame rate exceeds configured limits')
     if any((abs(t - index / fps) > 0.001 for (index, t) in enumerate(relative))):
         raise ValueError('Variable-frame-rate input requires a timestamp-preserving writer')
     return {
