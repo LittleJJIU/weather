@@ -5,9 +5,12 @@ on:
     paths:
       - "backend/weather-api/**"
       - ".github/workflows/weather-api-tests.yml"
+      - ".github/actions/setup-weather-api-tests/action.yml"
   push:
     paths:
       - "backend/weather-api/**"
+      - ".github/workflows/weather-api-tests.yml"
+      - ".github/actions/setup-weather-api-tests/action.yml"
 
 jobs:
   deterministic:
@@ -17,12 +20,7 @@ jobs:
         working-directory: backend/weather-api
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
-          cache: pip
-          cache-dependency-path: backend/weather-api/requirements.txt
-      - run: python -m pip install -r requirements.txt
+      - uses: ./.github/actions/setup-weather-api-tests
       - name: Unit tests
         run: PYTHONPATH=. python -m tests --suite unit
       - name: Historical regressions
@@ -43,12 +41,9 @@ jobs:
         working-directory: backend/weather-api
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
-      - run: python -m pip install -r requirements.txt
+      - uses: ./.github/actions/setup-weather-api-tests
       - name: Run all integration assertions, including two recorded failures
         run: PYTHONPATH=. python -m tests --suite integration --enforce-known-failures
-      - name: Show recorded baseline (tests were not skipped)
+      - name: Show recorded baseline
         if: always()
         run: cat tests/known_failures.json

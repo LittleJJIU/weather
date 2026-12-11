@@ -1,0 +1,30 @@
+name: Set up Weather API tests
+description: Install CPU dependencies and the tokenizer used by the test suites.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.10"
+    - name: Install CPU test dependencies
+      shell: bash
+      working-directory: ${{ github.workspace }}/backend/weather-api
+      env:
+        PIP_NO_CACHE_DIR: "1"
+      run: |
+        # Resolve shared dependencies from PyPI after installing the CPU wheels.
+        python -m pip install --no-deps --index-url https://download.pytorch.org/whl/cpu -r requirements-ci-pytorch.txt
+        python -m pip install -r requirements.txt -c requirements-ci-pytorch.txt
+    - name: Download the Qwen3-8B tokenizer
+      shell: bash
+      run: |
+        tokenizer_dir="$RUNNER_TEMP/inspection-tokenizer"
+        revision=b968826d9c46dd6066d109eabc6255188de91218
+        mkdir -p "$tokenizer_dir"
+        for file in tokenizer.json tokenizer_config.json config.json vocab.json merges.txt; do
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://huggingface.co/Qwen/Qwen3-8B/resolve/$revision/$file" \
+            --output "$tokenizer_dir/$file"
+        done
+        echo "INSPECTION_TOKENIZER_PATH=$tokenizer_dir" >> "$GITHUB_ENV"
