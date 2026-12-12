@@ -27,6 +27,7 @@ class InvestigationRequest(StrictModel):
 
 class VisualObservation(StrictModel):
     detail: constr(strict=True, strip_whitespace=True, min_length=1, max_length=600)
+    aspect: Literal["queue", "movement", "lane_use", "target", "other"] = "other"
     frames: conlist(FrameIndex, min_items=1, max_items=4, unique_items=True)
 
 

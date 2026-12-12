@@ -18,7 +18,7 @@ from app.agent.workflows.runner import InvestigationRunner
 from app.api.v1 import agent_workflows as api
 from app.llm.config import LLMConfig
 from app.models.models import Event, User
-from app.models.traffic_agent import TrafficInvestigationRun, ensure_investigation_schema
+from app.models.traffic_agent import TrafficChatTurn, TrafficConversation, TrafficInvestigationRun, ensure_investigation_schema
 from tests.integration.asgi import request as asgi_request
 
 
@@ -45,7 +45,8 @@ class TrafficInvestigationTests(unittest.IsolatedAsyncioTestCase):
         root = Path(temp.name)
         self.engine = create_engine("sqlite:///" + (root / "test.db").as_posix())
         self.addCleanup(self.engine.dispose)
-        for table in (Event.__table__, User.__table__, TrafficInvestigationRun.__table__):
+        for table in (Event.__table__, User.__table__, TrafficInvestigationRun.__table__,
+                      TrafficConversation.__table__, TrafficChatTurn.__table__):
             table.create(self.engine)
         self.sessions = sessionmaker(bind=self.engine)
         self.video = root / "event.mp4"

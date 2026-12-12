@@ -25,6 +25,14 @@ class LLMConfig:
     review_timeout_seconds: int = 600
     video_frame_stride: int = 2
     thinking_token_budget: int = 0
+    context_window: int = 32768
+    tokenizer_path: str = ""
+    auto_window: bool = False
+    capacity_source: str = "configured"
+    fast_model: str = ""
+    quick_thinking: int = 384
+    stream_enabled: bool = False
+    adaptive: bool = False
 
     @classmethod
     def from_env(cls):
@@ -55,20 +63,35 @@ class LLMConfig:
                 raise ValueError("remote HTTP is not permitted")
             timeout = int(os.getenv("LLM_TIMEOUT_SECONDS", "300"))
             tokens = int(os.getenv("LLM_MAX_TOKENS", "4096"))
-            if not 128 <= tokens <= 8192:
-                raise AgentError("configuration_error", "LLM_MAX_TOKENS当前允许128至8192；更高输出预算须先核对服务端上下文容量。", 503)
+            window = os.getenv("LLM_CONTEXT_WINDOW", "auto").strip().lower()
+            automatic = window == "auto"
+            context_window = 32768 if automatic else int(window)
+            if not 128 <= tokens <= (16_777_216 if automatic else context_window - 2048):
+                raise AgentError("configuration_error", "请为本轮输入预留至少 2048 Token。", 503)
+            fast_model = os.getenv("TRAFFIC_FAST_MODEL", "").strip()
+            if fast_model and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", fast_model):
+                raise ValueError("fast model")
+            quick = int(os.getenv("TRAFFIC_QUICK_THINKING_TOKENS", "384"))
+            if quick < 0:
+                raise ValueError("quick")
             images = int(os.getenv("LLM_MAX_IMAGES_PER_REQUEST", "6"))
             batch_frames = int(os.getenv("LLM_REVIEW_FRAMES_PER_BATCH", "160"))
             review_timeout = int(os.getenv("LLM_REVIEW_TIMEOUT_SECONDS", "600"))
             stride = int(os.getenv("LLM_VIDEO_FRAME_STRIDE", "2"))
             thinking_budget = int(os.getenv("LLM_THINKING_TOKEN_BUDGET", "0"))
+            tokenizer_path = os.getenv("LLM_TOKENIZER_PATH", "").strip()
             if not 0 <= thinking_budget < tokens:
                 raise AgentError("configuration_error", "思考预算须为0（不单独限制）或小于LLM_MAX_TOKENS。", 503)
             roles = tuple(r.strip() for r in os.getenv("LLM_ALLOWED_ROLES", "admin").split(",") if r.strip())
             if (not 5 <= timeout <= 300 or not roles
+                    or not 4096 <= context_window <= 16_777_216
                     or not 1 <= images <= 12 or not 4 <= batch_frames <= 600 or not 30 <= review_timeout <= 900 or not 1 <= stride <= 30):
                 raise ValueError("limits")
-            return cls(base, key, model, True, timeout, tokens, flag("LLM_TOOLS_ENABLED", True), roles, images, batch_frames, review_timeout, stride, thinking_budget)
+            return cls(base, key, model, True, timeout, tokens, flag("LLM_TOOLS_ENABLED", True), roles,
+                       images, batch_frames, review_timeout, stride, thinking_budget, context_window, tokenizer_path,
+                       auto_window=automatic, fast_model=fast_model, quick_thinking=quick,
+                       stream_enabled=flag("TRAFFIC_STREAM_ENABLED", True),
+                       adaptive=flag("TRAFFIC_ADAPTIVE_REASONING", True))
         except (ValueError, TypeError):
             raise AgentError("configuration_error", "大模型配置不完整或无效，请联系管理员检查后端配置。", 503) from None
 

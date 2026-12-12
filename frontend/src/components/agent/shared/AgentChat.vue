@@ -78,6 +78,7 @@ onBeforeUnmount(() => observer?.disconnect())
             @preview="emit('preview', $event)">
             <template #result><slot name="message-result" :message="message" /></template>
           </AgentMessageView>
+          <slot name="live-answer" />
         </div>
       </div>
     </div>

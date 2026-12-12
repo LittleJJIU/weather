@@ -3,7 +3,9 @@ import asyncio
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from app.agent.live import live_events
+from app.agent.memory.retrieval import semantic_memory
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.auth import get_current_user
@@ -18,6 +20,7 @@ from app.agent.workflows.diagnostic_media import diagnostic_frames
 from app.agent.workflows.investigation import enabled as investigations_enabled
 from app.llm.client import LLMClient
 from app.llm.config import LLMConfig
+from app.llm.capacity import resolve_capacity
 from app.llm.errors import AgentError
 from app.models.schemas import UserResponse
 
@@ -46,7 +49,11 @@ def agent_status(user: UserResponse = Depends(get_current_user)):
     try:
         config = LLMConfig.from_env()
         authorize(user, config)
+        config = resolve_capacity(config)
         return {"workspace": "traffic", "enabled": config.enabled,
+                "contextWindowSource": config.capacity_source, "streamEnabled": config.stream_enabled,
+                "reasoningModes": ["auto", "fast", "deep"], "fastModel": config.fast_model or None,
+                "semanticMemory": semantic_memory.status if semantic_memory.enabled() else "disabled",
                 "model": config.model if config.enabled else None,
                 "toolsEnabled": config.enabled and config.tools_enabled,
                 "timeoutSeconds": config.timeout_seconds, "maxMessageChars": 4000,
@@ -55,6 +62,7 @@ def agent_status(user: UserResponse = Depends(get_current_user)):
                 "chatJobsEnabled": True,
                 "serverConversations": True,
                 "maxOutputTokens": config.max_tokens, "thinkingTokenBudget": config.thinking_token_budget,
+                "contextWindowTokens": config.context_window,
                 "attachments": {**media_store.capabilities(), "maxImagesPerRequest": config.max_images_per_request,
                                 "sampleStride": config.video_frame_stride},
                 "status": "configured" if config.enabled else "disabled"}
@@ -212,6 +220,22 @@ def get_chat_request(response: Response, request_id: str = Path(..., regex=r"^[A
         authorize(user, LLMConfig.from_env())
         response.headers["Cache-Control"] = "no-store"
         return chat_jobs.get(user.id, request_id)
+    except AgentError as exc:
+        raise as_http_error(exc) from None
+    except SQLAlchemyError:
+        raise as_http_error(AgentError("chat_storage_unavailable", "暂时无法读取问答任务。", 503)) from None
+
+@router.get("/chat/requests/{request_id}/stream")
+def stream_chat_request(request_id: str = Path(..., regex=r"^[A-Za-z0-9_-]{1,80}$"),
+                        user: UserResponse = Depends(get_current_user)):
+    try:
+        config = LLMConfig.from_env()
+        authorize(user, config)
+        config.require_enabled()
+        job = chat_jobs.get(user.id, request_id)
+        return StreamingResponse(live_events(chat_jobs, user.id, request_id, job),
+                                 media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
     except AgentError as exc:
         raise as_http_error(exc) from None
     except SQLAlchemyError:

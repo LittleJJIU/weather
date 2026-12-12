@@ -25,7 +25,7 @@ def summarize_tool(name, data):
         title = "设备查询"
         entries = [f"- {row['name']}（{row['id']}） · {row['status']}" for row in rows[:MAX_LISTED]]
     elif name == "get_traffic_events":
-        title = f"从 {values['since']} 起的事件查询"
+        title = f"从 {values['since']} 起的事件查询" if values.get("since") else f"事件 #{values['event_id']} 查询"
         entries = [f"- #{row['id']} · {row['kind']} · {row['timestamp']}" for row in rows[:MAX_LISTED]]
     else:
         title = "仿真记录查询"

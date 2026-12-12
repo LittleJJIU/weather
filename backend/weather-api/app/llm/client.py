@@ -8,6 +8,7 @@ import requests
 from urllib3.exceptions import ReadTimeoutError
 
 from .errors import AgentError
+from .stream import read_events
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 audit = logging.getLogger("traffic.agent.llm")
@@ -35,13 +36,15 @@ class LLMClient:
         self.config = config
         self.session_factory = session_factory
 
-    def complete(self, messages, *, deadline, tools=None, media_options=None):
+    def complete(self, messages, *, deadline, tools=None, media_options=None, on_text=None):
         self.config.require_enabled()
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise AgentError("timeout", "大模型请求超时，请稍后重试。", 504)
         payload = {"model": self.config.model, "messages": messages,
                    "max_tokens": self.config.max_tokens, "stream": False}
+        if on_text is not None and self.config.stream_enabled:
+            payload.update(stream=True, stream_options={"include_usage": True})
         if self.config.thinking_token_budget:
             payload["thinking_token_budget"] = self.config.thinking_token_budget
         if tools:
@@ -60,14 +63,17 @@ class LLMClient:
                     timeout=(min(5, remaining), remaining), allow_redirects=False, stream=True,
                 ) as response:
                     self._check_status(response.status_code)
-                    body = bytearray()
-                    for chunk in response.iter_content(chunk_size=8192):
-                        body.extend(chunk)
-                        if len(body) > MAX_RESPONSE_BYTES:
-                            raise AgentError("invalid_response", "模型返回内容过大。")
-                        if time.monotonic() >= deadline:
-                            raise AgentError("timeout", "大模型请求超时，请稍后重试。", 504)
-                    data = json.loads(body)
+                    if payload["stream"] and "text/event-stream" in response.headers.get("Content-Type", ""):
+                        data = read_events(response, deadline, on_text, MAX_RESPONSE_BYTES * 8)
+                    else:
+                        body = bytearray()
+                        for chunk in response.iter_content(chunk_size=8192):
+                            body.extend(chunk)
+                            if len(body) > MAX_RESPONSE_BYTES:
+                                raise AgentError("invalid_response", "模型返回内容过大。")
+                            if time.monotonic() >= deadline:
+                                raise AgentError("timeout", "大模型请求超时，请稍后重试。", 504)
+                        data = json.loads(body)
             choices = data["choices"]
             choice = choices[0]
             message = choice["message"]
@@ -97,6 +103,12 @@ class LLMClient:
                 # Keep useful final text, but explicitly mark it incomplete.
                 # This is not a retry and never executes partial tool arguments.
                 message = {**message, "content": content, "_truncated": True}
+            # Whitelist numeric usage independently of model-generated content.
+            message.pop("_usage", None)
+            if usage:
+                message["_usage"] = {"input": _token_count(usage.get("prompt_tokens")),
+                                     "output": _token_count(usage.get("completion_tokens")),
+                                     "reasoning": _token_count(details.get("reasoning_tokens"))}
             return message
         except requests.Timeout:
             raise AgentError("timeout", "大模型请求超时，请稍后重试。", 504) from None
@@ -106,7 +118,7 @@ class LLMClient:
             if any(isinstance(arg, ReadTimeoutError) for arg in exc.args):
                 raise AgentError("timeout", "大模型请求超时，请稍后重试。", 504) from None
             raise AgentError("connection_failed", "无法连接大模型网关，请检查服务和 SSH 隧道。", 503) from None
-        except (ValueError, KeyError, IndexError, TypeError):
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             raise AgentError("invalid_response", "大模型返回了无法解析的响应。") from None
 
     @staticmethod

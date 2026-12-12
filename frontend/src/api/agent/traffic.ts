@@ -1,7 +1,8 @@
 import type { AgentAttachment, AgentChatRequest, AgentChatResponse } from '../../types/agent'
 import request from '../../utils/request'
 
-export type TrafficChatRequest = AgentChatRequest & { workspace: 'traffic' }
+export type ReasoningMode = 'auto' | 'fast' | 'deep'
+export type TrafficChatRequest = AgentChatRequest & { workspace: 'traffic'; reasoningMode?: ReasoningMode }
 
 export interface TrafficAgentStatus {
   enabled: boolean
@@ -11,6 +12,9 @@ export interface TrafficAgentStatus {
   reviewTimeoutSeconds?: number
   investigationsEnabled?: boolean
   chatJobsEnabled?: boolean
+  streamEnabled?: boolean
+  reasoningModes?: ReasoningMode[]
+  contextWindowTokens?: number
   serverConversations?: boolean
   maxMessageChars: number
   status: 'configured' | 'disabled'

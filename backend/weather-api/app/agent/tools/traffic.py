@@ -6,9 +6,11 @@ from typing import Literal, Optional
 
 from pydantic import Field, constr
 from sqlalchemy import create_engine, func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import engine
+from app.llm.errors import AgentError
 from app.core.event_types import EVENT_TITLE_ALIASES, ILLEGAL_LANE_CHANGE, ILLEGAL_PARKING, TRAFFIC_STATE_EVENT_TITLES, VIOLATION_EVENT_TITLES
 from app.models.models import Device, Event, SimulationRecord, TrafficStats
 from app.agent.registry import Tool, ToolOutput, ToolRegistry
@@ -16,6 +18,7 @@ from app.agent.schemas import StrictModel
 from app.agent.workflows.situation import SITUATION_TOOL, analyze_situation
 from app.agent.workflows.situation_contracts import SituationRequest
 from app.agent.workflows.diagnostic_contracts import DiagnosticRequest
+from app.agent.workflows.cameras import select_cameras
 from app.agent.workflows.diagnostics import DIAGNOSTIC_TOOL, diagnose_pipeline
 
 
@@ -24,6 +27,7 @@ class DeviceArgs(StrictModel):
 
 
 class EventArgs(StrictModel):
+    event_id: Optional[int] = Field(None, ge=1, le=2147483647)
     hours: int = Field(24, ge=1, le=168)
     limit: int = Field(10, ge=1, le=30)
     device_id: Optional[constr(strict=True, min_length=1, max_length=50)] = None
@@ -66,7 +70,15 @@ def _query_session():
 
 def build_traffic_registry(session_factory=None, stream_manager=None, ws_manager=None):
     session_factory = session_factory or _query_session
-    registry = ToolRegistry()
+    def resolve_device(label):
+        try:
+            with session_factory() as db:
+                cameras, _ = select_cameras(db, [label])
+                return cameras[0].id
+        except SQLAlchemyError:
+            raise AgentError("tool_unavailable", "设备资料暂时无法核对。", 503) from None
+
+    registry = ToolRegistry(resolve_device=resolve_device)
 
     def devices(args, context):
         with session_factory() as db:
@@ -79,13 +91,19 @@ def build_traffic_registry(session_factory=None, stream_manager=None, ws_manager
         since = datetime.now() - timedelta(hours=args.hours)
         with session_factory() as db:
             query = db.query(Event.id, Event.device_id, Event.type, Event.status, Event.timestamp,
-                             Event.title, Event.description).filter(Event.timestamp >= since)
+                             Event.title, Event.description)
+            if args.event_id is not None:
+                query = query.filter(Event.id == args.event_id)
+                if "hours" not in args.__fields_set__:
+                    since = None
+            if since:
+                query = query.filter(Event.timestamp >= since)
             if args.device_id:
                 query = query.filter(Event.device_id == args.device_id)
             if args.severity:
                 query = query.filter(Event.type == args.severity)
             rows = query.order_by(Event.timestamp.desc(), Event.id.desc()).limit(args.limit).all()
-            return {"since": since.isoformat(), "items": [
+            return {"since": since.isoformat() if since else None, "event_id": args.event_id, "items": [
                 {"id": r.id, "device_id": r.device_id, "severity": r.type, "kind": _event_kind(r.title, r.description),
                  "status": r.status, "timestamp": r.timestamp.isoformat()} for r in rows],
                 "returned": len(rows), "limit": args.limit,
@@ -130,7 +148,7 @@ def build_traffic_registry(session_factory=None, stream_manager=None, ws_manager
 
     for name, description, schema, handler in [
         ("list_traffic_devices", "查询交通设备名称、状态与位置的有限列表，不含连接配置。", DeviceArgs, devices),
-        ("get_traffic_events", "查询近1至168小时的交通事件时间、级别与状态，结果为有限记录。", EventArgs, events),
+        ("get_traffic_events", "按 event_id 查单个事件，或查询近1至168小时的有限事件列表。指定编号且未传 hours 时不限时间。", EventArgs, events),
         ("get_traffic_summary", "查询近1至1440分钟流量采样均值、速度与拥堵程度。", SummaryArgs, summary),
         (SITUATION_TOOL, "查询指定摄像头和绝对起止时间的拥堵态势，可选另一个摄像头或时段做比较。每段不超过7天，时间精确到分钟。", SituationRequest, situation),
         (DIAGNOSTIC_TOOL, "诊断摄像头取流、AI 检测和跟踪、预览叠加及 WebSocket、规则、告警和统计入库。devices 用名称或编号，不指定返回有界总览。target_class 用模型类别名，如 person；include_timeline 查看状态变化；仅历史问题提供 start/end。visual 默认 none，需核对检测输入用 matched，需看当前原始预览用 preview，必须指定一台摄像头。", DiagnosticRequest, diagnostic),

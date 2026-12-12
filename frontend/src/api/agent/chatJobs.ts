@@ -96,3 +96,38 @@ export async function waitForTrafficChat(body: TrafficChatRequest, signal: Abort
     } while (true)
   }
 }
+
+export interface TrafficPreview { steps: string[]; text: string }
+
+// Keep the ordinary job reader authoritative across reconnects and older proxies.
+export async function followTrafficPreview(id: string, signal: AbortSignal, onPreview: (value: TrafficPreview) => void) {
+  const stream = await request.get<ReadableStream<Uint8Array>, ReadableStream<Uint8Array>>(
+    `${endpoint}/${encodeURIComponent(id)}/stream`, { signal, adapter: 'fetch', responseType: 'stream', timeout: 0 })
+  return readTrafficPreview(stream, signal, onPreview)
+}
+
+export async function readTrafficPreview(stream: ReadableStream<Uint8Array>, signal: AbortSignal,
+  onPreview: (value: TrafficPreview) => void) {
+  const reader = stream.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  try {
+    while (!signal.aborted) {
+      const { done, value } = await reader.read()
+      if (done || signal.aborted) break
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split(/\r?\n/)
+      buffer = lines.pop() || ''
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue
+        const event = JSON.parse(line.slice(5))
+        if (event.done) return
+        if (typeof event.text === 'string' && Array.isArray(event.steps) && event.steps.every((v: unknown) => typeof v === 'string')) {
+          onPreview({ steps: event.steps, text: event.text })
+        }
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined)
+  }
+}

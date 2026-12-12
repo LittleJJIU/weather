@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field, confloat, conint, constr, root_validator, validator
+from pydantic import BaseModel, Field, StrictBool, confloat, conint, constr, root_validator, validator
 
 
 MAX_CAMERAS = 4
@@ -32,6 +32,7 @@ class BrowserFrame(BaseModel):
 
 
 class DiagnosticRequest(BaseModel):
+    direct_answer: StrictBool = Field(False, description="只需检查链路状态和下一步建议时设为 true，需看图或推理时设为 false。")
     devices: List[CameraId] = Field(default_factory=list, max_items=MAX_CAMERAS)
     focus: Literal["overall", "capture", "detection", "display", "rules", "storage"] = "overall"
     target_class: Optional[constr(strict=True, strip_whitespace=True, min_length=1, max_length=32)] = None

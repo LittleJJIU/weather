@@ -121,6 +121,7 @@ async function remove(conversation: AgentConversation) {
         :has-more="hasMoreMessages" :loading-history="loadingHistory" @load-older="emit('load-older')"
         @retry="retry" @suggestion="composer?.fillPrompt($event)" @preview="emit('preview', $event)">
         <template #message-result="scope"><slot name="message-result" v-bind="scope" /></template>
+        <template #live-answer><slot name="live-answer" /></template>
       </AgentChat>
       <AgentComposer ref="composer" :model-value="draft" :ready="ready && sendEnabled" :attachment-label="config.attachmentLabel"
         :submit-disabled="sendBlocked"

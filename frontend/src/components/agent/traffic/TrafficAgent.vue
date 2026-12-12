@@ -7,6 +7,7 @@ import { trafficConfig } from './trafficConfig'
 import { useTrafficAgentStore } from '../../../store/agent/traffic'
 import TrafficMediaPreview from './TrafficMediaPreview.vue'
 import TrafficInvestigation from './TrafficInvestigation.vue'
+import TrafficLiveAnswer from './TrafficLiveAnswer.vue'
 import TrafficSituationCard from './TrafficSituationCard.vue'
 import TrafficDiagnosticCard from './TrafficDiagnosticCard.vue'
 import type { AgentMediaPreview } from '../../../types/agent'
@@ -15,7 +16,7 @@ const store = useTrafficAgentStore()
 const route = useRoute()
 const router = useRouter()
 const preview = ref<AgentMediaPreview | null>(null)
-const { conversations, currentConversation, currentId, draft, ready, storageNotice,
+const { live, reasoningMode, modeEnabled, conversations, currentConversation, currentId, draft, ready, storageNotice,
   busy, preparing, draftAttachments, mediaAccept, error, canSend, modelStatus, connected,
   investigationsEnabled, canInvestigate, serverMode, hasMoreConversations, hasMoreMessages,
   loadingHistory, loadingList, hasLocalHistory, importing } = storeToRefs(store)
@@ -79,7 +80,17 @@ watch(() => store.userId, () => { preview.value = null })
     @rename="store.renameConversation" @delete="store.deleteConversation"
     @load-more="store.loadMoreConversations" @load-older="store.loadOlderMessages"
     @update:draft="store.setDraft" @send="store.sendMessage" @retry="store.retryMessage" @refresh="refresh">
+    <template #live-answer>
+      <TrafficLiveAnswer v-if="busy && live && currentId === live.conversationId" :steps="live.steps" :text="live.text" />
+    </template>
     <template #header-actions>
+      <span v-if="modeEnabled && draftAttachments.length" class="evidence-mode">附件分析</span>
+      <select v-else-if="modeEnabled" v-model="reasoningMode" class="investigations-link reasoning"
+        aria-label="推理模式" :disabled="busy || preparing" title="自动模式按任务需要调整推理深度">
+        <option value="auto">自动</option>
+        <option value="fast">快速</option>
+        <option value="deep">深度</option>
+      </select>
       <button v-if="serverMode && hasLocalHistory" type="button" class="investigations-link"
         :disabled="importing || busy" @click="store.importLocalHistory()">
         {{ importing ? '正在导入…' : '导入本地聊天' }}
@@ -102,4 +113,8 @@ watch(() => store.userId, () => { preview.value = null })
 .traffic-agent-page { display: flex; flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; }
 .traffic-agent-page > .agent-workbench { flex: 1; min-width: 0; }
 .investigations-link { border: 1px solid var(--meta-border); border-radius: 6px; padding: 5px 8px; color: var(--meta-text-main); background: transparent; white-space: nowrap; cursor: pointer; }
+.evidence-mode { color: var(--meta-text-main); white-space: nowrap; font-size: 13px; }
+.traffic-agent-page :deep(.workbench-header) { flex-wrap: wrap; column-gap: 12px; row-gap: 6px; }
+.reasoning option { color: #16314a; background: white; }
+.reasoning:focus-visible { outline: 2px solid #63caff; outline-offset: 2px; }
 </style>
