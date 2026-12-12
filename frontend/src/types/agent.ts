@@ -46,6 +46,7 @@ export interface AgentMessage {
   type?: 'text' | 'image' | 'tool-result'
   status?: MessageStatus
   chatJob?: boolean
+  reasoningMode?: 'auto' | 'fast' | 'deep'
   source?: 'traffic' | 'imported'
   clientRequestId?: string
   investigationRunId?: string

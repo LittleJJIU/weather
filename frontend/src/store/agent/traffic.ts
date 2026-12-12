@@ -3,9 +3,9 @@ import { computed, ref, watch } from 'vue'
 import { createConversationState, makeId } from './conversationState'
 import { useAuthStore } from '../auth'
 import { chatTraffic, getTrafficAgentStatus, getTrafficReviewDraft, uploadTrafficAttachment, trafficErrorMessage } from '../../api/agent/traffic'
-import type { TrafficAgentStatus, TrafficChatRequest } from '../../api/agent/traffic'
-import { waitForTrafficChat } from '../../api/agent/chatJobs'
-import type { ChatJobStage } from '../../api/agent/chatJobs'
+import type { TrafficAgentStatus, TrafficChatRequest, ReasoningMode } from '../../api/agent/traffic'
+import { followTrafficPreview, waitForTrafficChat } from '../../api/agent/chatJobs'
+import type { ChatJobStage, TrafficPreview } from '../../api/agent/chatJobs'
 import type { AgentConversation, AgentMessage } from '../../types/agent'
 import { getInvestigation, submitInvestigation, waitForInvestigation } from '../../api/agent/investigations'
 import type { InvestigationRun } from '../../api/agent/investigations'
@@ -34,6 +34,9 @@ export const useTrafficAgentStore = defineStore('agent-traffic', () => {
   const error = ref('')
   const connected = ref(false)
   const stage = ref<ChatJobStage | null>(null)
+  const reasoningMode = ref<ReasoningMode>('auto')
+  const modeEnabled = computed(() => !!status.value?.reasoningModes?.length)
+  const live = ref<(TrafficPreview & { conversationId: string }) | null>(null)
   const serverReady = ref(false)
   const hasMoreConversations = ref(false)
   const loadingList = ref(false)
@@ -54,6 +57,8 @@ export const useTrafficAgentStore = defineStore('agent-traffic', () => {
     status.value = null
     error.value = ''
     stage.value = null
+    live.value = null
+    reasoningMode.value = 'auto'
     serverReady.value = false
     loadingList.value = false
     loadingHistory.value = false
@@ -296,6 +301,7 @@ export const useTrafficAgentStore = defineStore('agent-traffic', () => {
     message.status = 'pending'
     message.error = undefined
     const resumeChat = message.chatJob === true
+    if (!resumeChat && modeEnabled.value) message.reasoningMode = reasoningMode.value
     const requestId = message.clientRequestId ??= makeId()
     state.persist()
     const index = conversation.messages.findIndex(item => item.id === message.id)
@@ -346,6 +352,7 @@ export const useTrafficAgentStore = defineStore('agent-traffic', () => {
       const body: TrafficChatRequest = {
         workspace: 'traffic', conversationId: state.serverMode.value ? conversation.id : conversation.backendConversationId,
         clientRequestId: requestId, message: message.content,
+        ...(message.reasoningMode && message.reasoningMode !== 'auto' ? { reasoningMode: message.reasoningMode } : {}),
         ...(state.serverMode.value
           ? { conversationTitle: conversation.title, messageId: message.id,
             ...(canInvestigate.value && eventVideoId ? { investigationEventId: eventVideoId } : {}) }
@@ -366,6 +373,13 @@ export const useTrafficAgentStore = defineStore('agent-traffic', () => {
         response = await waitForTrafficChat(body, abort.signal, resumeChat, timeout, current => {
           if (stillPresent()) stage.value = current
         }, () => {
+          if (stillPresent() && status.value?.streamEnabled) {
+            void followTrafficPreview(requestId, abort.signal, value => {
+              if (stillPresent() && !abort.signal.aborted && (value.steps.length || value.text)) {
+                live.value = { ...value, conversationId: conversation.id }
+              }
+            }).catch(() => { if (stillPresent() && !abort.signal.aborted) live.value = null })
+          }
           if (stillPresent() && state.serverMode.value) {
             conversation.serverOwned = true
             state.clearSubmission(requestId)
@@ -402,7 +416,8 @@ export const useTrafficAgentStore = defineStore('agent-traffic', () => {
         state.conversations.value.sort((a, b) => b.updatedAt - a.updatedAt)
         state.persist()
       }
-      if (identity === epoch) { busy.value = false; controller = null; stage.value = null }
+      abort.abort()
+      if (identity === epoch) { busy.value = false; controller = null; stage.value = null; live.value = null }
     }
   }
 
@@ -475,7 +490,7 @@ export const useTrafficAgentStore = defineStore('agent-traffic', () => {
     }
   }
 
-  return { ...state, initialize, sendMessage, retryMessage, busy, preparing, error, canSend, modelStatus, connected,
+  return { ...state, live, reasoningMode, modeEnabled, initialize, sendMessage, retryMessage, busy, preparing, error, canSend, modelStatus, connected,
     prepareReview, uploadFiles, removeAttachment, mediaAccept, investigationsEnabled, canInvestigate,
     selectConversation, renameConversation, deleteConversation, loadMoreConversations, loadOlderMessages,
     hasMoreConversations, hasMoreMessages, loadingHistory, loadingList, hasLocalHistory, importing, importLocalHistory }

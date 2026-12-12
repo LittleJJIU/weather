@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, constr, validator
+from pydantic import BaseModel, Field, StrictBool, constr, validator
 
 
 class SituationWindowInput(BaseModel):
@@ -21,6 +21,7 @@ class SituationWindowInput(BaseModel):
 
 
 class SituationRequest(BaseModel):
+    direct_answer: StrictBool = Field(False, description="只需评分、覆盖率、告警数或配对差值时设为 true，程序直接返回统计；解释趋势或原因时设为 false。")
     primary: SituationWindowInput
     comparison: Optional[SituationWindowInput] = None
 

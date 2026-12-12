@@ -1,6 +1,6 @@
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field, constr, root_validator, validator
+from pydantic import BaseModel, Field, PrivateAttr, constr, root_validator, validator
 
 from app.agent.workflows.situation_contracts import SituationRequest, SituationResult
 from app.agent.workflows.diagnostic_contracts import BrowserFrame, CameraId, DiagnosticReport
@@ -20,6 +20,10 @@ class HistoryMessage(StrictModel):
 
 
 class ChatRequest(StrictModel):
+    _memory = PrivateAttr(default=None)
+    _live = PrivateAttr(default=None)
+
+    reasoningMode: Literal["auto", "fast", "deep"] = "auto"
     workspace: Literal["traffic"] = "traffic"
     clientRequestId: Identifier
     conversationId: Optional[Identifier] = None
@@ -83,6 +87,8 @@ class MediaEvidence(Attachment):
 
 
 class ChatResponse(BaseModel):
+    _memory_record = PrivateAttr(default=None)
+
     conversationId: str
     requestId: str
     message: str

@@ -74,6 +74,7 @@ function readConversation(value: unknown, workspace: WorkspaceType): AgentConver
       createdAt: item.createdAt, type: item.type as AgentMessage['type'],
       // Only a server-backed Traffic request can resume after reload.
       chatJob: chatJob || undefined,
+      reasoningMode: item.reasoningMode === 'fast' || item.reasoningMode === 'deep' ? item.reasoningMode : undefined,
       status: item.status === 'pending' && !chatJob ? 'error' : item.status as AgentMessage['status'],
       clientRequestId: typeof item.clientRequestId === 'string' ? item.clientRequestId : undefined,
       investigationRunId: workspace === 'traffic' && typeof item.investigationRunId === 'string' &&
@@ -179,6 +180,7 @@ export function createConversationState(workspace: WorkspaceType) {
             typeof message.content === 'string' && message.content.length <= 4000 && message.content.trim()) {
           pendingSubmission.value = { conversationId: pending.conversationId, title: pending.title.slice(0, 80),
             message: { id: message.id, role: 'user', type: 'text', status: 'pending', chatJob: true,
+              reasoningMode: message.reasoningMode === 'fast' || message.reasoningMode === 'deep' ? message.reasoningMode : undefined,
               clientRequestId: message.clientRequestId, createdAt: message.createdAt, content: message.content,
               attachments: readAttachments(message.attachments) } }
         }

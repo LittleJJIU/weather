@@ -7,13 +7,15 @@ from threading import Lock
 from uuid import uuid4
 
 from sqlalchemy import and_, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.core.database import SessionLocal
 from app.llm.errors import AgentError
-from app.models.traffic_agent import TrafficChatTurn as Turn, TrafficConversation as Conversation
-from .conversation_context import build_chat_context
+from app.models.traffic_agent import TrafficMemoryVector
+from app.models.traffic_agent import TrafficChatTurn as Turn, TrafficContextSummary as Summary, TrafficConversation as Conversation
+from .conversation_context import build_chat_context, recall_history, serialize_result, turn_task, verified_snapshot
 from .conversation_contracts import ConversationDetail, ConversationSummary, SavedTurn
+from .memory.task import RECORD_VERSION, legacy_state, saved_record
 from .schemas import ChatRequest
 
 PENDING = ("queued", "running", "waiting")
@@ -87,6 +89,8 @@ class ConversationRepository:
         # The context is rebuilt from committed messages. Browser observations are
         # captured on the first submission, so reconnects can reuse the same ID.
         data = body.dict(include={"conversationId", "messageId", "message", "attachmentIds", "investigationEventId"})
+        if body.reasoningMode != "auto":
+            data["reasoningMode"] = body.reasoningMode
         return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
     def _check_existing(self, db, owner, body, fingerprint):
@@ -186,6 +190,45 @@ class ConversationRepository:
             return ConversationDetail(**_summary(conversation).dict(), turns=[_turn(row) for row in reversed(page)],
                                       nextBefore=page[-1].id if len(rows) > limit else None)
 
+    def memory(self, owner, ident):
+        with self.sessions() as db:
+            self._owned(db, owner, ident)
+            last = db.query(Turn).filter_by(conversation_id=ident, owner_id=owner, status="completed").order_by(
+                Turn.id.desc()).first()
+            summary = db.query(Summary).filter_by(conversation_id=ident, owner_id=owner).one_or_none()
+            record = saved_record(last.result) if last else None
+            committed = db.query(Turn).filter_by(conversation_id=ident, owner_id=owner, status="completed")
+            return {"activeTask": turn_task(last), "summary": verified_snapshot(committed, summary.snapshot) if summary else None,
+                    "latestContext": record.get("context") if record else None}
+
+    def memory_source(self, owner, ident, message_id):
+        with self.sessions() as db:
+            self._owned(db, owner, ident)
+            row = db.query(Turn).filter_by(conversation_id=ident, owner_id=owner, message_id=message_id,
+                                           status="completed").one_or_none()
+            if row is None:
+                raise AgentError("memory_source_not_found", "资料来源不存在或无权访问。", 404)
+            record = saved_record(row.result) or {}
+            return {"turn": _turn(row), "receipts": record.get("receipts", []), "context": record.get("context")}
+
+    def _restore_task(self, owner, ident, before, message_id):
+        try:
+            with self.sessions() as db:
+                self._owned(db, owner, ident)
+                row = db.query(Turn).filter_by(owner_id=owner, conversation_id=ident, message_id=message_id,
+                                               status="completed").filter(Turn.id < before).one_or_none()
+                return turn_task(row) if row and saved_record(row.result) else None
+        except SQLAlchemyError:
+            raise AgentError("memory_unavailable", "历史任务暂时无法读取。", 503) from None
+
+    def _recall(self, owner, ident, before, query, keywords=()):
+        try:
+            with self.sessions() as db:
+                self._owned(db, owner, ident)
+                return recall_history(db, owner, ident, before, query, keywords)
+        except SQLAlchemyError:
+            raise AgentError("memory_unavailable", "历史资料暂时不可查询，已保留当前会话和原始记录。", 503) from None
+
     def rename(self, owner, ident, title):
         with self.sessions() as db:
             row = self._owned(db, owner, ident, lock=True)
@@ -202,10 +245,10 @@ class ConversationRepository:
                 if previous is not None:
                     if previous.owner_id != owner:
                         raise AgentError("conversation_not_found", "会话不存在或无权访问。", 404)
-                    return
                 # A new turn's POST may still be arriving. Reserve the deleted
                 # identifier so a late request cannot recreate the conversation.
-                db.add(Conversation(id=ident, owner_id=owner, title="", created_at=now, updated_at=now, deleted_at=now))
+                else:
+                    db.add(Conversation(id=ident, owner_id=owner, title="", created_at=now, updated_at=now, deleted_at=now))
             else:
                 row.deleted_at, row.active_request, row.title = now, None, ""
             db.commit()
@@ -214,6 +257,8 @@ class ConversationRepository:
                 "status": "failed", "stage": "finished", "attempt_id": None, "lease_until": None,
                 "partial": None, "content": "", "payload": None, "attachments": None, "result": None, "error": None,
             }, synchronize_session=False)
+            db.query(Summary).filter_by(owner_id=owner, conversation_id=ident).delete(synchronize_session=False)
+            db.query(TrafficMemoryVector).filter_by(owner_id=owner, conversation_id=ident).delete(synchronize_session=False)
             db.commit()
 
     def import_history(self, owner, body):
@@ -240,6 +285,16 @@ class ConversationRepository:
         # are committed together. Keep the request record for stable idempotency.
         row.status = "completed" if result is not None else "failed"
         row.stage, row.updated_at = "finished", now
+        if result is not None and row.investigation_id and not saved_record(result):
+            previous = db.query(Turn).filter_by(owner_id=row.owner_id, conversation_id=row.conversation_id, status="completed").filter(
+                Turn.id < row.id).order_by(Turn.id.desc()).first()
+            prior = turn_task(previous)
+            task = legacy_state(result, row.message_id, row.attachments or [])
+            if prior.get("event", {}).get("id") == task.get("event", {}).get("id"):
+                task = {**prior, **task}
+            result = {**result, "_traffic_memory": {"version": RECORD_VERSION, "receipts": [], "task": {
+                **task, "revision": prior.get("revision", 0) + 1, "updated_from": row.message_id,
+            }}}
         row.result, row.error = result, error
         row.attempt_id = row.lease_until = row.partial = None
         # Raw browser observations and transient tool options are execution input.
@@ -265,7 +320,7 @@ class ConversationRepository:
             rows = db.query(Turn.id, Turn.owner_id).filter(
                 or_(Turn.status == "queued", expired_lease), Turn.deadline_at > now
             ).order_by(Turn.id).limit(MAX_PENDING).all()
-            waiting = db.query(Turn.id, Turn.owner_id, Turn.investigation_id).filter_by(status="waiting").limit(MAX_PENDING).all()
+            waiting = db.query(Turn.id, Turn.owner_id, Turn.investigation_id, Turn.request_id).filter_by(status="waiting").limit(MAX_PENDING).all()
             return rows, waiting
 
     def claim(self, row_id, token=None):
@@ -280,10 +335,11 @@ class ConversationRepository:
             if not changed:
                 return None
             row = db.query(Turn).filter_by(id=row_id, attempt_id=token).one()
-            recent = db.query(Turn).filter(Turn.conversation_id == row.conversation_id, Turn.owner_id == row.owner_id,
-                                           Turn.status == "completed",
-                                           Turn.id < row.id).order_by(Turn.id.desc()).limit(16).all()
-            body = build_chat_context(row.payload, recent)
+            owner, ident = row.owner_id, row.conversation_id
+            if self._conversation(db, owner, ident) is None:
+                return None
+            body = build_chat_context(db, row, lambda query, keywords: self._recall(owner, ident, row_id, query, keywords))
+            body._memory.restore = lambda message_id: self._restore_task(owner, ident, row_id, message_id)
             attempt = Attempt(row.id, row.owner_id, token, body, row.deadline_at)
             db.commit()
             return attempt
@@ -304,7 +360,7 @@ class ConversationRepository:
         with self.sessions() as db:
             fields = {"stage": stage, "updated_at": now}
             if partial is not None:
-                fields["partial"] = json.loads(partial.json())
+                fields["partial"] = serialize_result(partial)
             changed = db.query(Turn).filter_by(id=attempt.id, status="running", attempt_id=attempt.token).filter(
                 Turn.lease_until > now, Turn.deadline_at > now
             ).update(fields, synchronize_session=False)
@@ -330,8 +386,8 @@ class ConversationRepository:
                 row.investigation_id, row.status, row.stage = investigation, "waiting", "reviewing"
                 row.attempt_id = row.lease_until = None
             else:
-                payload = (json.loads(result.copy(update={
+                payload = (serialize_result(result.copy(update={
                     "conversationId": row.conversation_id, "requestId": row.request_id,
-                }).json()) if result is not None else row.partial)
+                })) if result is not None else row.partial)
                 self._finish(db, row, now, result=payload, error=None if payload else error)
             db.commit()

@@ -45,10 +45,9 @@ class ConfigTests(unittest.TestCase):
         for budget in ['-1', '8192', '16384', 'invalid']:
             with self.subTest(budget=budget), self.assertRaises(AgentError):
                 self.config(**values, LLM_THINKING_TOKEN_BUDGET=budget)
-        with self.assertRaises(AgentError) as failure:
-            self.config(**{**values, 'LLM_MAX_TOKENS': '16384'})
-        self.assertIn('LLM_MAX_TOKENS', failure.exception.message)
-        self.assertIn('8192', failure.exception.message)
+        self.assertEqual(self.config(**{**values, 'LLM_MAX_TOKENS': '16384'}).max_tokens, 16384)
+        with self.assertRaises(AgentError):
+            self.config(**{**values, 'LLM_MAX_TOKENS': '16384', 'LLM_CONTEXT_WINDOW': '16384'})
 
     def test_bad_or_unsafe_enabled_config_has_only_curated_error(self):
         for url in ['http://remote.example/v1', 'http://user:password@127.0.0.1/v1', 'http://127.0.0.1/v1?key=secret', 'http://127.0.0.1:bad/v1']:

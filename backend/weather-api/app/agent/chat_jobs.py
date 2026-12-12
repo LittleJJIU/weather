@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import time
+import threading
 from typing import Literal, Optional
 from uuid import uuid4
 
@@ -14,6 +15,8 @@ from app.llm.errors import AgentError
 from app.models.models import User
 from .conversation_repository import ConversationRepository
 from .media import media_store
+from .live import LiveTurn
+from .memory.retrieval import semantic_memory
 from .registry import ToolContext
 from .runtime import runtime
 from .schemas import ChatResponse
@@ -48,9 +51,26 @@ class ChatJobs:
         self.reviews = review_repository
         self.loop = None
         self.active = {}
+        self.live = {}
+        self.live_lock = threading.Lock()
+        self.review_progress = {}
+
+    def snapshot(self, owner, request_id):
+        with self.live_lock:
+            live = self.live.get((owner, request_id))
+            return live.snapshot() if live else {"steps": [], "text": ""}
+
+    def review_steps(self, owner, request_id):
+        with self.live_lock:
+            return list(self.review_progress.get((owner, request_id), []))
 
     def start(self):
         if self.loop is None:
+            try:
+                if self.load_config().enabled:
+                    semantic_memory.warm()
+            except AgentError:
+                log.warning("traffic_embedding_warmup_skipped")
             self.loop = asyncio.create_task(self._dispatch())
 
     async def close(self):
@@ -88,10 +108,16 @@ class ChatJobs:
         self.active = {row_id: pair for row_id, pair in self.active.items() if not pair[1].done()}
         self.rows.renew([token for token, _ in self.active.values()])
         candidates, waiting = self.rows.ready()
-        for row_id, owner, review_id in waiting:
+        reviews = {}
+        for row_id, owner, review_id, request_id in waiting:
             try:
                 current = self.reviews.get(owner, review_id)
                 if current.status in ACTIVE:
+                    key = (owner, request_id)
+                    stages = self.review_steps(*key)
+                    if not stages or stages[-1] != current.stage:
+                        stages.append(current.stage)
+                    reviews[key] = stages[-16:]
                     continue
                 result = current.result
                 if result is not None:
@@ -103,6 +129,8 @@ class ChatJobs:
                 self.rows.finish(row_id, error={"code": exc.code, "message": exc.message})
             except SQLAlchemyError:
                 log.warning("chat_review_lookup_failed turn=%s", row_id)
+        with self.live_lock:
+            self.review_progress = reviews
         for row_id, owner in candidates:
             if len(self.active) >= self.worker.MAX_CONCURRENT:
                 break
@@ -128,6 +156,10 @@ class ChatJobs:
             return
         started = time.monotonic()
         error = result = review_id = None
+        live = LiveTurn()
+        key = (attempt.owner, attempt.body.clientRequestId)
+        with self.live_lock:
+            self.live[key] = live
         try:
             config = self.load_config()
             config.require_enabled()
@@ -136,20 +168,29 @@ class ChatJobs:
                 if owner is None or owner.role not in config.allowed_roles:
                     raise AgentError("permission_denied", "问答账号的权限已变更。", 403)
             body = attempt.body
+            body._live = live
+            live.step("preparing")
             if body.investigationEventId:
                 run = enqueue_investigation(attempt.owner, InvestigationRequest(
                     clientRequestId=body.clientRequestId, eventId=body.investigationEventId, question=body.message,
                 ), config, store=self.store, repository=self.reviews)
                 review_id = run.id
             else:
+                if body._memory and body._memory.summary and not body.attachmentIds:
+                    live.step("retrieving")
+                    semantic_memory.retrieve(self.rows.sessions, attempt.owner, body.conversationId, body._memory)
                 remaining = (attempt.deadline - self.rows.clock()).total_seconds()
                 if remaining <= 0:
                     raise AgentError("chat_deadline", "问答已达到处理时限。", 504)
                 context = ToolContext(attempt.owner, frozenset({"traffic.read"}), body.clientRequestId,
                                       browser_frames=tuple(body.diagnosticBrowserFrames))
                 agent = TrafficAgent(LLMClient(config), build_traffic_registry(), media_store=self.store)
-                result = agent.chat(body, context, deadline=time.monotonic() + remaining,
-                                    progress=lambda stage, partial=None: self.rows.checkpoint(attempt, stage, partial))
+
+                def checkpoint(stage, partial=None):
+                    live.step(stage)
+                    self.rows.checkpoint(attempt, stage, partial)
+
+                result = agent.chat(body, context, deadline=time.monotonic() + remaining, progress=checkpoint)
         except AgentError as exc:
             error = {"code": exc.code, "message": exc.message}
         except SQLAlchemyError:
@@ -158,6 +199,10 @@ class ChatJobs:
             return
         except Exception:
             error = {"code": "internal_error", "message": "Traffic 问答处理失败，请稍后重试。"}
+        finally:
+            with self.live_lock:
+                if self.live.get(key) is live:
+                    del self.live[key]
         try:
             self.rows.finish(row_id, token=attempt.token, result=result, error=error, investigation=review_id)
         except SQLAlchemyError:

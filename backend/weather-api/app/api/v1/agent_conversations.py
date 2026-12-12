@@ -42,6 +42,18 @@ def conversation(response: Response, conversation_id: str = Path(..., regex=CONV
     return _run(response, sessions.detail, user.id, conversation_id, before, limit)
 
 
+@router.get("/{conversation_id}/memory")
+def conversation_memory(response: Response, conversation_id: str = Path(..., regex=CONVERSATION_ID),
+                        user=Depends(allowed_user)):
+    return _run(response, sessions.memory, user.id, conversation_id)
+
+
+@router.get("/{conversation_id}/memory/sources/{message_id}")
+def memory_source(response: Response, conversation_id: str = Path(..., regex=CONVERSATION_ID),
+                  message_id: str = Path(..., regex=CONVERSATION_ID), user=Depends(allowed_user)):
+    return _run(response, sessions.memory_source, user.id, conversation_id, message_id)
+
+
 @router.patch("/{conversation_id}", response_model=ConversationSummary)
 def rename(body: ConversationTitle, response: Response, conversation_id: str = Path(..., regex=CONVERSATION_ID),
            user=Depends(allowed_user)):

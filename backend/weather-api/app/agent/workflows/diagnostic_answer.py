@@ -48,6 +48,7 @@ class DiagnosticAnswer(BaseModel):
 
 
 NEXT_CHECKS = {
+    "configured_inactive": "先核对设备在线配置和接入状态，再查看取流进程是否收到新帧。",
     "source_missing": "在设备设置核对该摄像头的视频源配置。",
     "open_failed": "在设备端核对该时段的视频源可用性和接入参数。",
     "waiting_source": "核对源端是否在线并且能独立输出有效帧。",
@@ -106,12 +107,21 @@ def diagnostic_answer_instruction(reports):
     )
 
 
+def fallback_diagnostic(reports):
+    summary = "\n\n".join(summarize_diagnostic(report) for report in reports)
+    checks = dict.fromkeys(NEXT_CHECKS[f.code] for _, _, f in _references(reports).values()
+                           if f.code in NEXT_CHECKS and f.severity in {"problem", "warning"})
+    if checks:
+        summary += "\n\n建议核查\n" + "\n".join(f"- {check}" for check in list(checks)[:3])
+    return summary
+
+
 def format_diagnostic_answer(text, reports):
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text.strip(), flags=re.DOTALL)
     try:
         plan = DiagnosticAnswer.parse_raw(fenced[1] if fenced else text)
     except (ValidationError, ValueError):
-        return "\n\n".join(summarize_diagnostic(report) for report in reports), False
+        return fallback_diagnostic(reports), False
 
     references = _references(reports)
     selected = [references[key] for key in dict.fromkeys(plan.findings) if key in references]

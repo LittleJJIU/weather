@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from starlette.concurrency import run_in_threadpool
 
+from app.agent.conversation_context import bound_review_task
 from app.agent.media import media_store
 from app.agent.runtime import runtime
 from app.llm.config import LLMConfig
@@ -104,7 +105,9 @@ class InvestigationRunner:
             if source.digest != run.evidence_digest:
                 raise AgentError("evidence_changed", "录像、原目标或规则已变化，请重新提交复核。", 409)
             checkpoint("preparing")
-            result = self.execute(run, source, config, self.store, started, deadline, checkpoint)
+            fields = bound_review_task(self.runs.sessions, run.owner_id, run.request_id, run.event_id)
+            options = {"task_context": fields} if fields else {}
+            result = self.execute(run, source, config, self.store, started, deadline, checkpoint, **options)
         except AgentError as exc:
             status = "needs_evidence" if exc.code in EVIDENCE_ERRORS else "failed"
             result = {"status": status, "error": {"code": exc.code, "message": exc.message}}

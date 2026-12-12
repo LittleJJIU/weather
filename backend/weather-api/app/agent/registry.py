@@ -37,8 +37,9 @@ class Tool:
 
 
 class ToolRegistry:
-    def __init__(self):
+    def __init__(self, *, resolve_device=None):
         self._tools = {}
+        self.resolve_device = resolve_device
 
     def register(self, tool: Tool):
         if tool.name in self._tools:

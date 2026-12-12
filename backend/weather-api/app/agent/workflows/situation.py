@@ -1,4 +1,5 @@
 """W2 read-only time windows, source checks, and reproducible comparisons."""
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from math import ceil, isfinite
@@ -10,8 +11,9 @@ from sqlalchemy import func, or_
 
 from app.core.event_types import CONGESTION_WARNING
 from app.llm.errors import AgentError
-from app.models.models import Device, Event
+from app.models.models import Event
 from app.models.traffic_situation import TrafficCongestionSample
+from .cameras import select_cameras
 from .situation_contracts import (
     SituationAlert, SituationBucket, SituationComparison, SituationDevice, SituationResult, SituationWindowResult,
 )
@@ -42,23 +44,6 @@ class Measurement:
     policy: Optional[str]
 
 
-def _cameras(db):
-    return db.query(Device.id, Device.name).filter(func.lower(Device.type) == "camera")
-
-
-def _camera(db, identifier):
-    query = _cameras(db)
-    exact = query.filter(Device.id == identifier).first()
-    if exact:
-        return SituationDevice(id=exact.id, name=exact.name)
-    matches = query.filter(Device.name == identifier).limit(2).all()
-    if not matches:
-        raise AgentError("camera_not_found", "未找到该摄像头，请检查设备编号或名称。", 404)
-    if len(matches) > 1:
-        raise AgentError("ambiguous_camera", "有同名摄像头，请指定设备编号。", 422)
-    return SituationDevice(id=matches[0].id, name=matches[0].name)
-
-
 def _business_time(value):
     return value.replace(tzinfo=SHANGHAI) if value.tzinfo is None else value.astimezone(SHANGHAI)
 
@@ -69,7 +54,8 @@ def _window(db, request, now):
         raise AgentError("invalid_situation_window", "态势查询时间请精确到分钟。", 422)
     if not timedelta(minutes=1) <= end - start <= MAX_WINDOW or end > now:
         raise AgentError("invalid_situation_window", "时间范围须已发生，且每段为 1 分钟至 7 天。", 422)
-    return TimeWindow(_camera(db, request.deviceId), start, end)
+    rows, _ = select_cameras(db, [request.deviceId])
+    return TimeWindow(SituationDevice(id=rows[0].id, name=rows[0].name), start, end)
 
 
 def _utc_naive(value):
@@ -189,10 +175,35 @@ def analyze_situation(db, request, *, now=None):
                            scoreComparison=score_comparison, notes=notes)
 
 
+def situation_explanation(text):
+    """Keep qualitative explanations separately from the authoritative timeline."""
+    clock = re.compile(r"(?<!\d)(?:[01]?\d|2[0-3])[:：][0-5]\d(?!\d)")
+    sentences = re.split(r"(?<=[。！？])|\n", text)
+    return "\n".join(part.strip() for part in sentences if part.strip() and not clock.search(part))
+
+
 def summarize_situation(result):
+    def measured(window):
+        score = f"平均拥堵评分 {window.meanScore:g}" if window.meanScore is not None else "无有效评分"
+        sampled = window.sampledMinutes
+        expected = window.expectedMinutes
+        coverage = f"{sampled / expected:.1%}" if expected else "无法计算"
+        text = (f"{window.device.name}（{window.start:%Y-%m-%d %H:%M} 至 {window.end:%m-%d %H:%M}，北京时间）"
+                f"{score}，采样覆盖 {sampled}/{expected} 分钟（{coverage}），{window.alertCount} 条拥堵告警。")
+
+        if 0 < sampled < expected and window.buckets and all(b.durationMinutes == 1 for b in window.buckets):
+            minutes = [window.start + timedelta(minutes=b.offsetMinutes) for b in window.buckets if b.sampledMinutes]
+            text += " 有效采样分钟为 " + "、".join(t.strftime("%H:%M") for t in minutes) + "。"
+        return text
+
+    lines = [measured(result.primary)]
     if result.comparison:
-        text = f"两个时段分别记录 {result.primary.alertCount} 条和 {result.comparison.alertCount} 条拥堵告警。"
-        if result.scoreComparison.difference is None:
-            return text + "评分样本的对比条件见下方。"
-        return text + f"评分比较基于 {result.scoreComparison.matchedMinutes} 个同时有有效采样的相对分钟。"
-    return f"{result.primary.device.name} 在指定时段内记录了 {result.primary.alertCount} 条拥堵告警。"
+        lines.append("对照组 " + measured(result.comparison))
+        comparison = result.scoreComparison
+        if comparison and comparison.difference is not None:
+            lines.append(f"基于 {comparison.matchedMinutes} 个口径一致的有效相对分钟，主组减对照组评分为 {comparison.difference:+g}。")
+        else:
+            lines.append("缺少等长且口径一致的有效配对样本，无法计算评分差值。")
+    if any(w and w.sampledMinutes < w.expectedMinutes for w in (result.primary, result.comparison)):
+        lines.append("未采样时段的路况未知。")
+    return "\n".join(lines)

@@ -156,6 +156,25 @@ class TrafficSituationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("此前的态势范围", next(item["content"] for item in first_messages if item["role"] == "user"))
         self.assertEqual(client.complete.call_count, 3)
 
+    def test_requested_program_report_returns_verified_intervals_without_second_completion(self):
+        from dataclasses import replace
+        from app.agent.memory.task import TurnMemory
+
+        self.reading(timedelta(seconds=10), 0)
+        self.reading(timedelta(minutes=3), 2)
+        client = Mock(config=replace(self.config, adaptive=True, thinking_token_budget=384))
+        client.complete.return_value = {"tool_calls": [{"id": "direct", "type": "function", "function": {
+            "name": SITUATION_TOOL, "arguments": json.dumps({"direct_answer": True, "primary": self.window()})}}]}
+        request = ChatRequest(clientRequestId="short", message="核对采样")
+        request._memory = TurnMemory("short", request.message, self.now.isoformat(), {}, {}, (), lambda *_: {})
+        answer = TrafficAgent(client, build_traffic_registry(self.sessions)).chat(
+            request, ToolContext(1, frozenset({"traffic.read"}), "short"))
+        self.assertEqual(client.complete.call_count, 1)
+        self.assertIn("40.0%", answer.message)
+        self.assertIn("06:00、06:03", answer.message)
+        self.assertIn("平均拥堵评分 1", answer.message)
+        self.assertEqual(answer._memory_record["receipts"][0]["id"], "short:1")
+
     def test_w2_argument_error_can_be_repaired_and_keep_card_if_explanation_times_out(self):
         invalid = {"primary": self.window(minutes=10081)}
         valid = {"primary": self.window()}

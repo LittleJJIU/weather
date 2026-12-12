@@ -88,6 +88,14 @@ class TrafficQueriesTests(unittest.TestCase):
         self.assertEqual(self.query('get_traffic_events', '{"device_id":"missing"}')['returned'], 0)
         self.assertEqual(self.query('list_traffic_simulations')['items'], [])
 
+    def test_event_by_id_never_falls_back_to_an_unfiltered_list(self):
+        with self.factory() as db:
+            ident = db.query(Event).one().id
+        result = self.query('get_traffic_events', json.dumps({"event_id": ident}))
+        self.assertIsNone(result["since"])
+        self.assertEqual([item["id"] for item in result["items"]], [ident])
+        self.assertEqual(self.query('get_traffic_events', json.dumps({"event_id": ident + 1}))["items"], [])
+
     def test_event_classification_uses_canonical_labels_without_free_text(self):
         self.assertEqual(_event_kind('超速 private-plate', 'private-description'), '超速行驶')
         self.assertEqual(_event_kind('违规变道', '车辆长时间停滞 private-description'), '违规停车')

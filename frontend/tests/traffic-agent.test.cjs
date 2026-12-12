@@ -29,7 +29,7 @@ axios.defaults.adapter = async config => {
   }
   if (config.url === '/api/v1/agent/status') return response(config, {
     enabled: statusEnabled, model: 'qwen3-vl-8b-thinking', timeoutSeconds: 300,
-    maxMessageChars: 4000, toolsEnabled: true, status: statusEnabled ? 'configured' : 'disabled',
+    maxMessageChars: 4000, toolsEnabled: true, reasoningModes: ['auto', 'fast', 'deep'], status: statusEnabled ? 'configured' : 'disabled',
   })
   if (config.url === '/api/v1/agent/chat') return chatHandler(config, JSON.parse(config.data))
   if (config.url === '/api/v1/agent/attachments') return uploadHandler(config)
@@ -46,6 +46,7 @@ const compiled = buildSync({
   stdin: {
     contents: `export { createPinia, setActivePinia, disposePinia } from 'pinia';
       export { useAuthStore } from './src/store/auth';
+      export { readTrafficPreview } from './src/api/agent/chatJobs';
       export { useTrafficAgentStore } from './src/store/agent/traffic';
       export { useInspectionAgentStore } from './src/store/agent/inspection';`,
     resolveDir: path.resolve(__dirname, '..'), loader: 'ts',
@@ -245,9 +246,12 @@ test('Inspection failures remain retryable with the same request id', async () =
   store.setDraft('重试巡检问题')
   await store.sendMessage()
   const message = store.currentConversation.messages[0]
-  assert.equal(store.requestError, '巡检模型暂不可用')
+  // A 503 without a committed request ID has an unknown outcome. Recover
+  // the same turn without reflecting untrusted upstream text in the UI.
+  assert.equal(message.status, 'unknown')
+  assert.equal(message.error, '服务暂时不可用，请稍后重试。')
   assert.equal(store.retryMessageId, message.id)
-  assert.equal(store.modelStatus, 'error')
+  assert.equal(store.canSend, false)
   inspectionHandler = successfulInspection
   await store.retryMessage(message.id)
   const chats = calls.filter(c => c.url.endsWith('/inspection/chat'))
@@ -650,13 +654,17 @@ test('both actual pages disable sends for an unverified login and display their 
   await traffic.initialize()
   inspectionHandler = async () => { throw { response: { status: 503, data: { detail: { message: '巡检专属错误' } } } } }
   chatHandler = async () => { throw { response: { status: 502, data: { detail: { message: '交通专属错误' } } } } }
-  for (const [store, component, message, refresh] of [[inspection, InspectionPage, '巡检专属错误', false],
+  for (const [store, component, message, refresh] of [[inspection, InspectionPage, '暂未获取到回答', false],
     [traffic, TrafficPage, '交通专属错误', true]]) {
     store.setDraft('失败请求')
     await store.sendMessage()
     const html = await renderAgent(component)
     assertSingleComposer(html)
     assert.ok(html.includes(message))
+    if (store === inspection) {
+      assert.ok(!html.includes('巡检专属错误'))
+      assert.ok(html.includes('恢复结果'))
+    }
     assert.equal((html.match(/class="retry-button"/g) || []).length, 1)
     assert.equal(html.includes('重新检查服务'), refresh)
   }
@@ -740,4 +748,42 @@ test('Composer guards submit and Enter while sending, unready, empty or composin
     submit()
     assert.equal(sends, 2)
   } finally { app.unmount() }
+})
+
+test('Traffic preview decodes fragmented UTF-8 events and stops at the terminal marker', async () => {
+  const bytes = new TextEncoder().encode(': keepalive\n\ndata: {"steps":["model"],"text":"车流"}\n\ndata: {"done":true}\\n\\n')
+  const readable = new ReadableStream({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte))
+      controller.close()
+    },
+  })
+  const events = []
+  await compiledModule.exports.readTrafficPreview(readable, new AbortController().signal, event => events.push(event))
+  assert.deepEqual(events, [{ steps: ['model'], text: '车流' }])
+})
+
+test('Traffic modes reach the API and live text is scoped to the active conversation', async () => {
+  const { TrafficPage } = await vueComponents()
+  const store = useTrafficAgentStore()
+  await store.initialize()
+  assert.ok((await renderAgent(TrafficPage)).includes('推理模式'))
+  store.reasoningMode = 'deep'
+  let finish
+  chatHandler = (config, body) => new Promise(resolve => {
+    assert.equal(body.reasoningMode, 'deep')
+    finish = () => resolve(successful(config, body))
+  })
+  store.setDraft('比较交通样本')
+  const sending = store.sendMessage()
+  await turn()
+  store.live = { conversationId: store.currentId, steps: ['preparing', 'deep'], text: '<script>预览</script>' }
+  const html = await renderAgent(TrafficPage)
+  assert.ok(html.includes('深度分析'))
+  assert.ok(html.includes('&lt;script&gt;预览'))
+  store.live = { ...store.live, conversationId: 'different' }
+  assert.ok(!(await renderAgent(TrafficPage)).includes('预览&lt;'))
+  finish()
+  await sending
+  assert.equal(store.live, null)
 })

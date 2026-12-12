@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, inspect, text
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, JSON, LargeBinary, String, Text, UniqueConstraint, inspect, text
 from sqlalchemy.dialects.mysql import DATETIME
 
 from app.core.database import Base
@@ -85,6 +85,32 @@ class TrafficChatTurn(Base):
     error = Column(JSON)
     created_at = Column(timestamp, nullable=False)
     updated_at = Column(timestamp, nullable=False)
+
+
+class TrafficContextSummary(Base):
+    __tablename__ = "traffic_context_summaries"
+    __table_args__ = {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"}
+
+    conversation_id = Column(String(80), ForeignKey("traffic_conversations.id"), primary_key=True)
+    owner_id = Column(Integer, nullable=False)
+    through_turn_id = Column(Integer, nullable=False)
+    snapshot = Column(JSON, nullable=False)
+    updated_at = Column(timestamp, nullable=False)
+
+
+class TrafficMemoryVector(Base):
+    """Disposable local embeddings. Source text stays in the conversation."""
+    __tablename__ = "traffic_memory_vectors"
+    __table_args__ = (Index("ix_traffic_vectors_owner", "owner_id", "conversation_id", "turn_id"),
+                      {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"})
+
+    turn_id = Column(Integer, ForeignKey("traffic_chat_turns.id"), primary_key=True)
+    role = Column(String(12), primary_key=True)
+    offset = Column(Integer, primary_key=True)
+    owner_id = Column(Integer, nullable=False)
+    conversation_id = Column(String(80), nullable=False)
+    fingerprint = Column(String(64), nullable=False)
+    embedding = Column(LargeBinary, nullable=False)
 
 
 def ensure_investigation_schema(bind):

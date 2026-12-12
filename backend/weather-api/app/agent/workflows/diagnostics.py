@@ -1,9 +1,7 @@
 """Read-only W3 analysis of observed camera stages and persisted records."""
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-import re
 from typing import Optional
-from unicodedata import normalize
 
 import yaml
 from sqlalchemy import func
@@ -13,9 +11,10 @@ from app.core.camera_rules import enabled_shapes, get_camera_rules
 from app.core.detection_settings import get_detection_profile
 from app.core.traffic_diagnostics import FRAME_FRESH_SECONDS, STATS_INTERVAL_SECONDS
 from app.llm.errors import AgentError
-from app.models.models import Device, Event, TrafficStats
+from app.models.models import Event, TrafficStats
 from app.models.traffic_situation import TrafficCongestionSample
-from .diagnostic_contracts import MAX_CAMERAS, CameraDiagnostic, DiagnosticReport, Finding, FrameReference, Transition
+from .cameras import select_cameras
+from .diagnostic_contracts import CameraDiagnostic, DiagnosticReport, Finding, FrameReference, Transition
 from .situation import SHANGHAI
 
 
@@ -34,35 +33,6 @@ def _time(value):
 
 def _business_time(value):
     return value.replace(tzinfo=SHANGHAI) if value.tzinfo is None else value.astimezone(SHANGHAI)
-
-
-def _numbered_camera_label(identifier):
-    compact = "".join(normalize("NFKC", identifier).split())
-    match = re.fullmatch(r"(?:摄像[头机]([0-9]{1,8})号?|([0-9]{1,8})号?摄像[头机])", compact)
-    return (match[1] or match[2]) if match else None
-
-
-def _select_cameras(db, devices):
-    query = db.query(Device.id, Device.name, Device.status, Device.model_type, Device.ai_enabled).filter(
-        func.lower(Device.type) == "camera"
-    )
-    if not devices:
-        return query.order_by(Device.id).limit(MAX_CAMERAS).all(), query.count()
-    selected = {}
-    for identifier in devices:
-        row = query.filter(Device.id == identifier).first()
-        if row is None:
-            matches = query.filter(Device.name == identifier).limit(2).all()
-            alias = _numbered_camera_label(identifier)
-            if not matches and alias:
-                matches = query.filter(Device.name == alias).limit(2).all()
-            if not matches:
-                raise AgentError("camera_not_found", f"未找到摄像头「{identifier}」，请核对名称或编号。", 404)
-            if len(matches) > 1:
-                raise AgentError("ambiguous_camera", f"有多个摄像头名为「{identifier}」，请指定设备编号。", 422)
-            row = matches[0]
-        selected[row.id] = row
-    return list(selected.values()), len(selected)
 
 
 def _persisted(db, camera_ids, start, end):
@@ -378,7 +348,7 @@ def diagnose_pipeline(db, request, stream_manager, ws_manager, *, allow_visual=T
     if not timedelta(0) < end - start <= timedelta(days=7) or end > now:
         raise AgentError("invalid_diagnostic_window", "排障时段须已发生，最长 7 天。", 422)
     target = request.target_class.lower() if request.target_class else None
-    rows, total = _select_cameras(db, request.devices)
+    rows, total = select_cameras(db, request.devices)
     stored = _persisted(db, [row.id for row in rows], start, end) if request.include_records else {}
     cameras = []
     jpeg = visual = None
@@ -445,7 +415,7 @@ def summarize_diagnostic(report):
         return "排障查询没有找到摄像头。"
     lines = []
     for camera in report.cameras:
-        summary = "；".join(finding.message for finding in camera.findings[:3])
+        summary = " ".join(finding.message for finding in camera.findings[:3])
         lines.append(f"{camera.name}（{camera.id}）{summary}")
     if report.historical:
         lines.insert(0, f"历史排障范围 {report.start:%m-%d %H:%M} 至 {report.end:%m-%d %H:%M}（北京时间）")
