@@ -10,6 +10,8 @@ from app.llm.errors import AgentError
 from .media.processing import image_part
 from .inference import Inference
 from .memory.task import MEMORY_TOOL, RECALL_TOOL, RECALL_DEFINITION, TASK_DEFINITION, decode_memory_envelope
+from .navigation import PAGE_TOOL, navigation_arguments, resolve_page
+from .presentation import MENU_INSTRUCTION, has_internal_details
 from .prompts import MEMORY_PROMPT, REVIEW_PROMPT, SYSTEM_PROMPT
 from .review.video import _evidence_warning, review_video
 from .schemas import ChatResponse
@@ -87,6 +89,9 @@ class TrafficAgent:
         situations = []
         diagnostics = []
         tool_answers = []
+        page_links = []
+        rejected_read = False
+        direct_list = True
         visual_used = bool(evidence) or config.max_images_per_request < 1
         visual_pending = None
         plan = ToolPlan(self.MAX_TOOL_CALLS)
@@ -107,7 +112,7 @@ class TrafficAgent:
                                   modelInvoked=model_invoked,
                                   toolsUsed=used, latencyMs=int((time.monotonic() - started) * 1000),
                                   truncated=truncated, warning=warning, evidence=evidence, situations=situations,
-                                  trafficDiagnostics=diagnostics)
+                                  trafficDiagnostics=diagnostics, pageLinks=list(dict.fromkeys(page_links)))
             if memory:
                 result._memory_record = memory.record()
             return result
@@ -136,7 +141,7 @@ class TrafficAgent:
             summaries = [summarize_situation(item) for item in situations]
             if diagnostics:
                 summaries.append(fallback_diagnostic(diagnostics))
-            return "\n\n".join(summaries or tool_answers)
+            return "\n\n".join(summaries + tool_answers)
 
         def partial_results():
             if plan.unresolved:
@@ -174,7 +179,7 @@ class TrafficAgent:
             if visual_pending or (inference.mode == "auto" and (
                     (plan.unresolved and turn > 1) or len(diagnostics) + len(situations) > 1)):
                 inference.deep = True
-            private = bool(diagnostics or situations or plan.unresolved or (memory and memory.time_changed and not memory.receipts))
+            private = bool(used or rejected_read or plan.unresolved or (memory and memory.time_changed and not memory.receipts))
             call_deadline = deadline
             if progress:
                 checkpoint("answer" if has_progress() else "model")
@@ -230,6 +235,10 @@ class TrafficAgent:
                     if has_progress():
                         return partial_results()
                     raise
+                for call in clean_calls:
+                    fn = call["function"]
+                    if fn["name"] == PAGE_TOOL:
+                        fn["arguments"] = navigation_arguments(fn["arguments"], request.message)
                 messages.append({"role": "assistant", "content": None, "tool_calls": clean_calls})
                 if progress:
                     progress("tools")
@@ -261,25 +270,36 @@ class TrafficAgent:
                             result = self.registry.execute(name, call["function"]["arguments"], context, deadline=deadline)
                         tool_content = memory.add_receipt(name, arguments, result) if memory else result
                         plan.resolved(name)
+                        if name == "list_traffic_reconstructions":
+                            direct_list = direct_list and json.loads(arguments).get("direct_answer", True) is True
                         if name in (SITUATION_TOOL, DIAGNOSTIC_TOOL):
                             options = json.loads(arguments)
                             direct = options.get("direct_answer") is True and options.get("visual", "none") == "none"
                     except AgentError as exc:
+                        feedback = exc.message
                         if exc.code == "task_scope_conflict":
                             plan.conflicts[name] = exc.message
+                        elif exc.code == "invalid_tool_arguments":
+                            # Reject the read, then let the model correct its choice within
+                            # the existing call budget. No failed read becomes a receipt.
+                            rejected_read = True
+                            feedback = ("查询未执行。按原问题重新选择功能并核对条件，问页面入口请使用界面指引。"
+                                        "无法确定时询问用户缺少的业务条件，不得推断数据。")
                         elif name not in {SITUATION_TOOL, DIAGNOSTIC_TOOL} or exc.code not in {
-                            "invalid_situation_window", "invalid_diagnostic_window", "invalid_tool_arguments",
-                            "camera_not_found", "ambiguous_camera", "task_scope_conflict",
+                            "invalid_situation_window", "invalid_diagnostic_window",
+                            "camera_not_found", "ambiguous_camera",
                         }:
                             if has_progress():
                                 return partial_results()
                             raise
                         # Let the model correct a query or ask a question based on the validation result.
-                        tool_content = json.dumps({"error": exc.code, "message": exc.message}, ensure_ascii=False)
+                        tool_content = json.dumps({"error": exc.code, "message": feedback}, ensure_ascii=False)
                     else:
                         if name == SITUATION_TOOL:
                             situations.append(SituationResult.parse_raw(result))
-                        if progress and name in REPORTABLE_TOOLS:
+                        if name == PAGE_TOOL:
+                            page_links.extend(json.loads(result)["pages"])
+                        if name in REPORTABLE_TOOLS:
                             tool_answers.append(summarize_tool(name, result))
                         if name == DIAGNOSTIC_TOOL:
                             report = DiagnosticReport.parse_raw(result)
@@ -301,6 +321,9 @@ class TrafficAgent:
                         visual_pending = (visual_report, tool_message)
                     if progress and has_evidence():
                         checkpoint("tools")
+                if (direct_list and used and set(used) <= {PAGE_TOOL, "list_traffic_reconstructions"}
+                        and not plan.unresolved and not request.attachmentIds):
+                    return response(observations())
                 if ((direct or request.reasoningMode == "fast") and not plan.unresolved and not visual_content and not request.attachmentIds
                         and not inference.deep and len(situations) + len(diagnostics) == 1
                         and sum(c["function"]["name"] not in memory_definitions for c in clean_calls) == 1
@@ -331,6 +354,28 @@ class TrafficAgent:
                     content += "\n\n" + "\n\n".join(summarize_situation(item) for item in situations)
                 if not verified:
                     warnings.append("说明尚未完成，已展示可核验的链路观测。")
+            if has_internal_details(content):
+                if has_evidence():
+                    return response(observations())
+                # A navigation question may have no fresh data. Ask for a public
+                # explanation once, without enabling additional reads or previews.
+                messages.append({"role": "user", "content": (
+                    "请重新回答本轮问题。使用用户界面上的中文名称，只说页面路径、按钮和已核实的业务事实。"
+                    "不能输出内部标识、代码或调用方式，未查询的数据不得推断。")})
+                try:
+                    revised = inference.complete(messages, prefix_size, None, deadline, private=True)
+                    content = final_answer_text(revised)
+                    truncated = revised.get("_truncated") is True
+                except AgentError:
+                    content = ""
+                if not content or has_internal_details(content):
+                    return response("暂时无法核实这项信息。请告诉我你想查看的记录类型或所在页面。")
+            if rejected_read and not used and not MENU_INSTRUCTION.search(content):
+                return response("未能核实查询条件，本轮没有读取业务数据。你想查哪项记录，还是想找页面入口？")
+            if not has_evidence() and not request.attachmentIds and MENU_INSTRUCTION.search(content):
+                guide = resolve_page(request.message)
+                page_links.extend(guide["pages"])
+                return response(guide["guide"])
             if truncated:
                 warnings.append("回答达到输出上限，以上内容可能不完整；可发送“继续”补充。")
             evidence_warning = _evidence_warning(content, evidence)

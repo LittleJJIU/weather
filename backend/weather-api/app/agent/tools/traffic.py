@@ -2,17 +2,20 @@
 import json
 from datetime import datetime, timedelta
 from functools import lru_cache
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 
 from pydantic import Field, constr
-from sqlalchemy import create_engine, func
+from sqlalchemy import and_, create_engine, func, or_
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import aliased, sessionmaker
 
 from app.core.database import engine
 from app.llm.errors import AgentError
 from app.core.event_types import EVENT_TITLE_ALIASES, ILLEGAL_LANE_CHANGE, ILLEGAL_PARKING, TRAFFIC_STATE_EVENT_TITLES, VIOLATION_EVENT_TITLES
+from app.models.event_simulation import EventSimulationJob
+from app.services.event_simulation.contracts import JobStatus
 from app.models.models import Device, Event, SimulationRecord, TrafficStats
+from app.agent.navigation import PAGE_DESCRIPTION, PAGE_TOOL, PageArgs, page_guide
 from app.agent.registry import Tool, ToolOutput, ToolRegistry
 from app.agent.schemas import StrictModel
 from app.agent.workflows.situation import SITUATION_TOOL, analyze_situation
@@ -43,6 +46,14 @@ class SimulationArgs(StrictModel):
     limit: int = Field(5, ge=1, le=20)
 
 
+class ReconstructionArgs(StrictModel):
+    event_id: Optional[int] = Field(None, ge=1, le=2147483647)
+    status: Union[JobStatus, Literal["all"]] = "completed"
+    limit: int = Field(10, ge=1, le=30)
+    offset: int = Field(0, ge=0, le=100000)
+    direct_answer: bool = Field(True, description="只查清单或状态时直接展示。需结合其他数据分析时设为 false。")
+
+
 def _event_kind(title, description):
     # Preserve the existing API's legacy-parking correction without passing
     # arbitrary titles/descriptions (which can contain plates) to the model.
@@ -52,6 +63,38 @@ def _event_kind(title, description):
         if any(alias in (title or '') for alias in EVENT_TITLE_ALIASES.get(canonical, (canonical,))):
             return canonical
     return '其他交通事件'
+
+
+def _reconstructions(db, owner_id, args):
+    """One latest matching reconstruction per alert, including archived events."""
+    job = EventSimulationJob
+    newer = aliased(job)
+
+    # Filter before deduplicating. A later failed retry does not erase a completed run.
+    def eligible(row):
+        conditions = [row.owner_id == owner_id, row.source_kind == "event", row.event_id.isnot(None)]
+        if args.event_id is not None:
+            conditions.append(row.event_id == args.event_id)
+        if args.status != "all":
+            conditions.append(row.status == args.status)
+        return conditions
+
+    later = db.query(newer.id).filter(
+        *eligible(newer), newer.event_id == job.event_id,
+        or_(newer.created_at > job.created_at,
+            and_(newer.created_at == job.created_at, newer.id > job.id)),
+    ).correlate(job).exists()
+    query = db.query(job.event_id).filter(*eligible(job))
+    total = query.distinct().count()
+    rows = query.filter(~later).outerjoin(Event, Event.id == job.event_id).with_entities(
+        job.event_id, job.status, job.created_at, Event.timestamp, Event.title, Event.description
+    ).order_by(job.created_at.desc(), job.id.desc()).offset(args.offset).limit(args.limit).all()
+    return {"event_id": args.event_id, "status": args.status, "total": total,
+            "offset": args.offset, "limit": args.limit, "returned": len(rows),
+            "items": [{"event_id": row.event_id, "status": row.status,
+                       "kind": _event_kind(row.title, row.description) if row.title else "告警",
+                       "event_time": row.timestamp.isoformat() if row.timestamp else None,
+                       "created_at": row.created_at.isoformat()} for row in rows]}
 
 
 @lru_cache(maxsize=1)
@@ -134,6 +177,17 @@ def build_traffic_registry(session_factory=None, stream_manager=None, ws_manager
                                "status": r.status, "created_at": r.created_at.isoformat()} for r in rows],
                     "returned": len(rows), "limit": args.limit}
 
+    def reconstructions(args, context):
+        with session_factory() as db:
+            return _reconstructions(db, context.user_id, args)
+
+    registry.register(Tool(
+        "list_traffic_reconstructions",
+        "查询当前账号哪些告警完成了3D仿真、事件重建状态及事件编号，按事件去重。默认已完成，"
+        "问某事件进度用 all 查最近一次。支持分页。不含手动上传。无需先查事件列表。",
+        ReconstructionArgs, "traffic.reconstructions.read", reconstructions,
+    ))
+
     def situation(args, context):
         with session_factory() as db:
             return json.loads(analyze_situation(db, args).json())
@@ -152,7 +206,8 @@ def build_traffic_registry(session_factory=None, stream_manager=None, ws_manager
         ("get_traffic_summary", "查询近1至1440分钟流量采样均值、速度与拥堵程度。", SummaryArgs, summary),
         (SITUATION_TOOL, "查询指定摄像头和绝对起止时间的拥堵态势，可选另一个摄像头或时段做比较。每段不超过7天，时间精确到分钟。", SituationRequest, situation),
         (DIAGNOSTIC_TOOL, "诊断摄像头取流、AI 检测和跟踪、预览叠加及 WebSocket、规则、告警和统计入库。devices 用名称或编号，不指定返回有界总览。target_class 用模型类别名，如 person；include_timeline 查看状态变化；仅历史问题提供 start/end。visual 默认 none，需核对检测输入用 matched，需看当前原始预览用 preview，必须指定一台摄像头。", DiagnosticRequest, diagnostic),
-        ("list_traffic_simulations", "查询最近的交通仿真结果概要，不启动仿真。", SimulationArgs, simulations),
+        (PAGE_TOOL, PAGE_DESCRIPTION, PageArgs, page_guide),
+        ("list_traffic_simulations", "仅查仿真工厂中独立的场景生成历史，不能用于查询告警、事件录像或3D重建。", SimulationArgs, simulations),
     ]:
         registry.register(Tool(name, description, schema, "traffic.read", handler))
     return registry

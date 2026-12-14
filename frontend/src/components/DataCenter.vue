@@ -4,20 +4,9 @@
        <!-- Title removed as requested -->
        
        <div class="dc-tabs">
-          <div class="tab-item" 
-               :class="{active: activeTab === 'analysis'}"
-               @click="activeTab = 'analysis'">
-               <component :is="IconMap.TrendCharts" /> 数据分析
-          </div>
-          <div class="tab-item" 
-               :class="{active: activeTab === 'devices'}"
-               @click="activeTab = 'devices'">
-               <component :is="IconMap.VideoCamera" /> 设备管理
-          </div>
-          <div class="tab-item" 
-               :class="{active: activeTab === 'events'}"
-               @click="activeTab = 'events'">
-               <component :is="IconMap.Warning" /> 异常事件
+          <div v-for="tab in navigation.dataTabs" :key="tab.id"
+               class="tab-item" :class="{active: activeTab === tab.id}" @click="activeTab = tab.id">
+               <component :is="IconMap[tab.icon]" /> {{ tab.label }}
           </div>
        </div>
     </div>
@@ -34,7 +23,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, watch } from 'vue';
+import navigation from '../navigation.json';
 import { useRoute } from 'vue-router';
 import * as Icons from '@element-plus/icons-vue';
 import Analysis from './Analysis.vue';
@@ -45,14 +35,9 @@ const route = useRoute();
 const IconMap = Icons as any;
 const activeTab = ref('analysis');
 
-onMounted(() => {
-    if (route.query.tab && typeof route.query.tab === 'string') {
-        const tab = route.query.tab;
-        if (['analysis', 'devices', 'events'].includes(tab)) {
-            activeTab.value = tab;
-        }
-    }
-});
+watch(() => route.query.tab, tab => {
+    activeTab.value = navigation.dataTabs.find(item => item.id === tab)?.id ?? 'analysis';
+}, { immediate: true });
 </script>
 
 <style scoped>

@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router';
 import TaskList from '../components/TaskList.vue';
 import TaskDetail from '../components/TaskDetail.vue';
 import SimToDetect from '../components/SimToDetect.vue';
@@ -15,6 +15,8 @@ import Login from '../views/Login.vue';
 import { useAuthStore } from '../store/auth';
 import { useSimulationStore } from '../store/simulation';
 
+const tabProps = (route: RouteLocationNormalized) => ({ initialTab: typeof route.query.tab === 'string' ? route.query.tab : undefined });
+
 const routes = [
   { path: '/login', component: Login, meta: { public: true } },
   { path: '/', component: Dashboard },
@@ -22,7 +24,7 @@ const routes = [
   { path: '/digital-twin', component: DigitalTwin },
   { path: '/detection-3d', component: Detection3D },
   { path: '/robot-patrol', component: RobotPatrol },
-  { path: '/tunnel', component: () => import('../components/tunnel/TunnelProtection.vue') },
+  { path: '/tunnel', props: tabProps, component: () => import('../components/tunnel/TunnelProtection.vue') },
   { path: '/simulation', component: Simulation },
   { path: '/data-center', component: DataCenter },
   { path: '/agent', redirect: '/agent/inspection' },
@@ -31,7 +33,7 @@ const routes = [
   { path: '/tasks', component: TaskList },
   { path: '/sim-to-detect', component: SimToDetect },
   { path: '/real-to-sim', component: RealToSim },
-  { path: '/settings', component: SystemSettings },
+  { path: '/settings', component: SystemSettings, props: tabProps },
   { path: '/tasks/:id', component: TaskDetail, props: true }
 ];
 

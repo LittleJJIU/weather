@@ -46,6 +46,7 @@ const compiled = buildSync({
   stdin: {
     contents: `export { createPinia, setActivePinia, disposePinia } from 'pinia';
       export { useAuthStore } from './src/store/auth';
+      export { pageLinks } from './src/navigation';
       export { readTrafficPreview } from './src/api/agent/chatJobs';
       export { useTrafficAgentStore } from './src/store/agent/traffic';
       export { useInspectionAgentStore } from './src/store/agent/inspection';`,
@@ -114,6 +115,28 @@ test('Traffic distinguishes a chat timeout from a login renewal timeout', async 
   function queueTimeout(url) {
     chatHandler = async () => { throw new axios.AxiosError('timeout', 'ECONNABORTED', { url }) }
   }
+})
+
+test('Traffic navigation only links to local menu destinations and survives history reload', async () => {
+  const store = useTrafficAgentStore()
+  await store.initialize()
+  chatHandler = async (config, body) => response(config, { ...successful(config, body).data,
+    message: '打开数据中心，选择设备管理。', pageLinks: ['设备管理', '设备管理', 'https://invalid.example/'] })
+  store.setDraft('设备管理页面从哪里进入')
+  await store.sendMessage()
+  const { pageLinks } = compiledModule.exports
+  assert.deepEqual(pageLinks(store.currentConversation.messages.at(-1).pageLinks),
+    [{ label: '设备管理', path: '/data-center?tab=devices' }])
+  await turn()
+  disposePinia(pinia)
+  pinia = createPinia()
+  setActivePinia(pinia)
+  const restored = useTrafficAgentStore()
+  await restored.initialize()
+  assert.equal(pageLinks(restored.currentConversation.messages.at(-1).pageLinks)[0].path, '/data-center?tab=devices')
+  assert.deepEqual(pageLinks(['摄像头调度', '告警记录']).map(item => item.path),
+    ['/settings?tab=scheduling', '/tunnel?tab=alerts'])
+  assert.deepEqual(pageLinks(['//unexpected', 'javascript:alert(1)', '__proto__', {}]), [])
 })
 
 test('Traffic displays direct diagnostic replies without marking the model connected', async () => {

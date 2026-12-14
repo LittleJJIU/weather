@@ -69,11 +69,23 @@ class Inference:
                 prompt = [{**messages[0], "content": messages[0]["content"] + "\n" + instruction}, *messages[1:]]
             trace = {}
             if self.memory:
-                prompt = fit_context(prompt[:prefix_size], prompt[prefix_size:], available,
-                                     self.memory, ContextBudget(config))
+                try:
+                    prompt = fit_context(prompt[:prefix_size], prompt[prefix_size:], available,
+                                         self.memory, ContextBudget(config))
+                except AgentError as exc:
+                    # A smaller gateway window can leave too little space for the full
+                    # question plus tool schemas. Rebalance locally before inference.
+                    if exc.code != "context_limit" or config.max_tokens < 2048:
+                        raise
+                    output = config.max_tokens // 2
+                    config = replace(config, max_tokens=output,
+                                     thinking_token_budget=min(config.thinking_token_budget, output // 2))
+                    prompt = fit_context(prompt[:prefix_size], prompt[prefix_size:], available,
+                                         self.memory, ContextBudget(config))
                 trace = self.memory.context_trace["calls"][-1]
                 trace.update(model=config.model, mode="deep" if self.deep else "fast",
-                             thinking_budget=config.thinking_token_budget, context_window=config.context_window)
+                             thinking_budget=config.thinking_token_budget, context_window=config.context_window,
+                             output_budget=config.max_tokens)
             if self.live:
                 stage = "answer" if self.memory and self.memory.receipts else "planning"
                 self.live.step("deep" if self.deep else stage)

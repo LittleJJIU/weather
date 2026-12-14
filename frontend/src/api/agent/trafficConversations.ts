@@ -54,6 +54,7 @@ export function trafficAssistantMessage(userMessageId: string, result: AgentChat
     investigationRunId: run?.id ?? result.investigationRunId ?? undefined,
     citedFrames: run?.citedFrames ?? result.citedFrames,
     situations: readTrafficSituations(result.situations, result.situation),
+    pageLinks: result.pageLinks,
     trafficDiagnostics: readTrafficDiagnostics(result.trafficDiagnostics),
     evidence: result.evidence,
   }

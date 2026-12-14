@@ -7,9 +7,10 @@ from unittest.mock import Mock
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.agent.registry import Tool, ToolContext, ToolRegistry
+from app.agent.registry import Tool, ToolContext, ToolRegistry, traffic_permissions
 from app.agent.tools.traffic import DeviceArgs, _event_kind, build_traffic_registry
 from app.llm.errors import AgentError
+from app.models.event_simulation import EventSimulationJob
 from app.models.models import Device, Event, SimulationRecord, TrafficStats
 
 
@@ -47,7 +48,7 @@ class RegistryTests(unittest.TestCase):
 class TrafficQueriesTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine('sqlite://')
-        for model in [Device, Event, TrafficStats, SimulationRecord]:
+        for model in [Device, Event, TrafficStats, SimulationRecord, EventSimulationJob]:
             model.__table__.create(self.engine)
         self.factory = sessionmaker(bind=self.engine, autoflush=False)
         with self.factory() as db:
@@ -87,6 +88,39 @@ class TrafficQueriesTests(unittest.TestCase):
         self.assertEqual(self.query('list_traffic_devices', '{"limit":1}')['returned'], 1)
         self.assertEqual(self.query('get_traffic_events', '{"device_id":"missing"}')['returned'], 0)
         self.assertEqual(self.query('list_traffic_simulations')['items'], [])
+
+    def test_reconstructions_are_scoped_deduplicated_and_filtered_before_paging(self):
+        name = "list_traffic_reconstructions"
+        with self.factory() as db:
+            jobs = [
+                (7, 1, "completed"), (7, 1, "completed"), (7, 1, "failed"),
+                (8, 2, "completed"), (7, None, "completed"), (7, 3, "running"), (7, 4, "completed"),
+            ]
+            for index, (owner, event, status) in enumerate(jobs):
+                db.add(EventSimulationJob(
+                    id=str(index), owner_id=owner, event_id=event, status=status, fingerprint="secret",
+                    source_kind="event" if event else "upload", algorithm_version="test",
+                    source_name="private-video", result={"url": "private-path"},
+                    created_at=datetime(2026, 12, 13, 10, 0, 0),
+                ))
+            db.commit()
+        self.context = ToolContext(7, traffic_permissions("other"), "unauthorized")
+        self.assertNotIn(name, str(self.registry.definitions(self.context)))
+        with self.assertRaises(AgentError):
+            self.query(name)
+        self.context = ToolContext(7, traffic_permissions("user"), "test")
+        first = self.query(name, '{"limit":1}')
+        self.assertEqual(first["total"], 2)
+        self.assertEqual(first["items"][0]["event_id"], 4)
+        second = self.query(name, '{"offset":1}')
+        self.assertEqual([r["event_id"] for r in second["items"]], [1])
+        self.assertEqual(second["items"][0]["status"], "completed")
+        self.assertNotIn("private", str(second))
+        self.assertEqual(self.query(name, '{"event_id":1,"status":"all"}')["items"][0]["status"], "failed")
+        self.assertEqual(self.query(name, '{"event_id":2}')["total"], 0)
+        self.assertEqual(self.query(name, '{"status":"running"}')["items"][0]["event_id"], 3)
+        with self.assertRaises(AgentError):
+            self.query(name, '{"owner_id":8}')
 
     def test_event_by_id_never_falls_back_to_an_unfiltered_list(self):
         with self.factory() as db:

@@ -8,6 +8,7 @@ from app.llm.capacity import resolve_capacity
 from app.llm.errors import AgentError
 from ..memory.budget import ContextBudget
 from ..memory.task import encode
+from ..presentation import has_internal_details
 from ..prompts import REVIEW_PROMPT, SYSTEM_PROMPT
 from ..schemas import ChatResponse
 
@@ -109,6 +110,8 @@ def review_video(client, request, prepared, started, deadline, *, final_instruct
                 raise AgentError("output_limit", "整段视频总结输出被截断，尚未完成。")
         if format_answer:
             final = format_answer(final, prepared.evidence)
+        if has_internal_details(final):
+            raise AgentError("invalid_response", "复核说明包含内部操作信息，未展示该说明。")
         warning = _evidence_warning(final, prepared.evidence)
         final = full_scope + "\n\n" + final
     except AgentError as exc:

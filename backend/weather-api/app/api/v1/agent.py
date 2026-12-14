@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.auth import get_current_user
 from app.agent.chat_jobs import ChatJobView, chat_jobs
-from app.agent.registry import ToolContext, audit
+from app.agent.registry import ToolContext, audit, traffic_permissions
 from app.agent.runtime import runtime
 from app.agent.media import media_store
 from app.agent.schemas import ChatRequest, ChatResponse
@@ -37,8 +37,8 @@ def as_http_error(error):
     return HTTPException(error.status_code, detail={"code": error.code, "message": error.message})
 
 
-def _chat_components(user_id, body, config):
-    context = ToolContext(user_id, frozenset({"traffic.read"}), body.clientRequestId,
+def _chat_components(user, body, config):
+    context = ToolContext(user.id, traffic_permissions(user.role), body.clientRequestId,
                           browser_frames=tuple(body.diagnosticBrowserFrames))
     agent = TrafficAgent(LLMClient(config), build_traffic_registry(), media_store=media_store)
     return agent, context
@@ -156,7 +156,7 @@ async def chat(body: ChatRequest, user: UserResponse = Depends(get_current_user)
         authorize(user, config)
         permission_granted = True
         config.require_enabled()
-        agent, context = _chat_components(user.id, body, config)
+        agent, context = _chat_components(user, body, config)
         deadline = config.review_timeout_seconds if body.attachmentIds else config.timeout_seconds
         return await asyncio.wait_for(
             runtime.run(user.id, lambda: agent.chat(body, context)),

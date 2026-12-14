@@ -8,8 +8,16 @@ from typing import Callable, FrozenSet, Optional, Type
 from pydantic import BaseModel, ValidationError
 
 from app.llm.errors import AgentError
+from app.services.event_simulation.contracts import RECONSTRUCTION_ROLES
 
 audit = logging.getLogger("uvicorn.error.agent.audit")
+
+
+def traffic_permissions(role):
+    permissions = {"traffic.read"}
+    if role in RECONSTRUCTION_ROLES:
+        permissions.add("traffic.reconstructions.read")
+    return frozenset(permissions)
 
 
 @dataclass(frozen=True)
@@ -83,7 +91,7 @@ class ToolRegistry:
             raise
         except (ValueError, ValidationError, TypeError):
             outcome = "invalid_tool_arguments"
-            raise AgentError(outcome, "模型提交的工具参数无效，请换一种方式提问。") from None
+            raise AgentError(outcome, "暂时无法核对查询条件，请补充想查看的对象或操作。") from None
         except Exception:
             outcome = "tool_unavailable"
             raise AgentError(outcome, "业务数据暂时无法查询，请检查数据库服务。", 503) from None

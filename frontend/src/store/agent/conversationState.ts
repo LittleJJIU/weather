@@ -83,6 +83,8 @@ function readConversation(value: unknown, workspace: WorkspaceType): AgentConver
         ? item.citedFrames.slice(0, 32).filter(id => Number.isSafeInteger(id) && id > 0 && id <= 600) : undefined,
       situations: workspace === 'traffic' && item.role === 'assistant'
         ? readTrafficSituations(item.situations, item.situation) : undefined,
+      pageLinks: workspace === 'traffic' && item.role === 'assistant' && Array.isArray(item.pageLinks)
+        ? item.pageLinks.filter((label): label is string => typeof label === 'string').slice(0, 4) : undefined,
       trafficDiagnostics: workspace === 'traffic' && item.role === 'assistant'
         ? readTrafficDiagnostics(item.trafficDiagnostics) : undefined,
       error: item.status === 'pending' && !chatJob ? '上次请求未完成，可重试。'

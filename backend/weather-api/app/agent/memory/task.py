@@ -20,6 +20,7 @@ TOOL_DOMAINS = {
     "get_traffic_situation": "situation", "get_traffic_summary": "situation",
     "diagnose_traffic_pipeline": "diagnostic", "get_traffic_events": "events",
     "list_traffic_simulations": "simulation",
+    "list_traffic_reconstructions": "simulation",
 }
 SCOPE_SLOTS = {"devices", "events", "time", "comparison", "target"}
 MAX_ACTIVE_QUOTE_CHARS = 3600
