@@ -11,7 +11,7 @@ from app.api.v1.auth import get_current_user
 from app.core.database import get_db
 from app.services.event_simulation import service
 from app.services.event_simulation import uploads
-from app.services.event_simulation.contracts import CreateJob, EventSource, JobResponse, JobHistoryPage, JobStatus
+from app.services.event_simulation.contracts import RECONSTRUCTION_ROLES, CreateJob, EventSource, JobResponse, JobHistoryPage, JobStatus
 from app.services.event_simulation.source import event_source
 from app.services.event_simulation.playback import load_playback
 from app.services.event_simulation.storage import ARTIFACTS, job_folder
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/event-simulations", tags=["Event Simulation"])
 
 
 def allowed_user(user=Depends(get_current_user)):
-    if user.role not in {"admin", "user"}:
+    if user.role not in RECONSTRUCTION_ROLES:
         raise HTTPException(403, detail="当前账号没有使用事件仿真的权限。")
     return user
 

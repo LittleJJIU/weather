@@ -101,6 +101,7 @@ class ChatResponse(BaseModel):
     warning: Optional[str] = None
     evidence: List[MediaEvidence] = Field(default_factory=list)
     situations: List[SituationResult] = Field(default_factory=list)
+    pageLinks: List[str] = Field(default_factory=list)
     trafficDiagnostics: List[DiagnosticReport] = Field(default_factory=list)
     investigationRunId: Optional[str] = None
     citedFrames: List[int] = Field(default_factory=list)

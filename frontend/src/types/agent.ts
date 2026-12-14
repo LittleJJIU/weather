@@ -52,6 +52,7 @@ export interface AgentMessage {
   investigationRunId?: string
   citedFrames?: number[]
   situations?: TrafficSituation[]
+  pageLinks?: string[]
   trafficDiagnostics?: TrafficDiagnostic[]
   metadata?: Record<string, unknown>
   error?: string
@@ -107,6 +108,7 @@ export interface AgentChatResponse {
   evidence?: AgentEvidence[]
   situation?: TrafficSituation | null
   situations?: TrafficSituation[]
+  pageLinks?: string[]
   trafficDiagnostics?: TrafficDiagnostic[]
   investigationRunId?: string
   citedFrames?: number[]

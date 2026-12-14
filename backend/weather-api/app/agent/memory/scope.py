@@ -80,7 +80,8 @@ def _devices(requested, anchors, quotes, resolve):
 def validate_read(state, anchors, name, args, resolve=None):
     if not isinstance(args, dict):
         return
-    if name not in {"get_traffic_situation", "diagnose_traffic_pipeline", "get_traffic_summary", "get_traffic_events"}:
+    if name not in {"get_traffic_situation", "diagnose_traffic_pipeline", "get_traffic_summary",
+                    "get_traffic_events", "list_traffic_reconstructions"}:
         return
     fields = {key: [item["quote"] for item in values] for key, values in state.get("fields", {}).items()}
     if name == "get_traffic_situation":
@@ -111,7 +112,7 @@ def validate_read(state, anchors, name, args, resolve=None):
     else:
         primary = {}
         requested = [args["device_id"]] if args.get("device_id") else []
-        if name == "get_traffic_events":
+        if name in {"get_traffic_events", "list_traffic_reconstructions"}:
             bound_id = state.get("event", {}).get("id")
             event_ids = {item["value"] for item in anchors.get("events", [])}
             if bound_id:
@@ -160,6 +161,13 @@ def validate_observation(name, args, result, resolve=None):
             conflict("排障返回的目标类别与请求不同。")
         if bool(args.get("start")) != result["historical"] or (result["historical"] and _interval(args) != _interval(result)):
             conflict("排障返回的时间范围与请求不同。")
+    elif name == "list_traffic_reconstructions":
+        status = args.get("status", "completed")
+        for item in result["items"]:
+            if args.get("event_id") and item["event_id"] != args["event_id"]:
+                conflict("重建记录与查询的事件编号不同。")
+            if status != "all" and item["status"] != status:
+                conflict("重建记录与查询的状态不同。")
     elif name == "get_traffic_events":
         if args.get("event_id") and any(item["id"] != int(args["event_id"]) for item in result["items"]):
             conflict("查询返回了其他事件。")

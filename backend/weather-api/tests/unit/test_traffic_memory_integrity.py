@@ -7,7 +7,7 @@ from unittest.mock import Mock
 from app.agent.memory.budget import ContextBudget, fit_context
 from app.agent.memory.summary import advance_summary
 from app.agent.memory.task import MEMORY_TOOL, TurnMemory
-from app.agent.registry import ToolContext
+from app.agent.registry import ToolContext, traffic_permissions
 from app.agent.schemas import ChatRequest
 from app.agent.service import TrafficAgent
 from app.agent.tools.traffic import build_traffic_registry
@@ -100,7 +100,7 @@ class MemoryIntegrityTests(unittest.TestCase):
         body = ChatRequest(clientRequestId="this", message=question)
         body._memory = turn(question)
         agent = TrafficAgent(client, build_traffic_registry(db))
-        result = agent.chat(body, ToolContext(1, frozenset({"traffic.read"}), "this"))
+        result = agent.chat(body, ToolContext(1, traffic_permissions("admin"), "this"))
         db.assert_not_called()
         return result, client
 
@@ -138,6 +138,9 @@ class MemoryIntegrityTests(unittest.TestCase):
         trace = response._memory_record["context"]
         self.assertLessEqual(trace["input_estimate"], trace["input_budget"])
         self.assertEqual(client.complete.call_args.args[0][-1]["content"], text)
+        call = trace["calls"][-1]
+        self.assertLessEqual(call["input_budget"] + call["output_budget"], call["context_window"])
+        self.assertEqual(client.complete.call_count, 1)
 
     def test_middle_constraint_survives_archive_pressure_and_is_traceable(self):
         clause = "只查看原始目标，不修改状态。"

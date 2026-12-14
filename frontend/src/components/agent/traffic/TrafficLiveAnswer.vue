@@ -5,7 +5,8 @@ const labels: Record<string, string> = {
   preparing: '读取问题', retrieving: '检索历史', planning: '分析问题', answer: '整理结果', deep: '深度分析', memory: '核对任务',
   reviewing: '事件复核', queued: '排队', observing: '观察录像', summarizing: '汇总证据', validating: '校验引用',
   get_traffic_events: '查询事件', list_traffic_devices: '匹配设备', get_traffic_summary: '统计采样',
-  get_traffic_situation: '分析拥堵', diagnose_traffic_pipeline: '诊断链路', list_traffic_simulations: '查询仿真',
+  get_traffic_situation: '分析拥堵', diagnose_traffic_pipeline: '诊断链路', list_traffic_simulations: '查询生成场景',
+  show_traffic_page: '核对页面入口', list_traffic_reconstructions: '查询告警重建记录',
 }
 const progress = computed(() => {
   const result: string[] = []

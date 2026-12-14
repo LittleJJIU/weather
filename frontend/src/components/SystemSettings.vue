@@ -501,20 +501,14 @@
 
 <script setup lang="ts">
 import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue';
+import navigation from '../navigation.json';
 import request from '../utils/request';
 import { ElMessage } from 'element-plus';
 
 /* ─── Tab Navigation ─── */
+const props = defineProps<{ initialTab?: string }>();
 const currentTab = ref('general');
-const tabs = [
-  { id: 'general',  label: '通用设置',   icon: 'el-icon-setting' },
-  { id: 'anomaly',  label: '异常检测',   icon: 'el-icon-warning-outline' },
-  { id: 'detection', label: '2D 检测',    icon: 'el-icon-view' },
-  { id: 'scheduling', label: '摄像头调度', icon: 'el-icon-video-camera' },
-  { id: 'display',  label: '显示与图形', icon: 'el-icon-monitor' },
-  { id: 'network',  label: '网络状态',   icon: 'el-icon-connection' },
-  { id: 'account',  label: '账户管理',   icon: 'el-icon-user' },
-];
+const tabs = navigation.settingsTabs;
 
 interface CameraSchedulingPolicy { min_fps: number; target_fps: number | undefined; weight: number }
 interface SchedulingPolicy extends CameraSchedulingPolicy {
@@ -944,6 +938,7 @@ function resetConfig() {
 
 /* ─── Init ─── */
 onMounted(() => {
+  if (props.initialTab && tabs.some(tab => tab.id === props.initialTab)) currentTab.value = props.initialTab;
   const saved = localStorage.getItem('meta_sys_config');
   if (saved) {
     try { Object.assign(config, JSON.parse(saved)); } catch { /* ignore */ }

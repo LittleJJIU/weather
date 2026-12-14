@@ -94,6 +94,7 @@ import { ElMessage } from 'element-plus'
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import * as Icons from '@element-plus/icons-vue';
+import navigation from './navigation.json';
 import { useAuthStore } from './store/auth';
 const auth = useAuthStore()
 const handleLogout = async () => {
@@ -107,15 +108,7 @@ const isLoginPage = computed(() => route.path === '/login');
 const isAgentPage = computed(() => route.path === '/agent' || route.path.startsWith('/agent/'));
 const isNavActive = (path: string) => path === '/agent' ? isAgentPage.value : route.path === path;
 
-const navs = [
-  { path: '/', label: '智能监控', icon: 'DataAnalysis' },
-  { path: '/monitor', label: '智能感知', icon: 'View' },
-  { path: '/robot-patrol', label: '机器狗巡检', icon: 'VideoCamera' },
-  { path: '/tunnel', label: '隧道防护', icon: 'Lock' },
-  { path: '/simulation', label: '仿真工厂', icon: 'Cpu' },
-  { path: '/data-center', label: '数据中心', icon: 'Platform' },
-  { path: '/agent', label: '智能体', icon: 'ChatDotRound' },
-];
+const navs = navigation.main;
 
 const leftNavs = computed(() => navs.slice(0, 3));
 const rightNavs = computed(() => navs.slice(3));

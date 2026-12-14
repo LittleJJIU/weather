@@ -7,6 +7,7 @@ import time
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.llm.errors import AgentError
+from .presentation import public_preview
 
 
 class LiveTurn:
@@ -23,7 +24,7 @@ class LiveTurn:
 
     def preview(self, text):
         with self.lock:
-            self.text = text
+            self.text = public_preview(text)
 
     def snapshot(self):
         with self.lock:

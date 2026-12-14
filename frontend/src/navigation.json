@@ -1,0 +1,43 @@
+{
+  "main": [
+    {"path": "/", "label": "智能监控", "icon": "DataAnalysis"},
+    {"path": "/monitor", "label": "智能感知", "icon": "View"},
+    {"path": "/robot-patrol", "label": "机器狗巡检", "icon": "VideoCamera"},
+    {"path": "/tunnel", "label": "隧道防护", "icon": "Lock"},
+    {"path": "/simulation", "label": "仿真工厂", "icon": "Cpu"},
+    {"path": "/data-center", "label": "数据中心", "icon": "Platform"},
+    {"path": "/agent", "label": "智能体", "icon": "ChatDotRound"}
+  ],
+  "dataTabs": [
+    {"id": "analysis", "label": "数据分析", "icon": "TrendCharts", "features": ["统计分析", "交通统计"]},
+    {"id": "devices", "label": "设备管理", "icon": "VideoCamera", "features": ["摄像头管理", "添加设备", "编辑设备", "设备列表", "添加摄像头", "编辑分析区域", "视频源配置", "设备状态", "切换检测模型", "接入摄像头"],"detail": "可按名称、IP 或位置搜索设备。右上角有“添加设备”，已有设备可在对应行点击“编辑”。"},
+    {"id": "events", "label": "异常事件", "icon": "Warning", "features": ["历史告警", "告警历史", "事件列表", "事件管理", "报警记录", "告警记录"],"detail": "可按事件级别和处理状态筛选。"}
+  ],
+  "settingsTabs": [
+    {"id": "general", "label": "通用设置", "icon": "el-icon-setting"},
+    {"id": "anomaly", "label": "异常检测", "icon": "el-icon-warning-outline", "features": ["违规检测", "拥堵预警", "超速检测", "逆行检测", "告警阈值"]},
+    {"id": "detection", "label": "2D 检测", "icon": "el-icon-view", "features": ["置信度阈值", "检测参数"]},
+    {"id": "scheduling", "label": "摄像头调度", "icon": "el-icon-video-camera", "features": ["调度频率", "帧率分配", "调度帧率", "检测帧率", "检测FPS"]},
+    {"id": "display", "label": "显示与图形", "icon": "el-icon-monitor"},
+    {"id": "network", "label": "网络状态", "icon": "el-icon-connection"},
+    {"id": "account", "label": "账户管理", "icon": "el-icon-user", "features": ["账号管理", "修改密码"]}
+  ],
+  "pages": [
+    {"label": "系统设置", "path": "/settings", "detail": "点击页面右上角的齿轮图标。"},
+    {"parent": "智能监控", "label": "实时告警信息", "path": "/", "features": ["实时告警"],"detail": "点击一条告警查看详情。"},
+    {"parent": "智能监控 → 实时告警信息", "label": "事件复核", "path": "/", "detail": "打开告警，点击“事件复核”，在 Traffic 对话框确认问题并发送。"},
+    {"parent": "智能监控 → 实时告警信息", "label": "3D仿真", "path": "/", "features": ["发起3D仿真"],"detail": "打开有录像的告警，点击“3D仿真”进入事件重建。"},
+    {"parent": "智能感知", "label": "3D 检测", "path": "/detection-3d"},
+    {"parent": "智能感知", "label": "数字孪生", "path": "/digital-twin"},
+    {"parent": "仿真工厂", "label": "事件重建", "path": "/simulation?mode=reconstruction", "features": ["上传视频"]},
+    {"parent": "仿真工厂 → 事件重建", "label": "重建记录", "path": "/simulation?mode=reconstruction", "features": ["告警重建记录", "告警仿真记录", "事件重建记录"],"detail": "在状态下拉框选择“已完成”。查某一条告警时，填入事件编号并点击“查询”。点击带事件编号的记录查看重建结果，标为“手动上传”的记录不属于告警。"},
+    {"parent": "仿真工厂", "label": "场景生成", "path": "/simulation?mode=generate"},
+    {"parent": "仿真工厂 → 场景生成", "label": "历史记录", "path": "/simulation?mode=generate", "features": ["场景生成历史"],"detail": "这里展示独立生成的场景。告警的仿真结果请到“仿真工厂 → 事件重建 → 重建记录”查看。"},
+    {"parent": "隧道防护", "label": "防护监测", "path": "/tunnel"},
+    {"parent": "隧道防护", "label": "接入配置", "path": "/tunnel?tab=sources", "features": ["隧道视频源"]},
+    {"parent": "隧道防护 → 接入配置", "label": "环境设备", "path": "/tunnel?tab=environment"},
+    {"parent": "隧道防护", "label": "告警记录", "path": "/tunnel?tab=alerts", "features": ["隧道告警", "报警记录"]},
+    {"parent": "智能体", "label": "Traffic", "path": "/agent/traffic", "features": ["交通智能体"]},
+    {"parent": "智能体", "label": "Inspection", "path": "/agent/inspection", "features": ["巡检智能体"]}
+  ]
+}

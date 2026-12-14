@@ -17,7 +17,7 @@ from .conversation_repository import ConversationRepository
 from .media import media_store
 from .live import LiveTurn
 from .memory.retrieval import semantic_memory
-from .registry import ToolContext
+from .registry import ToolContext, traffic_permissions
 from .runtime import runtime
 from .schemas import ChatResponse
 from .service import TrafficAgent
@@ -182,7 +182,7 @@ class ChatJobs:
                 remaining = (attempt.deadline - self.rows.clock()).total_seconds()
                 if remaining <= 0:
                     raise AgentError("chat_deadline", "问答已达到处理时限。", 504)
-                context = ToolContext(attempt.owner, frozenset({"traffic.read"}), body.clientRequestId,
+                context = ToolContext(attempt.owner, traffic_permissions(owner.role), body.clientRequestId,
                                       browser_frames=tuple(body.diagnosticBrowserFrames))
                 agent = TrafficAgent(LLMClient(config), build_traffic_registry(), media_store=self.store)
 

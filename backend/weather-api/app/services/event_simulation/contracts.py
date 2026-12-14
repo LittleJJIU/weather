@@ -4,6 +4,7 @@ from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+RECONSTRUCTION_ROLES = frozenset({"admin", "user"})
 JobStatus = Literal["queued", "running", "completed", "failed", "cancelled", "needs_evidence", "deleting"]
 
 

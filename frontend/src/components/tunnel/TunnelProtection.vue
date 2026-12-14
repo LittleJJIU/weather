@@ -46,6 +46,7 @@ import './tunnel.css';
 import './environment/environment.css';
 import './live/live.css';
 
+const props=defineProps<{ initialTab?: string }>();
 const environment=useEnvironment();
 const { snapshot, selectedSection, sensors, error:environmentError }=environment;
 const page=ref<'live'|'settings'|'alerts'>('live');
@@ -72,6 +73,10 @@ function selectCamera(camera:Camera) {
   if(camera.section_id)selectedSection.value=camera.section_id;
   else environment.selectCamera(`tunnel:${camera.id}`);
 }
-onMounted(refreshStatus);
+onMounted(() => {
+  if (props.initialTab === 'alerts') page.value = 'alerts';
+  if (props.initialTab === 'sources' || props.initialTab === 'environment') void openSettings(props.initialTab);
+  void refreshStatus();
+});
 onBeforeUnmount(()=>{disposed=true;controller.abort();});
 </script>

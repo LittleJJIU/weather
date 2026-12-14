@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { pageLinks } from '../../../navigation'
 import { storeToRefs } from 'pinia'
 import AgentWorkbench from '../shared/AgentWorkbench.vue'
 import { trafficConfig } from './trafficConfig'
@@ -100,6 +101,8 @@ watch(() => store.userId, () => { preview.value = null })
       </button>
     </template>
     <template #message-result="{ message }">
+      <RouterLink v-for="link in pageLinks(message.pageLinks)" :key="link.label"
+        class="page-link" :to="link.path">打开{{ link.label }} <span aria-hidden="true">→</span></RouterLink>
       <TrafficSituationCard v-for="(situation, index) in message.situations" :key="index"
         :situation="situation" @review="reviewAgain" />
       <TrafficDiagnosticCard v-for="(report, index) in message.trafficDiagnostics" :key="`diag-${index}`" :report="report" />
@@ -113,6 +116,8 @@ watch(() => store.userId, () => { preview.value = null })
 .traffic-agent-page { display: flex; flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; }
 .traffic-agent-page > .agent-workbench { flex: 1; min-width: 0; }
 .investigations-link { border: 1px solid var(--meta-border); border-radius: 6px; padding: 5px 8px; color: var(--meta-text-main); background: transparent; white-space: nowrap; cursor: pointer; }
+.page-link { display: inline-flex; gap: 8px; align-items: center; margin: 10px 8px 0 0; padding: 5px 12px; border: 1px solid var(--meta-primary); border-radius: 6px; color: var(--meta-text-main); background: var(--meta-primary-dim); text-decoration: none; }
+.page-link:hover, .page-link:focus-visible { color: var(--meta-primary); }
 .evidence-mode { color: var(--meta-text-main); white-space: nowrap; font-size: 13px; }
 .traffic-agent-page :deep(.workbench-header) { flex-wrap: wrap; column-gap: 12px; row-gap: 6px; }
 .reasoning option { color: #16314a; background: white; }
