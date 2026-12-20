@@ -14,6 +14,30 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class EvaluationRunnerTest(unittest.TestCase):
+    def test_real_frozen_evidence_is_strictly_comparable_and_serializable(self):
+        from evaluation.adapters.full_pipeline import collect_full_pipeline
+        from evaluation.core.cases import BaseCase
+        from evaluation.evaluators import execution
+        from evaluation.judges.llm import attach_judgment
+        config = load_config(ROOT / "evaluation/configs/hybrid.json")
+        case = BaseCase("frozen", "single_turn", "查询最近三天危险裂缝告警",
+                        capabilities=["execution", "response"])
+        with patch("app.services.inspection_llm._complete", side_effect=AssertionError("offline")):
+            trace = collect_full_pipeline(case, config)
+        self.assertEqual(len(trace.tool_calls), 1)
+        self.assertEqual(trace.tool_calls[0]["arguments"]["type"], "DANGER")
+        with patch("app.services.inspection_llm.complete_summary", return_value=("{}", "judge")) as judge:
+            attach_judgment(case, trace, config)
+            judge.assert_called_once()
+        payload = json.loads(judge.call_args.args[0][0]["content"])
+        self.assertTrue(payload["tool_evidence"][0]["success"])
+        report = json.dumps(trace.as_dict())
+        self.assertNotIn("object at 0x", report)
+        case.expected["tool_calls"] = json.loads(report)["tool_calls"]
+        self.assertTrue(execution.evaluate(case, trace)["tool_call_correct"])
+        case.expected["tool_calls"][0]["arguments"]["missing"] = None
+        self.assertFalse(execution.evaluate(case, trace)["tool_call_correct"])
+
     def test_mock_run_writes_system_and_module_reports(self):
         config = load_config(ROOT / "evaluation/configs/mock.json")
         with tempfile.TemporaryDirectory() as folder:

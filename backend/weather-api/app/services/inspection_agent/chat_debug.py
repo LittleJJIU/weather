@@ -5,7 +5,7 @@ from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, StrictBool, confloat, conint, validator
 
 from .orchestrator import OrchestrationResult
-from .intent_schemas import IntentType, RecognitionSource
+from .intent_schemas import IntentTimeRange, IntentType, RecognitionSource
 from .request_timing import DURATIONS
 from .response_composer import safe_composer_reason, SAFE_COMPOSER_REASONS, _INCONSISTENCY_CODES
 
@@ -35,6 +35,20 @@ class IntentDebugSummary(DiagnosticModel):
     secondary: List[IntentType]
     recognition_source: RecognitionSource
     confidence: confloat(strict=True, ge=0, le=1, allow_inf_nan=False)
+
+
+class IntentEntitySummary(DiagnosticModel):
+    is_follow_up: StrictBool
+    alarm_type: Optional[Literal['NORMAL', 'DANGER']]
+    alarm_type_mode: Literal['unspecified', 'specific', 'all']
+
+
+class QueryDebugSummary(DiagnosticModel):
+    time_range: Optional[IntentTimeRange]
+    alarm_type: Optional[Literal['NORMAL', 'DANGER']]
+    alarm_type_mode: Literal['unspecified', 'specific', 'all']
+    inherited_time: StrictBool
+    inherited_type: StrictBool
 
 
 class RoutingDebugSummary(DiagnosticModel):
@@ -128,6 +142,8 @@ class ChatDebugSummary(DiagnosticModel):
     composer_fallback_reason: str = ''
     knowledge_state: Optional[KnowledgeState]
     intent: Optional[IntentDebugSummary] = None
+    intent_entities: Optional[IntentEntitySummary] = None
+    final_query: Optional[QueryDebugSummary] = None
     routing: RoutingDebugSummary
     timing: Optional[TimingDebugSummary] = None
     composer_diagnostics: Optional[ComposerDebugSummary] = None
@@ -172,8 +188,18 @@ def build_debug_summary(outcome: OrchestrationResult) -> ChatDebugSummary:
     recognized = next((event for event in outcome.trace if event.get('event') == 'intent'), None)
     intent = (IntentDebugSummary(primary=recognized['primary_intent'], secondary=recognized['secondary_intents'],
         recognition_source=recognized['recognition_source'], confidence=recognized['confidence']) if recognized else None)
+    entities = None
+    if recognized and 'is_follow_up' in recognized:
+        entities = IntentEntitySummary(is_follow_up=recognized['is_follow_up'],
+            alarm_type=recognized['alarm_type'], alarm_type_mode=recognized['alarm_type_mode'])
+    query = outcome.query_resolution
+    final_query = None
+    if query and query.is_query and not query.clarification:
+        final_query = QueryDebugSummary(time_range=query.time_range, alarm_type=query.alarm_type,
+            alarm_type_mode=query.alarm_type_mode, inherited_time=query.inherited_time,
+            inherited_type=query.inherited_type)
     return ChatDebugSummary(
-        tasks=tasks,
+        tasks=tasks, intent_entities=entities, final_query=final_query,
         timing=TimingDebugSummary(**outcome.timing) if outcome.timing else None,
         composer_diagnostics=ComposerDebugSummary(**outcome.composer_diagnostics) if outcome.composer_diagnostics else None,
         intent=intent, routing=RoutingDebugSummary(primary_agent=outcome.routing.primary_agent,

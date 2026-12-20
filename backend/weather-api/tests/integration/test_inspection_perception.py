@@ -282,6 +282,26 @@ class PerceptionApiTest(unittest.TestCase):
         self.assertEqual(prepared.status_code, 200, prepared.text)
         upstream = MagicMock(); upstream.__enter__.return_value = upstream
         upstream.post.return_value.status_code = 200; upstream.post.return_value.text = '文件已保存: result.png'
+        def spring(url, *, headers, files, data, **kwargs):
+            import hashlib
+            from concurrent.futures import ThreadPoolExecutor
+            grant = headers.get('X-Alarm-Grant')
+            self.assertTrue(grant)
+            self.assertNotEqual(grant, prepared.json()['confirmationToken'])
+            payload = dict(data, sha256=hashlib.sha256(files['file'][1].read()).hexdigest())
+
+            def consume(values):
+                return self.fixture.client.post(fixtures.ROOT + '/internal/alarm-consume',
+                    headers={**self.fixture.headers['admin'], 'X-Alarm-Grant': grant}, json=values).status_code
+
+            for invalid in [dict(payload, sha256='0'*64), dict(payload, max_width=999),
+                            dict(payload, clientRequestId='other')]:
+                self.assertEqual(consume(invalid), 403)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                self.assertEqual(sorted(pool.map(consume, [payload, payload])), [200, 403])
+            return upstream.post.return_value
+
+        upstream.post.side_effect = spring
         body = {'clientRequestId': 'write-id', 'confirmationToken': prepared.json()['confirmationToken'], 'confirmed': True}
         with patch('app.services.inspection_agent.alarm_write.requests.Session', return_value=upstream), \
                 patch('app.services.inspection_agent.alarm_write.business_access_token', return_value='current-user-token'):
@@ -292,8 +312,26 @@ class PerceptionApiTest(unittest.TestCase):
         self.assertEqual(first.json(), second.json())
         self.assertEqual(third.json()['status'], 'completed')
         upstream.post.assert_called_once()
-        self.assertTrue(upstream.post.call_args.args[0].endswith('/api/save_segmented_image'))
+        self.assertTrue(upstream.post.call_args.args[0].endswith('/api/agent/alarms/image'))
         self.assertEqual(upstream.post.call_args.kwargs['headers']['Authorization'], 'Bearer current-user-token')
+
+    def test_expired_confirmation_never_contacts_spring(self):
+        from datetime import datetime, timedelta
+        self.detect()
+        with self.fixture.sessions() as db:
+            ident = db.query(InspectionPerceptionResult).one().id
+        root = fixtures.ROOT + '/perception-results/' + ident + '/alarm'
+        headers = self.fixture.headers['admin']
+        body = {'clientRequestId': 'expired'}
+        receipt = self.fixture.client.post(root + '/prepare', headers=headers, json=body).json()
+        with self.fixture.sessions() as db:
+            db.query(InspectionAlarmWrite).one().expires_at = datetime.utcnow() - timedelta(seconds=1)
+            db.commit()
+        with patch('app.services.inspection_agent.alarm_write.requests.Session') as upstream:
+            response = self.fixture.client.post(root + '/confirm', headers=headers, json=dict(
+                body, confirmationToken=receipt['confirmationToken'], confirmed=True))
+            self.assertEqual(response.status_code, 403)
+            upstream.assert_not_called()
 
     def test_unknown_write_outcome_is_fenced_without_automatic_retry(self):
         self.detect()

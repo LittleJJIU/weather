@@ -14,6 +14,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Collections;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
@@ -25,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AlarmAuthConfigTest {
     CrackAlarmService service;
     MockMvc mvc;
+    CrackAlarmController controller;
     MockRestServiceServer auth;
     AlarmAuthConfig config;
     UserService users;
@@ -36,13 +40,68 @@ class AlarmAuthConfigTest {
         ReflectionTestUtils.setField(config, "allowedRoles", expression.substring(expression.indexOf(':') + 1, expression.length() - 1));
         auth = MockRestServiceServer.createServer((RestTemplate) ReflectionTestUtils.getField(config, "http"));
         service = mock(CrackAlarmService.class);
-        CrackAlarmController controller = new CrackAlarmController();
+        controller = new CrackAlarmController();
         ReflectionTestUtils.setField(controller, "crackAlarmService", service);
+        ReflectionTestUtils.setField(controller, "alarmAuth", config);
         users = mock(UserService.class);
         UserController userController = new UserController();
         ReflectionTestUtils.setField(userController, "userService", users);
         mvc = MockMvcBuilders.standaloneSetup(controller, userController).addInterceptors(config.interceptor()).build();
     }
+    private void identity(String role) {
+        auth.expect(header("Authorization", "Bearer test"))
+                .andRespond(withSuccess("{\"id\":7,\"username\":\"tester\",\"role\":\"" + role + "\"}",
+                        MediaType.APPLICATION_JSON));
+    }
+
+    @Test void writesRequireAuthenticatedWriter() throws Exception {
+        MockHttpServletRequestBuilder[] writes = {
+            get("/api/addAlarm"), put("/api/alarms/5/handle").param("handle","1"),
+            multipart("/api/save_segmented_image"), multipart("/api/saveBatchSegmentedImage"),
+            multipart("/api/save_segmented_video"), multipart("/api/agent/alarms/image")
+        };
+        for (MockHttpServletRequestBuilder write : writes) identity("user");
+        for (MockHttpServletRequestBuilder write : writes) {
+            mvc.perform(write).andExpect(status().isUnauthorized());
+            mvc.perform(write.header("Authorization","Bearer test")).andExpect(status().isForbidden());
+        }
+        auth.verify();
+        verifyNoInteractions(service);
+    }
+
+    @Test void adminCanUpdateHandle() throws Exception {
+        identity("admin");
+        mvc.perform(put("/api/alarms/5/handle").param("handle","1").header("Authorization","Bearer test"))
+                .andExpect(status().isOk());
+        auth.verify();
+        verify(service).updateAlarmHandle(5,1);
+    }
+
+    @Test void agentRequiresWeatherConfirmation(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        ReflectionTestUtils.setField(controller, "uploadDir", dir.toString());
+        when(service.addAlarm(eq("DANGER"),anyString(),eq(0),eq(1.0),eq(3.0),isNull(),isNull(),isNull())).thenReturn(true);
+        identity("admin");
+        auth.expect(requestTo("http://weather.test/api/v1/agent/inspection/internal/alarm-consume"))
+                .andExpect(header("Authorization","Bearer test"))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath("$.sha256")
+                    .value("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"))
+                .andRespond(withSuccess("{\"consumed\":true}", MediaType.APPLICATION_JSON));
+        ReflectionTestUtils.setField(controller, "uploadDir", dir.toString());
+        when(service.addAlarm(eq("DANGER"),anyString(),eq(0),eq(1.0),eq(3.0),isNull(),isNull(),isNull())).thenReturn(true);
+        identity("admin");
+        auth.expect(requestTo("http://weather.test/api/v1/agent/inspection/internal/alarm-consume"))
+                .andRespond(withServerError());
+        for (int n = 0; n < 2; n++) {
+            mvc.perform(multipart("/api/agent/alarms/image").file(new org.springframework.mock.web.MockMultipartFile("file","segmentation.png","image/png","abc".getBytes()))
+                .header("Authorization","Bearer test").header("X-Alarm-Grant","grant")
+                .param("type","DANGER").param("min_width","1").param("max_width","3")
+                .param("resultId","res").param("clientRequestId","req"))
+                .andExpect(n == 0 ? status().isOk() : status().isForbidden());
+        }
+        auth.verify();
+        verify(service,times(1)).addAlarm(eq("DANGER"),anyString(),eq(0),eq(1.0),eq(3.0),isNull(),isNull(),isNull());
+    }
+
     @Test void missingLoginAndServiceTokenCannotBypassIdentityCheck() throws Exception {
         mvc.perform(get("/api/getAlarms")).andExpect(status().isUnauthorized());
         verifyNoInteractions(service);

@@ -26,6 +26,13 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.UUID;
+import java.util.Map;
+import java.util.HashMap;
+import com.swjtu.inspection.config.security.AlarmAuthConfig;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 
 @RestController
 @RequestMapping("api")
@@ -35,6 +42,9 @@ public class CrackAlarmController {
 
     @Resource
     CrackAlarmService crackAlarmService;
+
+    @Resource
+    AlarmAuthConfig alarmAuth;
 
     @Value("${app.upload-dir:./data/uploads}")
     private String uploadDir;
@@ -80,6 +90,36 @@ public class CrackAlarmController {
         return updated
                 ? ResultVO.success(MessageEnum.MSG_OK, true)
                 : ResultVO.error("告警不存在");
+    }
+
+    @PostMapping(value = "/agent/alarms/image", produces = "text/plain;charset=UTF-8")
+    public String saveAgentImage(@RequestHeader("Authorization") String authorization,
+                                 @RequestHeader("X-Alarm-Grant") String grant,
+                                 @RequestParam("file") MultipartFile file,
+                                 @RequestParam("resultId") String resultId,
+                                 @RequestParam("clientRequestId") String requestId,
+                                 @RequestParam("type") String type,
+                                 @RequestParam("min_width") Double minimum,
+                                 @RequestParam("max_width") Double maximum) throws IOException, NoSuchAlgorithmException {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("resultId", resultId);
+        payload.put("clientRequestId", requestId);
+        payload.put("type", type);
+        payload.put("min_width", minimum);
+        payload.put("max_width", maximum);
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = file.getInputStream()) {
+            byte[] buffer = new byte[8192];
+            int size;
+            while ((size = input.read(buffer)) != -1) digest.update(buffer, 0, size);
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte part : digest.digest()) hex.append(String.format("%02x", part));
+        payload.put("sha256", hex.toString());
+        if (!alarmAuth.consumeGrant(authorization, grant, payload)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return saveAlarmImage(file, null, null, type, minimum, maximum, null, null);
     }
 
     @PostMapping(value = "/save_segmented_image", produces = "text/plain;charset=UTF-8")

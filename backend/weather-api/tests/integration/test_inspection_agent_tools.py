@@ -205,12 +205,27 @@ class AgentToolTest(unittest.TestCase):
         self.assertEqual(trace[1]['validated_arguments']['days'], 15)
         self.assertFalse(trace[1]['result']['default_time_range_applied'])
 
+    def test_alarm_time_policy_before_dispatch(self):
+        from app.services.inspection_agent.query_context import QueryResolution
+        from app.services.inspection_agent.time_ranges import ToolInputError, normalize_time_semantic
+        for start, end in [('2026-10-31', '2026-10-31'), ('2026-10-30', '2026-10-30 12:30:01'),
+                           ('2026-10-29', '2026-10-28'), ('2026-02-29', '2026-03-01')]:
+            text = start + '到' + end
+            context = QueryResolution(text, is_query=True, time_range={'start_time': start, 'end_time': end})
+            with self.subTest(text=text):
+                with self.assertRaises(ToolInputError):
+                    normalize_time_semantic({'kind': 'absolute', 'start': start, 'end': end}, NOW)
+                for source in (None, context):
+                    with self.assertRaises(ToolInputError):
+                        registry.validate_arguments(registry.ALARM_TOOL, '{}', text, NOW, query_context=source)
+        self.assertEqual(registry.validate_arguments(registry.ALARM_TOOL, '{}', '最近90天', NOW)['days'], 90)
+
     def test_absolute_date_boundaries(self):
         result, trace, *_ = self.run_loop('查询2026-10-28到2026-10-30的裂缝告警',
             '{"start_time":"2026-10-28","end_time":"2026-10-30"}')
         args = trace[1]['validated_arguments']
         self.assertEqual(args['start_time'], '2026-10-28 00:00:00')
-        self.assertEqual(args['end_time'], '2026-10-30 23:59:59')
+        self.assertEqual(args['end_time'], '2026-10-30 12:30:00')
         self.assertFalse(args['default_time_range_applied'])
         self.assertEqual(result[0], MODEL_ANSWER)
 

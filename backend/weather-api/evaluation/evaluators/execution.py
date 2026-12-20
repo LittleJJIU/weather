@@ -1,7 +1,7 @@
 """Unified routing, tool-call and end-to-end business task evaluation."""
 from evaluation.judges.deterministic import contains_all
 from evaluation.metrics.tasks import rate_metric
-from .common import stage_value
+from .common import required_outcome, stage_value
 
 
 def _strict_equal(actual, expected):
@@ -24,32 +24,43 @@ def evaluate(case, trace):
     actual_tools = trace.tool_calls if plan is not None or trace.tool_calls else None
     tool_correct = (_strict_equal(actual_tools, expected_tools)
                     if expected_tools is not None and actual_tools is not None else None)
+    alarm_calls = [call for call in actual_tools or [] if isinstance(call, dict) and call.get("name") == "get_recent_alarms"]
     wrong_filter = None
-    if "no-type" in case.tags and actual_tools is not None:
+    if "no-type" in case.tags and alarm_calls:
         wrong_filter = any(call.get("arguments", {}).get("type") not in (None, "", "ALL")
-                           for call in actual_tools if isinstance(call, dict))
+                           for call in alarm_calls)
     expected_result = case.expected.get("business_result")
-    actual_result = stage_value(trace, "tool_results")
-    if expected_result is not None:
-        result_correct = (_strict_equal(actual_result, expected_result)
-                          if actual_result is not None else False)
-    elif expected_tools is not None:
-        result_correct = (isinstance(actual_result, list) and len(actual_result) == len(expected_tools)
-                          and all(isinstance(item, dict) and item.get("success") is True
-                                  for item in actual_result))
-    else:
-        result_correct = None
+    result_stage = trace.stages.get("tool_results")
+    result_correct = None
+    if result_stage and result_stage.state == "executed":
+        actual_result = result_stage.value
+        if expected_result is not None:
+            result_correct = _strict_equal(actual_result, expected_result)
+        elif expected_tools:
+            result_correct = (isinstance(actual_result, list) and len(actual_result) == len(expected_tools)
+                              and all(isinstance(item, dict) and item.get("success") is True
+                                      for item in actual_result))
+    elif result_stage and result_stage.state == "failed":
+        result_correct = False
     required_facts = case.expected.get("response_facts", [])
     response = trace.final_response or {}
     content = response.get("content") or response.get("message")
     facts_correct = contains_all(content, required_facts) if content is not None and required_facts else None
     expected_status = case.expected.get("status")
-    status_correct = (response.get("status") == expected_status
-                      if expected_status is not None and response else None)
-    required = [value for value in (route_correct, tool_correct, result_correct,
-                                     facts_correct, status_correct) if value is not None]
-    task_success = all(required) if required and trace.first_error_stage() is None else (
-        False if required and trace.first_error_stage() else None)
+    status_correct = (response["status"] == expected_status
+                      if expected_status is not None and "status" in response else None)
+    required = []
+    if expected_agents is not None:
+        required.append(route_correct)
+    if expected_tools is not None:
+        required.append(tool_correct)
+    if expected_result is not None or expected_tools:
+        required.append(result_correct)
+    if required_facts:
+        required.append(facts_correct)
+    if expected_status is not None:
+        required.append(status_correct)
+    task_success = required_outcome(required)
     return {
         "case_id": case.case_id, "route_correct": route_correct,
         "tool_call_correct": tool_correct, "wrong_filter": wrong_filter,

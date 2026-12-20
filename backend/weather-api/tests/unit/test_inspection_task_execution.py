@@ -11,7 +11,7 @@ from app.services.inspection_agent.business_agents import get_agent_registry, Te
 from app.services.inspection_agent.execution_plan import ExecutionTask, ExecutionPlan
 from app.services.inspection_agent.execution_planner import ExecutionPlanner
 from app.services.inspection_agent.orchestrator import AgentOrchestrator
-from app.services.inspection_agent.intent_schemas import IntentResult
+from app.services.inspection_agent.intent_schemas import IntentResult, IntentEntities
 from app.services.inspection_agent.request_control import OrchestrationLimits
 from app.services.inspection_agent.scheduling import OrchestrationScheduler
 from app.services.inspection_agent.tool_registry import ALARM_TOOL, SEGMENT_TOOL, KNOWLEDGE_TOOL
@@ -51,8 +51,71 @@ class TaskExecutionTest(unittest.TestCase):
             result=AgentOrchestrator(scheduler=self.scheduler,recognizer=SimpleNamespace(recognize=lambda *a,**k:classified or intent()),
                 limits=limits or OrchestrationLimits()).run(message,'task-flow',USER,'test-token',context_loader=lambda:context)
         return result
+    def recognize_flow(self, message):
+        from app.services import inspection_llm
+        with patch.object(execution, 'TOOLS', self.tools), patch.object(
+                inspection_llm, '_complete', side_effect=RuntimeError('offline')):
+            return AgentOrchestrator(scheduler=self.scheduler).run(
+                message, 'query-flow', USER, 'test-token', context_loader=lambda: context_for(message))
+
+    def test_future_date_never_dispatches(self):
+        result = self.recognize_flow('查询2099-01-01的告警')
+        self.assertEqual(self.calls, [])
+        self.assertEqual(result.status, 'clarification')
+
+    def test_filters_reach_the_actual_alarm_call(self):
+        for phrase, expected in [('除危险以外的', 'NORMAL'), ('排除普通', 'DANGER'),
+                                 ('一般', 'NORMAL'), ('严重', 'DANGER')]:
+            with self.subTest(phrase=phrase):
+                result = self.recognize_flow('查询最近三天' + phrase + '裂缝告警')
+                self.assertEqual(result.status, 'success')
+                event = result.task_results[0].evidence['tool_executions'][0]
+                self.assertEqual(event['validated_arguments']['type'], expected)
+                self.assertTrue(event['handler_executed'])
+
+    def test_unsupported_filters_and_mixed_control_are_not_complete(self):
+        for text in ('查询最近三天未处理的危险裂缝告警', '查询最近三天告警，按距离排序',
+                     '查询最近三天告警并启动机器狗巡检', '查询排除危险和普通的告警'):
+            with self.subTest(text=text):
+                self.calls.clear()
+                result = self.recognize_flow(text)
+                self.assertEqual(result.status, 'clarification')
+                self.assertEqual(self.calls, [])
+
+    def test_recognized_knowledge_is_planned_without_diagnostic_quote(self):
+        for message, classified in [
+                ('查询最近三天危险裂缝告警', intent(secondary=['knowledge_query'])),
+                ('查询告警并解释原理', intent(secondary=['knowledge_query']).copy(update={
+                    'entities': IntentEntities(evidence={'alarm_text': '告警'})}))]:
+            with self.subTest(message=message):
+                result = self.run_flow(message, classified)
+                self.assertEqual([task.task_type for task in result.execution_plan.tasks],
+                                 ['alarm_query', 'knowledge_query'])
+                self.assertTrue(self.observed)
+                self.assertFalse(result.sources)
+
+    def test_fallback_keeps_requested_sop_task(self):
+        result = self.recognize_flow('查询近一个月危险裂缝告警，并结合SOP给出建议')
+        self.assertEqual([task.task_type for task in result.execution_plan.tasks],
+                         ['alarm_query', 'knowledge_query'])
+        self.assertNotEqual(result.completion_status, 'completed')
+        alarm, knowledge = result.execution_plan.tasks
+        self.assertEqual(knowledge.depends_on, (alarm.task_id,))
+        self.assertEqual(knowledge.required_fact_types, ('alarm_result',))
+        self.assertEqual(result.execution_plan.knowledge_requirement, 'project_sop')
+
+    def test_fallback_only_blocks_knowledge_dependent_on_failed_alarm(self):
+        self.tools[ALARM_TOOL.name] = replace(ALARM_TOOL, handler=lambda *_: {'success': False, 'code': 'tool_timeout'})
+        with patch.object(execution, 'complete_turn', return_value=(final('语义分割是像素级分类。'), 'mock')) as model:
+            result = self.recognize_flow('查询最近三天一般裂缝告警，并根据结果结合SOP给出建议')
+            self.assertEqual(result.task_results[-1].error_code, 'dependency_failed')
+            model.assert_not_called()
+            independent = self.recognize_flow('查询最近三天危险裂缝告警，同时解释语义分割原理')
+            self.assertFalse(independent.execution_plan.tasks[-1].depends_on)
+            model.assert_called_once()
+
     def test_pure_query_has_no_domain_model_or_composer_model(self):
-        result=self.run_flow(classified=intent(secondary=['knowledge_query']))
+        result=self.run_flow(classified=intent())
         self.assertEqual(result.status,'success',result)
         self.assertEqual(self.calls,['alarm']);self.assertEqual(self.observed,[])
         self.assertEqual(result.composer_mode,'deterministic')

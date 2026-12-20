@@ -52,6 +52,7 @@ export function createInspectionServerState() {
   const historyConversations = computed(() => conversations.value.filter(item => (item.messageCount ?? 0) > 0))
   const currentConversation = computed(() => conversations.value.find(item => item.id === currentId.value) ?? null)
   const draft = computed(() => drafts.value[currentId.value ?? 'new'] ?? '')
+  const blocksSend = (item?: Outbox) => !!item && (item.status !== 'failed' || item.retryable === true)
   const activeOutbox = computed(() => currentId.value ? outbox.value[currentId.value] : undefined)
   const pending = computed(() => creating.value || activeOutbox.value?.status === 'pending')
   // Request failures belong to the message. The page banner is reserved for
@@ -61,7 +62,7 @@ export function createInspectionServerState() {
     (activeOutbox.value.status === 'unknown' || activeOutbox.value.retryable === true)
     ? 'request-' + activeOutbox.value.requestId : undefined)
   const hasMoreMessages = computed(() => !!(currentId.value && pages.value[currentId.value]?.hasMore))
-  const canSend = computed(() => ready.value && !!userId.value && !loading.value && !pending.value && !activeOutbox.value && !uploading.value)
+  const canSend = computed(() => ready.value && !!userId.value && !loading.value && !pending.value && !blocksSend(activeOutbox.value) && !uploading.value)
   const modelStatus = computed(() => pending.value ? 'pending' : requestError.value ? 'error' : connected.value ? 'connected' : 'configured')
   const valid = (version: number) => version === epoch && !!userId.value
 
@@ -111,6 +112,7 @@ export function createInspectionServerState() {
               error: item.status === 'failed'
                 ? (item.retryable === true ? '上次执行已失败，可重新执行。' : '上次执行已失败。')
                 : '上次请求结果未知，请先恢复结果。' }
+            if (!blocksSend(outbox.value[id])) drafts.value[id] ??= content
           }
         }
       }
@@ -307,11 +309,18 @@ export function createInspectionServerState() {
       const unknown = !status || status === 408 || status === 429 ||
         ['request_processing', 'conversation_busy', 'inspection_database_unavailable'].includes(detail?.code) ||
         (status >= 500 && detail?.requestId !== item.requestId)
-      item.status = unknown ? 'unknown' : 'failed'; item.retryable = unknown || detail?.retryable === true
+      item.status = unknown ? 'unknown' : 'failed'
+      // A rejected prompt needs editing even if the server suggests retrying.
+      const needsEdit = status === 422 && detail?.code === 'model_request_rejected'
+      item.retryable = unknown || (!needsEdit && detail?.retryable === true)
       item.error = api.inspectionErrorMessage(cause)
       await loadMessages(id)
       if (!valid(version)) return
       if (!outbox.value[id]) { refreshFirstTitle(id); return }
+      if (!blocksSend(item) && outbox.value[id] === item) {
+        drafts.value[id] ??= item.content
+        attachmentDrafts.value[id] = item.attachments || []
+      }
       if (unknown && !status && attempt === 0) { await dispatch(id, item, 1); return }
     } finally {
       if (valid(version)) {
@@ -326,7 +335,7 @@ export function createInspectionServerState() {
     if (draft.value.trim().length > 4000) { failure.value = '单条问题最多 4000 字。'; return }
     const content = draft.value.trim(), version = epoch
     const id = currentId.value || await newConversation()
-    if (!id || !valid(version) || outbox.value[id]) return
+    if (!id || !valid(version) || blocksSend(outbox.value[id])) return
     const files = [...(attachmentDrafts.value[id] || [])]
     outbox.value[id] = { requestId: makeId(), content, status: 'pending',
       attachmentIds: files.map(item => item.id).sort(), attachments: files }
@@ -336,8 +345,8 @@ export function createInspectionServerState() {
   async function retryMessage(messageId: string) {
     const id = currentId.value, item = id ? outbox.value[id] : undefined
     if (!ready.value || !id || !item || item.status === 'pending' ||
-        (item.status === 'failed' && item.retryable !== true) || messageId !== 'request-' + item.requestId) return
-    // Only the explicitly labelled "重新执行" action replaces a failed ID.
+        !blocksSend(item) || messageId !== 'request-' + item.requestId) return
+    // Unknown requests must keep the original ID. A confirmed retryable failure starts a new request.
     if (item.status === 'failed') item.requestId = makeId()
     await dispatch(id, item)
   }
@@ -366,7 +375,7 @@ export function createInspectionServerState() {
     } catch (cause) { if (valid(version)) attachmentFailure.value = '附件列表恢复失败，可刷新重试。' }
   }
   async function uploadAttachments(files: File[]) {
-    if (!ready.value || !userId.value || uploading.value || activeOutbox.value) return
+    if (!ready.value || !userId.value || uploading.value || blocksSend(activeOutbox.value)) return
     const version = epoch, id = currentId.value || await newConversation()
     if (!id || !valid(version)) return
     if ((attachmentDrafts.value[id]?.length || 0) + files.length > 3) {

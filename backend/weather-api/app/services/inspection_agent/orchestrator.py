@@ -264,6 +264,7 @@ class AgentOrchestrator:
                 # the normal semantic authority.
                 resolution = resolve_query_context([{'role':'user','content':message}], reference_time, previous=previous)
             context.query_resolution = resolution
+            recognized_entities = intent.entities
             if resolution.is_query:
                 entity_values = intent.entities.dict()
                 entity_values.update(
@@ -276,7 +277,10 @@ class AgentOrchestrator:
                 intent = intent.copy(update={'entities': type(intent.entities)(**entity_values)})
             events.append({'event':'intent','primary_intent':intent.primary_intent.value,
                 'secondary_intents':[v.value for v in intent.secondary_intents], 'confidence':intent.confidence,
-                'recognition_source':intent.recognition_source})
+                'recognition_source':intent.recognition_source,
+                'is_follow_up':recognized_entities.is_follow_up,
+                'alarm_type':recognized_entities.alarm_type,
+                'alarm_type_mode':recognized_entities.alarm_type_mode})
             plan = self.planner.plan(intent,message,resolution,context.attachments)
             decision = self.planner.routing_projection(plan,intent)
             diagnostics = dict(getattr(context, 'intent_diagnostics', {}))

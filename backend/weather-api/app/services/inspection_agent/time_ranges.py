@@ -99,10 +99,10 @@ def normalize_time_semantic(value, now, *, max_days=90):
         # A date-only boundary naming today means "through now", not the future
         # remainder of the current day. Other future boundaries are rejected.
         if len(data['end']) == 10 and end.date() == now.date(): end = now
-        if start > now or end > now:
-            raise ToolInputError('查询结束时间不能晚于本轮请求时间。')
     else:
         raise ToolInputError('时间语义类型不受支持。')
+    if start > now or end > now:
+        raise ToolInputError('查询结束时间不能晚于本轮请求时间。')
     if start > end:
         raise ToolInputError('查询开始时间不能晚于结束时间。')
     if end - start > timedelta(days=max_days):
@@ -160,6 +160,12 @@ def explicit_time(text, now):
     return None
 
 
+def _absolute_bounds(value, now):
+    return normalize_time_semantic({
+        'kind': 'absolute', 'start': value['start_time'], 'end': value['end_time']
+    }, now)
+
+
 def normalize_range(args, user_message, now):
     if 'days' in args and ('start_time' in args or 'end_time' in args):
         raise ToolInputError('days 不能与 start_time/end_time 同时使用。')
@@ -174,22 +180,18 @@ def normalize_range(args, user_message, now):
         days = chosen['days']
         if not 1 <= days <= 90:
             raise ToolInputError('days 必须在 1 到 90 之间。')
-        start, end = now - timedelta(days=days), now
+        bounds = normalize_time_semantic({'kind': 'rolling', 'unit': 'day', 'amount': days}, now)
     else:
-        start = parse_boundary(chosen['start_time'])
-        end = parse_boundary(chosen['end_time'], end=True)
+        bounds = _absolute_bounds(chosen, now)
     if supplied:
         if 'days' in supplied:
             matches = 'days' in chosen and supplied['days'] == chosen['days']
         else:
-            matches = ('days' not in chosen and parse_boundary(supplied['start_time']) == start
-                       and parse_boundary(supplied['end_time'], end=True) == end)
+            matches = 'days' not in chosen and _absolute_bounds(supplied, now) == bounds
         if not matches:
             raise ToolInputError('工具时间参数与用户明确指定的范围不一致。')
-    if start > end or end - start > timedelta(days=90):
-        raise ToolInputError('单次最多查询 90 天，请缩小时间范围。')
     return {
-        **chosen, 'start_time': start.strftime(FORMAT), 'end_time': end.strftime(FORMAT),
+        **chosen, **bounds,
         'timezone': 'Asia/Shanghai', 'limit': args.get('limit', 5),
         'default_time_range_applied': expected is None,
     }

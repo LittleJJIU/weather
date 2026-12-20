@@ -17,6 +17,12 @@ from tests.fixtures.inspection_phase5_fixtures import FlowFixture, IMAGE
 
 
 class GreetingFastpathTest(unittest.TestCase):
+    def test_compatibility_export_uses_the_same_greeting_rule(self):
+        from app.services.inspection_agent import intent_pattern
+        self.assertIs(is_pure_greeting, intent_pattern.is_pure_greeting)
+        self.assertTrue(is_pure_greeting('您好～'))
+        self.assertFalse(is_pure_greeting('您好，查告警'))
+
     def test_greetings_ignore_alarm_and_visual_history_without_classifier_call(self):
         for text in ('你好','您好','谢谢','再见',' 你好！ ','谢谢。','再见？'):
             for history in ((), ('查询最近三天危险裂缝告警',)):

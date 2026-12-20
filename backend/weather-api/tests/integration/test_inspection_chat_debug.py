@@ -104,6 +104,145 @@ class DebugProjectionTest(unittest.TestCase):
             build_debug_summary(None)
 
 
+class LiveEvaluationTest(unittest.TestCase):
+    def setUp(self):
+        from evaluation.core.cases import BaseCase
+        from evaluation.runners.runner import _collector
+        self.collect = _collector
+        self.env = sql_fixtures.InspectionConversationsTest()
+        self.env.setUp()
+        self.addCleanup(self.env.doCleanups)
+        self.case = BaseCase("live", "multi_turn", "普通的呢",
+            history=[{"role": "user", "content": "最近一周危险裂缝告警"},
+                     {"role": "assistant", "content": "不应上传"}],
+            previous_query={"effective_query": "不应上传"},
+            expected={"primary_intent": "alarm_query", "slots": {"is_follow_up": True,
+                      "final_query": {"alarm_type": "NORMAL", "inherited_time": True}}},
+            capabilities=["intent"])
+        self.config = dict(mode="live", isolated_environment=True, components={}, base_url="http://testserver",
+                           token_env="TEST_LIVE_TOKEN")
+        settings = patch.dict(os.environ, {FLAG: "true", "INSPECTION_MULTI_AGENT_ENABLED": "true",
+            "TEST_LIVE_TOKEN": self.env.headers["admin"]["Authorization"].split()[1]})
+        settings.start()
+        self.addCleanup(settings.stop)
+        self.sent = []
+        self.deleted = []
+        mock = patch("evaluation.adapters.http_live.requests")
+        self.http = mock.start()
+        self.addCleanup(mock.stop)
+        session = self.http.Session.return_value.__enter__.return_value
+        session.post.side_effect = self.http.post.side_effect = self.post
+        session.delete.side_effect = self.delete
+
+    def post(self, url, **kwargs):
+        if url.endswith("/chat"):
+            self.sent.append(kwargs["json"])
+        return self.env.client.post(url, headers=kwargs["headers"], json=kwargs["json"])
+
+    def delete(self, url, **kwargs):
+        self.deleted.append(url.rsplit("/", 1)[1])
+        return self.env.client.delete(url, headers=kwargs["headers"])
+
+    def test_separate_conversations_replay_user_turns_and_score_server_filters(self):
+        from evaluation.evaluators import intent as scorer
+        from app.services.inspection_agent import orchestrator
+        from app.services.inspection_agent.tools import alarms
+        import tests.integration.test_inspection_agent_tools as fixtures
+        http = fixtures.http_session(fixtures.page(0, []))
+        with patch.object(orchestrator.IntentRecognizer, "recognize", return_value=intent("alarm_query")), \
+                patch.object(alarms.requests, "Session", return_value=http):
+            for _ in range(2):
+                trace = self.collect(self.case, self.config)
+                self.assertEqual(trace.stages["http"].state, "executed")
+                self.assertIs(scorer.evaluate(self.case, trace)["correct"], True)
+                query = trace.stages["final_query"].value
+                self.assertNotIn("effective_query", query)
+                self.assertNotIn("evidence", query)
+                self.assertEqual(query["time_range"]["start_time"], http.get.call_args.kwargs["params"]["startTime"])
+        self.assertEqual(len(set(self.deleted)), 2)
+        self.assertEqual([turn["conversationId"] for turn in self.sent],
+                         [cid for cid in self.deleted for _ in range(2)])
+        self.assertEqual(len({turn["clientRequestId"] for turn in self.sent}), 4)
+        self.assertEqual([turn["message"] for turn in self.sent], ["最近一周危险裂缝告警", "普通的呢"] * 2)
+        self.assertTrue(all(set(turn) == {"message", "conversationId", "clientRequestId"} for turn in self.sent))
+
+    def test_fallback_reports_real_follow_up_for_inherited_filters(self):
+        from evaluation.evaluators import intent as scorer
+        from app.services import inspection_llm
+        from app.services.inspection_agent.tools import alarms
+        import tests.integration.test_inspection_agent_tools as fixtures
+        for message, alarm_type, inherited in [('普通的呢', 'NORMAL', 'inherited_time'),
+                                                ('本月的', 'DANGER', 'inherited_type')]:
+            case = replace(self.case, message=message, expected={'primary_intent': 'alarm_query',
+                'slots': {'is_follow_up': True, 'final_query': {'alarm_type': alarm_type, inherited: True}}})
+            http = fixtures.http_session(fixtures.page(0, []))
+            with self.subTest(message=message), \
+                    patch.object(inspection_llm, '_complete', side_effect=RuntimeError('offline')), \
+                    patch.object(alarms.requests, 'Session', return_value=http):
+                trace = self.collect(case, self.config)
+                self.assertEqual(trace.stages['http'].state, 'executed')
+                self.assertEqual(trace.final_response['debug']['intent']['recognition_source'], 'rule_fallback')
+                self.assertTrue(trace.stages['final_query'].value[inherited])
+                self.assertEqual(http.get.call_count, 2)
+                self.assertIs(scorer.evaluate(case, trace)['correct'], True)
+
+    def test_failed_history_stops_before_current_turn_and_cleans_up(self):
+        from evaluation.evaluators import intent as scorer
+        case = replace(self.case, history=[{"role": "user", "content": "x" * 4001}])
+        trace = self.collect(case, self.config)
+        self.assertEqual(trace.stages["http"].state, "failed")
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.deleted, [self.sent[0]["conversationId"]])
+        self.assertIsNone(trace.final_response)
+        self.assertIsNone(scorer.evaluate(case, trace)["correct"])
+        self.assertNotIn("x" * 50, str(trace.as_dict()))
+
+    def test_older_debug_summary_scores_only_observed_fields(self):
+        from evaluation.evaluators import intent as scorer
+        event = {"event": "intent", "primary_intent": "alarm_query", "secondary_intents": [],
+                 "recognition_source": "rule_fastpath", "confidence": 1.0}
+        case = replace(self.case, history=[], previous_query=None)
+        with patch.object(api.AgentOrchestrator, "run", return_value=outcome(trace=[event])):
+            trace = self.collect(case, self.config)
+        row = scorer.evaluate(case, trace)
+        self.assertEqual(row["predicted_primary"], "alarm_query")
+        self.assertEqual(row["slot_checks"], {"is_follow_up": None, "final_query": None})
+        self.assertIsNone(row["correct"])
+
+    def test_untrusted_conversation_id_never_reaches_chat_or_delete(self):
+        from unittest.mock import Mock
+        session = self.http.Session.return_value.__enter__.return_value
+        session.post.side_effect = None
+        session.post.return_value = Mock(status_code=201)
+        session.post.return_value.json.return_value = {"id": "../other"}
+        trace = self.collect(self.case, self.config)
+        self.assertEqual(trace.stages["http"].state, "failed")
+        session.post.assert_called_once()
+        session.delete.assert_not_called()
+
+    def test_cleanup_failure_is_reported_without_including_exception_text(self):
+        session = self.http.Session.return_value.__enter__.return_value
+        session.delete.side_effect = RuntimeError("private-data")
+        case = replace(self.case, history=[], previous_query=None, message="你好")
+        with patch.object(api.AgentOrchestrator, "run", return_value=outcome()):
+            trace = self.collect(case, self.config)
+        self.assertEqual(trace.stages["http"].state, "executed")
+        self.assertEqual(trace.stages["cleanup"].state, "failed")
+        self.assertNotIn("private-data", str(trace.as_dict()))
+
+    def test_no_admin_diagnostics_is_unscored(self):
+        from evaluation.evaluators import intent as scorer
+        case = replace(self.case, history=[], previous_query=None, message="你好")
+        with patch.dict(os.environ, {"TEST_LIVE_TOKEN": self.env.headers["a"]["Authorization"].split()[1]}), \
+                patch.object(api.AgentOrchestrator, "run", return_value=outcome()):
+            trace = self.collect(case, self.config)
+        self.assertEqual(trace.stages["http"].state, "executed")
+        self.assertEqual(trace.stages["validated_intent"].state, "not_reached")
+        self.assertEqual(trace.stages["final_query"].state, "not_reached")
+        self.assertIsNone(scorer.evaluate(case, trace)["correct"])
+        self.assertEqual(len(self.deleted), 1)
+
+
 class DebugApiTest(unittest.TestCase):
     def setUp(self):
         self.env = sql_fixtures.InspectionConversationsTest()

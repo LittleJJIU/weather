@@ -39,7 +39,16 @@ class InspectionMemoryTest(unittest.TestCase):
     detail = sql_tests.InspectionConversationsTest.detail
 
     def seed(self, ident, questions, answer='已回答'):
-        with patch.object(api, 'run_agent', return_value=(answer, 'mock-qwen')):
+        from tests.unit.test_inspection_routing import intent
+
+        def answer_turn(messages, *args, **kwargs):
+            if messages.query_resolution.is_query and not messages.query_resolution.clarification:
+                orchestrator.run_agent(messages, *args, **kwargs)
+            return answer, 'mock-qwen'
+
+        with patch.object(api, 'run_agent', side_effect=answer_turn), \
+                patch.object(orchestrator.IntentRecognizer, 'recognize', return_value=intent('alarm_query')), \
+                patch.object(alarms.requests, 'Session', return_value=fixtures.http_session(fixtures.page(0, []))):
             for index, question in enumerate(questions):
                 response = self.chat(ident, question, 'seed-' + str(index))
                 self.assertEqual(response.status_code, 200, response.text)
@@ -64,6 +73,71 @@ class InspectionMemoryTest(unittest.TestCase):
         self.assertEqual(model.call_count, 0)
         http.get.assert_called_once()
         return result, http.get.call_args.kwargs['params']
+
+    def test_only_executed_interval_survives_midnight_expiry_and_replay(self):
+        from datetime import timedelta
+        for phrase in ('最近一周', '昨天', '本月'):
+            with self.subTest(phrase=phrase):
+                ident = self.create()
+                keys = memory_keys(1, ident)
+                initial = phrase + '的普通裂缝告警'
+                with patch.object(orchestrator, 'now_shanghai', return_value=fixtures.NOW):
+                    first, original = self.query(ident, initial, '{}', 'initial')
+                self.assertNotIn('_inspection_alarm_query', first.json())
+                with patch.object(orchestrator, 'now_shanghai', return_value=fixtures.NOW + timedelta(days=3)):
+                    for label in ('warm', 'restored'):
+                        if label == 'restored':
+                            self.expire(keys)
+                        _, params = self.query(ident, '危险的呢', '{}', label)
+                        self.assertEqual(params, dict(original, type='DANGER'))
+                    replay = self.chat(ident, initial, 'initial')
+                    self.assertEqual(replay.json(), first.json())
+                    _, changed = self.query(ident, '那最近三天危险的呢', '{}', 'new-time')
+                    self.assertNotEqual(changed['endTime'], original['endTime'])
+                    self.expire(keys)
+                    _, inherited = self.query(ident, '普通的呢', '{}', 'new-follow')
+                    self.assertEqual(inherited, dict(changed, type='NORMAL'))
+
+    def test_planner_clarification_preserves_last_executed_interval(self):
+        from tests.unit.test_inspection_routing import intent
+        for restore in (False, True):
+            with self.subTest(restore=restore):
+                ident = self.create()
+                _, original = self.query(ident, '查询上周普通裂缝告警', '{}', 'initial')
+                with patch.object(orchestrator.IntentRecognizer, 'recognize', return_value=intent('alarm_query')), \
+                        patch.object(alarms.requests, 'Session') as http:
+                    response = self.chat(ident, '查询昨天前100条告警', 'too-many')
+                self.assertEqual(response.json()['status'], 'clarification')
+                http.assert_not_called()
+                if restore:
+                    self.expire(memory_keys(1, ident))
+                _, inherited = self.query(ident, '危险的呢', '{}')
+                self.assertEqual(inherited, dict(original, type='DANGER'))
+
+    def test_failed_query_does_not_replace_last_success(self):
+        from tests.unit.test_inspection_routing import intent
+        ident = self.create()
+        _, initial = self.query(ident, '最近一周普通裂缝告警', '{}', 'initial')
+        with patch.object(orchestrator.IntentRecognizer, 'recognize', return_value=intent('alarm_query')), \
+                patch.object(alarms.requests, 'Session', return_value=fixtures.http_session(status=503)) as http:
+            failed = self.chat(ident, '昨天危险裂缝告警', 'failed')
+            self.assertTrue(http.return_value.get.called)
+            self.assertNotEqual(failed.json().get('status'), 'success')
+        self.expire(memory_keys(1, ident))
+        _, inherited = self.query(ident, '危险的呢', '{}')
+        self.assertEqual(inherited, dict(initial, type='DANGER'))
+
+    def test_legacy_text_without_execution_cannot_seed_an_interval(self):
+        ident = self.create()
+        with patch.object(api, 'run_agent', return_value=('无法查询', 'mock')):
+            self.chat(ident, '最近三天危险裂缝告警', 'unverified')
+        self.expire(memory_keys(1, ident))
+        from tests.unit.test_inspection_routing import intent
+        with patch.object(orchestrator.IntentRecognizer, 'recognize', return_value=intent('alarm_query')), \
+                patch.object(alarms.requests, 'Session') as http:
+            response = self.chat(ident, '普通的呢', 'check')
+        http.assert_not_called()
+        self.assertEqual(response.json()['status'], 'clarification')
 
     def test_keys_are_inspection_only_user_scoped_and_unambiguous(self):
         a = memory_keys(1, '23')
@@ -146,7 +220,8 @@ class InspectionMemoryTest(unittest.TestCase):
 
     def test_recovered_python_resolution_canonicalizes_stale_model_conditions(self):
         ident = self.create()
-        self.seed(ident, ['最近一周的普通裂缝告警'])
+        with patch.object(orchestrator, 'now_shanghai', return_value=fixtures.NOW):
+            self.seed(ident, ['最近一周的普通裂缝告警'])
         self.expire(memory_keys(1, ident))
         http = fixtures.http_session(fixtures.page(0, []))
         from tests.unit.test_inspection_routing import intent
@@ -190,7 +265,8 @@ class InspectionMemoryTest(unittest.TestCase):
 
     def test_rebuild_anchors_yesterday_to_the_original_user_message_date(self):
         ident = self.create()
-        self.seed(ident, ['昨天的普通裂缝告警'])
+        with patch.object(orchestrator, 'now_shanghai', return_value=fixtures.NOW):
+            self.seed(ident, ['昨天的普通裂缝告警'])
         with self.sessions() as db:
             row = db.query(Message).filter(Message.role == 'user').one()
             row.created_at = datetime(2026, 10, 30, 4, 30)  # UTC = Shanghai 12:30.
@@ -279,10 +355,9 @@ class InspectionMemoryTest(unittest.TestCase):
 
     def test_connection_outage_is_explicit_sql_fallback_and_reconnect_is_retried(self):
         ident = self.create()
-        with patch.object(self.memory_store.client, 'ping', side_effect=RedisConnectionError('secret-not-for-logs')), \
-                patch.object(api, 'run_agent', return_value=('回答', 'qwen')):
+        with patch.object(self.memory_store.client, 'ping', side_effect=RedisConnectionError('secret-not-for-logs')):
             with self.assertLogs('app.services.inspection_agent.memory.manager', level='WARNING') as logs:
-                result = self.chat(ident, '最近三天的普通裂缝告警')
+                result, _ = self.query(ident, '最近三天的普通裂缝告警', '{}', 'outage')
         self.assertNotIn('secret-not-for-logs', str(logs.output))
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.headers['X-Inspection-Memory'], 'mysql-fallback')

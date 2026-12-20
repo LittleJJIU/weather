@@ -124,7 +124,7 @@ class InspectionAlarmWrite(Base):
     fingerprint = Column(opaque_string(64), nullable=False)
     confirmation_hash = Column(opaque_string(64), nullable=False)
     expires_at = Column(utc_datetime(), nullable=False)
-    status = Column(String(20), nullable=False)  # prepared / processing / completed / uncertain
+    status = Column(String(20), nullable=False)  # prepared / processing / consumed / completed / uncertain
     response = Column(JSON, nullable=True)
 
 
