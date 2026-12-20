@@ -42,6 +42,7 @@ def clauses(text):
 
 
 def is_pure_greeting(message):
+    """Only a whole-message greeting may bypass business intent recognition."""
     return isinstance(message, str) and bool(re.fullmatch(
         r'\s*(?:你好|您好|嗨|hello|hi|谢谢|多谢|再见|早上好|下午好|晚上好)[！!。？?，,、…～~\s]*', message, re.I))
 

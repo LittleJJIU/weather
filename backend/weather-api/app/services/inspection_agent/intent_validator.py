@@ -20,7 +20,7 @@ def validate_model_intent(intent, message, *, trusted_context=None, attachments=
     """Reject deterministic contradictions while leaving language understanding to the model."""
     entities = intent.entities
     evidence = entities.evidence
-    for value in evidence.dict(exclude_none=True).values():
+    for value in evidence.binding_evidence().values():
         if value not in message:
             return ValidationOutcome('untrusted', 'evidence_not_in_current_message')
     for name in ('device_id', 'report_id', 'document_id', 'location'):

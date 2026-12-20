@@ -7,6 +7,8 @@ from copy import deepcopy
 import re
 
 PRIVATE_TASK_STATE = '_inspection_task_state'
+PRIVATE_ALARM_QUERY = '_inspection_alarm_query'
+
 def _agent_tools():
     # Lazy import: routing/intent import this module during agent bootstrap.
     # Receipt validation reuses trusted Profiles, not a second permission table.
@@ -20,7 +22,7 @@ STATUSES = {'success', 'degraded', 'failed', 'clarification', 'unsupported'}
 
 
 def public_receipt(response):
-    return {key: value for key, value in response.items() if key != PRIVATE_TASK_STATE}
+    return {key: value for key, value in response.items() if key not in (PRIVATE_TASK_STATE, PRIVATE_ALARM_QUERY)}
 
 
 def validated_state(value):

@@ -30,9 +30,6 @@ class CollaborationResolver:
                          else source_origin.get(intent.recognition_source, 'rule_fallback'))
                    for index, task in enumerate(tasks)}
         live = resolution.is_query
-        if ('knowledge_query' in tasks and intent.primary_intent != IntentType.KNOWLEDGE_QUERY
-                and not intent.entities.evidence.knowledge_text):
-            tasks.remove('knowledge_query')
         documents = any(item.get('kind') == 'text' and item.get('available') is not False for item in attachments)
         if documents and not live and intent.primary_intent != IntentType.UNKNOWN and re.search(FILE_REFERENCE, message, re.I):
             tasks = ['document_analysis' if item == 'alarm_query' else item for item in tasks]

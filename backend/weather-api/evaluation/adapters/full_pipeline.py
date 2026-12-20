@@ -1,6 +1,7 @@
 """Isolated in-process adapter for real Agent orchestration and business tools."""
 import os
 import time
+from collections.abc import Mapping
 from contextlib import ExitStack
 from dataclasses import asdict, is_dataclass
 from types import SimpleNamespace
@@ -55,7 +56,7 @@ def _value(value):
         return {key: _value(item) for key, item in asdict(value).items()}
     if hasattr(value, "dict"):
         return _value(value.dict())
-    if isinstance(value, dict):
+    if isinstance(value, Mapping):
         return {key: _value(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_value(item) for item in value]
@@ -75,6 +76,7 @@ def collect_full_pipeline(case, config):
     if config["mode"] == "live" and not token:
         raise ValueError("live evaluation token is unavailable")
     token = token or "evaluation-hybrid-isolated-token"
+    from app.services.inspection_agent.execution_plan import thaw
     from app.services.inspection_agent.memory.manager import InspectionContext
     from app.services.inspection_agent.orchestrator import AgentOrchestrator
     from app.services.inspection_agent.intent_recognizer import IntentRecognizer
@@ -139,10 +141,10 @@ def collect_full_pipeline(case, config):
                                              "tasks": tasks})
     results, tool_calls = [], []
     for result in outcome.task_results:
-        for event in result.evidence.get("tool_executions", ()):
-            arguments = _value(event.get("validated_arguments", {}))
+        for event in thaw(result.evidence.get("tool_executions", ())):
+            arguments = event.get("validated_arguments", {})
             tool_calls.append({"name": event.get("name"), "arguments": arguments})
-            results.append(_value(event.get("result")))
+            results.append(event.get("result"))
     trace.tool_calls = tool_calls
     if results:
         trace.stage("tool_results", value=results)

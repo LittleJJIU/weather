@@ -23,7 +23,8 @@ from .memory.conversations import error
 
 
 def require_writer(user):
-    roles = set(os.getenv('INSPECTION_ALARM_WRITE_ALLOWED_ROLES', 'admin').split(',')) & {'admin', 'user'}
+    configured = os.getenv('INSPECTION_ALARM_WRITE_ALLOWED_ROLES', 'admin')
+    roles = {role.strip() for role in configured.split(',')} & {'admin', 'user'}
     if user.role not in roles: raise error(403, 'alarm_write_forbidden', '当前用户没有保存告警的权限。')
 
 
@@ -66,6 +67,28 @@ def prepare_write(db, user, result_id, request_id):
             'metrics': result.metrics, 'message': '确认把该 SegMAN 结果写入告警库？此操作会创建真实告警。'}
 
 
+def consume_grant(db, user, grant, body):
+    """Atomically authorize one Spring dispatch of the exact confirmed overlay."""
+    require_writer(user)
+    result = owned_result(db, user.id, body.resultId)
+    overlay = AttachmentManager().owned(db, user.id, result.overlay_attachment_id)
+    metrics = result.metrics
+    if (body.sha256 != overlay.sha256 or body.type != metrics['type']
+            or body.min_width != metrics['min_width_px'] or body.max_width != metrics['max_width_px']):
+        raise error(403, 'alarm_grant_invalid', '告警写入凭据无效。')
+    consumed = db.query(Write).filter(
+        Write.user_id == user.id, Write.result_id == result.id,
+        Write.client_request_id == body.clientRequestId, Write.status == 'processing',
+        Write.expires_at > datetime.utcnow(),
+        Write.confirmation_hash == hashlib.sha256(grant.encode()).hexdigest()
+    ).update({Write.status: 'consumed'}, synchronize_session=False)
+    if not consumed:
+        db.rollback()
+        raise error(403, 'alarm_grant_invalid', '告警写入凭据无效。')
+    db.commit()
+    return {'consumed': True}
+
+
 def confirm_write(db, user, token, result_id, request_id, confirmation_token):
     require_writer(user)
     result = owned_result(db, user.id, result_id)
@@ -89,24 +112,32 @@ def confirm_write(db, user, token, result_id, request_id, confirmation_token):
                 or url.username or url.password or url.query or url.fragment): raise ValueError()
     except ValueError:
         raise error(503, 'alarm_config_error', '告警服务配置无效。') from None
+    # Replace the browser confirmation with a grant the client never receives.
+    grant = secrets.token_urlsafe(32)
+    write_id = row.id
     claimed = db.query(Write).filter(Write.id == row.id, Write.status == 'prepared',
-        Write.confirmation_hash == row.confirmation_hash).update({Write.status: 'processing'}, synchronize_session=False)
+        Write.confirmation_hash == row.confirmation_hash, Write.expires_at > datetime.utcnow()
+    ).update({Write.status: 'processing', Write.confirmation_hash: hashlib.sha256(grant.encode()).hexdigest()},
+             synchronize_session=False)
     db.commit()  # At most one outbound Java call, even across workers/crashes.
     if not claimed: raise error(409, 'alarm_write_uncertain', '保存请求已被处理，请核对原结果。')
     response_data = None
     try:
         with requests.Session() as session, path.open('rb') as stream:
             session.trust_env = False
-            response = session.post(base + '/api/save_segmented_image',
-                headers={'Authorization': 'Bearer ' + bearer},
+            response = session.post(base + '/api/agent/alarms/image',
+                headers={'Authorization': 'Bearer ' + bearer, 'X-Alarm-Grant': grant},
                 files={'file': ('segmentation.png', stream, 'image/png')},
-                data={'type': metrics['type'], 'min_width': metrics['min_width_px'], 'max_width': metrics['max_width_px']},
+                data={'resultId': result_id, 'clientRequestId': request_id,
+                      'type': metrics['type'], 'min_width': metrics['min_width_px'], 'max_width': metrics['max_width_px']},
                 timeout=(3, 15), allow_redirects=False)
             if response.status_code == 200 and re.fullmatch(r'文件已保存: [A-Za-z0-9_.-]{1,100}', response.text.strip()):
                 response_data = {'status': 'completed', 'resultId': result_id, 'message': '已确认保存告警。'}
     except (requests.RequestException, OSError):
         pass
-    db.query(Write).filter(Write.id == row.id).update(
+    if db.query(Write.status).filter(Write.id == write_id).scalar() != 'consumed':
+        response_data = None
+    db.query(Write).filter(Write.id == write_id).update(
         {Write.status: 'completed' if response_data else 'uncertain', Write.response: response_data}, synchronize_session=False)
     db.commit()
     if response_data is None:

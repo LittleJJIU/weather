@@ -84,6 +84,9 @@ class TimeSemantic(StrictSchema):
 
 
 class IntentEvidence(StrictSchema):
+    def binding_evidence(self):
+        return self.dict(exclude_none=True, exclude={'knowledge_text'})
+
     alarm_text: Optional[constr(strict=True, min_length=1, max_length=160)] = None
     time_text: Optional[constr(strict=True, min_length=1, max_length=80)] = None
     alarm_type_text: Optional[constr(strict=True, min_length=1, max_length=80)] = None

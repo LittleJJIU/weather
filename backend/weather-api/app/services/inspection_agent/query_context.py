@@ -93,6 +93,15 @@ def _canonical(time_range, alarm_type):
     return '查询' + scope + (TYPE_NAMES[alarm_type] if alarm_type else '') + '告警'
 
 
+def executed_query(data, mode):
+    bounds = {key: data[key] for key in ('start_time', 'end_time')}
+    alarm_type = data['type']
+    return QueryResolution(_canonical(bounds, alarm_type), is_query=True, time_range=bounds,
+                           alarm_type=alarm_type, alarm_type_mode='specific' if alarm_type else mode,
+                           time_semantic={'kind': 'absolute', 'start': bounds['start_time'],
+                                          'end': bounds['end_time'], 'raw_text': '已执行时间范围'})
+
+
 def _semantic_dict(value):
     return value.dict(exclude_none=True) if hasattr(value, 'dict') else dict(value or {})
 
@@ -108,13 +117,36 @@ def _legacy_semantic(resolution):
     return None
 
 
+def _alarm_modifiers(text):
+    """Resolve only supported qualifiers, including complements of the two crack types."""
+    if re.search(r'未处理|已处理|待处理|处理中|处理状态|排序|升序|降序', text):
+        return None, '当前告警查询不支持处理状态筛选或自定义排序，请调整条件。'
+    if re.search(r'(?:启动|开始|停止|暂停|恢复|执行|取消).{0,12}(?:巡检|巡逻|机器狗|机器人)', text):
+        return None, '当前不能控制机器狗，未执行操作。请单独提出告警查询。'
+    aliases = re.findall(r'(?:严重|一般)(?=的?(?:裂缝|告警|报警|类型|级别))', text)
+    words = re.findall(r'危险|普通', text) + ['危险' if word == '严重' else '普通' for word in aliases]
+    if re.search(r'排除|不含|不包括|除.{0,12}(?:以外|之外|外)', text):
+        if len(words) != 1 or not re.search(
+                r'(?:排除|不含|不包括|除)(?:了)?\s*(?:危险|普通|严重|一般)', text):
+            return None, '请明确要保留的裂缝告警类型。'
+        return ('NORMAL' if words[0] == '危险' else 'DANGER'), None
+    if aliases and len(set(words)) > 1:
+        return None, '请明确需要查询的裂缝告警类型。'
+    if aliases:
+        return ('DANGER' if words[0] == '危险' else 'NORMAL'), None
+    return None, None
+
+
 def merge_query_context(intent, message, previous, now):
     """Bind one classified alarm request to trusted history and validated SQL bounds."""
     kinds = {intent.primary_intent.value, *(item.value for item in intent.secondary_intents)}
     if 'alarm_query' not in kinds:
         return QueryResolution(message)
+    modifier, invalid = _alarm_modifiers(message)
+    if invalid:
+        return QueryResolution(message, is_query=True, clarification=invalid)
     entities = intent.entities
-    evidence = entities.evidence.dict(exclude_none=True)
+    evidence = entities.evidence.binding_evidence()
     for value in evidence.values():
         if value not in message:
             return QueryResolution(message, is_query=True,
@@ -141,7 +173,7 @@ def merge_query_context(intent, message, previous, now):
             if trusted_previous is None:
                 return QueryResolution(message, is_query=True,
                     clarification='本轮是查询条件追问，但没有可信的上轮告警查询条件。请补充时间范围。')
-            semantic = trusted_previous.time_semantic or _legacy_semantic(trusted_previous)
+            semantic = _legacy_semantic(trusted_previous) or trusted_previous.time_semantic
             inherited_time = True
         else:
             semantic = {'kind': 'rolling', 'unit': 'day', 'amount': 7, 'raw_text': '服务端默认最近7天'}
@@ -150,7 +182,9 @@ def merge_query_context(intent, message, previous, now):
         time_range = normalize_time_semantic(semantic, now)
     except ToolInputError as failure:
         return QueryResolution(message, is_query=True, clarification=str(failure))
-    if explicit_type:
+    if modifier:
+        alarm_type, type_mode = modifier, 'specific'
+    elif explicit_type:
         alarm_type = entities.alarm_type if entities.alarm_type_mode == 'specific' else None
         type_mode = entities.alarm_type_mode
     elif entities.is_follow_up:
@@ -188,7 +222,7 @@ def upgrade_legacy_intent(intent, message, previous, now):
         if follow_up.is_query and not follow_up.clarification and (follow_up.inherited_time or follow_up.inherited_type):
             intent = intent.copy(update={
                 'primary_intent': type(intent.primary_intent)('alarm_query'),
-                'secondary_intents': [],
+                'secondary_intents': [item for item in intent.secondary_intents if item.value == 'knowledge_query'],
                 'confidence': max(intent.confidence, 0.65),
             })
     kinds = {intent.primary_intent.value, *(item.value for item in intent.secondary_intents)}
@@ -224,19 +258,19 @@ def upgrade_legacy_intent(intent, message, previous, now):
                 updates.append('time'); evidence['time_text'] = message
             if resolution.is_query and resolution.alarm_type is not None and not resolution.inherited_type:
                 changes['alarm_type_mode'] = 'specific'; updates.append('alarm_type'); evidence['alarm_type_text'] = message
-    if 'knowledge_query' in kinds:
-        if intent.primary_intent.value != 'knowledge_query' and not requests_independent_knowledge(message):
-            secondary = [item for item in intent.secondary_intents if item.value != 'knowledge_query']
-            intent = intent.copy(update={'secondary_intents': secondary})
-            kinds.remove('knowledge_query')
-        else:
-            evidence['knowledge_text'] = message
     changes['explicit_updates'] = updates
     changes['evidence'] = evidence
     upgraded = type(entities)(**{**entities.dict(), **changes})
-    intent_changes = {'entities': upgraded}
+    return with_knowledge_defaults(intent.copy(update={'entities': upgraded}), message)
+
+
+def with_knowledge_defaults(intent, message):
+    """Restore business prerequisites for rule and legacy classifications."""
+    kinds = {intent.primary_intent.value, *(item.value for item in intent.secondary_intents)}
+    intent_changes = {}
     if 'knowledge_query' in kinds and intent.primary_intent.value != 'knowledge_query':
-        if not intent.knowledge_dependencies and not re.search(r'原理|定义|通用|一般', message):
+        independent = re.search(r'原理|定义|通用|一般(?!的?(?:裂缝|告警|报警|类型|级别))', message)
+        if not intent.knowledge_dependencies and not independent:
             dependencies = []
             if 'alarm_query' in kinds: dependencies.append('alarm_result')
             if 'perception_query' in kinds: dependencies.append('segmentation_result')
@@ -259,7 +293,12 @@ def _resolve(text, previous, now):
     direct = requires_alarm_query(text)
     if re.search(_KNOWLEDGE, text) and not re.search(_COUNTS, text):
         return QueryResolution(text)
+    modifier, invalid = _alarm_modifiers(text)
+    if invalid and (direct or (previous and not re.search(_KNOWLEDGE, text) and re.search(r'未处理|已处理|待处理|排序|升序|降序', text))):
+        return QueryResolution(text, is_query=True, clarification=invalid)
     type_words = re.findall(r'危险|普通', text)
+    if modifier:
+        type_words = ['危险' if modifier == 'DANGER' else '普通']
     type_specified = bool(type_words or re.search(r'全部|所有', text))
     time_mentioned = bool(re.search(ALARM_TIME_SCOPE, text))
     reference = bool(re.search(_REFERENCE, text))

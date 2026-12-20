@@ -192,6 +192,35 @@ test('old account and old conversation responses never enter the new selection',
   assert.equal(JSON.stringify([...storage.entries()].filter(([key]) => key.endsWith(':2'))).includes('账号一私密'), false)
 })
 
+for (const [name, detail] of [
+  ['validation', () => []],
+  ['model_request_rejected', body => ({ requestId: body.clientRequestId,
+    code: 'model_request_rejected', retryable: true, message: '请缩短消息后重试。' })]
+]) {
+  test(`${name} 422 restores editable text, survives reload and sends a corrected request with a fresh ID`, async () => {
+    handler = (_config, body) => { throw { response: { status: 422, data: { detail: detail(body) } } } }
+    const store = useInspectionAgentStore(); await store.initialize()
+    store.setDraft('需要修改'); await store.sendMessage()
+    const failed = store.currentConversation.messages.at(-1)
+    assert.equal(failed.status, 'failed')
+    assert.equal(store.canSend, true)
+    assert.equal(store.draft, '需要修改')
+    store.setDraft('修正问题')
+    disposePinia(pinia); pinia = createPinia(); setActivePinia(pinia)
+    const restored = useInspectionAgentStore(); await restored.initialize()
+    assert.equal(restored.draft, '修正问题')
+    assert.equal(restored.canSend, true)
+    assert.equal(restored.retryMessageId, undefined)
+    handler = commit; await restored.sendMessage()
+    const requests = calls.filter(item => item.url.endsWith('/inspection/chat'))
+    assert.equal(requests.length, 2)
+    const last = JSON.parse(requests.at(-1).data)
+    assert.equal(last.message, '修正问题')
+    assert.notEqual(last.clientRequestId, failed.clientRequestId)
+    assert.equal(restored.currentConversation.messages.length, 2)
+  })
+}
+
 test('422 and 503 have distinct failed versus recoverable UI state', async () => {
   for (const [status, state] of [[422, 'failed'], [503, 'unknown']]) {
     const store = useInspectionAgentStore(); await store.initialize(); await store.newConversation()

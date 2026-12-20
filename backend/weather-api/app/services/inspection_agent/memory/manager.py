@@ -12,7 +12,6 @@ import threading
 import time
 from contextlib import contextmanager
 from dataclasses import asdict
-from datetime import timezone
 from functools import lru_cache
 from types import SimpleNamespace
 
@@ -21,12 +20,12 @@ import redis
 from .conversations import error, request_fingerprint, safe_sources
 from .chroma_memory import ArchiveUnavailable, DisabledArchive, InspectionChromaArchive
 from .config import MemorySettings
-from ..query_context import QueryResolution, resolve_query_context
-from ..time_ranges import SHANGHAI, now_shanghai, normalize_range
+from ..query_context import QueryResolution, resolve_query_context, executed_query
+from ..time_ranges import now_shanghai, normalize_range
 from ..token_budget import MemoryMessage
 
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = 3  # Structured alarm semantics are part of the parser snapshot.
+SCHEMA_VERSION = 4  # Only audited, absolute alarm intervals are inheritable.
 MEMORY_NAMESPACE = 'weather:inspection:v1:'
 
 
@@ -325,26 +324,7 @@ class InspectionMemoryManager:
                 if (item.get('sequence') != number or item.get('role') != ('user' if number % 2 else 'assistant')
                         or not isinstance(item.get('content'), str)):
                     return False
-            parser = QueryResolution(**state['parser']) if state['parser'] is not None else None
-            # Parser state comes only from server snapshots, never browser history.
-            if parser:
-                if (parser.is_query is not True or parser.clarification is not None
-                        or parser.alarm_type not in (None, 'NORMAL', 'DANGER')
-                        or parser.alarm_type_mode not in ('unspecified', 'specific', 'all')
-                        or (parser.alarm_type_mode == 'specific') != (parser.alarm_type is not None)
-                        or not isinstance(parser.effective_query, str)
-                        or any(type(flag) is not bool for flag in (parser.inherited_time, parser.inherited_type, parser.default_time))
-                        or not isinstance(parser.time_range, dict)):
-                    return False
-                time_range = parser.time_range
-                if set(time_range) == {'days'}:
-                    if type(time_range['days']) is not int or not 1 <= time_range['days'] <= 90:
-                        return False
-                    normalize_range(time_range, '最近' + str(time_range['days']) + '天', now_shanghai())
-                elif set(time_range) == {'start_time', 'end_time'} and all(isinstance(item, str) for item in time_range.values()):
-                    normalize_range(time_range, time_range['start_time'] + '到' + time_range['end_time'], now_shanghai())
-                else:
-                    return False
+            parser = self._saved_query(state['parser'])
             self.messages, self.parser = messages, parser
             self.summary, self.summary_version, self.covered_sequence = summary, summary_version, covered_sequence
             return True
@@ -353,6 +333,26 @@ class InspectionMemoryManager:
         except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
             pass
         return False
+
+    @staticmethod
+    def _saved_query(saved):
+        parser = QueryResolution(**saved) if saved is not None else None
+        # Parser state comes only from server snapshots, never browser history.
+        if parser:
+            if (parser.is_query is not True or parser.clarification is not None
+                    or parser.alarm_type not in (None, 'NORMAL', 'DANGER')
+                    or parser.alarm_type_mode not in ('unspecified', 'specific', 'all')
+                    or (parser.alarm_type_mode == 'specific') != (parser.alarm_type is not None)
+                    or not isinstance(parser.effective_query, str)
+                    or any(type(flag) is not bool for flag in (parser.inherited_time, parser.inherited_type, parser.default_time))
+                    or not isinstance(parser.time_range, dict)):
+                raise ValueError('Invalid saved alarm query')
+            time_range = parser.time_range
+            if set(time_range) == {'start_time', 'end_time'} and all(isinstance(item, str) for item in time_range.values()):
+                normalize_range(time_range, time_range['start_time'] + '到' + time_range['end_time'], now_shanghai())
+            else:
+                raise ValueError('Invalid saved alarm query')
+        return parser
 
     def _restore(self, conversation_id):
         sequence = self.repo.owned(conversation_id).message_count
@@ -370,15 +370,26 @@ class InspectionMemoryManager:
                 pass
         self.messages = self.repo.working_messages(
             conversation_id, self.store.settings.working_messages, self.covered_sequence)
-        # Independent of the LLM window/character budget. Stream user messages in
-        # bounded SQL pages; assistant suggestions never seed trusted filters.
-        self.parser = None
-        for content, created_at in self.repo.user_questions(conversation_id):
-            # "Yesterday" denotes the date at the original turn, not the day
-            # before a later cache rebuild. Relative N-day windows remain N days.
-            event_time = created_at.replace(tzinfo=timezone.utc).astimezone(SHANGHAI)
-            result = resolve_query_context([{'role': 'user', 'content': content}], event_time, previous=self.parser)
-            self.parser = result if result.is_query and not result.clarification else None
+        # A transcript cannot prove which interval was actually queried.
+        saved = self.repo.latest_alarm_query(conversation_id)
+        try:
+            self.parser = self._saved_query(saved)
+        except (TypeError, ValueError):
+            self.parser = None
+
+    def _next_query(self, results, status):
+        for result in results:
+            if result.task_type != 'alarm_query':
+                continue
+            for fact in result.evidence.get('verified_facts', ()):
+                if fact.get('fact_type') == 'alarm_result':
+                    mode = getattr(self.resolution, 'alarm_type_mode', 'unspecified')
+                    return executed_query(fact['data'], mode)
+            return self.parser  # Unsuccessful alarm attempts cannot change filters.
+        # The planner can request clarification after parsing valid filters.
+        if self.resolution and self.resolution.is_query and status == 'clarification':
+            return self.parser
+        return None
 
     def _publish(self, sequence):
         if self.lease is None or self.lease.lost.is_set():
@@ -477,16 +488,21 @@ class InspectionMemoryManager:
                                  task_state=task_state, previous_image_ids=previous_ids,
                                  previous_query_resolution=self.parser)
 
-    def commit_turn(self, conversation_id, turn_id, response, *, task_state=None):
+    def commit_turn(self, conversation_id, turn_id, response, *, task_state=None, task_results=()):
         # This is the commit boundary: SQL success is never undone/reported as a
         # failed answer just because subsequent Redis maintenance fails.
-        sequence, receipt = (self.repo.complete(conversation_id, turn_id, response, task_state=task_state)
-                             if task_state is not None else self.repo.complete(conversation_id, turn_id, response))
+        next_query = self._next_query(task_results, response.get('status'))
+        options = {}
+        if task_state is not None:
+            options['task_state'] = task_state
+        if next_query:
+            options['alarm_query'] = asdict(next_query)
+        sequence, receipt = self.repo.complete(conversation_id, turn_id, response, **options)
         turn = SimpleNamespace(**receipt)
         self.messages.extend([{'sequence': sequence - 1, 'role': 'user', 'content': turn.message},
                               {'sequence': sequence, 'role': 'assistant', 'content': response['message']}])
         self.messages = self.messages[-self.store.settings.working_messages:]
-        self.parser = self.resolution if self.resolution.is_query and not self.resolution.clarification else None
+        self.parser = next_query
         self._publish(sequence)
         self.cache_turn(turn)
 

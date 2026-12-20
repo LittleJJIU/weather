@@ -283,18 +283,15 @@ class ConversationRepository:
         return [{'sequence': row.sequence, 'role': row.role, 'content': row.content,
                  'created_at': timestamp(row.created_at).isoformat()} for row in rows]
 
-    def user_questions(self, conversation_id, page_size=200):
+    def latest_alarm_query(self, conversation_id):
+        from ..task_context import PRIVATE_ALARM_QUERY
         self.owned(conversation_id)
-        after = 0
-        while True:
-            rows = self.db.query(Message.sequence, Message.content, Message.created_at).filter(
-                Message.conversation_id == conversation_id, Message.role == 'user', Message.sequence > after,
-            ).order_by(Message.sequence).limit(page_size).all()
-            if not rows:
-                return
-            for row in rows:
-                yield row.content, row.created_at
-            after = rows[-1].sequence
+        row = self.db.query(Turn.response).join(Message, Message.turn_id == Turn.id).filter(
+            Turn.conversation_id == conversation_id, Message.role == 'assistant',
+            Turn.status == 'completed').order_by(Message.sequence.desc()).first()
+        if row and isinstance(row.response, dict):
+            return row.response.get(PRIVATE_ALARM_QUERY)
+        return None
 
     def latest_task_state(self, conversation_id, *, with_attachment_ids=False):
         from ..task_context import PRIVATE_TASK_STATE, validated_state
@@ -332,7 +329,7 @@ class ConversationRepository:
             return answer(None)  # Unknown legacy business turn: do not cross it.
         return answer(None)
 
-    def complete(self, conversation_id, turn_id, response, *, task_state=None):
+    def complete(self, conversation_id, turn_id, response, *, task_state=None, alarm_query=None):
         conversation = self.owned(conversation_id, lock=True)
         turn = self.db.query(Turn).filter(Turn.id == turn_id, Turn.conversation_id == conversation_id).with_for_update().one()
         if turn.status != "processing" or conversation.active_request_id != turn.client_request_id:
@@ -344,8 +341,10 @@ class ConversationRepository:
             Message(conversation_id=conversation_id, turn_id=turn.id, sequence=sequence + 2,
                     role="assistant", content=response["message"], created_at=now),
         ])
-        from ..task_context import PRIVATE_TASK_STATE, validated_state
+        from ..task_context import PRIVATE_TASK_STATE, PRIVATE_ALARM_QUERY, validated_state
         stored = dict(response)
+        if alarm_query is not None:
+            stored[PRIVATE_ALARM_QUERY] = alarm_query
         if task_state is not None:
             state = validated_state(task_state)
             if state is None: raise ValueError('invalid server task state')

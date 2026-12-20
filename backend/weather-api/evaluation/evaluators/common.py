@@ -25,3 +25,10 @@ def exact_fields(expected, actual, fields):
 def summarize_boolean(rows, field, scope):
     usable = [row[field] for row in rows if row.get(field) is not None]
     return rate_metric(sum(bool(value) for value in usable), len(usable), scope=scope)
+
+
+def required_outcome(checks):
+    """Observed mismatches fail. Success requires every labeled check."""
+    if False in checks:
+        return False
+    return True if checks and None not in checks else None

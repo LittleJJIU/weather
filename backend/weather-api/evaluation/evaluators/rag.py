@@ -17,8 +17,11 @@ def evaluate(case, trace):
 
 def _mean(rows, field, scope):
     values = [row[field] for row in rows if row.get(field) is not None]
-    return rate_metric(sum(values), len(values), scope=scope,
+    metric = rate_metric(sum(values), len(values), scope=scope,
                        missing="cases without reviewed gold or executed retrieval are excluded")
+    if field.startswith("recall_at_"):
+        metric["aggregation"] = "macro"
+    return metric
 
 
 def summarize(rows):

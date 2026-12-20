@@ -13,6 +13,7 @@ from evaluation.metrics.classification import classification_metrics
 from evaluation.metrics.latency import latency_metrics
 from evaluation.metrics.ranking import ranking_metrics
 from evaluation.monitor import summarize as summarize_monitor
+from evaluation.evaluators import intent, rag
 from evaluation.evaluators import execution as execution_evaluator
 from evaluation.evaluators import response as response_evaluator
 from evaluation.adapters.mock import collect_mock
@@ -107,6 +108,71 @@ class EvaluationCoreTest(unittest.TestCase):
             result = compare_runs(left, right)
             self.assertEqual(result["metric_deltas"]["rag.recall_at_5.value"]["delta"], 0)
             self.assertEqual(result["monitor_deltas"]["stage_latency.rag_retrieval_ms.mean_ms"]["delta"], -50)
+
+    def test_slot_denominator_requires_observation_and_distinguishes_null(self):
+        case = BaseCase("x", "intent", "查询", expected={"primary_intent": "alarm_query",
+                        "alarm_type": None, "final_query": {"alarm_type": None}})
+        rows = []
+        for state in ("blocked", "not_reached"):
+            trace = EvaluationTrace("x", "mock", {})
+            trace.stage("validated_intent", state)
+            trace.stage("final_query", state)
+            rows.append(intent.evaluate(case, trace))
+            self.assertEqual(rows[-1]["slot_checks"], {"alarm_type": None, "final_query": None})
+        trace.stage("validated_intent", value={"primary_intent": "alarm_query"})
+        rows.append(intent.evaluate(case, trace))
+        self.assertIs(rows[-1]["slot_checks"]["alarm_type"], False)
+        trace.stage("validated_intent", value={"primary_intent": "alarm_query", "alarm_type": None})
+        rows.append(intent.evaluate(case, trace))
+        self.assertIsNone(rows[-1]["correct"])
+        trace.stage("final_query", value={"alarm_type": None})
+        rows.append(intent.evaluate(case, trace))
+        self.assertTrue(rows[-1]["correct"])
+        metric = intent.summarize(rows)["slot_accuracy"]
+        self.assertEqual((metric["numerator"], metric["denominator"]), (3, 4))
+
+    def test_execution_denominator_distinguishes_unavailable_missed_and_failed(self):
+        calls = [{"name": "get_recent_alarms", "arguments": {}}]
+        case = BaseCase("x", "execution", "查询", expected={"tool_calls": calls}, tags=["no-type"])
+        trace = EvaluationTrace("x", "mock", {})
+        trace.stage("execution_plan", "blocked")
+        rows = [execution_evaluator.evaluate(case, trace)]
+        self.assertIsNone(rows[-1]["task_success"])
+        trace.stage("execution_plan", value={"agents": ["technical"]})
+        rows.append(execution_evaluator.evaluate(case, trace))
+        self.assertIs(rows[-1]["tool_call_correct"], False)
+        self.assertIs(rows[-1]["task_success"], False)
+        self.assertIsNone(rows[-1]["wrong_filter"])
+        trace.tool_calls = calls
+        trace.stage("tool_results", "not_reached")
+        rows.append(execution_evaluator.evaluate(case, trace))
+        self.assertIsNone(rows[-1]["task_success"])
+        trace.stage("tool_results", value=[{"success": False}])
+        rows.append(execution_evaluator.evaluate(case, trace))
+        self.assertIs(rows[-1]["task_success"], False)
+        trace.stage("tool_results", value=[{"success": True}])
+        trace.stage("judge", "failed")
+        rows.append(execution_evaluator.evaluate(case, trace))
+        self.assertIs(rows[-1]["task_success"], True)
+        metric = execution_evaluator.summarize(rows)
+        self.assertEqual(metric["wrong_filter_rate"]["denominator"], 3)
+        self.assertEqual(metric["task_success_rate"]["denominator"], 3)
+        self.assertEqual(metric["task_success_rate"]["numerator"], 1)
+        case.expected["response_facts"] = ["危险"]
+        self.assertIsNone(execution_evaluator.evaluate(case, trace)["correct"])
+
+    def test_macro_recall_weights_each_executed_reviewed_question_equally(self):
+        rows = []
+        for gold, hits in [(["a"], ["a"]), (["b", "c", "d"], []), ([], ["e"]), (["f"], None)]:
+            case = BaseCase("x", "rag", "查询", expected={"gold_chunk_ids": gold})
+            trace = EvaluationTrace("x", "mock", {})
+            if hits is not None:
+                trace.stage("retrieval", value={"chunk_ids": hits})
+            rows.append(rag.evaluate(case, trace))
+        for k in (3, 5):
+            metric = rag.summarize(rows)[f"recall_at_{k}"]
+            self.assertEqual((metric["value"], metric["numerator"], metric["denominator"]), (.5, 1, 2))
+            self.assertEqual(metric["aggregation"], "macro")
 
     def test_wrong_filter_rate_only_scores_executed_no_type_plans(self):
         rows = [

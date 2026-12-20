@@ -37,7 +37,8 @@ evaluation/
    equality: a missing key differs from a key explicitly set to `null`.
    Task success requires every labeled route/tool/result/fact/status check; a
    successful status alone is insufficient.
-3. **RAGEvaluator** scores Hit@3, Hit@5, Recall@3, Recall@5 and MRR@5 over the
+3. **RAGEvaluator** uses Macro Recall@3 and Macro Recall@5 as its primary
+   metrics, alongside Hit@3, Hit@5 and MRR@5 over the
    complete production chain. `RetrievalConfig` and `.env.example` default to
    Rewrite=true and Rerank=true. The adapter rejects a formal run if either is
    disabled. Historical ablation code/results remain archived but are not part
@@ -59,9 +60,13 @@ evaluation/
   and status check / cases with sufficient end-to-end evidence. Wrong Filter
   Rate = no-type alarm queries carrying an unintended type filter / executed
   reviewed no-type alarm queries.
-- Hit@K = cases with at least one gold chunk in Top-K / eligible RAG cases;
-  Recall@K = total gold chunks retrieved in Top-K / total gold chunks; MRR@5 is
-  the mean reciprocal rank of the first gold chunk, with zero when absent.
+- Macro Recall@K (reported as `recall_at_3` and `recall_at_5`) gives each
+  eligible question equal weight. Sum `|Top-K ∩ Gold| / |Gold|` per question
+  and divide by the number of questions with reviewed, nonempty Gold and
+  completed retrieval. An empty result counts as zero. For example, 1/1
+  and 0/3 give a mean of 0.5.
+- Hit@K is the fraction of eligible cases with a gold chunk in Top-K. MRR@5
+  averages the reciprocal rank of the first gold chunk, with zero when absent.
 - Each Response dimension is the arithmetic mean of its 1–5 judge scores.
   Overall = `(Correctness + Completeness + Relevance + Helpfulness) / 4` per
   completely judged response, then averaged. A deterministic fact failure
@@ -126,6 +131,14 @@ PYTHONPATH=. python -m evaluation run \
   --mode live --config /private/isolated-live.json --allow-live \
   --repeat 3 --output evaluation/results/runs/candidate
 ```
+
+Live intent-only cases use one isolated conversation per sample. The adapter
+replays user turns in order, sends a fresh request ID per turn and deletes the
+conversation on exit. A failed history turn stops the sample. Only the current
+turn is scored. The existing admin-only debug switch
+`INSPECTION_CHAT_DEBUG_SUMMARY_ENABLED` and multi-agent routing must be enabled
+for HTTP intent diagnostics. Missing observations are excluded from scoring.
+Cases requiring execution or response evidence use the full pipeline once.
 
 Filtering and reruns remain supported through `--category`, `--tags`,
 `--failed-from`, `--repeat` and the non-RAG `--ablation no_history` option.

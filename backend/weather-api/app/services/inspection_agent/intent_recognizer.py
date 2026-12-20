@@ -15,14 +15,14 @@ from app.services import inspection_llm
 from .intent_schemas import IntentEntities, IntentResult, IntentType, ModelIntent, parse_model_intent
 from .memory.manager import InspectionContext
 from .task_context import validated_state, continuation_intent, brief_continuation, visual_cancelled
-from .query_context import (QueryResolution, requires_alarm_query, requests_independent_knowledge,
-                            resolve_query_context, upgrade_legacy_intent)
+from .query_context import (QueryResolution, requires_alarm_query,
+                            resolve_query_context, upgrade_legacy_intent, with_knowledge_defaults)
 from .time_ranges import now_shanghai
 from .request_control import reserve_model_call, check_request, RequestLimitError
 from .intent_config import IntentRetrievalConfig
 from .intent_embedding import IntentExampleRetriever
 from .intent_fallback import resolve_fallback
-from .intent_pattern import fast_match, match_candidates
+from .intent_pattern import fast_match, match_candidates, is_pure_greeting
 from .intent_validator import validate_model_intent
 
 logger = logging.getLogger(__name__)
@@ -61,7 +61,7 @@ raw_text 必须是当前用户原文中连续出现的文字，不得改写、�
 alarm_type_mode 只依据原文：specific 表示用户明确说普通或危险，alarm_type 对应 NORMAL/DANGER；all 表示用户明确说全部/所有类型且 alarm_type=null；unspecified 表示当前原文没有指定类型且 alarm_type=null。三者不可混淆。
 禁止根据示例、常识、历史类型或“裂缝/告警”等通用词推断类型；“裂缝告警”本身不支持 NORMAL 或 DANGER。
 is_follow_up 只看当前句是否省略告警查询对象或条件，不因存在历史而为true；含“裂缝告警”等完整对象且可独立理解时为false。false 时不得输出 follow_up_text，只有省略式追问为true并提供该证据。explicit_updates 只列出当前原文明确更新的 time/alarm_type。
-evidence 各字段必须为当前原文子串；alarm_text 支持告警任务，time_text/alarm_type_text 支持条件，knowledge_text 支持独立解释需求，follow_up_text 支持追问。
+evidence 各字段必须为当前原文子串；alarm_text 支持告警任务，time_text/alarm_type_text 支持条件，knowledge_text 仅作可选诊断，follow_up_text 支持追问。
 类型最小差异对照，四例的 time_semantic 均为 {kind:rolling,unit:month,amount:1,raw_text:“最近一个月”}，evidence 均含 alarm_text 和 time_text：
 “最近一个月的裂缝告警” => {alarm_type_mode:unspecified,alarm_type:null,is_follow_up:false,explicit_updates:[time]}，无 alarm_type_text。
 “最近一个月的普通裂缝告警” => {alarm_type_mode:specific,alarm_type:NORMAL,is_follow_up:false,explicit_updates:[time,alarm_type]}，alarm_type_text=“普通”。
@@ -174,12 +174,6 @@ def _rule_intents(text, resolution):
     if not intents and re.fullmatch(r'\s*(?:你好|您好|嗨|hello|hi|谢谢|再见|早上好|你是谁)[！!。？?\s]*', text, re.I):
         intents = [IntentType.GENERAL_CHAT]
     return intents
-
-
-def is_pure_greeting(message):
-    """An anchored allowlist: a greeting plus a business request never matches."""
-    return isinstance(message, str) and bool(re.fullmatch(
-        r'\s*(?:你好|您好|嗨|hello|hi|谢谢|多谢|再见|早上好|下午好|晚上好)[！!。？?，,、…～~\s]*', message, re.I))
 
 
 class IntentRecognizer:
@@ -301,11 +295,13 @@ class IntentRecognizer:
             resolution = _classification_resolution(message, resolution, current_time)
             entities = IntentEntities(time_range=resolution.time_range if resolution.is_query else None,
                 alarm_type=resolution.alarm_type if resolution.is_query else None,
+                is_follow_up=resolution.inherited_time or resolution.inherited_type,
                 inherited_time=resolution.inherited_time, inherited_type=resolution.inherited_type)
             intents = _rule_intents(message, resolution)
             if intents:
-                return _result(intents[0], intents[1:], 0.65, entities,
+                fallback = _result(intents[0], intents[1:], 0.65, entities,
                     '模型路径不可用；依据覆盖完整请求的服务端规则降级分类。', 'rule_fallback')
+                return with_knowledge_defaults(fallback, message)
             return resolve_fallback(message, None, pattern_candidates, retrieved, retrieval_config,
                                     _result, reason=reason, entities=entities)
 
@@ -328,14 +324,6 @@ class IntentRecognizer:
                 and not classified.entities.evidence.dict(exclude_none=True)
                 and classified.entities.time_range is None and classified.entities.alarm_type is None)
             classified = upgrade_legacy_intent(classified, message, previous_resolution, current_time)
-            if (not legacy_output and IntentType.KNOWLEDGE_QUERY in classified.secondary_intents
-                    and classified.entities.evidence.knowledge_text is None
-                    and requests_independent_knowledge(message)):
-                values = classified.entities.dict()
-                evidence = classified.entities.evidence.dict()
-                evidence['knowledge_text'] = message[:160]
-                values['evidence'] = evidence
-                classified = classified.copy(update={'entities': IntentEntities(**values)})
             diagnostics.update(model_intent=classified.primary_intent.value,
                                confidence=classified.confidence, llm_confidence=classified.confidence)
             read_only = classified.primary_intent in {IntentType.GENERAL_CHAT, IntentType.KNOWLEDGE_QUERY,
@@ -376,7 +364,7 @@ class IntentRecognizer:
             primary, secondary = classified.primary_intent, classified.secondary_intents
             if grounded.is_follow_up and primary == IntentType.ALARM_QUERY:
                 secondary = [item for item in secondary
-                             if item == IntentType.KNOWLEDGE_QUERY and grounded.evidence.knowledge_text]
+                             if item == IntentType.KNOWLEDGE_QUERY]
             return _result(primary, secondary, classified.confidence, IntentEntities(**combined), classified.reason, 'llm').copy(update={key: getattr(classified, key) for key in ('analysis_required','knowledge_requirement','knowledge_dependencies','knowledge_condition','requested_calculations','synthesis_required')})
         except RequestLimitError:
             raise

@@ -392,6 +392,22 @@ class AlarmSaveRequest(BaseModel):
         extra = 'forbid'
 
 
+class AlarmGrantRequest(AlarmSaveRequest):
+    resultId: OpaqueId
+    sha256: constr(strict=True, regex=r'^[a-f0-9]{64}\Z')
+    type: str
+    min_width: float
+    max_width: float
+
+
+@router.post('/internal/alarm-consume', include_in_schema=False)
+def consume_alarm_grant(body: AlarmGrantRequest, request: Request,
+                        current_user: UserResponse = Depends(inspection_identity), db: Session = Depends(get_db)):
+    from app.services.inspection_agent.alarm_write import consume_grant
+    with database_errors(db):
+        return consume_grant(db, current_user, request.headers.get('X-Alarm-Grant', ''), body)
+
+
 class AlarmSaveConfirmation(AlarmSaveRequest):
     confirmationToken: constr(strict=True, min_length=32, max_length=128)
     confirmed: bool
@@ -524,7 +540,8 @@ def chat(body: ChatRequest, response: Response, background_tasks: BackgroundTask
                                   requestId=body.clientRequestId, model=model,
                                   sources=sources, **({'attachments': attachment_metadata} if body.attachmentIds else {})).dict(exclude_unset=True)
             if task_state is not None:
-                memory.commit_turn(ident, turn_id, result, task_state=task_state)
+                memory.commit_turn(ident, turn_id, result, task_state=task_state,
+                                   task_results=getattr(outcome, 'task_results', ()))
             else:
                 memory.commit_turn(ident, turn_id, result)
             if needs_title:

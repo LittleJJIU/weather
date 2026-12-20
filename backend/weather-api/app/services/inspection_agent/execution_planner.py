@@ -31,12 +31,6 @@ class ExecutionPlanner:
                           if intent.recognition_source == 'llm'
                           else source_origin.get(intent.recognition_source, 'rule_fallback'))
                    for index, kind in enumerate(kinds)}
-        evidence = intent.entities.evidence
-        # A secondary knowledge task needs grounded current-turn evidence. This
-        # is a trust-boundary check over the structured classifier output, not a
-        # second natural-language intent classifier.
-        if 'knowledge_query' in kinds and intent.primary_intent.value != 'knowledge_query' and not evidence.knowledge_text:
-            kinds.remove('knowledge_query')
         if any(item.get('kind')=='text' and item.get('available') is not False for item in attachments) and not resolution.is_query and re.search(r'附件|文件|文档|CSV|PDF|表格|上传|这份',message,re.I):
             kinds = ['document_analysis' if kind=='alarm_query' else kind for kind in kinds]
         if 'perception_query' in kinds and getattr(intent,'requested_calculations',()) and 'knowledge_query' not in kinds:

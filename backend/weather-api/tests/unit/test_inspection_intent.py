@@ -127,12 +127,12 @@ class IntentRecognitionTest(unittest.TestCase):
         self.assertFalse(result.entities.inherited_type)
 
     def test_follow_up_cannot_invent_secondary_operations(self):
-        for data in (model_data(secondary=['knowledge_query', 'patrol_command']),
-                     model_data('patrol_command'), model_data('unknown', confidence=0.1)):
+        for data, expected in [(model_data(secondary=['knowledge_query', 'patrol_command']), ['knowledge_query']),
+                               (model_data('patrol_command'), []), (model_data('unknown', confidence=0.1), [])]:
             result, _ = self.recognize('危险的呢', data,
                 context=server_context('最近三天普通裂缝告警有多少', '危险的呢'))
             self.assertEqual(result.primary_intent, 'alarm_query')
-            self.assertEqual(result.secondary_intents, [])
+            self.assertEqual(result.secondary_intents, expected)
 
     def test_entity_categories_do_not_turn_references_into_ids(self):
         cases = [('查询昨天的巡检报告', 'report_query', {'report_id': '昨天'}),
